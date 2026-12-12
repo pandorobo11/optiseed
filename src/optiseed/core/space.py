@@ -89,6 +89,11 @@ class Space:
         -------
         int
             ``bounds.shape[0]``.
+
+        Examples
+        --------
+        >>> Space([[0.0, 1.0], [0.0, 2.0], [0.0, 3.0]]).n_dim
+        3
         """
         return int(self.bounds.shape[0])
 
@@ -98,7 +103,7 @@ class Space:
         Parameters
         ----------
         points : array_like
-            Points of shape ``(n_samples, n_dim)`` within :attr:`bounds`.
+            Points of shape ``(n_samples, n_dim)`` within ``bounds``.
 
         Returns
         -------
@@ -131,7 +136,7 @@ class Space:
         Returns
         -------
         numpy.ndarray
-            New ``float64`` array of the same shape within :attr:`bounds`.
+            New ``float64`` array of the same shape within ``bounds``.
             Results are clipped to the bounds so that rounding never produces
             a value outside them.
 

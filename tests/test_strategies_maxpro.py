@@ -1,11 +1,14 @@
 """Tests for optiseed.strategies.maxpro."""
 
 import itertools
+import math
+import tracemalloc
 
 import numpy as np
 import pytest
 
 from optiseed.core.config import MaxProConfig
+from optiseed.metrics import maxpro as metrics
 from optiseed.metrics.maxpro import log_maxpro_criterion
 from optiseed.strategies import maxpro
 from optiseed.strategies.maxpro import (
@@ -120,3 +123,123 @@ def test_single_sample_returns_initial_point(monkeypatch: pytest.MonkeyPatch) ->
     points = sample_unit(1, 3, MaxProConfig(), np.random.default_rng(4))
     expected = initial_design(1, 3, np.random.default_rng(4))
     assert np.array_equal(points, expected)
+
+
+@pytest.mark.parametrize("n_fixed", [0, 7])
+@pytest.mark.parametrize("tiny_gap", [False, True])
+def test_incremental_pair_sum(
+    n_fixed: int, tiny_gap: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rng = np.random.default_rng(123)
+    design = rng.random((19, 4))
+    if n_fixed:
+        design[1] = design[0]  # Fixed-fixed coincidences do not count.
+    if tiny_gap:
+        design[-2:, 0] = [0.0, 1e-200]
+    pairs = metrics.augment_pair_count(n_fixed, len(design) - n_fixed)
+    # Misaligned fixed prefix and partial last tile.
+    monkeypatch.setattr(metrics, "_BLOCK_ELEMENTS", 64)
+    shift = metrics._pair_log_sum(design, n_fixed)
+    total = 1.0
+    for _ in range(300):
+        a, b = rng.choice(np.arange(n_fixed, len(design)), 2, replace=False)
+        col = rng.integers(design.shape[1])
+        old = maxpro._row_terms(design, a, b)
+        design[[a, b], col] = design[[b, a], col]
+        shift, total = maxpro._updated_sum(design, n_fixed, a, b, old, shift, total)
+        actual = (shift + math.log(total) - math.log(pairs)) / design.shape[1]
+        if n_fixed:
+            products = metrics.free_log_products(design[:n_fixed], design[n_fixed:])
+            expected = (
+                metrics.augment_log_sum(products, n_fixed) - math.log(pairs)
+            ) / design.shape[1]
+            assert metrics.log_maxpro_augment_criterion(
+                design[:n_fixed], design[n_fixed:]
+            ) == pytest.approx(expected, abs=1e-12)
+        else:
+            expected = log_maxpro_criterion(design)
+        assert actual == pytest.approx(expected, abs=1e-11)
+
+
+def test_periodic_refresh_preserves_guard() -> None:
+    rng = np.random.default_rng(0)
+    design = initial_design(20, 5, rng)
+    result = anneal_swaps(design, 2050, rng)
+    assert log_maxpro_criterion(result) <= log_maxpro_criterion(design)
+
+
+def test_periodic_refresh_recomputes_the_sum(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Full sums outside _updated_sum (whose cancellation rebuilds are left
+    # out) happen at the start and after every 1024 proposals for n <= 1024.
+    proposals = 0
+    inside = False
+    refreshes: list[int] = []
+    pair_log_sum = metrics._pair_log_sum
+    updated_sum = maxpro._updated_sum
+
+    def spy_pair_log_sum(design: np.ndarray, n_fixed: int = 0) -> float:
+        if not inside:
+            refreshes.append(proposals)
+        return pair_log_sum(design, n_fixed)
+
+    def spy_updated_sum(*args: object) -> tuple[float, float]:
+        nonlocal proposals, inside
+        proposals += 1
+        inside = True
+        try:
+            return updated_sum(*args)  # type: ignore[arg-type]
+        finally:
+            inside = False
+
+    monkeypatch.setattr(maxpro, "_pair_log_sum", spy_pair_log_sum)
+    monkeypatch.setattr(maxpro, "_updated_sum", spy_updated_sum)
+    rng = np.random.default_rng(0)
+    anneal_swaps(initial_design(20, 5, rng), 2050, rng)
+    assert proposals == 2050
+    assert refreshes == [0, 1024, 2048]
+
+
+def test_remove_and_restore_dominant_pair() -> None:
+    design = np.array([[0.0, 0.0], [1e-200, 1e-200], [0.5, 0.5], [0.9, 0.9]])
+    shift = metrics._pair_log_sum(design)
+    total = 1.0
+    for _ in range(2):
+        old = maxpro._row_terms(design, 1, 2)
+        design[[1, 2], 0] = design[[2, 1], 0]
+        shift, total = maxpro._updated_sum(design, 0, 1, 2, old, shift, total)
+        assert shift + math.log(total) == pytest.approx(
+            metrics._pair_log_sum(design), abs=1e-12
+        )
+
+
+def test_shared_coordinate_preserves_draws() -> None:
+    design = np.array([[0.0, 0.0], [0.0, 0.1], [0.5, 0.5]])
+    rng = np.random.default_rng(1)
+    reference = np.random.default_rng(1)
+    for _ in range(20):
+        reference.integers(2)
+        reference.choice(3, 2, replace=False)
+        reference.random()
+    with np.errstate(all="raise"):
+        assert np.array_equal(anneal_swaps(design, 20, rng), design)
+    assert rng.random() == reference.random()
+
+
+@pytest.mark.parametrize("n_fixed", [0, 123])
+def test_annealing_memory(n_fixed: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(metrics, "_BLOCK_ELEMENTS", 4096)
+    rng = np.random.default_rng(7)
+    design = rng.random((512, 4))
+    started = not tracemalloc.is_tracing()
+    if started:
+        tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        before, _ = tracemalloc.get_traced_memory()
+        anneal_swaps(design, 10, rng, n_fixed=n_fixed)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        if started:
+            tracemalloc.stop()
+    # A single free-by-all float64 matrix would exceed 1.5 MiB.
+    assert peak - before < 512 * 1024

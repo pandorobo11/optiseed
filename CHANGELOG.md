@@ -7,6 +7,29 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- GUI **Compare methods** tab: **Repeats** (1 to 10, default 1) samples every
+  method with several seeds and shows the mean ± sample standard deviation
+  of each metric (and the mean time). Repeat 1 uses the effective seed; the
+  seeds of the other repeats are derived from it with
+  `numpy.random.SeedSequence(seed).generate_state` (shifted into
+  `0 <= seed < 2**63`) and shared by every method. An overall assessment on
+  a chosen **Focus** (All metrics, Coverage, Projection, Uniformity) marks
+  the Pareto front of the mean metrics and shows each method's mean rank
+  (ties share their average rank), leaving out metrics undefined for any
+  compared method; it is relative to the compared methods only. Ties are
+  grouped once per metric (neighbouring values within a relative tolerance
+  of 1e-12), so the Pareto front is never empty. Infinite metrics (such as
+  `maxpro_criterion` of points sharing a coordinate) are kept: their mean is
+  that infinity, without a standard deviation, and ranks as the worst value
+  of a lower-is-better metric.
+  `metrics.csv` now has one row per method and repeat with a new `repeat`
+  column, and NaN is written as an empty cell; the new `summary.csv` (also
+  in the ZIP) has the means, standard deviations, mean rank, Pareto flag and
+  focus. Changing the focus re-serializes only `summary.csv`. Designs, points downloads
+  and charts are those of repeat 1. The result cache now keeps 60 method
+  results, and a failed **Compare** also drops the previous downloads from
+  the session. Sampled points do not change: Repeats = 1 reproduces the
+  previous results.
 - Generate feasible candidate pools for initial designs and augmentation
   with `api.feasible_candidates` and `api.select`. Use a vectorized callable
   or parse constraints in real coordinates with `api.parse_constraint` to

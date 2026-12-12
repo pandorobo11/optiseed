@@ -96,7 +96,10 @@ def space_input(prefix: str) -> state.BoundsInput:
 
     keys = _SpaceKeys(prefix)
     st.session_state.setdefault(
-        keys.rows, state.space_rows(state.parse_space(state.DEFAULT_BOUNDS_TEXT))
+        keys.rows,
+        state.editor_rows(
+            state.space_rows(state.parse_space(state.DEFAULT_BOUNDS_TEXT))
+        ),
     )
     st.session_state.setdefault(keys.version, 0)
     st.session_state.setdefault(keys.mode, state.BOUNDS_MODES[0])
@@ -111,7 +114,7 @@ def space_input(prefix: str) -> state.BoundsInput:
         state.BOUNDS_MODES,
         required=True,
         key=keys.mode,
-        on_change=_restore_table,
+        on_change=_on_mode_change,
         args=(keys,),
         help="Edit the bounds as a table, or as text to paste many dimensions.",
     )
@@ -146,7 +149,6 @@ def space_input(prefix: str) -> state.BoundsInput:
         except ValueError as error:
             st.error(str(error))
             rows = {}
-        st.session_state[keys.last_rows] = rows
         bounds = state.BoundsInput("Table", rows=rows)
 
     with st.expander("Fill or load the table"):
@@ -184,7 +186,6 @@ class _SpaceKeys:
         self.mode = f"{prefix}:mode"
         self.text = f"{prefix}:text"
         self.rows = f"{prefix}:rows"
-        self.last_rows = f"{prefix}:last_rows"
         self.version = f"{prefix}:version"
         self.fill_n_dim = f"{prefix}:fill_n_dim"
         self.fill_lower = f"{prefix}:fill_lower"
@@ -202,19 +203,40 @@ class _SpaceKeys:
 def _set_table(keys: _SpaceKeys, rows: state.BoundsRows) -> None:
     import streamlit as st
 
-    st.session_state[keys.rows] = rows
-    st.session_state[keys.version] = st.session_state.get(keys.version, 0) + 1
+    _store_rows(keys, rows)
     st.session_state[keys.mode] = "Table"
 
 
-def _restore_table(keys: _SpaceKeys) -> None:
-    """Show the last edited table again after switching back from text."""
+def _store_rows(keys: _SpaceKeys, rows: state.BoundsRows) -> None:
+    """Make ``rows`` the base rows of a fresh table editor."""
     import streamlit as st
 
-    if st.session_state.get(keys.mode) == "Table" and keys.last_rows in (
-        st.session_state
-    ):
-        _set_table(keys, st.session_state[keys.last_rows])
+    st.session_state[keys.rows] = state.editor_rows(rows)
+    st.session_state[keys.version] = st.session_state.get(keys.version, 0) + 1
+
+
+def _on_mode_change(keys: _SpaceKeys) -> None:
+    """Keep the table edits while the table editor is hidden.
+
+    The editor's state holds its edits relative to its base rows, and
+    Streamlit drops it once the editor is not rendered. Leaving the table,
+    the edits (including any sent together with the mode change) are folded
+    into new base rows.
+    """
+    import streamlit as st
+
+    if st.session_state.get(keys.mode) == "Table":
+        return
+    version = st.session_state.get(keys.version, 0)
+    try:
+        rows = state.apply_table_edits(
+            st.session_state[keys.rows],
+            st.session_state.get(keys.table(version)),
+        )
+    except ValueError as error:
+        st.session_state[keys.message] = ("error", str(error))
+        return
+    _store_rows(keys, rows)
 
 
 def _fill_table(keys: _SpaceKeys) -> None:

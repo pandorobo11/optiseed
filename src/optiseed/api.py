@@ -315,7 +315,8 @@ def load_design(path: str | PathLike[str]) -> Design:
     Raises
     ------
     ValueError
-        If the file is not valid JSON or does not describe a valid design.
+        If the file is not UTF-8 text, is not valid JSON, or does not describe
+        a valid design.
     OSError
         If the file cannot be read.
 
@@ -461,8 +462,8 @@ def load_space(path: str | PathLike[str]) -> Space:
     Raises
     ------
     ValueError
-        If the file is not valid JSON, has keys other than ``"bounds"`` and
-        ``"names"``, or does not describe a valid space.
+        If the file is not UTF-8 text, is not valid JSON, has keys other than
+        ``"bounds"`` and ``"names"``, or does not describe a valid space.
     OSError
         If the file cannot be read.
 

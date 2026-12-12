@@ -251,7 +251,7 @@ def test_bounds_table_round_trips_space() -> None:
     assert state.parse_bounds_rows(rows) == space
 
 
-def test_bounds_table_skips_empty_rows_and_strips_names() -> None:
+def test_bounds_table_skips_empty_rows_and_keeps_names_exactly() -> None:
     rows: dict[str, list[object]] = {
         "name": [None, " width ", "", "angle", "  "],
         "lower": [None, 0, float("nan"), np.float64(-90.0), ""],
@@ -259,8 +259,13 @@ def test_bounds_table_skips_empty_rows_and_strips_names() -> None:
     }
     space = state.parse_bounds_rows(rows)
     assert space == api.Space(
-        np.array([[0.0, 10.0], [-90.0, 90.0]]), ("width", "angle")
+        np.array([[0.0, 10.0], [-90.0, 90.0]]), (" width ", "angle")
     )
+
+
+def test_names_differing_only_in_whitespace_are_distinct() -> None:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]), ("a", " a"))
+    assert state.parse_bounds_rows(state.space_rows(space)) == space
 
 
 def test_bounds_table_without_names_uses_default_names() -> None:
@@ -292,7 +297,9 @@ def test_bounds_table_without_names_uses_default_names() -> None:
         ({"name": ["a", None, "c"], "lower": [0, 0, 0], "upper": [1, 1, 1]},
          r"name on every row or on none, got no name on row\(s\) 2"),
         ({"name": [3], "lower": [0], "upper": [1]}, "row 1: expected the name to be"),
-        ({"name": ["a", "a"], "lower": [0, 0], "upper": [1, 1]}, "unique names"),
+        ({"name": ["a", "b", None, "a", "b", "c"],
+          "lower": [0, 0, None, 0, 0, 0], "upper": [1, 1, None, 1, 1, 1]},
+         "expected unique names, got 'a' on rows 1, 4; 'b' on rows 2, 5$"),
     ],
 )  # fmt: skip
 def test_invalid_bounds_table_is_rejected(
@@ -368,6 +375,91 @@ def test_bounds_input_rejects_unknown_mode() -> None:
         state.BoundsInput("Grid")  # type: ignore[arg-type]
 
 
+# --- table editor rows ------------------------------------------------------
+
+
+def test_editor_rows_keep_a_text_name_column() -> None:
+    rows: dict[str, list[object]] = {
+        "name": ["a", None, float("nan")],
+        "lower": [0.0, None, 1.0],
+        "upper": [1.0, None, 2.0],
+    }
+    assert state.editor_rows(rows) == {
+        "name": ["a", "", ""],
+        "lower": [0.0, None, 1.0],
+        "upper": [1.0, None, 2.0],
+    }
+    assert state.editor_rows({"upper": [1.0]}) == {
+        "name": [""],
+        "lower": [None],
+        "upper": [1.0],
+    }
+
+
+@pytest.mark.parametrize("rows", [{}, {"name": [], "lower": [], "upper": []}])
+def test_editor_rows_of_empty_table_have_one_blank_row(
+    rows: dict[str, list[object]],
+) -> None:
+    assert state.editor_rows(rows) == {"name": [""], "lower": [None], "upper": [None]}
+
+
+def test_editor_rows_reject_uneven_columns() -> None:
+    with pytest.raises(ValueError, match="columns of equal length"):
+        state.editor_rows({"name": ["a"], "lower": []})
+
+
+_BASE: dict[str, list[object]] = {
+    "name": ["a", "b", "c"],
+    "lower": [0.0, 1.0, 2.0],
+    "upper": [1.0, 2.0, 3.0],
+}
+
+
+def test_apply_table_edits_follows_streamlit_order() -> None:
+    edits = {
+        "edited_rows": {"0": {"upper": 5.0, "_index": 9}, 2: {"name": "z"}},
+        "deleted_rows": [1],
+        "added_rows": [{"name": "d", "lower": 7.0, "upper": 8.0}, {}],
+    }
+    assert state.apply_table_edits(_BASE, edits) == {
+        "name": ["a", "z", "d", None],
+        "lower": [0.0, 2.0, 7.0, None],
+        "upper": [5.0, 3.0, 8.0, None],
+    }
+    assert _BASE["upper"] == [1.0, 2.0, 3.0]  # not modified
+
+
+@pytest.mark.parametrize("edits", [None, {}])
+def test_apply_table_edits_without_edits_returns_rows(edits: object) -> None:
+    assert state.apply_table_edits(_BASE, edits) == _BASE
+
+
+def test_apply_table_edits_deleting_every_row_leaves_empty_table() -> None:
+    table = state.apply_table_edits(_BASE, {"deleted_rows": [0, 1, 2]})
+    assert table == {"name": [], "lower": [], "upper": []}
+    assert state.editor_rows(table) == state.editor_rows({})
+
+
+@pytest.mark.parametrize(
+    ("edits", "message"),
+    [
+        ([], "table edits as a mapping, got list"),
+        ({"edited_rows": [1]}, "'edited_rows' as a mapping, got list"),
+        ({"edited_rows": {3: {}}}, r"row position in \[0, 3\), got 3"),
+        ({"edited_rows": {"x": {}}}, "row position in .*, got 'x'"),
+        ({"edited_rows": {0: None}}, "edits of row 1 as a mapping, got NoneType"),
+        ({"deleted_rows": "0"}, "'deleted_rows' as a list, got str"),
+        ({"deleted_rows": [True]}, "row position in .*, got True"),
+        ({"deleted_rows": [None]}, "row position in .*, got None"),
+        ({"added_rows": {"name": "a"}}, "'added_rows' as a list, got dict"),
+        ({"added_rows": [1]}, "every added row as a mapping, got int"),
+    ],
+)
+def test_apply_table_edits_rejects_malformed_edits(edits: object, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        state.apply_table_edits(_BASE, edits)
+
+
 # --- uploaded files ---------------------------------------------------------
 
 
@@ -378,6 +470,15 @@ def test_space_file_is_loaded(tmp_path: Path) -> None:
     assert state.space_from_file("space.json", path.read_bytes()) == space
     unnamed = b'{"bounds": [[0, 1]]}'
     assert state.space_from_file("s.json", unnamed).names == ("x0",)
+
+
+def test_uploaded_names_are_kept_exactly() -> None:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]), (" x ", "x"))
+    data = state.design_json(api.sample(2, space, "sobol", seed=0))
+    loaded = state.space_from_file("design.json", data)
+    assert loaded == space
+    rows = state.editor_rows(state.space_rows(loaded))
+    assert state.parse_bounds_rows(rows) == space
 
 
 def test_design_file_space_is_loaded() -> None:
@@ -391,7 +492,15 @@ def test_design_file_space_is_loaded() -> None:
     ("data", "message"),
     [
         (b"{", "invalid JSON in 'mine.json'"),
-        (b"\xff\xfe", "codec can't decode"),
+        (b"\xff\xfe", "expected UTF-8 text in 'mine.json', got 'utf-8' codec"),
+        (
+            b'{"bounds": [[0, 1]], "names": ["\\ud800"]}',
+            r"invalid space in 'mine.json'.*encodable as UTF-8, got '\\ud800'",
+        ),
+        (
+            b'{"bounds": [[0, 1], [0, 1]], "names": ["a", " "]}',
+            r"names with visible characters in 'mine.json'.*dimension\(s\) 1$",
+        ),
         (b'{"bounds": [[1, 0]]}', "invalid space in 'mine.json'.*lower < upper"),
         (b'{"bounds": [[0, 1]], "points": []}', "to have key 'bounds'"),
         (b'{"schema_version": 1}', "invalid design in 'mine.json'"),

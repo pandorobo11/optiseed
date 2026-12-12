@@ -233,7 +233,9 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
         ``"upper"`` (a missing column counts as empty). An empty cell is
         ``None``, NaN or blank text. Rows whose cells are all empty are
         skipped. Either every remaining row has a name or none has; without
-        names, ``x0, x1, ...`` are used.
+        names, ``x0, x1, ...`` are used. Names are kept exactly as given,
+        including leading or trailing whitespace; only a whitespace-only name
+        counts as empty.
 
     Returns
     -------
@@ -274,6 +276,7 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
         column: list(rows.get(column, [None] * n_rows)) for column in BOUNDS_COLUMNS
     }
     names: list[str] = []
+    named: list[int] = []
     unnamed: list[int] = []
     bounds: list[tuple[float, float]] = []
     for index in range(n_rows):
@@ -292,7 +295,8 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
         if _is_empty(name):
             unnamed.append(number)
         elif isinstance(name, str):
-            names.append(name.strip())
+            names.append(name)
+            named.append(number)
         else:
             raise ValueError(
                 f"row {number}: expected the name to be text, got {name!r}"
@@ -304,7 +308,21 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
             "expected a name on every row or on none, got no name on row(s) "
             + ", ".join(str(number) for number in unnamed)
         )
+    _check_unique_names(names, named)
     return api.Space(np.array(bounds, dtype=np.float64), tuple(names))
+
+
+def _check_unique_names(names: Sequence[str], numbers: Sequence[int]) -> None:
+    rows_of: dict[str, list[int]] = {}
+    for name, number in zip(names, numbers, strict=True):
+        rows_of.setdefault(name, []).append(number)
+    duplicates = [
+        f"{name!r} on rows {', '.join(str(number) for number in rows)}"
+        for name, rows in rows_of.items()
+        if len(rows) > 1
+    ]
+    if duplicates:
+        raise ValueError("expected unique names, got " + "; ".join(duplicates))
 
 
 def _is_empty(cell: object) -> bool:
@@ -398,6 +416,152 @@ def uniform_rows(n_dim: int, lower: float, upper: float) -> BoundsRows:
     }
 
 
+def editor_rows(rows: Mapping[str, Sequence[object]]) -> BoundsRows:
+    """Return ``rows`` in the form shown by the table editor.
+
+    The editor infers column types from the cells, so a ``"name"`` column
+    without any text would become numeric and could no longer hold names.
+    Empty name cells are therefore given as ``""``, and a table without rows
+    gets one blank row.
+
+    Parameters
+    ----------
+    rows : Mapping of str to sequence
+        Cells per column, as for :func:`parse_bounds_rows`; missing columns
+        count as empty.
+
+    Returns
+    -------
+    dict of str to list
+        The columns of :data:`BOUNDS_COLUMNS` with at least one row; the
+        table still parses to the same space as ``rows``.
+
+    Raises
+    ------
+    ValueError
+        If the columns have different lengths.
+
+    Examples
+    --------
+    >>> editor_rows({"name": [], "lower": [], "upper": []})
+    {'name': [''], 'lower': [None], 'upper': [None]}
+    >>> editor_rows({"lower": [0.0], "upper": [1.0]})
+    {'name': [''], 'lower': [0.0], 'upper': [1.0]}
+    """
+    lengths = {column: len(cells) for column, cells in rows.items()}
+    if len(set(lengths.values())) > 1:
+        raise ValueError(f"expected columns of equal length, got lengths {lengths}")
+    n_rows = max(lengths.values(), default=0)
+    if n_rows == 0:
+        return {"name": [""], "lower": [None], "upper": [None]}
+    names = list(rows.get("name", [None] * n_rows))
+    return {
+        "name": [name if isinstance(name, str) else "" for name in names],
+        "lower": list(rows.get("lower", [None] * n_rows)),
+        "upper": list(rows.get("upper", [None] * n_rows)),
+    }
+
+
+def apply_table_edits(
+    rows: Mapping[str, Sequence[object]], edits: object
+) -> BoundsRows:
+    """Apply the pending edits of the table editor to its base rows.
+
+    ``st.data_editor`` keeps its edits in session state relative to the rows
+    it was given. This computes the edited table without rendering the
+    editor, in the order Streamlit uses: cell edits, then row deletions, then
+    added rows.
+
+    Parameters
+    ----------
+    rows : Mapping of str to sequence
+        Base rows of the editor; they are passed through :func:`editor_rows`
+        first, as the GUI does before showing them.
+    edits : object
+        The editor's session-state value: a mapping with the optional keys
+        ``"edited_rows"`` (row position to ``{column: cell}``),
+        ``"added_rows"`` (list of ``{column: cell}``) and ``"deleted_rows"``
+        (list of row positions). ``None`` means no edits.
+
+    Returns
+    -------
+    dict of str to list
+        The edited table with the columns of :data:`BOUNDS_COLUMNS`. Cells of
+        other columns, such as the index, are ignored.
+
+    Raises
+    ------
+    ValueError
+        If ``edits`` is malformed or refers to a row that does not exist.
+
+    Examples
+    --------
+    >>> apply_table_edits(
+    ...     {"name": ["a", "b"], "lower": [0.0, 0.0], "upper": [1.0, 1.0]},
+    ...     {"edited_rows": {0: {"upper": 2.0}},
+    ...      "added_rows": [{"name": "c", "lower": 5.0}],
+    ...      "deleted_rows": [1]},
+    ... )
+    {'name': ['a', 'c'], 'lower': [0.0, 5.0], 'upper': [2.0, None]}
+    """
+    table = editor_rows(rows)
+    if edits is None:
+        return table
+    if not isinstance(edits, Mapping):
+        raise ValueError(
+            f"expected the table edits as a mapping, got {type(edits).__name__}"
+        )
+    n_rows = len(table["name"])
+    edited = edits.get("edited_rows") or {}
+    added = edits.get("added_rows") or []
+    deleted = edits.get("deleted_rows") or []
+    if not isinstance(edited, Mapping):
+        raise ValueError(
+            f"expected 'edited_rows' as a mapping, got {type(edited).__name__}"
+        )
+    for position, changes in edited.items():
+        index = _row_position(position, n_rows)
+        if not isinstance(changes, Mapping):
+            raise ValueError(
+                f"expected the edits of row {index + 1} as a mapping, "
+                f"got {type(changes).__name__}"
+            )
+        for column, cell in changes.items():
+            if column in table:
+                table[column][index] = cell
+    if not isinstance(deleted, Sequence) or isinstance(deleted, str):
+        raise ValueError(
+            f"expected 'deleted_rows' as a list, got {type(deleted).__name__}"
+        )
+    removed = {_row_position(position, n_rows) for position in deleted}
+    table = {
+        column: [cell for index, cell in enumerate(cells) if index not in removed]
+        for column, cells in table.items()
+    }
+    if not isinstance(added, Sequence) or isinstance(added, str):
+        raise ValueError(f"expected 'added_rows' as a list, got {type(added).__name__}")
+    for row in added:
+        if not isinstance(row, Mapping):
+            raise ValueError(
+                f"expected every added row as a mapping, got {type(row).__name__}"
+            )
+        for column in BOUNDS_COLUMNS:
+            table[column].append(row.get(column))
+    return table
+
+
+def _row_position(position: object, n_rows: int) -> int:
+    # Positions are ints; Streamlit may deliver them as decimal strings.
+    index = -1
+    if isinstance(position, int) and not isinstance(position, bool):
+        index = position
+    elif isinstance(position, str) and position.isdecimal():
+        index = int(position)
+    if not 0 <= index < n_rows:
+        raise ValueError(f"expected a row position in [0, {n_rows}), got {position!r}")
+    return index
+
+
 def space_from_file(name: str, data: bytes) -> api.Space:
     """Read the space of an uploaded space file or design file.
 
@@ -419,7 +583,8 @@ def space_from_file(name: str, data: bytes) -> api.Space:
     Raises
     ------
     ValueError
-        If the content is not a valid space file or design file.
+        If the content is not a valid space file or design file, or a name
+        is whitespace only (the table would treat it as missing).
 
     Examples
     --------
@@ -434,11 +599,20 @@ def space_from_file(name: str, data: bytes) -> api.Space:
         path.write_bytes(data)
         try:
             if _is_design_file(data):
-                return api.load_design(path).space
-            return api.load_space(path)
+                space = api.load_design(path).space
+            else:
+                space = api.load_space(path)
         except ValueError as error:
             message = str(error).replace(repr(str(path)), repr(name))
             raise ValueError(message) from None
+    blank = [dim for dim, text in enumerate(space.names) if not text.strip()]
+    if blank:
+        raise ValueError(
+            f"expected names with visible characters in {name!r} (the table "
+            f"treats blank names as missing), got blank names in dimension(s) "
+            + ", ".join(str(dim) for dim in blank)
+        )
+    return space
 
 
 def _is_design_file(data: bytes) -> bool:

@@ -25,7 +25,8 @@ class Space:
         finite ``lower < upper``. Array-like input is accepted and copied to a
         read-only ``float64`` array.
     names : tuple of str, optional
-        One unique, non-empty name per dimension. When empty (the default),
+        One unique, non-empty name per dimension, encodable as UTF-8
+        (no unpaired surrogates). When empty (the default),
         the names ``("x0", "x1", ...)`` are generated.
 
     Raises
@@ -179,6 +180,12 @@ def _validate_names(names: object, n_dim: int) -> tuple[str, ...]:
     for name in names:
         if not isinstance(name, str) or name == "":
             raise ValueError(f"expected every name to be a non-empty str, got {name!r}")
+        try:
+            name.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError(
+                f"expected every name to be encodable as UTF-8, got {name!r}"
+            ) from None
     if len(set(names)) != len(names):
         duplicates = sorted({name for name in names if names.count(name) > 1})
         raise ValueError(f"expected unique names, got duplicates {duplicates}")

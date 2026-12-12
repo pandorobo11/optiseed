@@ -78,8 +78,9 @@ def read_design(path: str | PathLike[str]) -> Design:
     Raises
     ------
     ValueError
-        If the file is not valid JSON (``NaN``/``Infinity`` literals and
-        duplicate keys are rejected) or does not describe a valid design; see
+        If the file is not UTF-8 text or not valid JSON (``NaN``/``Infinity``
+        literals and duplicate keys are rejected) or does not describe a valid
+        design; see
         :meth:`optiseed.core.design.Design.from_dict`.
     OSError
         If the file cannot be read.
@@ -153,9 +154,9 @@ def read_space(path: str | PathLike[str]) -> Space:
     Raises
     ------
     ValueError
-        If the file is not valid JSON (``NaN``/``Infinity`` literals and
-        duplicate keys are rejected), has other keys, or does not describe a
-        valid space.
+        If the file is not UTF-8 text or not valid JSON (``NaN``/``Infinity``
+        literals and duplicate keys are rejected), has other keys, or does
+        not describe a valid space.
     OSError
         If the file cannot be read.
 
@@ -194,8 +195,12 @@ def read_space(path: str | PathLike[str]) -> Space:
 
 
 def _read_json(path: str | PathLike[str]) -> Any:
-    with open(path, encoding="utf-8") as stream:
-        text = stream.read()
+    with open(path, "rb") as stream:
+        data = stream.read()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError(f"expected UTF-8 text in {str(path)!r}, got {error}") from None
     try:
         return json.loads(
             text,

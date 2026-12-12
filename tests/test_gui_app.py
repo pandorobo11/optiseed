@@ -359,6 +359,101 @@ def test_invalid_file_shows_error_and_keeps_table() -> None:
     assert _table(app) == before
 
 
+def test_deleting_every_row_then_switching_modes_keeps_table_usable() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {},
+        "added_rows": [],
+        "deleted_rows": [0, 1],
+    }
+    app.run()
+    _text_mode(app)
+    app.segmented_control(key="space:mode").set_value("Table").run()
+    assert not app.exception
+    assert _table(app) == {"name": [""], "lower": [None], "upper": [None]}
+    app.button(key="generate").click().run()
+    assert [error.value for error in app.error] == [
+        "expected at least one row of bounds, got none"
+    ]
+
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"name": "w", "lower": -1.0, "upper": 1.0}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.text_input(key="seed").input("4").run()
+    assert not app.exception
+    design = _generate(app)
+    space = api.Space(np.array([[-1.0, 1.0]]), ("w",))
+    assert design == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=4)
+
+
+def test_table_edit_sent_with_mode_change_is_kept() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {1: {"name": "h", "upper": 9.0}},
+        "added_rows": [{"name": "z", "lower": 2.0, "upper": 3.0}],
+        "deleted_rows": [0],
+    }
+    app.segmented_control(key="space:mode").set_value("Text").run()
+    assert not app.exception
+    assert len(app.data_editor) == 0
+    app.segmented_control(key="space:mode").set_value("Table").run()
+    assert not app.exception
+    expected = {"name": ["h", "z"], "lower": [0.0, 2.0], "upper": [9.0, 3.0]}
+    assert _table(app) == expected
+    app.text_input(key="seed").input("5").run()
+    design = _generate(app)
+    space = api.Space(np.array([[0.0, 9.0], [2.0, 3.0]]), ("h", "z"))
+    assert design == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=5)
+
+
+def test_uploaded_names_round_trip_to_generated_design(tmp_path: Path) -> None:
+    space = api.Space(
+        np.array([[0.0, 1.0], [-2.0, 2.0], [5.0, 6.0]]), (" x ", "a", " a")
+    )
+    path = tmp_path / "space.json"
+    api.save_space(space, path)
+    app = _app()
+    app.file_uploader(key="space:upload").upload(
+        path.name, path.read_bytes(), "application/json"
+    ).run()
+    assert not app.exception
+    app.text_input(key="seed").input("6").run()
+    design = _generate(app)
+    assert design.space == space
+    assert design == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=6)
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (
+            b'{"bounds": [[0, 1]], "names": ["\\ud800"]}',
+            "invalid space in 'odd.json': expected every name to be encodable as "
+            "UTF-8, got '\\ud800'",
+        ),
+        (b"\xff", "expected UTF-8 text in 'odd.json', got 'utf-8' codec"),
+    ],
+)
+def test_unreadable_upload_shows_error_and_keeps_table(
+    data: bytes, message: str
+) -> None:
+    app = _app()
+    before = _table(app)
+    app.file_uploader(key="space:upload").upload(
+        "odd.json", data, "application/json"
+    ).run()
+    assert not app.exception
+    errors = [error.value for error in app.error]
+    assert len(errors) == 1
+    assert errors[0].startswith(message)
+    assert "optiseed-gui-" not in errors[0]
+    assert _table(app) == before
+    app.text_input(key="seed").input("0").run()
+    _generate(app)
+
+
 def test_app_path_points_to_bundled_page() -> None:
     assert APP_PATH == Path(api.__file__).parent / "gui" / "app.py"
     assert APP_PATH.is_file()

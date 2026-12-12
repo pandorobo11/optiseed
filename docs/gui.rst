@@ -33,7 +33,9 @@ Bounds
       ``upper``. Add rows at the bottom of the table and delete them by
       selecting them. Rows whose cells are all empty are ignored. Give a name
       on every row or on none; without names, ``x0, x1, ...`` are used.
-      Errors name the row, counting from 1.
+      Names are used exactly as entered, including leading or trailing
+      spaces. Errors name the row, counting from 1 (for duplicate names,
+      every row that repeats the name).
    **Text**
       One dimension per line, either ``lower, upper`` or
       ``name, lower, upper``, for example::
@@ -54,7 +56,8 @@ Bounds
      :func:`~optiseed.api.load_space` (the same format as the ``--space``
      option of the command line, for example
      ``{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}``) or a
-     design JSON written by :func:`~optiseed.api.save_design`.
+     design JSON written by :func:`~optiseed.api.save_design`. An invalid
+     file is reported with its name and leaves the table unchanged.
 
    Both switch to table mode, where the rows can be edited further.
 Seed

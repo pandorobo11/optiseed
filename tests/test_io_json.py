@@ -193,6 +193,14 @@ def test_invalid_space_files_are_rejected(
         read_space(path)
 
 
+@pytest.mark.parametrize("reader", [read_design, read_space])
+def test_non_utf8_file_is_rejected_with_path(tmp_path: Path, reader: Any) -> None:
+    path = tmp_path / "file.json"
+    path.write_bytes(b'{"bounds": [[0, 1]], "names": ["\xff"]}')
+    with pytest.raises(ValueError, match=r"expected UTF-8 text in '.*file\.json', got"):
+        reader(path)
+
+
 def test_missing_space_file_raises_os_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         read_space(tmp_path / "missing.json")

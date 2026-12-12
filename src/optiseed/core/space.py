@@ -1,0 +1,180 @@
+"""Box-shaped search spaces and conversion to and from the unit cube."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import numpy.typing as npt
+
+from optiseed.core.validation import (
+    as_float_array,
+    unit_bounds,
+    validate_points,
+)
+
+
+@dataclass(frozen=True, eq=False)
+class Space:
+    """A box-shaped continuous search space.
+
+    Parameters
+    ----------
+    bounds : numpy.ndarray
+        Array of shape ``(n_dim, 2)`` whose rows are ``(lower, upper)`` with
+        finite ``lower < upper``. Array-like input is accepted and copied to a
+        read-only ``float64`` array.
+    names : tuple of str, optional
+        One unique, non-empty name per dimension. When empty (the default),
+        the names ``("x0", "x1", ...)`` are generated.
+
+    Raises
+    ------
+    ValueError
+        If the bounds or names are invalid.
+
+    Notes
+    -----
+    Instances are immutable: ``bounds`` is a private read-only copy, so
+    neither assignment to its elements nor changes to the caller's array
+    affect the space. Two spaces are equal when their bounds (compared with
+    :func:`numpy.array_equal`) and names are equal. Spaces are unhashable.
+
+    Examples
+    --------
+    >>> space = Space([[0.0, 10.0], [-1.0, 1.0]])
+    >>> space.n_dim
+    2
+    >>> space.names
+    ('x0', 'x1')
+    >>> space.from_unit_cube([[0.5, 0.5]]).tolist()
+    [[5.0, 0.0]]
+    """
+
+    bounds: npt.NDArray[np.float64]
+    names: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        bounds = as_float_array(self.bounds, "bounds")
+        if bounds.ndim != 2 or bounds.shape[1] != 2 or bounds.shape[0] < 1:
+            raise ValueError(
+                f"expected bounds of shape (n_dim, 2) with n_dim >= 1, "
+                f"got {bounds.shape}"
+            )
+        if not np.all(np.isfinite(bounds)):
+            raise ValueError("expected finite bounds, got inf or nan")
+        invalid = np.flatnonzero(bounds[:, 0] >= bounds[:, 1])
+        if invalid.size > 0:
+            dim = int(invalid[0])
+            raise ValueError(
+                f"expected lower < upper in every dimension, got lower="
+                f"{bounds[dim, 0]!r} >= upper={bounds[dim, 1]!r} in dimension {dim}"
+            )
+        with np.errstate(over="ignore"):
+            widths = bounds[:, 1] - bounds[:, 0]
+        if not np.all(np.isfinite(widths)):
+            raise ValueError(
+                "expected upper - lower to be finite in every dimension, "
+                "got an overflowing width"
+            )
+        bounds.setflags(write=False)
+        object.__setattr__(self, "bounds", bounds)
+        object.__setattr__(self, "names", _validate_names(self.names, len(bounds)))
+
+    @property
+    def n_dim(self) -> int:
+        """Number of dimensions.
+
+        Returns
+        -------
+        int
+            ``bounds.shape[0]``.
+        """
+        return int(self.bounds.shape[0])
+
+    def to_unit_cube(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
+        """Map points from this space to the unit cube ``[0, 1]^n_dim``.
+
+        Parameters
+        ----------
+        points : array_like
+            Points of shape ``(n_samples, n_dim)`` within :attr:`bounds`.
+
+        Returns
+        -------
+        numpy.ndarray
+            New ``float64`` array of the same shape with values in ``[0, 1]``.
+
+        Raises
+        ------
+        ValueError
+            If the shape is wrong or a value is not finite or out of bounds.
+
+        Examples
+        --------
+        >>> Space([[-5.0, 5.0]]).to_unit_cube([[0.0], [5.0]]).tolist()
+        [[0.5], [1.0]]
+        """
+        array = validate_points(points, self.bounds)
+        lower = self.bounds[:, 0]
+        unit = (array - lower) / (self.bounds[:, 1] - lower)
+        return np.clip(unit, 0.0, 1.0)
+
+    def from_unit_cube(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
+        """Map points from the unit cube ``[0, 1]^n_dim`` to this space.
+
+        Parameters
+        ----------
+        points : array_like
+            Points of shape ``(n_samples, n_dim)`` with values in ``[0, 1]``.
+
+        Returns
+        -------
+        numpy.ndarray
+            New ``float64`` array of the same shape within :attr:`bounds`.
+            Results are clipped to the bounds so that rounding never produces
+            a value outside them.
+
+        Raises
+        ------
+        ValueError
+            If the shape is wrong or a value is not finite or outside
+            ``[0, 1]``.
+
+        Examples
+        --------
+        >>> Space([[100.0, 200.0]]).from_unit_cube([[0.25]]).tolist()
+        [[125.0]]
+        """
+        array = validate_points(points, unit_bounds(self.n_dim))
+        lower = self.bounds[:, 0]
+        upper = self.bounds[:, 1]
+        scaled = np.clip(lower + array * (upper - lower), lower, upper)
+        # lower + 1 * (upper - lower) can lose the upper endpoint to
+        # cancellation (e.g. bounds [-1e16, 1]); map 1 to upper exactly.
+        return np.where(array == 1.0, upper, scaled)
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Space):
+            return NotImplemented
+        return self.names == other.names and np.array_equal(self.bounds, other.bounds)
+
+
+def _validate_names(names: object, n_dim: int) -> tuple[str, ...]:
+    if isinstance(names, str) or not isinstance(names, tuple | list):
+        raise ValueError(
+            f"expected names to be a tuple of str, got {type(names).__name__}"
+        )
+    if len(names) == 0:
+        return tuple(f"x{index}" for index in range(n_dim))
+    if len(names) != n_dim:
+        raise ValueError(
+            f"expected {n_dim} names (one per dimension), got {len(names)}"
+        )
+    for name in names:
+        if not isinstance(name, str) or name == "":
+            raise ValueError(f"expected every name to be a non-empty str, got {name!r}")
+    if len(set(names)) != len(names):
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        raise ValueError(f"expected unique names, got duplicates {duplicates}")
+    return tuple(names)

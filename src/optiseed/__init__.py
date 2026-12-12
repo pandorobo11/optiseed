@@ -1,5 +1,59 @@
-"""Space-filling initial designs (seeds) for optimization algorithms."""
+"""Space-filling initial designs (seeds) for optimization algorithms.
+
+The public API is defined in :mod:`optiseed.api` and re-exported here.
+
+Examples
+--------
+>>> import optiseed
+>>> space = optiseed.Space([[0.0, 1.0], [-5.0, 5.0]])
+>>> design = optiseed.sample(8, space, "lhs", seed=42)
+>>> design.points.shape
+(8, 2)
+"""
+
+from optiseed.api import (
+    BestCandidateConfig,
+    Config,
+    Design,
+    GFPConfig,
+    LHSConfig,
+    MaxProConfig,
+    Method,
+    QualityReport,
+    SobolConfig,
+    Space,
+    evaluate,
+    evaluate_points,
+    list_methods,
+    load_design,
+    load_points,
+    make_config,
+    sample,
+    save_design,
+    save_points,
+)
 
 __version__ = "0.1.0"
 
-__all__ = ["__version__"]
+__all__ = [
+    "BestCandidateConfig",
+    "Config",
+    "Design",
+    "GFPConfig",
+    "LHSConfig",
+    "MaxProConfig",
+    "Method",
+    "QualityReport",
+    "SobolConfig",
+    "Space",
+    "__version__",
+    "evaluate",
+    "evaluate_points",
+    "list_methods",
+    "load_design",
+    "load_points",
+    "make_config",
+    "sample",
+    "save_design",
+    "save_points",
+]

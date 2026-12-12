@@ -5,6 +5,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Added
+
+- Public API in `optiseed.api` (re-exported from `optiseed`): `sample`,
+  `evaluate`, `evaluate_points`, `list_methods`, `make_config`, and JSON/CSV
+  file functions `save_design`, `load_design`, `save_points`, `load_points`.
+- `optiseed` command with `sample`, `evaluate` and `methods` subcommands.
+
 ### Changed
 
 - Reboot the project: remove the previous prototype and start a numpy/scipy

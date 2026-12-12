@@ -13,6 +13,7 @@ keyword-only. Invalid input raises :class:`ValueError`.
 
    sample
    augment
+   select
    make_config
    list_methods
    list_augment_methods
@@ -27,6 +28,8 @@ keyword-only. Invalid input raises :class:`ValueError`.
    Space
    Design
    QualityReport
+   Selection
+   SelectConfig
    SobolConfig
    LHSConfig
    GFPConfig
@@ -39,6 +42,8 @@ Generating designs
 .. autofunction:: sample
 
 .. autofunction:: augment
+
+.. autofunction:: select
 
 .. autofunction:: make_config
 
@@ -78,6 +83,21 @@ Data types
    :members: n_samples, to_dict, from_dict
 
 .. autoclass:: QualityReport
+
+.. autoclass:: Selection
+   :members: n_samples
+
+Candidate selection config
+--------------------------
+
+.. autoclass:: SelectConfig
+
+.. py:data:: SelectCriterion
+   :type: typing.Literal['maximin', 'maxpro']
+
+   Criterion of :class:`SelectConfig`. ``Literal`` is not checked at run
+   time, so :class:`SelectConfig` validates it and raises
+   :class:`ValueError` for unknown ones.
 
 Method names and configs
 ------------------------

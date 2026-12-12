@@ -201,6 +201,52 @@ CONFIG_TYPES: Final[Mapping[Method, type[Config]]] = MappingProxyType(
 """Config dataclass of each method (read-only)."""
 
 
+SelectCriterion = Literal["maximin", "maxpro"]
+"""Criterion accepted by :class:`SelectConfig`."""
+
+SELECT_CRITERIA: Final[tuple[SelectCriterion, ...]] = ("maximin", "maxpro")
+"""All selection criteria, in their canonical order."""
+
+
+@dataclass(frozen=True)
+class SelectConfig:
+    """Configuration of the selection of points from a candidate set.
+
+    Parameters
+    ----------
+    criterion : {"maximin", "maxpro"}, default "maximin"
+        ``"maximin"`` selects by farthest-first traversal: each point is the
+        candidate farthest from its nearest existing or already selected
+        point. ``"maxpro"`` selects each point to minimize the MaxPro
+        criterion of the existing and selected points, with discrete factor
+        terms for dimensions whose candidate values repeat (a grid).
+
+    Raises
+    ------
+    ValueError
+        If ``criterion`` is not one of ``"maximin"`` and ``"maxpro"``.
+
+    Examples
+    --------
+    >>> SelectConfig()
+    SelectConfig(criterion='maximin')
+    >>> SelectConfig(criterion="maxpro").criterion
+    'maxpro'
+    """
+
+    criterion: SelectCriterion = "maximin"
+
+    def __post_init__(self) -> None:
+        for known in SELECT_CRITERIA:
+            if isinstance(self.criterion, str) and self.criterion == known:
+                object.__setattr__(self, "criterion", known)
+                return
+        raise ValueError(
+            f"expected criterion to be one of {list(SELECT_CRITERIA)}, "
+            f"got {self.criterion!r}"
+        )
+
+
 def validate_method(method: object) -> Method:
     """Return ``method`` if it is a known method name.
 

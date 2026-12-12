@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FORBIDDEN = "pandorobo11"
+FORBIDDEN = b"pandorobo11"
 
 
 def _documentation_files() -> list[Path]:
@@ -11,9 +11,7 @@ def _documentation_files() -> list[Path]:
     files = [
         path
         for path in docs.rglob("*")
-        if path.is_file()
-        and "_build" not in path.relative_to(docs).parts
-        and path.suffix in {".py", ".rst", ".md", ".txt", ".css", ".html"}
+        if path.is_file() and "_build" not in path.relative_to(docs).parts
     ]
     return [ROOT / "README.md", *sorted(files)]
 
@@ -28,6 +26,8 @@ def test_documentation_does_not_mention_owner_account() -> None:
     offending = [
         str(path.relative_to(ROOT))
         for path in _documentation_files()
-        if FORBIDDEN in path.read_text(encoding="utf-8").lower()
+        # Every file is scanned as bytes, whatever its extension (``.inc``
+        # includes, images with embedded text, ...).
+        if FORBIDDEN in path.read_bytes().lower()
     ]
     assert offending == []

@@ -5,9 +5,8 @@ Installation
 ------------
 
 ``optiseed`` requires Python 3.12 or newer. The library and the command line
-need only NumPy and SciPy. The package is distributed through
-the GitHub Releases page of the repository, not PyPI: install the wheel
-attached to a release:
+need only NumPy and SciPy. The package is not published on PyPI; download
+the wheel from the GitHub Releases page of the repository and install it:
 
 .. code-block:: console
 

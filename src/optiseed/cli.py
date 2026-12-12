@@ -4,6 +4,8 @@ Usage::
 
     optiseed sample --method METHOD --n N (--bounds JSON | --space FILE)
                     [--seed SEED] [--config JSON] --out PATH
+    optiseed augment --existing POINTS.csv --space FILE --method METHOD --n N
+                     [--seed SEED] [--config JSON] --out PATH
     optiseed evaluate DESIGN.json
     optiseed evaluate POINTS.csv --space FILE
     optiseed methods
@@ -26,10 +28,16 @@ Formats:
     package versions); ``*.csv`` writes only the points, with a header row of
     dimension names. Any other suffix is an error.
 
-``sample`` prints one summary line including the effective seed, so a CSV
-output can be regenerated with ``--seed``. ``evaluate`` prints one
-``name: value`` line per quality metric; floats are printed with ``repr`` and
-metrics that are undefined for the input are printed as ``None``.
+``--existing``
+    CSV file of points to keep, with a header row equal to the dimension
+    names of ``--space`` (as written by ``sample --out *.csv``).
+
+``sample`` and ``augment`` print one summary line including the effective
+seed, so a CSV output can be regenerated with ``--seed``. ``augment`` writes
+the existing points first, unchanged, followed by the ``N`` new points.
+``evaluate`` prints one ``name: value`` line per quality metric; floats are
+printed with ``repr`` and metrics that are undefined for the input are
+printed as ``None``.
 
 Exit status: 0 on success, 2 for command-line usage errors (reported by
 :mod:`argparse`), and 1 for invalid input values or unreadable files, with a
@@ -82,6 +90,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "sample":
             _sample(args)
+        elif args.command == "augment":
+            _augment(args)
         elif args.command == "evaluate":
             _evaluate(args)
         else:
@@ -122,23 +132,44 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help='JSON file with {"bounds": [[lower, upper], ...], "names": [...]}',
     )
-    sample.add_argument(
-        "--seed",
-        type=int,
-        help="seed with 0 <= seed < 2**63 (default: drawn from OS entropy)",
+    _add_common_arguments(sample)
+
+    augment = commands.add_parser(
+        "augment",
+        help="add points to an existing point set",
+        description=(
+            "Add N space-filling points to the points of a CSV file and write "
+            "all points to a JSON or CSV file."
+        ),
     )
-    sample.add_argument(
-        "--config",
-        metavar="JSON",
-        help="JSON object of config fields, e.g. '{\"candidate_ratio\": 20}'",
-    )
-    sample.add_argument(
-        "--out",
+    augment.add_argument(
+        "--existing",
         required=True,
         type=Path,
-        metavar="PATH",
-        help="output file: *.json for the design, *.csv for the points only",
+        metavar="CSV",
+        help="CSV file of existing points with a header row of dimension names",
     )
+    augment.add_argument(
+        "--space",
+        required=True,
+        type=Path,
+        metavar="FILE",
+        help='JSON file with {"bounds": [[lower, upper], ...], "names": [...]}',
+    )
+    augment.add_argument(
+        "--method",
+        required=True,
+        choices=api.list_methods(),
+        help=(
+            "method that places the new points: one of "
+            f"{', '.join(api.list_augment_methods())} (sobol and lhs explain "
+            "why they cannot augment)"
+        ),
+    )
+    augment.add_argument(
+        "--n", required=True, type=int, metavar="N", help="number of points to add"
+    )
+    _add_common_arguments(augment)
 
     evaluate = commands.add_parser(
         "evaluate",
@@ -166,32 +197,77 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--seed",
+        type=int,
+        help="seed with 0 <= seed < 2**63 (default: drawn from OS entropy)",
+    )
+    parser.add_argument(
+        "--config",
+        metavar="JSON",
+        help="JSON object of config fields, e.g. '{\"candidate_ratio\": 20}'",
+    )
+    parser.add_argument(
+        "--out",
+        required=True,
+        type=Path,
+        metavar="PATH",
+        help="output file: *.json for the design, *.csv for the points only",
+    )
+
+
 def _sample(args: argparse.Namespace) -> None:
-    out: Path = args.out
-    suffix = out.suffix.lower()
-    if suffix not in (".json", ".csv"):
-        raise ValueError(f"expected --out to end with .json or .csv, got {str(out)!r}")
+    out = _output_path(args.out)
     if args.bounds is not None:
         space = api.Space(_parse_json(args.bounds, "--bounds"))
     else:
         space = api.load_space(args.space)
-    config = None
-    if args.config is not None:
-        values = _parse_json(args.config, "--config")
-        if not isinstance(values, dict):
-            raise ValueError(
-                f"expected --config to be a JSON object, got {args.config!r}"
-            )
-        config = api.make_config(args.method, **values)
+    config = _config(args)
     design = api.sample(args.n, space, args.method, config=config, seed=args.seed)
-    if suffix == ".json":
-        api.save_design(design, out)
-    else:
-        api.save_points(design.points, out, space=space)
+    _write(design, out)
     print(
         f"wrote {design.n_samples} points ({design.method}, n_dim="
         f"{space.n_dim}, seed={design.seed}) to {_printable(str(out))}"
     )
+
+
+def _augment(args: argparse.Namespace) -> None:
+    out = _output_path(args.out)
+    space = api.load_space(args.space)
+    existing = api.load_points(args.existing, space=space)
+    config = _config(args)
+    design = api.augment(
+        existing, args.n, space, args.method, config=config, seed=args.seed
+    )
+    _write(design, out)
+    print(
+        f"wrote {design.n_samples} points ({design.n_existing} existing + "
+        f"{design.n_samples - design.n_existing} new; {design.method}, n_dim="
+        f"{space.n_dim}, seed={design.seed}) to {_printable(str(out))}"
+    )
+
+
+def _output_path(out: Path) -> Path:
+    if out.suffix.lower() not in (".json", ".csv"):
+        raise ValueError(f"expected --out to end with .json or .csv, got {str(out)!r}")
+    return out
+
+
+def _config(args: argparse.Namespace) -> api.Config | None:
+    if args.config is None:
+        return None
+    values = _parse_json(args.config, "--config")
+    if not isinstance(values, dict):
+        raise ValueError(f"expected --config to be a JSON object, got {args.config!r}")
+    return api.make_config(args.method, **values)
+
+
+def _write(design: api.Design, out: Path) -> None:
+    if out.suffix.lower() == ".json":
+        api.save_design(design, out)
+    else:
+        api.save_points(design.points, out, space=design.space)
 
 
 def _evaluate(args: argparse.Namespace) -> None:

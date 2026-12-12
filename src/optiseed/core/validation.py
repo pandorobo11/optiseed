@@ -49,6 +49,38 @@ def validate_positive_int(value: object, name: str) -> int:
     return number
 
 
+def validate_non_negative_int(value: object, name: str) -> int:
+    """Return ``value`` as an ``int`` if it is a non-negative integer.
+
+    Parameters
+    ----------
+    value : object
+        Candidate value. Python ``int`` and NumPy integers are accepted;
+        ``bool`` is rejected.
+    name : str
+        Name of the argument, used in the error message.
+
+    Returns
+    -------
+    int
+        The validated value.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` is not an integer or is negative.
+
+    Examples
+    --------
+    >>> validate_non_negative_int(0, "n_existing")
+    0
+    """
+    number = _as_int(value, name)
+    if number < 0:
+        raise ValueError(f"expected {name} to be a non-negative integer, got {number}")
+    return number
+
+
 def validate_bool(value: object, name: str) -> bool:
     """Return ``value`` if it is a ``bool``.
 

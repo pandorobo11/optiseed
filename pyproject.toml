@@ -44,6 +44,7 @@ Repository = "https://github.com/pandorobo11/optiseed"
 dev = [
   "altair>=5.4",
   "build>=1.2",
+  "hatchling>=1.27",
   "mypy>=1.13",
   "pytest>=8.3",
   "pytest-cov>=6.0",
@@ -68,6 +69,17 @@ exclude = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/optiseed"]
+
+# hatch_build.py renders the Sphinx manual into the wheel as optiseed/_docs.
+# Keep these in line with the runtime dependencies and the docs group.
+[tool.hatch.build.targets.wheel.hooks.custom]
+dependencies = [
+  "numpy>=2.0",
+  "scipy>=1.15",
+  "numpydoc>=1.8",
+  "pydata-sphinx-theme>=0.16",
+  "sphinx>=8.1",
+]
 
 [tool.pytest.ini_options]
 addopts = [
@@ -112,4 +124,4 @@ select = ["B", "E", "F", "I", "N", "NPY", "RUF", "UP"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests", "scripts"]
+files = ["src", "tests", "scripts", "hatch_build.py"]

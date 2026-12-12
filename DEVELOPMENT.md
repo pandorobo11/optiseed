@@ -53,12 +53,43 @@ suite needs Streamlit 1.67 or newer (`AppTest.data_editor` first appears in
 1.67). The locked environment satisfies both.
 
 The clean-install checks build the wheel and sdist and install each into a new
-virtual environment without extras:
+virtual environment without extras, and check that the installed package
+contains the bundled manual:
 
 ```console
 uv run python -m build
 OPTISEED_TEST_ARTIFACT_DIRECTORY=dist uv run pytest -m package_artifact --no-cov
 ```
+
+## Documentation
+
+Build the Sphinx manual locally from the repository root:
+
+```console
+uv run --group docs sphinx-build -W -b html docs docs/_build/html
+```
+
+`optiseed-gui` serves `docs/_build/html` of the source checkout, so an
+editable install shows the manual in the GUI once it has been built (set
+`OPTISEED_DOCS_DIR` to serve another directory).
+
+Wheels bundle the rendered manual as `optiseed/_docs`. The Hatchling build
+hook `hatch_build.py` runs for every non-editable wheel build (including a
+wheel built from the sdist, which contains `docs/` and `hatch_build.py`): it
+copies `docs/`, `src/` and `pyproject.toml` to a temporary directory, renders
+the HTML with `sphinx -W --keep-going`, and includes the output. Its build
+dependencies are listed under `[tool.hatch.build.targets.wheel.hooks.custom]`
+in `pyproject.toml`; keep them in line with the runtime dependencies and the
+`docs` group. A documentation warning therefore also fails the wheel build.
+Editable installs (`uv sync`) skip the hook. `hatchling` is in the `dev`
+group so that mypy can type-check the hook.
+
+`optiseed-gui` serves the manual from the file system on `127.0.0.1` only. It
+does not list directories and does not follow symbolic links out of the
+served directory. When optiseed is imported from a zip archive (a zipapp or
+a zipped `sys.path` entry), the bundled `optiseed/_docs` is not a directory
+on the file system, so the GUI treats the manual as unavailable; set
+`OPTISEED_DOCS_DIR` to a rendered manual in that case.
 
 ## Dependency audit
 

@@ -137,7 +137,7 @@ The Sphinx manual in `docs/` covers usage, every method with references, the
 CLI, the GUI, reproducibility, and the API reference:
 
 ```console
-uv run sphinx-build -b html docs docs/_build/html
+uv run --group docs sphinx-build -b html docs docs/_build/html
 ```
 
 ## Development

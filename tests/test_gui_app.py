@@ -17,6 +17,8 @@ from streamlit.testing.v1 import AppTest
 
 from optiseed import api
 from optiseed.gui import APP_PATH, charts, state
+from optiseed.gui.documentation import BUILD_COMMAND, DOCUMENTATION_TOPICS
+from optiseed.gui.launcher import DOCS_URL_ENV
 
 # Generous: the first run imports Streamlit and SciPy, and CI runners on
 # Windows and macOS can be slow.
@@ -44,6 +46,15 @@ CONFIGS: dict[str, api.Config] = {
     "best-candidate": api.BestCandidateConfig(candidates_per_point=4),
     "maxpro": api.MaxProConfig(swap_iterations=30, max_iterations=10),
 }
+
+
+DOCS_URL = "http://127.0.0.1:8765/"
+
+
+@pytest.fixture(autouse=True)
+def _no_documentation_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run the page as if no manual were served, unless a test sets the URL."""
+    monkeypatch.delenv(DOCS_URL_ENV, raising=False)
 
 
 def _app() -> AppTest:
@@ -560,3 +571,123 @@ def test_fractional_edit_after_integer_edits_and_mode_switch_is_kept() -> None:
 def test_app_path_points_to_bundled_page() -> None:
     assert APP_PATH == Path(api.__file__).parent / "gui" / "app.py"
     assert APP_PATH.is_file()
+
+
+# --- documentation ---------------------------------------------------------
+
+
+def _link_buttons(app: AppTest) -> dict[str | None, str]:
+    return {button.key: button.proto.url for button in app.get("link_button")}
+
+
+def _iframes(app: AppTest) -> list[str]:
+    return [element.proto.src for element in app.get("iframe")]
+
+
+def test_documentation_links_follow_selected_method(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL.rstrip("/"))
+    app = _app()
+    assert _link_buttons(app) == {
+        "docs:home": DOCS_URL + "index.html",
+        "docs:method": DOCS_URL + "methods/sobol.html",
+    }
+    app.selectbox(key="method").set_value("best-candidate").run()
+    assert _link_buttons(app)["docs:method"] == (
+        DOCS_URL + "methods/best-candidate.html"
+    )
+    assert _iframes(app) == []
+
+
+def test_documentation_view_embeds_selected_topic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
+    app = _app()
+    app.toggle(key="show_docs").set_value(True).run()
+    assert not app.exception
+    assert _iframes(app) == [DOCS_URL + "index.html"]
+    assert _link_buttons(app)["docs:open"] == DOCS_URL + "index.html"
+    assert len(app.info) == 0  # the result area is replaced
+
+    app.selectbox(key="docs:topic").set_value("Method: lhs").run()
+    assert _iframes(app) == [DOCS_URL + "methods/lhs.html"]
+    assert _link_buttons(app)["docs:open"] == DOCS_URL + "methods/lhs.html"
+    assert list(app.selectbox(key="docs:topic").options) == list(DOCUMENTATION_TOPICS)
+
+    app.toggle(key="show_docs").set_value(False).run()
+    assert _iframes(app) == []
+    assert len(app.info) == 1
+
+
+def test_documentation_view_keeps_generated_design(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
+    app = _app()
+    _fill(app, method="sobol", seed="0", n_samples=4)
+    design = _generate(app)
+    app.toggle(key="show_docs").set_value(True).run()
+    assert len(app.dataframe) == 0
+    app.toggle(key="show_docs").set_value(False).run()
+    assert app.session_state["design"] == design
+    assert len(app.dataframe) == 2
+
+
+def test_documentation_view_with_table_bounds_and_charts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
+    app = _app()
+    # Edit the sidebar bounds table, then show the manual before generating.
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"name": "width", "lower": -5.0, "upper": 5.0}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.text_input(key="seed").input("4").run()
+    app.toggle(key="show_docs").set_value(True).run()
+    assert not app.exception
+    assert len(app.data_editor) == 1  # the bounds editor stays in the sidebar
+    assert _iframes(app) == [DOCS_URL + "index.html"]
+
+    # Generating while the manual is shown stores the design but keeps the
+    # manual in place of the results and charts.
+    design = _generate(app)
+    assert design.space.names == ("width", "x1")
+    assert design.space.bounds.tolist() == [[-5.0, 5.0], [0.0, 1.0]]
+    assert _iframes(app) == [DOCS_URL + "index.html"]
+    assert _chart_specs(app) == []
+    assert len(app.get("download_button")) == 0
+    assert len(app.data_editor) == 1
+
+    app.toggle(key="show_docs").set_value(False).run()
+    assert not app.exception
+    assert _iframes(app) == []
+    assert app.session_state["design"] == design
+    assert len(_chart_specs(app)) == 2  # scatter matrix and nearest neighbours
+    assert len(app.get("download_button")) == 2
+    rows = _matrix_rows(app)
+    assert rows[1][0]["encoding"]["x"]["axis"]["title"] == "width"
+    # The documentation links stay next to the inputs.
+    assert _link_buttons(app) == {
+        "docs:home": DOCS_URL + "index.html",
+        "docs:method": DOCS_URL + "methods/sobol.html",
+    }
+
+
+@pytest.mark.parametrize("value", [None, "file:///tmp/docs"])
+def test_without_documentation_url_shows_build_instructions(
+    monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    if value is not None:
+        monkeypatch.setenv(DOCS_URL_ENV, value)
+    app = _app()
+    assert _link_buttons(app) == {}
+    app.toggle(key="show_docs").set_value(True).run()
+    assert not app.exception
+    assert len(app.warning) == 1
+    assert [code.value for code in app.code] == [BUILD_COMMAND]
+    assert _iframes(app) == []
+    assert _link_buttons(app) == {}

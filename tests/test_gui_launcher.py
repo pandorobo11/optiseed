@@ -1,0 +1,197 @@
+"""Tests of the documentation server of ``optiseed-gui``."""
+
+import os
+import urllib.error
+import urllib.request
+import zipfile
+from importlib.resources.abc import Traversable
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from optiseed.gui import launcher
+from optiseed.gui.launcher import (
+    DOCS_DIR_ENV,
+    LOOPBACK_ADDRESS,
+    find_documentation_directory,
+    start_documentation_server,
+)
+
+
+def _manual(path: Path) -> Path:
+    path.mkdir(parents=True)
+    (path / "index.html").write_text("<html>home</html>", encoding="utf-8")
+    return path
+
+
+def test_checkout_directory_is_the_repository_build_output() -> None:
+    root = Path(__file__).resolve().parents[1]
+    assert launcher.CHECKOUT_DOCS_DIR == root / "docs" / "_build" / "html"
+
+
+def test_lookup_prefers_environment_variable(tmp_path: Path) -> None:
+    configured = _manual(tmp_path / "configured")
+    checkout = _manual(tmp_path / "checkout")
+    bundled = _manual(tmp_path / "bundled")
+    found = find_documentation_directory(
+        environ={DOCS_DIR_ENV: str(configured)}, checkout=checkout, bundled=bundled
+    )
+    assert found == configured.resolve()
+
+
+def test_lookup_falls_back_to_checkout(tmp_path: Path) -> None:
+    checkout = _manual(tmp_path / "checkout")
+    bundled = _manual(tmp_path / "bundled")
+    # A configured directory without index.html is skipped.
+    (tmp_path / "empty").mkdir()
+    for environ in ({}, {DOCS_DIR_ENV: ""}, {DOCS_DIR_ENV: str(tmp_path / "empty")}):
+        found = find_documentation_directory(
+            environ=environ, checkout=checkout, bundled=bundled
+        )
+        assert found == checkout.resolve()
+
+
+def test_lookup_falls_back_to_bundled(tmp_path: Path) -> None:
+    bundled = _manual(tmp_path / "bundled")
+    found = find_documentation_directory(
+        environ={DOCS_DIR_ENV: str(tmp_path / "missing")},
+        checkout=tmp_path / "checkout",
+        bundled=bundled,
+    )
+    assert found == bundled.resolve()
+
+
+def test_lookup_returns_none_without_manual(tmp_path: Path) -> None:
+    found = find_documentation_directory(
+        environ={},
+        checkout=tmp_path / "checkout",
+        bundled=tmp_path / "bundled",
+    )
+    assert found is None
+
+
+def test_lookup_defaults_to_os_environ_and_package_resources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    configured = _manual(tmp_path / "configured")
+    monkeypatch.setenv(DOCS_DIR_ENV, str(configured))
+    assert find_documentation_directory() == configured.resolve()
+    monkeypatch.delenv(DOCS_DIR_ENV)
+    # The source tree has no optiseed/_docs, so only the checkout can match.
+    found = find_documentation_directory(checkout=tmp_path / "missing")
+    assert found is None
+
+
+def test_server_serves_directory_and_stops(tmp_path: Path) -> None:
+    directory = _manual(tmp_path / "html")
+    (directory / "methods").mkdir()
+    (directory / "methods" / "lhs.html").write_text("lhs page", encoding="utf-8")
+    server = start_documentation_server(directory)
+    try:
+        assert server.url.startswith(f"http://{LOOPBACK_ADDRESS}:")
+        assert server.url.endswith("/")
+        assert server.thread.daemon
+        with urllib.request.urlopen(server.url + "methods/lhs.html") as response:
+            assert response.read() == b"lhs page"
+        with pytest.raises(urllib.error.HTTPError) as info:
+            urllib.request.urlopen(server.url + "missing.html")
+        assert info.value.code == 404
+        info.value.close()
+    finally:
+        server.stop()
+    assert not server.thread.is_alive()
+    with pytest.raises(urllib.error.URLError):
+        urllib.request.urlopen(server.url, timeout=2)
+
+
+def _status(url: str) -> int:
+    try:
+        with urllib.request.urlopen(url, timeout=5) as response:
+            return int(response.status)
+    except urllib.error.HTTPError as error:
+        error.close()
+        return error.code
+
+
+def test_lookup_treats_zipped_bundled_manual_as_unavailable(tmp_path: Path) -> None:
+    archive = tmp_path / "optiseed.zip"
+    with zipfile.ZipFile(archive, "w") as handle:
+        handle.writestr("optiseed/_docs/index.html", "<html>home</html>")
+    # What importlib.resources returns when optiseed is imported from a zip.
+    bundled = cast(Traversable, zipfile.Path(archive, "optiseed/_docs/"))
+    assert bundled.joinpath("index.html").is_file()
+    assert not Path(str(bundled)).exists()
+    found = find_documentation_directory(
+        environ={}, checkout=tmp_path / "checkout", bundled=bundled
+    )
+    assert found is None
+
+
+def test_server_does_not_list_directories(tmp_path: Path) -> None:
+    directory = _manual(tmp_path / "html")
+    (directory / "_static").mkdir()
+    (directory / "_static" / "style.css").write_text("css", encoding="utf-8")
+    (directory / "methods").mkdir()
+    (directory / "methods" / "index.html").write_text("methods", encoding="utf-8")
+    server = start_documentation_server(directory)
+    try:
+        assert _status(server.url) == 200
+        assert _status(server.url + "_static/style.css") == 200
+        assert _status(server.url + "_static/") == 404
+        assert _status(server.url + "_static") == 404
+        with urllib.request.urlopen(server.url + "methods/") as response:
+            assert response.read() == b"methods"
+        # Without the trailing slash, the directory redirects to its index.
+        with urllib.request.urlopen(server.url + "methods") as response:
+            assert response.read() == b"methods"
+    finally:
+        server.stop()
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "symlink") or os.name == "nt",
+    reason="creating symbolic links needs privileges on Windows",
+)
+def test_server_refuses_symlinks_outside_directory(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("secret", encoding="utf-8")
+    (outside / "index.html").write_text("outside index", encoding="utf-8")
+    directory = _manual(tmp_path / "html")
+    (directory / "page.html").write_text("page", encoding="utf-8")
+    (directory / "secret.txt").symlink_to(outside / "secret.txt")
+    (directory / "linked").symlink_to(outside, target_is_directory=True)
+    (directory / "alias.html").symlink_to(directory / "page.html")
+    (directory / "sub").mkdir()
+    (directory / "sub" / "index.html").symlink_to(outside / "index.html")
+    server = start_documentation_server(directory)
+    try:
+        assert _status(server.url + "secret.txt") == 404
+        assert _status(server.url + "linked/secret.txt") == 404
+        assert _status(server.url + "linked/") == 404
+        assert _status(server.url + "sub/") == 404
+        assert _status(server.url + "../outside/secret.txt") == 404
+        # A link that stays inside the served directory is followed.
+        with urllib.request.urlopen(server.url + "alias.html") as response:
+            assert response.read() == b"page"
+    finally:
+        server.stop()
+
+
+def test_is_within() -> None:
+    root = os.path.realpath(os.getcwd())
+    assert launcher._is_within(os.path.join(root, "a"), root)
+    assert launcher._is_within(root, root)
+    assert not launcher._is_within(os.path.dirname(root) + os.sep + "other", root)
+
+
+def test_is_within_rejects_paths_on_other_drives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def raise_value_error(paths: object) -> str:
+        # What os.path.commonpath does on Windows for paths on drives C: and D:.
+        raise ValueError("Paths don't have the same drive")
+
+    monkeypatch.setattr(os.path, "commonpath", raise_value_error)
+    assert not launcher._is_within("D:/docs/index.html", "C:/docs")

@@ -165,6 +165,15 @@ def _check_installed(python: Path, *, cwd: Path) -> None:
         assert (package_path.parent / "py.typed").is_file()
         assert "streamlit" not in sys.modules, "import optiseed imported streamlit"
 
+        # The rendered manual is bundled for optiseed-gui (hatch_build.py),
+        # and the GUI's lookup finds it.
+        docs = package_path.parent / "_docs"
+        for page in ("index.html", "methods/lhs.html", "gui.html", "api.html"):
+            assert (docs / page).is_file(), page
+        assert not (docs / ".doctrees").exists()
+        from optiseed.gui.launcher import find_documentation_directory
+        assert find_documentation_directory(environ={{}}) == docs.resolve()
+
         scripts = {{
             entry.name: entry.value
             for entry in entry_points(group="console_scripts")

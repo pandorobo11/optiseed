@@ -1,0 +1,141 @@
+"""Local HTTP server for the rendered manual, started by ``optiseed-gui``.
+
+The Sphinx HTML manual is looked up by :func:`find_documentation_directory`
+and served by :func:`start_documentation_server` on the loopback interface,
+on a free port, so the Streamlit page can embed and link it. Only the
+standard library is used; nothing here imports Streamlit.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from importlib import resources
+from importlib.resources.abc import Traversable
+from pathlib import Path
+
+DOCS_DIR_ENV = "OPTISEED_DOCS_DIR"
+"""Environment variable naming a rendered HTML manual directory to serve."""
+
+DOCS_URL_ENV = "OPTISEED_DOCS_URL"
+"""Environment variable passing the manual's base URL to the Streamlit page."""
+
+LOOPBACK_ADDRESS = "127.0.0.1"
+"""Address the documentation server listens on."""
+
+CHECKOUT_DOCS_DIR = Path(__file__).resolve().parents[3] / "docs" / "_build" / "html"
+"""``docs/_build/html`` of the source checkout (used by editable installs)."""
+
+
+class _QuietHandler(SimpleHTTPRequestHandler):
+    """Serve files without writing a log line per request to stderr."""
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+@dataclass
+class DocumentationServer:
+    """A running documentation server.
+
+    Attributes
+    ----------
+    server : http.server.ThreadingHTTPServer
+        The server, listening on :data:`LOOPBACK_ADDRESS`.
+    thread : threading.Thread
+        The daemon thread running ``server.serve_forever``.
+    """
+
+    server: ThreadingHTTPServer
+    thread: threading.Thread
+
+    @property
+    def url(self) -> str:
+        """Base URL of the served manual, ending in ``/``."""
+        port = self.server.server_address[1]
+        return f"http://{LOOPBACK_ADDRESS}:{port}/"
+
+    def stop(self) -> None:
+        """Stop serving, close the socket, and join the thread."""
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2.0)
+
+
+def _has_index(directory: Path | Traversable) -> bool:
+    return directory.is_dir() and directory.joinpath("index.html").is_file()
+
+
+def find_documentation_directory(
+    *,
+    environ: Mapping[str, str] | None = None,
+    checkout: Path = CHECKOUT_DOCS_DIR,
+    bundled: Traversable | None = None,
+) -> Path | None:
+    """Return the rendered HTML manual to serve, or None if there is none.
+
+    The first directory that contains an ``index.html`` is returned, in this
+    order: the directory named by :data:`DOCS_DIR_ENV`, the source checkout's
+    ``docs/_build/html``, and the manual bundled in the wheel
+    (``optiseed/_docs``).
+
+    Parameters
+    ----------
+    environ : Mapping of str to str or None, optional
+        Environment variables; ``os.environ`` when None.
+    checkout : pathlib.Path, optional
+        The source checkout's HTML output directory.
+    bundled : importlib.resources.abc.Traversable or None, optional
+        The bundled manual; ``optiseed/_docs`` of the installed package when
+        None.
+
+    Returns
+    -------
+    pathlib.Path or None
+        The resolved directory, or None when no manual is available.
+    """
+    environ = os.environ if environ is None else environ
+    candidates: list[Path] = []
+    configured = environ.get(DOCS_DIR_ENV)
+    if configured:
+        candidates.append(Path(configured).expanduser())
+    candidates.append(checkout)
+    for candidate in candidates:
+        if _has_index(candidate):
+            return candidate.resolve()
+
+    if bundled is None:
+        bundled = resources.files("optiseed").joinpath("_docs")
+    if _has_index(bundled):
+        # A wheel installs into a directory, so the resource is a real path.
+        return Path(str(bundled)).resolve()
+    return None
+
+
+def start_documentation_server(directory: Path) -> DocumentationServer:
+    """Serve ``directory`` over HTTP on the loopback interface.
+
+    The server listens on :data:`LOOPBACK_ADDRESS` on a free port and runs in
+    a daemon thread until :meth:`DocumentationServer.stop` is called.
+
+    Parameters
+    ----------
+    directory : pathlib.Path
+        Directory to serve.
+
+    Returns
+    -------
+    DocumentationServer
+        The running server; its ``url`` is the base URL of ``directory``.
+    """
+    handler = partial(_QuietHandler, directory=str(directory))
+    server = ThreadingHTTPServer((LOOPBACK_ADDRESS, 0), handler)
+    thread = threading.Thread(
+        target=server.serve_forever, name="optiseed-docs", daemon=True
+    )
+    thread.start()
+    return DocumentationServer(server, thread)

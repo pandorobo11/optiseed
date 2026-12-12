@@ -13,7 +13,7 @@ importing this module works without the ``gui`` extra.
 from __future__ import annotations
 
 from optiseed import api
-from optiseed.gui import state
+from optiseed.gui import documentation, state
 
 # Session-state key of the most recently generated design. (A bare string
 # below an assignment would be rendered by Streamlit's "magic" commands.)
@@ -24,7 +24,10 @@ SPACE_PREFIX = "space"
 
 
 def render() -> None:
-    """Render the page: inputs, the generate button, and the last result."""
+    """Render the page: inputs, the generate button, and the last result.
+
+    With **Show documentation** on, the manual is shown instead of the result.
+    """
     import streamlit as st
 
     st.set_page_config(page_title="optiseed", layout="wide")
@@ -32,8 +35,11 @@ def render() -> None:
     st.caption("Space-filling initial designs for optimization algorithms.")
 
     with st.sidebar:
+        show_documentation = st.toggle("Show documentation", key="show_docs")
+        documentation.render_home_link()
         st.header("Design")
         method = st.selectbox("Method", api.list_methods(), key="method")
+        documentation.render_method_link(method)
         n_samples = st.number_input(
             "Number of points",
             min_value=1,
@@ -65,6 +71,10 @@ def render() -> None:
                 st.session_state[DESIGN_KEY] = request.run()
         except ValueError as error:
             st.error(str(error))
+
+    if show_documentation:
+        documentation.render_documentation()
+        return
 
     design = st.session_state.get(DESIGN_KEY)
     if isinstance(design, api.Design):

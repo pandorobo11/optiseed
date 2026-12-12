@@ -7,6 +7,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- Wheels bundle the rendered HTML manual (`optiseed/_docs`, built by the
+  Hatchling hook `hatch_build.py`). `optiseed-gui` serves it on `127.0.0.1`
+  while the app runs (or `OPTISEED_DOCS_DIR`, or a checkout's
+  `docs/_build/html`), and the GUI links the manual's home page and the
+  selected method's page and can show the manual in the page.
+
 - Public API in `optiseed.api` (re-exported from `optiseed`): `sample`,
   `evaluate`, `evaluate_points`, `list_methods`, `make_config`, and JSON/CSV
   file functions `save_design`, `load_design`, `save_points`, `load_points`.

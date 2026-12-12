@@ -21,6 +21,9 @@ else
     FORMAT_COMMAND=(uv run ruff format .)
 fi
 
+# Every later `uv run` must use the lock as-is, even if the sync step failed.
+export UV_LOCKED=1
+
 status=0
 
 run_step() {

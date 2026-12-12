@@ -37,9 +37,8 @@ Use a short-lived branch and pull request for code changes. Start from the
 latest `main`, use a descriptive prefix such as `feature/`, `fix/`,
 `refactor/`, or `chore/`, and wait for CI to succeed. Do not merge a pull
 request unless the user explicitly requests or approves that specific merge.
-When a merge is authorized, use squash merge. Do not push code changes directly
-to `main`; direct pushes are permitted only for clearly trivial edits such as
-README typos or comment-only corrections.
+When a merge is authorized, use squash merge. Never push directly to `main`;
+every change, however small, goes through a pull request.
 
 The `main` ruleset requires the branch to be up to date before merging, and
 auto-merge does not update it. When `main` has moved, update the pull request

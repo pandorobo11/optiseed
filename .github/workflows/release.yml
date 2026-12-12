@@ -40,7 +40,7 @@ jobs:
         run: |
           conclusions="$(gh api \
             "repos/${GH_REPO}/commits/${GITHUB_SHA}/check-runs?check_name=CI%20gate&per_page=100" \
-            --jq '.check_runs[].conclusion')"
+            --jq '.check_runs[] | select(.app.slug == "github-actions") | .conclusion')"
           if ! grep -qx success <<< "${conclusions}"; then
             echo "::error::no successful CI gate check run on ${GITHUB_SHA}"
             exit 1

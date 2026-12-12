@@ -151,8 +151,9 @@ The results are:
 - one plot per method side by side, on the same scales: a scatter plot of the
   dimensions chosen as **x** and **y** (the first two by default), in real or
   unit-cube **Coordinates**. Choosing the same dimension for both, or a
-  one-dimensional space, shows a histogram of that dimension per method. The
-  scatter plots share the display budget of the scatter-plot matrix (about
+  one-dimensional space, shows a histogram of that dimension per method; the
+  histograms share one count axis, from zero to the largest bin count of any
+  method. The scatter plots share the display budget of the scatter-plot matrix (about
   30,000 points in total) and say so when they show a subset;
 - a design JSON download for each method.
 
@@ -161,6 +162,11 @@ points, method, config and effective seed): changing the plotted dimensions or
 coordinates never samples again, and pressing **Compare** again with an
 explicit seed reuses the results already computed (with their original time).
 A blank seed draws a new seed on every press.
+
+The results belong to the inputs they were computed from. When the number of
+points, the space, the seed, the selected methods or a config changes, or a
+**Compare** fails, the previous results and their downloads are hidden and
+the tab asks to press **Compare** again.
 
 Documentation
 -------------

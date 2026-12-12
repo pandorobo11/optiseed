@@ -265,3 +265,38 @@ def test_metrics_table_of_one_method_marks_nothing() -> None:
     assert not any(
         comparison.BEST_MARK in value for column in table.values() for value in column
     )
+
+
+def test_is_current_compares_requests_by_value() -> None:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]))
+
+    def request(**changes: Any) -> comparison.ComparisonRequest:
+        values: dict[str, Any] = {
+            "n_samples": 4,
+            "space": api.Space(np.array([[0.0, 1.0], [0.0, 2.0]])),
+            "methods": ["sobol", "lhs"],
+            "config_values": {},
+            "seed_text": "5",
+        }
+        values.update(changes)
+        return comparison.build_comparison(**values)
+
+    stored = request()
+    assert comparison.is_current(stored, request())
+    assert comparison.is_current(stored, request(seed_text=" 5 "))
+    assert not comparison.is_current(stored, request(n_samples=5))
+    assert not comparison.is_current(
+        stored, request(space=api.Space(np.array([[0.0, 1.0]])))
+    )
+    assert not comparison.is_current(
+        stored, request(space=api.Space(space.bounds, ("a", "b")))
+    )
+    assert not comparison.is_current(stored, request(methods=["lhs", "sobol"]))
+    assert not comparison.is_current(
+        stored, request(config_values={"sobol": {"scramble": False}})
+    )
+    assert not comparison.is_current(stored, request(seed_text=""))
+    assert not comparison.is_current(stored, None)
+    assert not comparison.is_current(None, stored)
+    blank = request(seed_text="")
+    assert comparison.is_current(blank, request(seed_text="  "))

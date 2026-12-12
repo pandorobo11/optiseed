@@ -22,8 +22,14 @@ from optiseed.gui import charts, comparison, documentation, state
 # below an assignment would be rendered by Streamlit's "magic" commands.)
 DESIGN_KEY = "design"
 
-# Session-state keys of the last comparison and of the comparison cache.
+# Session-state key of the design and quality report shown by the Generate
+# tab, so the report is not recomputed on every rerun.
+DESIGN_REPORT_KEY = "design_report"
+
+# Session-state keys of the last comparison, of the request it was computed
+# from, and of the comparison cache.
 COMPARISON_KEY = "comparison"
+COMPARISON_REQUEST_KEY = "comparison_request"
 COMPARISON_CACHE_KEY = "comparison_cache"
 
 # Key prefix of the sidebar space input.
@@ -35,7 +41,7 @@ COMPARE_CONFIG_PREFIX = "compare:config"
 
 # Input widgets of the tabs: their values are kept while the manual replaces
 # the tabs. Buttons and downloads must not use these keys.
-TAB_INPUT_KEYS = ("method",)
+TAB_INPUT_KEYS = ("method", "plot_coordinates", "plot_dimensions")
 TAB_INPUT_PREFIXES = (f"{GENERATE_CONFIG_PREFIX}:", "compare:")
 
 
@@ -155,16 +161,28 @@ def _compare_tab(inputs: SharedInputs) -> None:
             config_values[method] = _config_widgets(method, COMPARE_CONFIG_PREFIX)
     compare = st.button("Compare", type="primary", key="compare_run")
 
+    current: comparison.ComparisonRequest | None = None
+    input_error = ""
+    try:
+        current = comparison.build_comparison(
+            n_samples=inputs.n_samples,
+            space=inputs.bounds.to_space(),
+            methods=methods,
+            config_values=config_values,
+            seed_text=inputs.seed_text,
+        )
+    except ValueError as error:
+        input_error = str(error)
+
     if compare:
+        # A failed Compare must not leave the previous results on show.
+        st.session_state.pop(COMPARISON_KEY, None)
+        st.session_state.pop(COMPARISON_REQUEST_KEY, None)
         progress = None
         try:
-            request = comparison.build_comparison(
-                n_samples=inputs.n_samples,
-                space=inputs.bounds.to_space(),
-                methods=methods,
-                config_values=config_values,
-                seed_text=inputs.seed_text,
-            )
+            if current is None:
+                raise ValueError(input_error)
+            request = current
             cache = st.session_state.setdefault(COMPARISON_CACHE_KEY, {})
             progress = st.progress(0.0)
             count = len(request.configs)
@@ -176,9 +194,11 @@ def _compare_tab(inputs: SharedInputs) -> None:
                 )
 
             with st.spinner("Comparing methods..."):
-                st.session_state[COMPARISON_KEY] = comparison.run_comparison(
+                computed = comparison.run_comparison(
                     request, cache, on_method=on_method
                 )
+            st.session_state[COMPARISON_KEY] = computed
+            st.session_state[COMPARISON_REQUEST_KEY] = request
         except ValueError as error:
             st.error(str(error))
         finally:
@@ -186,10 +206,18 @@ def _compare_tab(inputs: SharedInputs) -> None:
                 progress.empty()
 
     result = st.session_state.get(COMPARISON_KEY)
-    if isinstance(result, comparison.Comparison):
+    stored = st.session_state.get(COMPARISON_REQUEST_KEY)
+    if not isinstance(result, comparison.Comparison):
+        st.caption("Choose the methods and press Compare.")
+    elif isinstance(stored, comparison.ComparisonRequest) and comparison.is_current(
+        stored, current
+    ):
         _show_comparison(result)
     else:
-        st.caption("Choose the methods and press Compare.")
+        st.info(
+            "Inputs changed — press Compare to compare the methods with the "
+            "current inputs."
+        )
 
 
 TABS: tuple[tuple[str, Callable[[SharedInputs], None]], ...] = (
@@ -439,7 +467,7 @@ def _show_design(design: api.Design) -> None:
     _show_charts(design)
 
     st.subheader("Quality")
-    st.dataframe(state.report_table(api.evaluate(design)), key="report")
+    st.dataframe(state.report_table(_design_report(design)), key="report")
 
     columns = st.columns(2)
     columns[0].download_button(
@@ -456,6 +484,20 @@ def _show_design(design: api.Design) -> None:
         mime="text/csv",
         key="download_csv",
     )
+
+
+def _design_report(design: api.Design) -> api.QualityReport:
+    """Return the quality report of the shown design, computed once."""
+    import streamlit as st
+
+    stored = st.session_state.get(DESIGN_REPORT_KEY)
+    if isinstance(stored, tuple) and len(stored) == 2 and stored[0] is design:
+        report = stored[1]
+        if isinstance(report, api.QualityReport):
+            return report
+    report = api.evaluate(design)
+    st.session_state[DESIGN_REPORT_KEY] = (design, report)
+    return report
 
 
 def _show_charts(design: api.Design) -> None:

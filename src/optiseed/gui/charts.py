@@ -883,7 +883,9 @@ def comparison_spec(
     histogram of that dimension over its bounds, with
     :func:`histogram_bin_count` bins counted in Python from all points. Every
     panel spans the bounds (or ``[0, 1]`` in unit-cube coordinates), so the
-    panels share their scales. Panels wrap after :data:`COMPARISON_COLUMNS`.
+    panels share their scales; histogram panels also share one count axis from
+    zero to the largest bin count of any panel, with integer ticks. Panels
+    wrap after :data:`COMPARISON_COLUMNS`.
 
     Parameters
     ----------
@@ -947,19 +949,37 @@ def comparison_spec(
 
     domains = _domains(designs[0], unit_cube)
     names = space.names
+    histograms: list[tuple[int, list[dict[str, float | int | str]]]] = []
+    if len(dimensions) == 1:
+        for design in designs:
+            n_bins = histogram_bin_count(design.n_samples, cell_size)
+            histograms.append(
+                (
+                    n_bins,
+                    histogram_records(
+                        design, dimensions[0], n_bins, unit_cube=unit_cube
+                    ),
+                )
+            )
+    # One count scale for every histogram panel, so the bars compare.
+    count_max = max(
+        (int(record["top"]) for _, records in histograms for record in records),
+        default=1,
+    )
     panels: list[Spec] = []
-    for design, title in zip(designs, labels, strict=True):
+    for position, (design, title) in enumerate(zip(designs, labels, strict=True)):
         if len(dimensions) == 1:
             (dimension,) = dimensions
-            n_bins = histogram_bin_count(design.n_samples, cell_size)
+            n_bins, records = histograms[position]
             panel = _histogram_cell(
-                histogram_records(design, dimension, n_bins, unit_cube=unit_cube),
+                records,
                 domains[dimension],
                 n_bins,
                 x_axis=_x_axis(names[dimension]),
                 first_column=True,
                 size=cell_size,
                 color=None,
+                count_max=count_max,
             )
         else:
             x_dim, y_dim = dimensions
@@ -1070,6 +1090,7 @@ def _histogram_cell(
     first_column: bool,
     size: int,
     color: Spec | None,
+    count_max: int | None = None,
 ) -> Spec:
     lo, hi = domain
     scale = {"domain": [lo, hi], "nice": False, "zero": False}
@@ -1079,7 +1100,13 @@ def _histogram_cell(
         orient="left" if first_column else "right",
     )
     # Integer counts: never more ticks than the largest count.
-    top = max((int(record["top"]) for record in records), default=1)
+    if count_max is None:
+        top = max((int(record["top"]) for record in records), default=1)
+        y_scale: Spec = {"domainMin": 0}
+    else:
+        # A fixed count domain shared with other panels.
+        top = max(count_max, 1)
+        y_scale = {"domain": [0, top], "nice": False, "zero": True}
     y_axis.update({"tickMinStep": 1, "tickCount": min(top, 5), "format": "d"})
     encoding: Spec = {
         "x": {"field": "start", "type": "quantitative", "scale": scale, "axis": x_axis},
@@ -1087,7 +1114,7 @@ def _histogram_cell(
         "y": {
             "field": "base",
             "type": "quantitative",
-            "scale": {"domainMin": 0},
+            "scale": y_scale,
             "axis": y_axis,
         },
         "y2": {"field": "top"},

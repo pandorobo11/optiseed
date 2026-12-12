@@ -916,3 +916,160 @@ def test_generate_and_compare_keep_separate_results() -> None:
     # Generate tab: points, report; compare tab: metrics table.
     assert len(_generate_tab(app).dataframe) == 2
     assert len(_compare_tab(app).dataframe) == 1
+
+
+def _compare_outputs(app: AppTest) -> tuple[int, int, int]:
+    """Return the numbers of metric tables, charts and downloads of the tab."""
+    tab = _compare_tab(app)
+    return (
+        len(tab.dataframe),
+        len(tab.get("vega_lite_chart")),
+        len(tab.get("download_button")),
+    )
+
+
+def _stale_message(app: AppTest) -> list[str]:
+    return [
+        info.value for info in _compare_tab(app).info if "Inputs changed" in info.value
+    ]
+
+
+def test_changed_bounds_hide_previous_comparison() -> None:
+    app = _app()
+    _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
+    _compare(app)
+    assert _compare_outputs(app) == (1, 1, 2)
+    assert _stale_message(app) == []
+
+    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
+    assert not app.exception
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert len(_stale_message(app)) == 1
+
+    # Changing the bounds back shows the stored comparison again.
+    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    assert _compare_outputs(app) == (1, 1, 2)
+
+    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
+    result = _compare(app)
+    assert result.results[0].design.space.n_dim == 2
+    assert _compare_outputs(app) == (1, 1, 2)
+    assert _stale_message(app) == []
+
+
+def test_changed_config_or_seed_hides_previous_comparison() -> None:
+    app = _app()
+    _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
+    _compare(app)
+
+    app.checkbox(key="compare:config:sobol:scramble").set_value(True).run()
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert len(_stale_message(app)) == 1
+    app.checkbox(key="compare:config:sobol:scramble").set_value(False).run()
+    assert _compare_outputs(app) == (1, 1, 2)
+
+    for change in ("seed", "n_samples", "methods"):
+        if change == "seed":
+            app.text_input(key="seed").input("3").run()
+        elif change == "n_samples":
+            app.number_input(key="n_samples").set_value(N_SAMPLES + 1).run()
+        else:
+            app.multiselect(key="compare:methods").set_value(["sobol"]).run()
+        assert not app.exception
+        assert _compare_outputs(app) == (0, 0, 0)
+        assert len(_stale_message(app)) == 1
+        _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
+        assert _compare_outputs(app) == (1, 1, 2)
+
+
+def test_blank_seed_comparison_stays_current() -> None:
+    app = _app()
+    _fill_comparison(app, seed="", methods=["sobol", "lhs"])
+    _compare(app)
+    app.radio(key="compare:coordinates").set_value("Unit cube").run()
+    assert _compare_outputs(app) == (1, 1, 2)
+    assert _stale_message(app) == []
+
+
+def test_failed_compare_clears_previous_comparison() -> None:
+    app = _app()
+    _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
+    _compare(app)
+
+    app.text_input(key="seed").input("not a seed").run()
+    # Invalid inputs alone hide the results.
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert len(_stale_message(app)) == 1
+
+    app.button(key="compare_run").click().run()
+    assert not app.exception
+    errors = [error.value for error in _compare_tab(app).error]
+    assert len(errors) == 1 and "decimal integer" in errors[0]
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert "comparison" not in app.session_state
+    assert "comparison_request" not in app.session_state
+
+    # The old results do not come back with the old inputs.
+    app.text_input(key="seed").input("2").run()
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert [c.value for c in _compare_tab(app).caption][-1] == (
+        "Choose the methods and press Compare."
+    )
+
+
+def test_comparison_histograms_share_count_scale() -> None:
+    app = _app()
+    _fill_comparison(app, seed="17", methods=list(api.list_methods()), n_samples=32)
+    result = _compare(app)
+    app.selectbox(key="compare:y").set_value(0).run()
+    assert not app.exception
+    (spec,) = [
+        json.loads(c.proto.spec) for c in _compare_tab(app).get("vega_lite_chart")
+    ]
+    n_bins = charts.histogram_bin_count(32, charts.COMPARISON_CELL)
+    peaks = [
+        max(int(bar["count"]) for bar in charts.histogram_records(r.design, 0, n_bins))
+        for r in result.results
+    ]
+    assert len(set(peaks)) > 1  # the methods differ, so a shared scale matters
+    domains = [panel["encoding"]["y"]["scale"]["domain"] for panel in spec["concat"]]
+    assert domains == [[0, max(peaks)]] * len(api.list_methods())
+
+
+def test_generate_report_is_not_recomputed_on_rerun(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _app()
+    _fill(app, method="sobol", seed="0", n_samples=4)
+    design = _generate(app)
+    report = api.evaluate(design)
+
+    def no_evaluate(*args: object, **kwargs: object) -> api.QualityReport:
+        raise AssertionError("reruns must not evaluate the design again")
+
+    monkeypatch.setattr(api, "evaluate", no_evaluate)
+    app.radio(key="plot_coordinates").set_value("Unit cube").run()
+    app.multiselect(key="compare:methods").set_value(["lhs"]).run()
+    assert not app.exception
+    assert app.session_state["design_report"][1] == report
+    assert len(_generate_tab(app).dataframe) == 2
+
+
+def test_documentation_view_keeps_plot_controls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
+    app = _app()
+    bounds = "\n".join(f"v{k}, 0, {k + 1}" for k in range(7))
+    _fill(app, method="lhs", seed="5", bounds=bounds, n_samples=10)
+    _generate(app)
+    app.radio(key="plot_coordinates").set_value("Unit cube").run()
+    app.multiselect(key="plot_dimensions").set_value([6, 2]).run()
+
+    app.toggle(key="show_docs").set_value(True).run()
+    app.toggle(key="show_docs").set_value(False).run()
+    assert not app.exception
+    assert len(app.warning) == 0
+    assert app.radio(key="plot_coordinates").value == "Unit cube"
+    assert app.multiselect(key="plot_dimensions").value == [6, 2]
+    assert [len(row) for row in _matrix_rows(app)] == [1, 2]

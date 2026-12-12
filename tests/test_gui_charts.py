@@ -552,6 +552,27 @@ def test_comparison_spec_one_dimension_shows_histograms() -> None:
         assert {bar["end"] - bar["start"] for bar in bars} == {2.0}
 
 
+def test_comparison_histograms_share_one_count_scale() -> None:
+    space = api.Space(np.array([[0.0, 4.0]]), ("only",))
+    spread = _with_points(np.array([[0.5], [1.5], [2.5], [3.5]]), space)
+    clustered = _with_points(np.array([[0.1], [0.2], [0.3], [2.5]]), space)
+    single = _with_points(np.array([[0.5], [1.5], [2.5], [2.6]]), space)
+    spec = charts.comparison_spec([spread, clustered, single], (0,))
+
+    peaks = [
+        max(bar["count"] for bar in panel["data"]["values"]) for panel in spec["concat"]
+    ]
+    assert peaks == [1, 3, 2]
+    for panel in spec["concat"]:
+        y = panel["encoding"]["y"]
+        # Every panel spans 0 to the largest count of any panel.
+        assert y["scale"]["domain"] == [0, 3]
+        assert y["scale"]["nice"] is False
+        assert y["axis"]["format"] == "d"
+        assert y["axis"]["tickMinStep"] == 1
+        assert y["axis"]["tickCount"] == 3
+
+
 def test_comparison_spec_respects_shared_scatter_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

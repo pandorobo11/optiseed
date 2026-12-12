@@ -352,6 +352,45 @@ def build_comparison(
     )
 
 
+def is_current(
+    stored: ComparisonRequest | None, current: ComparisonRequest | None
+) -> bool:
+    """Return whether a stored comparison still belongs to the current inputs.
+
+    A comparison is shown only for the inputs it was computed from. Requests
+    are compared by value (number of points, space, methods with their
+    configs, and the seed entered, or ``None`` for a blank seed), so a blank
+    seed stays current although every press draws a new one.
+
+    Parameters
+    ----------
+    stored : ComparisonRequest or None
+        Request of the stored comparison, or ``None`` if there is none.
+    current : ComparisonRequest or None
+        Request built from the current inputs, or ``None`` if they are
+        invalid.
+
+    Returns
+    -------
+    bool
+        ``True`` if both are set and equal.
+
+    Examples
+    --------
+    >>> space = api.Space([[0.0, 1.0]])
+    >>> request = ComparisonRequest(2, space, (("sobol", api.SobolConfig()),), 0)
+    >>> is_current(request, ComparisonRequest(
+    ...     2, api.Space([[0.0, 1.0]]), (("sobol", api.SobolConfig()),), 0))
+    True
+    >>> is_current(request, ComparisonRequest(
+    ...     3, space, (("sobol", api.SobolConfig()),), 0))
+    False
+    >>> is_current(request, None), is_current(None, request)
+    (False, False)
+    """
+    return stored is not None and current is not None and stored == current
+
+
 def cache_key(
     n_samples: int,
     space: api.Space,

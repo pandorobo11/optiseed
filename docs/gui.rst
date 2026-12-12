@@ -175,7 +175,18 @@ The results are:
   histograms share one count axis, from zero to the largest bin count of any
   method. The scatter plots share the display budget of the scatter-plot matrix (about
   30,000 points in total) and say so when they show a subset;
-- a design JSON download for each method.
+- downloads: **Metrics (CSV)**, the metric table with raw numbers
+  (``metrics.csv``: one row per method with the columns ``method``,
+  ``n_samples``, ``seed``, each metric under its plain name and ``time_s``;
+  values are written at full precision, so they read back exactly, and an
+  undefined metric is an empty cell); **All (ZIP)**, an archive
+  (``comparison.zip``) with ``metrics.csv`` and the design JSON and points CSV
+  of every method; and for each method its design JSON
+  (``design-<method>.json``) and points CSV (``points-<method>.csv``, the same
+  format as the **Generate** tab's points CSV and
+  :func:`~optiseed.api.save_points`). The archive's members have a fixed time,
+  permissions and "made by" system, so the same comparison gives the same ZIP
+  bytes on every platform (with the same zlib).
 
 Results are kept in the session, keyed by all their inputs (space, number of
 points, method, config and effective seed): changing the plotted dimensions or
@@ -222,9 +233,8 @@ Existing points
    space, stays selected in the uploader, the tab reports it, hides the
    previous result and its downloads, and does not run, so the table the
    file was meant to replace is not used by mistake. The block ends when the
-   file is removed from the uploader or replaced, when the documentation view
-   empties the uploader, when the design's space is loaded into (or entered
-   in) the sidebar, or when **Keep the current table** is pressed to dismiss
+   file is removed from the uploader or replaced, when the design's space is
+   loaded into (or entered in) the sidebar, or when **Keep the current table** is pressed to dismiss
    the file and run with the table as it is.
    The table columns follow the dimensions by position: renaming a dimension
    in the sidebar keeps the points. When the number of dimensions changes
@@ -291,8 +301,7 @@ Candidates
    with the current sidebar space whenever it changes, so candidates outside
    new bounds are reported at once. A design JSON with another space is
    reported with both spaces and a button that loads the design's space into
-   the sidebar. The candidates stay loaded while the manual is shown;
-   removing the file from the uploader, or **Clear candidates**, drops them.
+   the sidebar. Removing the file from the uploader drops the candidates.
 Existing points (optional)
    Points already chosen, such as experiments that were run before. The
    input is the one of the **Augment** tab (a table, or a points CSV or
@@ -358,7 +367,7 @@ tab.
 Documentation
 -------------
 
-This manual is available inside the GUI. ``optiseed-gui`` looks for the
+The GUI links this manual. ``optiseed-gui`` looks for the
 rendered HTML manual, in this order,
 
 1. in the directory named by the ``OPTISEED_DOCS_DIR`` environment variable;
@@ -368,23 +377,15 @@ rendered HTML manual, in this order,
 and serves the first one that contains an ``index.html`` on ``127.0.0.1``, on
 a free port, while the app runs. When a manual is served,
 
-- **Manual** at the top of the sidebar opens its home page in a new tab;
+- **Manual** at the top of the sidebar opens its home page;
 - **About** *method*, below the method selection of the **Generate** and
   **Augment** tabs, opens the page of the selected method, and **About
-  selection** in the **Select** tab opens :doc:`select`;
-- **Show documentation** replaces the tabs with the manual: choose a topic to
-  show it in the page, or open it in a new tab. Switching it off shows the
-  tabs again with their inputs and last results.
+  selection** in the **Select** tab opens :doc:`select`.
 
-.. figure:: _static/gui/documentation.png
-   :alt: The GUI with Show documentation switched on: a topic selection, an Open in new tab button, and the manual's home page embedded in the page.
-   :width: 100%
-
-   **Show documentation** replaces the tabs with the manual.
-
+The pages open in a new browser tab, so the GUI keeps its inputs and results.
 Without a manual (for example in a source checkout where it has not been
-built), the links are not shown and **Show documentation** explains how to
-build it from the repository root:
+built), the links are not shown and the sidebar says that the manual is not
+built, with the command that builds it from the repository root:
 
 .. code-block:: console
 

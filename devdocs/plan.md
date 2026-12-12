@@ -37,7 +37,7 @@ src/optiseed/
     app.py             # Streamlit 画面（カバレッジ計測から除外）
     state.py           # ウィジェット値 → api 呼び出し引数への変換（テスト対象）
     launcher.py        # 描画済みマニュアルの探索とローカル HTTP 配信（標準ライブラリのみ）
-    documentation.py   # マニュアルのトピック表・URL 検証・リンク／埋め込み表示
+    documentation.py   # マニュアルのトピック表・URL 検証・リンク表示
     charts.py          # 結果表示用の Vega-Lite 仕様（純関数）
     comparison.py      # 手法比較: 共通 seed・結果キャッシュ・指標の向きと最良値（テスト対象）
   _docs/               # wheel にのみ存在: hatch_build.py が生成した Sphinx HTML

@@ -48,6 +48,10 @@ Coverage thresholds: at least 95% branch coverage for the library outside
 is excluded from measurement; its logic lives in `gui/state.py`, and the page
 is driven end to end by `streamlit.testing.v1.AppTest` in `tests/test_gui_app.py`.
 
+The `gui` extra supports Streamlit 1.56 or newer at run time, but the GUI test
+suite needs Streamlit 1.67 or newer (`AppTest.data_editor` first appears in
+1.67). The locked environment satisfies both.
+
 The clean-install checks build the wheel and sdist and install each into a new
 virtual environment without extras:
 

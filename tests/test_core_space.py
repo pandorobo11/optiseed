@@ -58,6 +58,7 @@ def test_bounds_must_be_numeric() -> None:
         (("a", "a"), "duplicates \\['a'\\]"),
         (("a", ""), "non-empty str"),
         (("a", 1), "non-empty str"),
+        (("a", "\ud800"), r"encodable as UTF-8, got '\\ud800'"),
         ("ab", "tuple of str"),
         (None, "tuple of str"),
     ],

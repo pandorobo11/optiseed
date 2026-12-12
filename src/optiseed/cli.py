@@ -36,7 +36,7 @@ Exit status: 0 on success, 2 for command-line usage errors (reported by
 message on standard error.
 
 All work is delegated to :mod:`optiseed.api`; this module only parses
-arguments, reads the small JSON inputs above and formats the output.
+arguments, parses the small JSON option values above and formats the output.
 """
 
 from __future__ import annotations
@@ -174,7 +174,7 @@ def _sample(args: argparse.Namespace) -> None:
     if args.bounds is not None:
         space = api.Space(_parse_json(args.bounds, "--bounds"))
     else:
-        space = _read_space(args.space)
+        space = api.load_space(args.space)
     config = None
     if args.config is not None:
         values = _parse_json(args.config, "--config")
@@ -207,7 +207,7 @@ def _evaluate(args: argparse.Namespace) -> None:
     elif suffix == ".csv":
         if args.space is None:
             raise ValueError("--space is required to evaluate a CSV file")
-        space = _read_space(args.space)
+        space = api.load_space(args.space)
         report = api.evaluate_points(api.load_points(path, space=space), space=space)
     else:
         raise ValueError(f"expected a .json or .csv file, got {str(path)!r}")
@@ -248,30 +248,6 @@ def _parse_json(text: str, option: str) -> Any:
         return json.loads(text, object_pairs_hook=_reject_duplicate_keys)
     except ValueError as error:
         raise ValueError(f"invalid JSON in {option}: {error}") from error
-
-
-def _read_space(path: Path) -> api.Space:
-    with open(path, encoding="utf-8") as stream:
-        text = stream.read()
-    data = _parse_json(text, f"--space file {str(path)!r}")
-    if not isinstance(data, dict):
-        raise ValueError(
-            f"expected the --space file {str(path)!r} to hold a JSON object, "
-            f"got {type(data).__name__}"
-        )
-    unknown = sorted(set(data) - {"bounds", "names"})
-    if "bounds" not in data or unknown:
-        raise ValueError(
-            f"expected the --space file {str(path)!r} to have key 'bounds' and "
-            f"optionally 'names', got keys {sorted(data)}"
-        )
-    names = data.get("names", [])
-    if not isinstance(names, list):
-        raise ValueError(
-            f"expected 'names' in the --space file {str(path)!r} to be a list, "
-            f"got {type(names).__name__}"
-        )
-    return api.Space(data["bounds"], tuple(names))
 
 
 if __name__ == "__main__":

@@ -17,16 +17,17 @@ and ``import optiseed`` never imports it.
 Inputs
 ------
 
-The sidebar holds the inputs; nothing is generated until **Generate** is
-pressed.
+The main area has two tabs, **Generate** (one design) and **Compare
+methods** (several methods side by side). The sidebar holds the inputs that
+both tabs share: the number of points, the bounds and the seed. Each tab has
+its own method selection and config; nothing is sampled until its button
+(**Generate** or **Compare**) is pressed.
 
-Method
-   One of the methods in :doc:`methods/index`.
 Number of points
    A positive integer.
 Bounds
    The search space, entered in one of two modes chosen above the input. Only
-   the selected mode is used when **Generate** is pressed.
+   the selected mode is used when **Generate** or **Compare** is pressed.
 
    **Table** (the default)
       One row per dimension with the columns ``name``, ``lower`` and
@@ -65,17 +66,22 @@ Seed
    seed. The seed is a text field rather than a number field because a
    browser cannot represent integers above ``2**53 - 1`` exactly, and
    effective seeds go up to ``2**63 - 1``.
+
+Invalid input is reported as an error message on the page.
+
+Generate
+--------
+
+The **Generate** tab samples one design.
+
+Method
+   One of the methods in :doc:`methods/index`.
 Config
    One widget per field of the method's config dataclass, initialized with its
    defaults: a checkbox for ``bool`` fields, a number input for positive
    integers, and a selection for fields such as ``LHSConfig.optimization``.
 
-Invalid input is reported as an error message on the page.
-
-Results
--------
-
-After generation, the page shows
+After generation, the tab shows
 
 - the points as a table (one column per dimension);
 - a scatter-plot matrix of the dimensions: the lower triangle holds a
@@ -113,6 +119,49 @@ The GUI calls :func:`~optiseed.api.sample` with exactly the values entered, so
 its points equal those of the Python API and the command line for the same
 inputs.
 
+Compare methods
+---------------
+
+The **Compare methods** tab helps to choose a method for a given space and
+number of points. Select the methods (all by default), adjust the config of
+each under **Config:** *method* (these widgets are separate from those of the
+**Generate** tab), and press **Compare**. Every method is sampled with the
+sidebar's number of points, space and seed, with a progress bar while the
+methods run (MaxPro can take a while for many points).
+
+All methods use one seed, so the comparison is fair and reproducible. With a
+blank seed, the first method is sampled with a fresh seed drawn by the library,
+and that effective seed is reused for the others; the tab shows it. Entering it
+as the seed reproduces the comparison, and with the same method and config the
+**Generate** tab, the command line and Python give the same points.
+
+The results are:
+
+- a table with one row per method and a column for each metric of
+  :func:`~optiseed.api.evaluate` (see :doc:`methods/metrics`). The arrow in
+  each header gives the better direction: lower (↓) for
+  ``centered_discrepancy``, ``covering_radius`` and ``maxpro_criterion``,
+  higher (↑) for ``min_distance`` and ``projection_2d_min_distance``. A ★
+  marks the best value of each metric (all tied values, within a relative
+  tolerance of ``1e-12``); a metric that is undefined for a design is shown
+  as ``None`` and is never marked, and nothing is marked unless at least two
+  methods have a value. The last column is the wall-clock sampling time in
+  seconds, for orientation only: it depends on the machine and is not
+  marked;
+- one plot per method side by side, on the same scales: a scatter plot of the
+  dimensions chosen as **x** and **y** (the first two by default), in real or
+  unit-cube **Coordinates**. Choosing the same dimension for both, or a
+  one-dimensional space, shows a histogram of that dimension per method. The
+  scatter plots share the display budget of the scatter-plot matrix (about
+  30,000 points in total) and say so when they show a subset;
+- a design JSON download for each method.
+
+Results are kept in the session, keyed by all their inputs (space, number of
+points, method, config and effective seed): changing the plotted dimensions or
+coordinates never samples again, and pressing **Compare** again with an
+explicit seed reuses the results already computed (with their original time).
+A blank seed draws a new seed on every press.
+
 Documentation
 -------------
 
@@ -127,11 +176,11 @@ and serves the first one that contains an ``index.html`` on ``127.0.0.1``, on
 a free port, while the app runs. When a manual is served,
 
 - **Manual** at the top of the sidebar opens its home page in a new tab;
-- **About** *method*, below the method selection, opens the page of the
-  selected method;
-- **Show documentation** replaces the result area with the manual: choose a
-  topic to show it in the page, or open it in a new tab. Switching it off
-  shows the last result again.
+- **About** *method*, below the method selection of the **Generate** tab,
+  opens the page of the selected method;
+- **Show documentation** replaces the tabs with the manual: choose a topic to
+  show it in the page, or open it in a new tab. Switching it off shows the
+  tabs again with their inputs and last results.
 
 Without a manual (for example in a source checkout where it has not been
 built), the links are not shown and **Show documentation** explains how to

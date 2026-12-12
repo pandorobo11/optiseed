@@ -7,6 +7,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- GUI **Compare methods** tab: samples the selected methods (each with its own
+  config) with the sidebar's number of points, space and one shared seed (a
+  blank seed is drawn once by the library and reused), and shows a table of
+  every quality metric with its better direction and the best value marked,
+  the sampling time, side-by-side scatter plots (or histograms) of a chosen
+  pair of dimensions, and per-method design JSON downloads. Results are cached
+  in the session by their full inputs. The main area is now split into
+  **Generate** and **Compare methods** tabs; the method, its config and the
+  **Generate** button moved from the sidebar into the **Generate** tab.
+  Sampled points for a fixed seed do not change.
 - Wheels bundle the rendered HTML manual (`optiseed/_docs`, built by the
   Hatchling hook `hatch_build.py`). `optiseed-gui` serves it on `127.0.0.1`
   while the app runs (or `OPTISEED_DOCS_DIR`, or a checkout's

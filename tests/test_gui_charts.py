@@ -490,3 +490,115 @@ def test_specs_validate_against_vega_lite_schema() -> None:
     nn = charts.nearest_neighbor_spec(design, roles=roles)
     assert nn is not None
     altair.Chart.from_dict(nn)
+
+
+# --- method comparison --------------------------------------------------------
+
+
+def _method_designs(n_samples: int = 8, space: api.Space = SPACE) -> list[api.Design]:
+    return [api.sample(n_samples, space, m, seed=3) for m in ("sobol", "lhs", "gfp")]
+
+
+def test_comparison_spec_scatter_panels() -> None:
+    designs = _method_designs()
+    spec = charts.comparison_spec(designs, (2, 0), titles=["A", "B", "C"])
+
+    assert spec["columns"] == 3
+    panels = spec["concat"]
+    assert [panel["title"] for panel in panels] == ["A", "B", "C"]
+    for panel, design in zip(panels, designs, strict=True):
+        assert panel["mark"]["type"] == "circle"
+        assert panel["width"] == panel["height"] == charts.COMPARISON_CELL
+        x, y = panel["encoding"]["x"], panel["encoding"]["y"]
+        # Fixed internal field names; dimension names only as axis titles.
+        assert (x["field"], y["field"]) == ("d2", "d0")
+        assert (x["axis"]["title"], y["axis"]["title"]) == ("length [m]", "a.b")
+        assert x["scale"]["domain"] == [0.0, 0.001]
+        assert y["scale"]["domain"] == [-5.0, 5.0]
+        values = panel["data"]["values"]
+        assert [record["d2"] for record in values] == design.points[:, 2].tolist()
+        assert [record["d0"] for record in values] == design.points[:, 0].tolist()
+        assert "color" not in panel["encoding"]
+
+
+def test_comparison_spec_defaults_to_method_titles_and_unit_cube() -> None:
+    designs = _method_designs()
+    spec = charts.comparison_spec(designs[:2], (0, 1), unit_cube=True, cell_size=99)
+    assert spec["columns"] == 2
+    assert [panel["title"] for panel in spec["concat"]] == ["sobol", "lhs"]
+    for panel, design in zip(spec["concat"], designs[:2], strict=True):
+        assert panel["width"] == 99
+        assert panel["encoding"]["x"]["scale"]["domain"] == [0.0, 1.0]
+        unit = design.space.to_unit_cube(design.points)
+        assert [r["d1"] for r in panel["data"]["values"]] == unit[:, 1].tolist()
+
+
+def test_comparison_spec_wraps_after_three_columns() -> None:
+    designs = [api.sample(4, SPACE, method, seed=0) for method in api.list_methods()]
+    spec = charts.comparison_spec(designs, (0, 1))
+    assert spec["columns"] == charts.COMPARISON_COLUMNS == 3
+    assert len(spec["concat"]) == 5
+
+
+def test_comparison_spec_one_dimension_shows_histograms() -> None:
+    space = api.Space(np.array([[0.0, 8.0]]), ("only",))
+    designs = _method_designs(n_samples=4, space=space)
+    spec = charts.comparison_spec(designs, (0,))
+    for panel in spec["concat"]:
+        assert panel["mark"]["type"] == "rect"
+        assert panel["encoding"]["x"]["axis"]["title"] == "only"
+        bars = panel["data"]["values"]
+        assert sum(bar["count"] for bar in bars) == 4
+        assert {bar["end"] - bar["start"] for bar in bars} == {2.0}
+
+
+def test_comparison_spec_respects_shared_scatter_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(charts, "SCATTER_MARK_BUDGET", 60)
+    designs = _method_designs(n_samples=40)
+    assert charts.comparison_shown_points(40, 3) == 20
+    assert charts.comparison_shown_points(40, 1) == 40
+    spec = charts.comparison_spec(designs, (0, 1))
+    for panel in spec["concat"]:
+        assert len(panel["data"]["values"]) == 20
+    again = charts.comparison_spec(designs, (0, 1))
+    assert again == spec  # the display subset is deterministic
+
+
+@pytest.mark.parametrize(
+    ("dimensions", "message"),
+    [
+        ((), "one or two dimensions"),
+        ((0, 1, 2), "one or two dimensions"),
+        ((1, 1), "distinct"),
+        ((0, 3), "in [0, 3)"),
+    ],
+)
+def test_comparison_spec_rejects_bad_dimensions(
+    dimensions: tuple[int, ...], message: str
+) -> None:
+    with pytest.raises(
+        ValueError, match=message.replace("[", r"\[").replace(")", r"\)")
+    ):
+        charts.comparison_spec(_method_designs(), dimensions)
+
+
+def test_comparison_spec_rejects_bad_inputs() -> None:
+    designs = _method_designs()
+    with pytest.raises(ValueError, match="at least one design"):
+        charts.comparison_spec([], (0, 1))
+    other = api.sample(8, api.Space(np.array([[0.0, 1.0]] * 3)), "sobol", seed=0)
+    with pytest.raises(ValueError, match="same space"):
+        charts.comparison_spec([designs[0], other], (0, 1))
+    with pytest.raises(ValueError, match="one title per design"):
+        charts.comparison_spec(designs, (0, 1), titles=["a"])
+    with pytest.raises(ValueError, match="positive int cell size"):
+        charts.comparison_spec(designs, (0, 1), cell_size=0)
+
+
+def test_comparison_specs_validate_against_vega_lite_schema() -> None:
+    designs = _method_designs()
+    for dimensions in ((0, 1), (1,)):
+        spec = charts.comparison_spec(designs, dimensions)
+        altair.ConcatChart.from_dict(spec)  # raises on an invalid spec

@@ -117,6 +117,7 @@ All metrics are computed on the points mapped to the unit cube.
 |---|---|---|
 | `centered_discrepancy` | lower | SciPy's squared centered L2 discrepancy; depends on the dimension. |
 | `min_distance` | higher | Smallest pairwise distance. |
+| `covering_radius` | lower | Largest distance from a point of the cube to its nearest design point (fill distance); a deterministic lower-bound estimate that can degrade in high dimensions. |
 | `projection_2d_min_distance` | higher | Smallest pairwise distance over all 2-D projections. |
 | `maxpro_criterion` | lower | `inf` when two points share a coordinate. |
 

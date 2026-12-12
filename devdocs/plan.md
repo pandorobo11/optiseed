@@ -25,6 +25,7 @@ src/optiseed/
     distance.py        # 最小点間距離
     projection.py      # 低次元（2次元）射影の最小点間距離
     maxpro.py          # MaxPro 基準（原論文の正規化式）
+    covering.py        # 被覆半径（fill distance）の推定（固定プローブ点と KDTree）
   io/
     json_io.py         # Design と Space の JSON 読み書き
     csv_io.py          # 点群の CSV 読み書き
@@ -143,6 +144,7 @@ class QualityReport:
     n_dim: int
     centered_discrepancy: float               # SciPy の "CD"（平方の定義）。次元に依存する
     min_distance: float | None                # n_samples < 2 なら None
+    covering_radius: float                    # 被覆半径（fill distance）の推定値。固定プローブ点による真の値の下界。小さいほどよい
     projection_2d_min_distance: float | None  # 全2次元射影での最小点間距離の最小値。n_dim < 2 または n_samples < 2 なら None
     maxpro_criterion: float | None            # n_samples < 2 なら None。座標が一致する点対があれば inf
 ```
@@ -271,7 +273,7 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
 - [ ] `core/space.py`: `Space` の検証、`names` の自動生成、単位立方体との相互変換、配列のコピーと読み取り専用化、`__eq__`。
 - [ ] `core/rng.py`: seed の検証、`None` の実効 seed への解決、`Generator` の生成。
 - [ ] `core/validation.py`: 点群・正整数・seed の検証。
-- [ ] `metrics/`: 中心化食い違い量、最小点間距離、2次元射影の最小点間距離、MaxPro 基準（対数領域で計算）。
+- [ ] `metrics/`: 中心化食い違い量、最小点間距離、2次元射影の最小点間距離、MaxPro 基準（対数領域で計算）、被覆半径（`covering.py`、第4節）。
 
 **テスト:**
 - `Space`: bounds の shape が `(3,)` や `(2, 3)`、`lower >= upper`、`inf` / `nan` を含む、`names` の個数違い・重複・空文字で `ValueError`。`names` 省略時に `("x0", ...)` になる。
@@ -282,6 +284,7 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
 - 最小点間距離: 重複点があれば 0。手計算できる3点で既知値。1点なら `None`。
 - 2次元射影: `n_dim = 1` なら `None`。手計算できる例で既知値。
 - MaxPro 基準: 手計算できる小さな点群で原論文の式 (5) の値と一致する。いずれかの座標が一致する点対があれば `inf`。点の並べ替えに不変（`assert_allclose` で比較）。
+- 被覆半径: 最遠点が頂点になる点群で解析値と一致する。文書化したプローブ点で総当たり計算（`cdist`）した値と一致する。スクランブルなし Sobol 設計でも 0 に潰れない。Sobol の次元上限（21201）を超えても計算できる。
 
 ### フェーズ 2: strategies
 
@@ -383,6 +386,10 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
 - **中心化食い違い量（評価指標）**
   - 点群が一様分布からどれだけずれているかを、すべての部分空間を考慮して測る指標。SciPy の `method="CD"` は平方根を取らない定義で、値は次元に依存するため、次元の異なる点群どうしの比較には使わない。
   - 参考文献: Hickernell, F. J. (1998). A generalized discrepancy and quadrature error bound. *Mathematics of Computation*, 67(221), 299–322. / Fang, K. T., Lin, D. K. J., Winker, P., & Zhang, Y. (2000). Uniform design: Theory and application. *Technometrics*, 42(3), 237–248.
+- **被覆半径（fill distance、評価指標 `covering_radius`）**
+  - 単位立方体内の点から最も近い設計点までの距離の最大値 $h(D) = \max_{x \in [0,1]^d} \min_i \lVert x - p_i \rVert_2$。小さいほどよい。最大の空白領域を測るので、最適化の初期点として探索漏れがないかを見る。
+  - 推定方法: スクランブル付き Sobol' 列の先頭 $2^{14}$ 点と、$d \le 10$ のときは立方体の $2^d$ 個の頂点をプローブ点とし、`scipy.spatial.KDTree` で最近傍設計点までの距離の最大値を取る。スクランブルの Generator は固定の 128 ビット定数（$2^{64}$ 以上）を entropy とする `SeedSequence` から作る。optiseed の seed は $[0, 2^{63})$ の整数なので、どの seed でもこの Generator は再現できない。これにより、プローブ点が optiseed の生成する設計（スクランブルなし Sobol など）と系統的に一致して推定値が 0 に潰れることを避ける（有限個の座標が偶然一致することはあり得るが、推定値への影響は小さい）。Sobol の次元上限（21201）を超える場合は同じ Generator の一様乱数をプローブ点にする。メモリを抑えるため、プローブ点は最大 1024 行ずつ生成・照会する。プローブ点は次元だけで決まり、numpy / scipy のバージョンを固定すれば決定的（サンプラーと同じ保証）。プローブ点は立方体内にあるので（丸め誤差を除き）真の値の下界であり、高次元では過小評価が大きくなり得る。
+  - 参考文献: Johnson, M. E., Moore, L. M., & Ylvisaker, D. (1990). Minimax and maximin distance designs. *Journal of Statistical Planning and Inference*, 26(2), 131–148. / Pronzato, L., & Müller, W. G. (2012). Design of computer experiments: space filling and beyond. *Statistics and Computing*, 22(3), 681–701.
 
 ## 5. GitHub 設定のレビュー
 

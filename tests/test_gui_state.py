@@ -535,6 +535,7 @@ def test_report_table_lists_every_metric() -> None:
         "n_dim",
         "centered_discrepancy",
         "min_distance",
+        "covering_radius",
         "projection_2d_min_distance",
         "maxpro_criterion",
     ]
@@ -544,7 +545,10 @@ def test_report_table_lists_every_metric() -> None:
 
 def test_report_table_shows_undefined_metrics_as_none() -> None:
     report = api.evaluate_points([[0.5]], space=api.Space(np.array([[0.0, 1.0]])))
-    assert state.report_table(report)["value"][3:] == ["None", "None", "None"]
+    values = state.report_table(report)["value"]
+    assert values[3] == "None"
+    assert values[4] == repr(report.covering_radius)
+    assert values[5:] == ["None", "None"]
 
 
 def test_design_json_matches_save_design(tmp_path: Path) -> None:

@@ -495,6 +495,11 @@ def test_specs_validate_against_vega_lite_schema() -> None:
 # --- method comparison --------------------------------------------------------
 
 
+def _panels(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the panels of a comparison spec in display order."""
+    return [panel for row in spec["vconcat"] for panel in row["hconcat"]]
+
+
 def _method_designs(n_samples: int = 8, space: api.Space = SPACE) -> list[api.Design]:
     return [api.sample(n_samples, space, m, seed=3) for m in ("sobol", "lhs", "gfp")]
 
@@ -503,8 +508,8 @@ def test_comparison_spec_scatter_panels() -> None:
     designs = _method_designs()
     spec = charts.comparison_spec(designs, (2, 0), titles=["A", "B", "C"])
 
-    assert spec["columns"] == 3
-    panels = spec["concat"]
+    assert [len(row["hconcat"]) for row in spec["vconcat"]] == [3]
+    panels = _panels(spec)
     assert [panel["title"] for panel in panels] == ["A", "B", "C"]
     for panel, design in zip(panels, designs, strict=True):
         assert panel["mark"]["type"] == "circle"
@@ -524,9 +529,9 @@ def test_comparison_spec_scatter_panels() -> None:
 def test_comparison_spec_defaults_to_method_titles_and_unit_cube() -> None:
     designs = _method_designs()
     spec = charts.comparison_spec(designs[:2], (0, 1), unit_cube=True, cell_size=99)
-    assert spec["columns"] == 2
-    assert [panel["title"] for panel in spec["concat"]] == ["sobol", "lhs"]
-    for panel, design in zip(spec["concat"], designs[:2], strict=True):
+    assert [len(row["hconcat"]) for row in spec["vconcat"]] == [2]
+    assert [panel["title"] for panel in _panels(spec)] == ["sobol", "lhs"]
+    for panel, design in zip(_panels(spec), designs[:2], strict=True):
         assert panel["width"] == 99
         assert panel["encoding"]["x"]["scale"]["domain"] == [0.0, 1.0]
         unit = design.space.to_unit_cube(design.points)
@@ -536,15 +541,17 @@ def test_comparison_spec_defaults_to_method_titles_and_unit_cube() -> None:
 def test_comparison_spec_wraps_after_three_columns() -> None:
     designs = [api.sample(4, SPACE, method, seed=0) for method in api.list_methods()]
     spec = charts.comparison_spec(designs, (0, 1))
-    assert spec["columns"] == charts.COMPARISON_COLUMNS == 3
-    assert len(spec["concat"]) == 5
+    assert "concat" not in spec  # rendered empty by Streamlit's Vega
+    assert charts.COMPARISON_COLUMNS == 3
+    assert [len(row["hconcat"]) for row in spec["vconcat"]] == [3, 2]
+    assert [panel["title"] for panel in _panels(spec)] == list(api.list_methods())
 
 
 def test_comparison_spec_one_dimension_shows_histograms() -> None:
     space = api.Space(np.array([[0.0, 8.0]]), ("only",))
     designs = _method_designs(n_samples=4, space=space)
     spec = charts.comparison_spec(designs, (0,))
-    for panel in spec["concat"]:
+    for panel in _panels(spec):
         assert panel["mark"]["type"] == "rect"
         assert panel["encoding"]["x"]["axis"]["title"] == "only"
         bars = panel["data"]["values"]
@@ -560,10 +567,10 @@ def test_comparison_histograms_share_one_count_scale() -> None:
     spec = charts.comparison_spec([spread, clustered, single], (0,))
 
     peaks = [
-        max(bar["count"] for bar in panel["data"]["values"]) for panel in spec["concat"]
+        max(bar["count"] for bar in panel["data"]["values"]) for panel in _panels(spec)
     ]
     assert peaks == [1, 3, 2]
-    for panel in spec["concat"]:
+    for panel in _panels(spec):
         y = panel["encoding"]["y"]
         # Every panel spans 0 to the largest count of any panel.
         assert y["scale"]["domain"] == [0, 3]
@@ -581,7 +588,7 @@ def test_comparison_spec_respects_shared_scatter_budget(
     assert charts.comparison_shown_points(40, 3) == 20
     assert charts.comparison_shown_points(40, 1) == 40
     spec = charts.comparison_spec(designs, (0, 1))
-    for panel in spec["concat"]:
+    for panel in _panels(spec):
         assert len(panel["data"]["values"]) == 20
     again = charts.comparison_spec(designs, (0, 1))
     assert again == spec  # the display subset is deterministic
@@ -619,10 +626,11 @@ def test_comparison_spec_rejects_bad_inputs() -> None:
 
 
 def test_comparison_specs_validate_against_vega_lite_schema() -> None:
-    designs = _method_designs()
-    for dimensions in ((0, 1), (1,)):
-        spec = charts.comparison_spec(designs, dimensions)
-        altair.ConcatChart.from_dict(spec)  # raises on an invalid spec
+    designs = [api.sample(4, SPACE, method, seed=0) for method in api.list_methods()]
+    for count in (1, len(designs)):
+        for dimensions in ((0, 1), (1,)):
+            spec = charts.comparison_spec(designs[:count], dimensions)
+            altair.VConcatChart.from_dict(spec)  # raises on an invalid spec
 
 
 def _augmented(n_existing: int = 3, n_new: int = 5) -> api.Design:

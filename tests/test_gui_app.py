@@ -771,6 +771,11 @@ def _compare(app: AppTest) -> Any:
     return app.session_state["comparison"]
 
 
+def _panels(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return the panels of a comparison chart spec in display order."""
+    return [panel for row in spec["vconcat"] for panel in row["hconcat"]]
+
+
 def _compare_tab(app: AppTest) -> Any:
     tab = app.tabs[1]
     assert tab.label == "Compare methods"
@@ -823,8 +828,8 @@ def test_comparison_matches_api_for_each_method() -> None:
 
     # Small multiples: one scatter panel per method, dimensions 0 and 1.
     (spec,) = [json.loads(chart.proto.spec) for chart in tab.get("vega_lite_chart")]
-    assert [panel["title"] for panel in spec["concat"]] == COMPARED
-    assert spec["concat"][0]["encoding"]["y"]["axis"]["title"] == "height"
+    assert [panel["title"] for panel in _panels(spec)] == COMPARED
+    assert _panels(spec)[0]["encoding"]["y"]["axis"]["title"] == "height"
     # The Generate tab is unaffected.
     assert "design" not in app.session_state
 
@@ -869,15 +874,15 @@ def test_changing_plot_options_does_not_recompute(
     (spec,) = [
         json.loads(c.proto.spec) for c in _compare_tab(app).get("vega_lite_chart")
     ]
-    assert spec["concat"][0]["encoding"]["x"]["field"] == "d2"
-    assert spec["concat"][0]["encoding"]["x"]["scale"]["domain"] == [0.0, 1.0]
+    assert _panels(spec)[0]["encoding"]["x"]["field"] == "d2"
+    assert _panels(spec)[0]["encoding"]["x"]["scale"]["domain"] == [0.0, 1.0]
 
     # Same dimension twice: histograms of that dimension.
     app.selectbox(key="compare:y").set_value(2).run()
     (spec,) = [
         json.loads(c.proto.spec) for c in _compare_tab(app).get("vega_lite_chart")
     ]
-    assert [panel["mark"]["type"] for panel in spec["concat"]] == ["rect", "rect"]
+    assert [panel["mark"]["type"] for panel in _panels(spec)] == ["rect", "rect"]
 
     # Pressing Compare again with the same inputs uses the cache.
     again = _compare(app)
@@ -892,7 +897,7 @@ def test_one_dimensional_comparison_shows_histograms() -> None:
     # No dimension pair to choose.
     assert not {"compare:x", "compare:y"} & {box.key for box in tab.selectbox}
     (spec,) = [json.loads(c.proto.spec) for c in tab.get("vega_lite_chart")]
-    assert [panel["mark"]["type"] for panel in spec["concat"]] == ["rect", "rect"]
+    assert [panel["mark"]["type"] for panel in _panels(spec)] == ["rect", "rect"]
 
 
 def test_comparison_shows_scatter_subset_caption(
@@ -1055,7 +1060,7 @@ def test_comparison_histograms_share_count_scale() -> None:
         for r in result.results
     ]
     assert len(set(peaks)) > 1  # the methods differ, so a shared scale matters
-    domains = [panel["encoding"]["y"]["scale"]["domain"] for panel in spec["concat"]]
+    domains = [panel["encoding"]["y"]["scale"]["domain"] for panel in _panels(spec)]
     assert domains == [[0, max(peaks)]] * len(api.list_methods())
 
 

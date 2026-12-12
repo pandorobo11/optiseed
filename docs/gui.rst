@@ -14,6 +14,12 @@ example ``optiseed-gui --server.port 8502``. Without the extra,
 install it; the library and the ``optiseed`` command work without Streamlit,
 and ``import optiseed`` never imports it.
 
+.. figure:: _static/gui/generate.png
+   :alt: The optiseed GUI: the sidebar with the number of points, a bounds table with the dimensions temperature, pressure and time, and the seed; the Generate tab with a 30-point MaxPro design, its points table and its scatter-plot matrix.
+   :width: 100%
+
+   The **Generate** tab after sampling 30 MaxPro points with seed 42 in a three-dimensional space entered in the sidebar's bounds table.
+
 Inputs
 ------
 
@@ -143,6 +149,12 @@ and that effective seed is reused for the others; the tab shows it. Entering it
 as the seed reproduces the comparison, and with the same method and config the
 **Generate** tab, the command line and Python give the same points.
 
+.. figure:: _static/gui/compare.png
+   :alt: The Compare methods tab: a table of quality metrics for sobol, lhs, gfp, best-candidate and maxpro with the best values starred, and one scatter plot of temperature against pressure per method.
+   :width: 100%
+
+   Five methods compared with 30 points and seed 42: the metric table marks the best value of each metric, and the plots share their scales.
+
 The results are:
 
 - a table with one row per method and a column for each metric of
@@ -227,6 +239,12 @@ Method and config
    designs are not offered: their structure holds only for the design as a
    whole.
 
+.. figure:: _static/gui/augment.png
+   :alt: The Augment tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points in grey and new points in red.
+   :width: 100%
+
+   Fourteen MaxPro points added to six existing points (grey) that cluster at low temperature and pressure; the new points (red) fill the rest of the space.
+
 **Augment** shows the combined design, the existing points first:
 
 - the points table with a ``role`` column (``existing`` or ``new``);
@@ -290,6 +308,12 @@ Criterion
    :doc:`select`. A one-line description of the chosen criterion is shown
    below the selection.
 
+.. figure:: _static/gui/select.png
+   :alt: The Select tab: 400 candidates loaded from a CSV file, 15 points selected by maximin, and the scatter-plot matrix with the selected points in red over the unselected candidates in faint blue.
+   :width: 100%
+
+   Fifteen points selected by maximin from 400 candidates of a constrained region (temperature + 10 × pressure ≤ 100); the unselected candidates are drawn faintly behind the selected points.
+
 **Select** shows
 
 - the selected points in selection order, with an ``index`` column holding
@@ -351,6 +375,12 @@ a free port, while the app runs. When a manual is served,
 - **Show documentation** replaces the tabs with the manual: choose a topic to
   show it in the page, or open it in a new tab. Switching it off shows the
   tabs again with their inputs and last results.
+
+.. figure:: _static/gui/documentation.png
+   :alt: The GUI with Show documentation switched on: a topic selection, an Open in new tab button, and the manual's home page embedded in the page.
+   :width: 100%
+
+   **Show documentation** replaces the tabs with the manual.
 
 Without a manual (for example in a source checkout where it has not been
 built), the links are not shown and **Show documentation** explains how to

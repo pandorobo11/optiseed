@@ -146,6 +146,14 @@ uses Semantic Versioning, including during the pre-1.0 period.
   attached to a GitHub release only; the `pip install ... @ git+https://...`
   examples and the repository link in the manual's header are removed.
 
+### Documentation
+
+- The manual's GUI page shows a screenshot of each tab (**Generate**,
+  **Compare methods**, **Augment**, **Select**) and of the documentation
+  view, and the README shows the **Generate** and **Select** tabs. The
+  screenshots are captured reproducibly with fixed inputs by
+  `devdocs/capture_gui_screenshots.py` (see `DEVELOPMENT.md`).
+
 ### Fixed
 
 - GUI **Compare methods** tab: the side-by-side plots were drawn as an empty

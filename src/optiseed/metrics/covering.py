@@ -37,6 +37,8 @@ not used. Optiseed seeds are integers in ``[0, 2**63)`` and every sampler
 builds its generator from ``PCG64(seed)``, that is, from a ``SeedSequence``
 with at most two 32-bit words of entropy. :data:`PROBE_ENTROPY` is a 128-bit
 constant (``>= 2**64``), so no user seed reproduces the probe generator.
+This rules out the systematic collapse; isolated probe coordinates may still
+coincide with design coordinates by chance.
 
 The probe set depends only on ``n_dim`` and is fixed for given NumPy and SciPy
 versions, the same reproducibility guarantee as the samplers themselves.
@@ -89,10 +91,12 @@ generator.
 """
 
 PROBE_BATCH_ELEMENTS: Final[int] = 2**20
-"""Upper bound on ``rows * n_dim`` of one probe batch (8 MiB of float64).
+"""Target bound on ``rows * n_dim`` of one probe batch (8 MiB of float64).
 
-Probes are generated and queried in batches of at most 1024 rows so that
-memory stays bounded in high dimensions.
+Probes are generated and queried in batches of at most 1024 rows and at
+least one row, so one batch holds at most ``max(2**20, n_dim)`` elements and
+memory stays bounded in high dimensions (SciPy's own scrambling workspace is
+not included in this bound).
 """
 
 _MAX_BATCH_ROWS: Final[int] = 1024

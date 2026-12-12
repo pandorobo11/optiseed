@@ -47,8 +47,10 @@ Covering radius (``covering_radius``)
    the cube when :math:`d \le 10`. The scrambling uses a PCG64 generator
    seeded with a fixed 128-bit ``SeedSequence`` entropy (at least
    :math:`2^{64}`), which no optiseed seed (an integer in :math:`[0, 2^{63})`)
-   can reproduce, so the probes never coincide with a design that optiseed
-   generates, such as an unscrambled Sobol' design. Above SciPy's Sobol'
+   can reproduce. This avoids the systematic collapse to zero that a probe
+   set equal to an optiseed design (such as an unscrambled Sobol' design)
+   would cause; isolated coordinates may still coincide by chance, which
+   does not affect the estimate materially. Above SciPy's Sobol'
    dimension limit (21201) the Sobol' points are replaced by
    :math:`2^{14}` uniform points from the same fixed generator. Probes are
    generated and queried in batches of at most 1024 rows, so memory stays

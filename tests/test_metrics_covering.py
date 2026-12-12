@@ -38,8 +38,10 @@ def _chunked_min_distance(
     probes: npt.NDArray[np.float64], points: npt.NDArray[np.float64]
 ) -> Iterator[npt.NDArray[np.float64]]:
     """Yield nearest-point distances of ``probes`` in chunks (bounded memory)."""
-    for start in range(0, len(probes), 4096):
-        yield cdist(probes[start : start + 4096], points).min(axis=1)
+    # At most 2**22 distances (32 MiB) per chunk, whatever the design size.
+    rows = max(1, 2**22 // len(points))
+    for start in range(0, len(probes), rows):
+        yield cdist(probes[start : start + rows], points).min(axis=1)
 
 
 def _brute_force_estimate(

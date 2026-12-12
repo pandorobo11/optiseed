@@ -127,6 +127,20 @@ compares their quality metrics, timings and point plots side by side. The
 **Augment** tab adds new points to existing ones (an uploaded points CSV or
 design JSON, or points typed into a table), plots existing and new points in
 different colours, and downloads the combined design or the new points only.
+The **Select** tab chooses space-filling points from an uploaded candidate
+set, optionally around existing points, and downloads the selected points and
+their candidate indices.
+
+![The Generate tab: sidebar bounds table and a 30-point MaxPro design with its scatter-plot matrix](docs/_static/gui/generate.png)
+
+<details>
+<summary>The Select tab</summary>
+
+![The Select tab: 15 points selected by maximin over 400 faint candidates of a constrained region](docs/_static/gui/select.png)
+
+</details>
+
+The manual's [GUI page](docs/gui.rst) shows every tab.
 
 ## Methods
 

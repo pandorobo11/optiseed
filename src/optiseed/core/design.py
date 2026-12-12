@@ -109,6 +109,20 @@ class Design:
         -------
         int
             ``points.shape[0]``.
+
+        Examples
+        --------
+        >>> from optiseed.core.config import SobolConfig
+        >>> design = Design(
+        ...     points=[[0.25], [0.75]],
+        ...     space=Space([[0.0, 1.0]]),
+        ...     method="sobol",
+        ...     config=SobolConfig(),
+        ...     seed=0,
+        ...     versions={"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
+        ... )
+        >>> design.n_samples
+        2
         """
         return int(self.points.shape[0])
 
@@ -121,6 +135,23 @@ class Design:
             Keys ``schema_version``, ``versions``, ``method``, ``config``,
             ``seed``, ``rng``, ``space`` and ``points``. Floats are Python
             ``float`` values, so :mod:`json` round-trips them exactly.
+
+        Examples
+        --------
+        >>> from optiseed.core.config import LHSConfig
+        >>> design = Design(
+        ...     points=[[0.5, 2.0]],
+        ...     space=Space([[0.0, 1.0], [0.0, 4.0]], ("a", "b")),
+        ...     method="lhs",
+        ...     config=LHSConfig(),
+        ...     seed=42,
+        ...     versions={"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
+        ... )
+        >>> data = design.to_dict()
+        >>> data["method"], data["config"], data["seed"], data["rng"]
+        ('lhs', {'optimization': 'random-cd', 'scramble': True}, 42, 'PCG64')
+        >>> data["space"], data["points"]
+        ({'bounds': [[0.0, 1.0], [0.0, 4.0]], 'names': ['a', 'b']}, [[0.5, 2.0]])
         """
         return {
             "schema_version": SCHEMA_VERSION,
@@ -156,6 +187,26 @@ class Design:
         ValueError
             If the schema version, keys, ``rng``, versions, space, method,
             config, seed or points are invalid.
+
+        Examples
+        --------
+        >>> data = {
+        ...     "schema_version": 1,
+        ...     "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
+        ...     "method": "gfp",
+        ...     "config": {"candidate_ratio": 10},
+        ...     "seed": 7,
+        ...     "rng": "PCG64",
+        ...     "space": {"bounds": [[0.0, 1.0]], "names": ["x0"]},
+        ...     "points": [[0.25], [0.75]],
+        ... }
+        >>> design = Design.from_dict(data)
+        >>> design.config, design.n_samples
+        (GFPConfig(candidate_ratio=10), 2)
+        >>> Design.from_dict({**data, "seed": -1})
+        Traceback (most recent call last):
+        ...
+        ValueError: expected seed with 0 <= seed < 2**63, got -1
         """
         if not isinstance(data, Mapping):
             raise ValueError(

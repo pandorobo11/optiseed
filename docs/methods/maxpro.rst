@@ -1,0 +1,70 @@
+Maximum projection designs
+==========================
+
+Method name ``"maxpro"``, config :class:`~optiseed.api.MaxProConfig`.
+
+Criterion
+---------
+
+For :math:`n` points :math:`x_1, \dots, x_n` in :math:`p` dimensions, the
+maximum projection criterion of Joseph, Gul and Ba (2015), eq. (5), is
+
+.. math::
+
+   \psi(D) = \left[ \frac{1}{\binom{n}{2}} \sum_{i<j}
+       \frac{1}{\prod_{k=1}^{p} (x_{ik} - x_{jk})^2} \right]^{1/p}.
+
+Minimizing :math:`\psi` keeps points apart in the projections onto every
+subspace, not only in the full space: if any pair of points comes close in
+some coordinate, the product in the denominator becomes small. If a pair
+shares a coordinate exactly, :math:`\psi` is infinite. ``optiseed`` computes
+:math:`\log \psi` with log-sum-exp to avoid overflow.
+
+Algorithm
+---------
+
+The optimization follows Section 3 of the paper in two stages:
+
+1. **Latin hypercube annealing.** Start from a scrambled Latin hypercube and
+   run ``swap_iterations`` steps of simulated annealing. Each step swaps two
+   entries of one randomly chosen column, which keeps the Latin hypercube
+   property, and is accepted when :math:`\log \psi` does not increase, or
+   otherwise with probability :math:`\exp(-\Delta / T)`. The temperature
+   :math:`T` decreases geometrically from ``5e-2`` to ``5e-4`` (in units of
+   :math:`\log \psi`). Because worse swaps can be accepted, the best design
+   seen, including the initial one, is the result of the stage.
+2. **Continuous refinement** (``continuous=True``). Starting from the stage 1
+   result, minimize :math:`\log \psi` over all coordinates with
+   :func:`scipy.optimize.minimize` (``method="L-BFGS-B"``,
+   bounds :math:`[0, 1]` for every coordinate, at most ``max_iterations``
+   iterations). The refined design is used only when it improves
+   :math:`\psi`; non-convergence is not an error.
+
+The result is therefore never worse than the initial Latin hypercube. With
+``n = 1``, :math:`\psi` is undefined (there are no pairs) and nothing can be
+swapped, so the single point of the initial Latin hypercube is returned and
+both stages are skipped.
+
+The cost grows with :math:`n^2 p` per evaluation; keep ``swap_iterations``
+and ``max_iterations`` moderate for large designs.
+
+Example
+-------
+
+.. doctest::
+
+   >>> import optiseed
+   >>> space = optiseed.Space([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]])
+   >>> config = optiseed.MaxProConfig(swap_iterations=200, max_iterations=50)
+   >>> design = optiseed.sample(8, space, "maxpro", config=config, seed=0)
+   >>> start = optiseed.sample(
+   ...     8, space, "lhs", config=optiseed.LHSConfig(optimization=None), seed=0)
+   >>> bool(optiseed.evaluate(design).maxpro_criterion
+   ...      < optiseed.evaluate(start).maxpro_criterion)
+   True
+
+Reference
+---------
+
+Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for
+computer experiments. *Biometrika*, 102(2), 371–380.

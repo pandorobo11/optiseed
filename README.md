@@ -3,24 +3,121 @@
 Space-filling initial designs (seeds) for optimization algorithms such as
 Bayesian optimization, CMA-ES, and genetic algorithms.
 
-> **Status:** the project is being rebuilt. The roadmap is in
-> [`devdocs/plan.md`](devdocs/plan.md); the public API described there is not
-> available yet.
-
-## Planned features
-
-- Sampling methods: Sobol, Latin hypercube (optionally `random-cd` optimized),
-  greedy farthest point, Best Candidate, and MaxPro.
+- Five sampling methods: Sobol, Latin hypercube (optionally `random-cd`
+  optimized), greedy farthest point, Best Candidate, and MaxPro.
 - Quality metrics: centered discrepancy, minimum pairwise distance, minimum
   distance over 2-D projections, and the MaxPro criterion.
-- Reproducible designs saved as JSON (method, configuration, seed, versions)
-  and point sets as CSV.
-- Three interfaces over one API: Python (`optiseed.api`), a CLI (`optiseed`),
-  and an optional Streamlit GUI (`optiseed[gui]`).
+- Reproducible: every design records its method, config, effective seed and
+  package versions, and is saved as JSON; point sets are saved as CSV.
+- Three interfaces over one API: Python (`optiseed.api`, re-exported from
+  `optiseed`), a CLI (`optiseed`), and an optional Streamlit GUI
+  (`optiseed-gui`).
 
-## Requirements
+## Installation
 
-Python 3.12 or newer. Runtime dependencies are `numpy` and `scipy` only.
+Python 3.12 or newer. The runtime dependencies are `numpy` and `scipy` only.
+
+```console
+pip install optiseed
+pip install "optiseed[gui]"   # optional Streamlit GUI
+```
+
+## Python quick start
+
+```python
+import optiseed
+
+space = optiseed.Space([[0.0, 10.0], [-5.0, 5.0]], ("width", "angle"))
+design = optiseed.sample(16, space, "lhs", seed=42)
+print(design.points.shape)  # (16, 2)
+
+report = optiseed.evaluate(design)
+print(report.centered_discrepancy, report.min_distance)
+
+# Configure a method; omitted fields keep their defaults.
+config = optiseed.make_config("maxpro", swap_iterations=200)
+maxpro = optiseed.sample(8, space, "maxpro", config=config, seed=0)
+
+# Without a seed, a fresh one is drawn and recorded in the design.
+fresh = optiseed.sample(16, space, "sobol")
+again = optiseed.sample(16, space, "sobol", seed=fresh.seed)
+assert again == fresh
+
+# Save the full design as JSON and the points alone as CSV.
+optiseed.save_design(design, "design.json")
+optiseed.save_points(design.points, "points.csv", space=space)
+assert optiseed.load_design("design.json") == design
+points = optiseed.load_points("points.csv", space=space)
+print(optiseed.evaluate_points(points, space=space).maxpro_criterion)
+```
+
+Regenerating a design from its recorded method, config, seed and number of
+points gives the same points with the same optiseed, NumPy and SciPy versions
+and environment; the saved JSON and CSV files restore the coordinates bit for
+bit everywhere.
+
+## Command line
+
+```console
+$ optiseed methods
+sobol
+lhs
+gfp
+best-candidate
+maxpro
+$ optiseed sample --method lhs --n 20 --bounds '[[0, 1], [-5, 5]]' --seed 42 --out design.json
+wrote 20 points (lhs, n_dim=2, seed=42) to design.json
+$ optiseed sample --method gfp --n 20 --bounds '[[0, 1], [-5, 5]]' --config '{"candidate_ratio": 20}' --out points.csv
+$ optiseed evaluate design.json
+$ optiseed evaluate points.csv --space space.json
+```
+
+`--space FILE` takes a JSON file such as
+`{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}` instead of
+`--bounds`. `--out` ending in `.json` writes the full design and `.csv` the
+points only. The exit status is 0 on success, 1 for invalid input values or
+unreadable files, and 2 for usage errors.
+
+## GUI
+
+```console
+pip install "optiseed[gui]"
+optiseed-gui
+```
+
+Choose the method, number of points, bounds, seed and config in the sidebar,
+then inspect the points, the quality report and the effective seed, and
+download the design JSON or the points CSV.
+
+## Methods
+
+| Method | Name | Idea |
+|---|---|---|
+| Sobol' sequence | `sobol` | Low-discrepancy sequence (optionally scrambled); best balance when `n` is a power of two. |
+| Latin hypercube | `lhs` | One point per stratum in every dimension; optional `random-cd` discrepancy optimization. |
+| Greedy farthest point | `gfp` | Farthest-first selection from `candidate_ratio * n` uniform candidates. |
+| Best candidate | `best-candidate` | Mitchell's algorithm: the best of `candidates_per_point * (k - 1)` fresh candidates for the k-th point. |
+| MaxPro | `maxpro` | Minimizes the maximum projection criterion (Joseph, Gul & Ba, 2015) by Latin hypercube annealing and L-BFGS-B. |
+
+## Metrics
+
+All metrics are computed on the points mapped to the unit cube.
+
+| Metric | Better | Notes |
+|---|---|---|
+| `centered_discrepancy` | lower | SciPy's squared centered L2 discrepancy; depends on the dimension. |
+| `min_distance` | higher | Smallest pairwise distance. |
+| `projection_2d_min_distance` | higher | Smallest pairwise distance over all 2-D projections. |
+| `maxpro_criterion` | lower | `inf` when two points share a coordinate. |
+
+## Documentation
+
+The Sphinx manual in `docs/` covers usage, every method with references, the
+CLI, the GUI, reproducibility, and the API reference:
+
+```console
+uv run sphinx-build -b html docs docs/_build/html
+```
 
 ## Development
 

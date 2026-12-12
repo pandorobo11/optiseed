@@ -38,7 +38,9 @@ from optiseed.core.config import (
     config_from_dict,
     config_to_dict,
 )
+from optiseed.core.constraint import ConstraintExpression, parse_constraint
 from optiseed.core.design import Design, QualityReport
+from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
 from optiseed.core.selection import Selection
 from optiseed.core.space import Space
@@ -50,12 +52,16 @@ from optiseed.metrics.distance import min_distance
 from optiseed.metrics.maxpro import maxpro_criterion
 from optiseed.metrics.projection import projection_2d_min_distance
 from optiseed.strategies import registry
+from optiseed.strategies.feasible import feasible_candidates
 from optiseed.strategies.select import select_indices
 
 __all__ = [
     "BestCandidateConfig",
     "Config",
+    "ConstraintExpression",
     "Design",
+    "FeasibleCandidates",
+    "FeasibleConfig",
     "GFPConfig",
     "LHSConfig",
     "MaxProConfig",
@@ -69,12 +75,14 @@ __all__ = [
     "augment",
     "evaluate",
     "evaluate_points",
+    "feasible_candidates",
     "list_augment_methods",
     "list_methods",
     "load_design",
     "load_points",
     "load_space",
     "make_config",
+    "parse_constraint",
     "sample",
     "save_design",
     "save_points",

@@ -24,6 +24,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
   results, and a failed **Compare** also drops the previous downloads from
   the session. Sampled points do not change: Repeats = 1 reproduces the
   previous results.
+- Generate feasible candidate pools for initial designs and augmentation
+  with `api.feasible_candidates` and `api.select`. Use a vectorized callable
+  or parse constraints in real coordinates with `api.parse_constraint` to
+  filter a supplied candidate set.
 - GUI **Compare methods** tab: CSV and ZIP downloads. Each method also has a
   points CSV (`points-<method>.csv`, the same format as the **Generate** tab
   and `api.save_points`); **Metrics (CSV)** downloads the comparison table
@@ -144,6 +148,11 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- Faster MaxPro sampling and augmentation. Annealing reuses log differences,
+  and continuous refinement computes the objective and gradient together in
+  bounded blocks. With continuous refinement enabled, small rounding
+  differences can change the generated points for a fixed seed. Individual
+  coordinates can move farther when the optimizer follows a different path.
 - `api.save_design` and `api.save_space` write `\n` line endings on every
   platform (previously the platform's line ending), so a design or space file
   has the same bytes on Windows as elsewhere. Reading is unchanged.

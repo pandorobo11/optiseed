@@ -69,8 +69,9 @@ existing points normalized by :meth:`~optiseed.api.Space.to_unit_cube`.
    ``max_iterations`` iterations, used only when it improves the criterion
    (:doc:`methods/maxpro`). With ``n = n_existing + n_new``, stage 1 uses
    ``O(n * n_dim)`` memory plus bounded blocks and normally takes
-   ``O(n * n_dim)`` time per swap. Stage 2 stores ``O(n_new * n)`` pair
-   terms. In a benchmark on random existing sets (``d = 2, 5, 10``), this gave
+   ``O(n * n_dim)`` time per swap. Stage 2 uses the same memory order
+   and takes ``O(n_new * n * n_dim)`` time per evaluation.
+   In a benchmark on random existing sets (``d = 2, 5, 10``), this gave
    a lower mean criterion over the pairs involving new points than the
    greedy selection alone, the greedy selection followed by stage 2, and the
    two stages started from a Latin hypercube of new points.

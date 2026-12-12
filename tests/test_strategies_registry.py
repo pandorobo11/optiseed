@@ -76,5 +76,5 @@ def test_generate_points_uses_given_config() -> None:
     points = generate_points("lhs", 4, SPACE, config, np.random.default_rng(0))
     unit = SPACE.to_unit_cube(points)
     np.testing.assert_allclose(
-        np.sort(unit, axis=0)[:, 0], [0.125, 0.375, 0.625, 0.875]
+        np.sort(unit, axis=0)[:, 0], [0.125, 0.375, 0.625, 0.875], rtol=0, atol=1e-12
     )

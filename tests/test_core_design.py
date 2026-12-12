@@ -167,6 +167,19 @@ def test_from_dict_rejects_non_finite_points() -> None:
         Design.from_dict(_data(points=[[0.2, float("inf")]]))
 
 
+@pytest.mark.parametrize(
+    "points",
+    [
+        [[10**400, 0.0]],
+        [np.array([True, False])],
+        [np.array([0.2 + 0j, 0.1])],
+    ],
+)
+def test_from_dict_rejects_malformed_numbers(points: object) -> None:
+    with pytest.raises(ValueError, match="expected points"):
+        Design.from_dict(_data(points=points))
+
+
 def test_quality_report_is_frozen() -> None:
     report = QualityReport(
         n_samples=2,

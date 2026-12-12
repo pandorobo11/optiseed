@@ -14,7 +14,7 @@ def test_known_three_points() -> None:
     points = [[0.0, 0.0], [0.6, 0.8], [0.0, 1.0]]
     value = min_distance(points)
     assert value is not None
-    np.testing.assert_allclose(value, np.sqrt(0.6**2 + 0.2**2))
+    np.testing.assert_allclose(value, np.sqrt(0.6**2 + 0.2**2), rtol=1e-12)
 
 
 def test_one_point_is_none() -> None:

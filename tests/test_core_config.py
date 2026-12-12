@@ -129,3 +129,8 @@ def test_config_from_dict_rejects_non_mapping() -> None:
 def test_config_from_dict_rejects_invalid_value() -> None:
     with pytest.raises(ValueError, match="optimization"):
         config_from_dict("lhs", {"optimization": "maximin", "scramble": True})
+
+
+def test_lhs_optimization_must_be_a_string() -> None:
+    with pytest.raises(ValueError, match="random-cd"):
+        LHSConfig(optimization=np.array(["random-cd"]))  # type: ignore[arg-type]

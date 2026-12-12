@@ -30,7 +30,9 @@ def test_annealing_schedule_is_geometric_and_decreasing() -> None:
     assert temperatures[0] == INITIAL_TEMPERATURE
     np.testing.assert_allclose(temperatures[-1], FINAL_TEMPERATURE, rtol=1e-12)
     assert all(a > b for a, b in itertools.pairwise(temperatures))
-    np.testing.assert_allclose(np.diff(np.log(temperatures)), np.log(0.01) / 4)
+    np.testing.assert_allclose(
+        np.diff(np.log(temperatures)), np.log(0.01) / 4, rtol=1e-12
+    )
     assert annealing_temperature(0, 1) == INITIAL_TEMPERATURE
 
 

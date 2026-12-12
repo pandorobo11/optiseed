@@ -209,6 +209,11 @@ def _read_json(path: str | PathLike[str]) -> Any:
         )
     except ValueError as error:
         raise ValueError(f"invalid JSON in {str(path)!r}: {error}") from error
+    except RecursionError:
+        raise ValueError(
+            f"invalid JSON in {str(path)!r}: expected nesting that Python's "
+            "json module can parse, got nesting too deep"
+        ) from None
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

@@ -122,6 +122,7 @@ def test_invalid_designs_are_rejected(
         ('{"points": [[NaN, 0.0]]}', "non-finite number NaN"),
         ('{"points": [[Infinity, 0.0]]}', "non-finite number Infinity"),
         ("[1, 2]", "expected a mapping for a design"),
+        ("[" * 100_000 + "]" * 100_000, "nesting too deep"),
     ],
 )
 def test_malformed_json_is_rejected(tmp_path: Path, text: str, message: str) -> None:

@@ -454,6 +454,41 @@ def test_unreadable_upload_shows_error_and_keeps_table(
     _generate(app)
 
 
+def test_fractional_edit_after_integer_edits_and_mode_switch_is_kept() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"upper": 2}, 1: {"upper": 3}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.segmented_control(key="space:mode").set_value("Text").run()
+    app.segmented_control(key="space:mode").set_value("Table").run()
+    assert not app.exception
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"upper": 2.75}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.text_input(key="seed").input("7").run()
+    assert not app.exception
+    design = _generate(app)
+    assert design.space.bounds[:, 1].tolist() == [2.75, 3.0]
+
+
+def test_deeply_nested_upload_shows_error_and_keeps_table() -> None:
+    app = _app()
+    before = _table(app)
+    data = b"[" * 100_000 + b"]" * 100_000
+    app.file_uploader(key="space:upload").upload(
+        "deep.json", data, "application/json"
+    ).run()
+    assert not app.exception
+    errors = [error.value for error in app.error]
+    assert len(errors) == 1
+    assert errors[0].startswith("invalid JSON in 'deep.json'")
+    assert _table(app) == before
+
+
 def test_app_path_points_to_bundled_page() -> None:
     assert APP_PATH == Path(api.__file__).parent / "gui" / "app.py"
     assert APP_PATH.is_file()

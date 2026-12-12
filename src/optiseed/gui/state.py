@@ -422,7 +422,9 @@ def editor_rows(rows: Mapping[str, Sequence[object]]) -> BoundsRows:
     The editor infers column types from the cells, so a ``"name"`` column
     without any text would become numeric and could no longer hold names.
     Empty name cells are therefore given as ``""``, and a table without rows
-    gets one blank row.
+    gets one blank row. For the same reason numeric bound cells are given as
+    ``float``: a column of integers only would be inferred as an integer
+    column and would truncate fractional values entered later.
 
     Parameters
     ----------
@@ -447,6 +449,8 @@ def editor_rows(rows: Mapping[str, Sequence[object]]) -> BoundsRows:
     {'name': [''], 'lower': [None], 'upper': [None]}
     >>> editor_rows({"lower": [0.0], "upper": [1.0]})
     {'name': [''], 'lower': [0.0], 'upper': [1.0]}
+    >>> editor_rows({"name": ["a"], "lower": [0], "upper": [2]})
+    {'name': ['a'], 'lower': [0.0], 'upper': [2.0]}
     """
     lengths = {column: len(cells) for column, cells in rows.items()}
     if len(set(lengths.values())) > 1:
@@ -457,9 +461,16 @@ def editor_rows(rows: Mapping[str, Sequence[object]]) -> BoundsRows:
     names = list(rows.get("name", [None] * n_rows))
     return {
         "name": [name if isinstance(name, str) else "" for name in names],
-        "lower": list(rows.get("lower", [None] * n_rows)),
-        "upper": list(rows.get("upper", [None] * n_rows)),
+        "lower": [_float_cell(cell) for cell in rows.get("lower", [None] * n_rows)],
+        "upper": [_float_cell(cell) for cell in rows.get("upper", [None] * n_rows)],
     }
+
+
+def _float_cell(cell: object) -> object:
+    """Return a numeric bound cell as ``float``; leave other cells unchanged."""
+    if isinstance(cell, int | float) and not isinstance(cell, bool):
+        return float(cell)
+    return cell
 
 
 def apply_table_edits(
@@ -618,7 +629,8 @@ def space_from_file(name: str, data: bytes) -> api.Space:
 def _is_design_file(data: bytes) -> bool:
     try:
         content = json.loads(data.decode("utf-8"))
-    except ValueError:
+    except (ValueError, RecursionError):
+        # Unreadable files are reported by the API reader that runs next.
         return False
     return isinstance(content, dict) and "schema_version" in content
 

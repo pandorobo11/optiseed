@@ -36,9 +36,11 @@ uses Semantic Versioning, including during the pre-1.0 period.
 ### Changed
 
 - The CLI's `--space` file is read by `api.load_space`. Its errors name the
-  file as `space file '<path>'` (previously `--space file '<path>'`),
-  `NaN`/`Infinity` literals and duplicate keys in the JSON are rejected, and a
-  file that is not UTF-8 gives `expected UTF-8 text in '<path>'` instead of a
+  file by its path (for example `invalid JSON in '<path>'` or
+  `invalid space in '<path>'`, previously `--space file '<path>'`),
+  `NaN`/`Infinity` literals in the JSON are now rejected (duplicate keys were
+  already rejected), a JSON nesting too deep to parse is reported as invalid
+  JSON instead of a `RecursionError`, and a file that is not UTF-8 gives `expected UTF-8 text in '<path>'` instead of a
   raw codec error. Design files read by `api.load_design` report non-UTF-8
   content the same way.
 - `Space` rejects names that cannot be encoded as UTF-8 (such as unpaired

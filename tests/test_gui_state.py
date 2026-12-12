@@ -571,3 +571,14 @@ def test_points_csv_matches_save_points(tmp_path: Path) -> None:
     restored = tmp_path / "restored.csv"
     restored.write_bytes(data)
     assert np.array_equal(api.load_points(restored, space=design.space), design.points)
+
+
+def test_editor_rows_give_numeric_bounds_as_float() -> None:
+    rows: dict[str, list[object]] = {
+        "name": ["a", "b"],
+        "lower": [0, None],
+        "upper": [2, 3.5],
+    }
+    table = state.editor_rows(rows)
+    assert table == {"name": ["a", "b"], "lower": [0.0, None], "upper": [2.0, 3.5]}
+    assert all(type(cell) is float for cell in (*table["upper"], table["lower"][0]))

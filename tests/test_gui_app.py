@@ -16,7 +16,7 @@ pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest
 
 from optiseed import api
-from optiseed.gui import APP_PATH, charts, state
+from optiseed.gui import APP_PATH, charts, comparison, state
 from optiseed.gui.documentation import BUILD_COMMAND, DOCUMENTATION_TOPICS
 from optiseed.gui.launcher import DOCS_URL_ENV
 
@@ -125,6 +125,12 @@ def _generate(app: AppTest) -> api.Design:
     return design
 
 
+def _generate_tab(app: AppTest) -> Any:
+    tab = app.tabs[0]
+    assert tab.label == "Generate"
+    return tab
+
+
 @pytest.mark.parametrize("method", api.list_methods())
 @pytest.mark.parametrize("seed", [0, 2**53 + 1, 2**63 - 1])
 def test_generated_points_match_api(method: Any, seed: int) -> None:
@@ -189,6 +195,18 @@ def test_invalid_input_shows_error(seed: str, bounds: str, message: str) -> None
     assert "design" not in app.session_state
 
 
+def test_failed_generate_hides_previous_design() -> None:
+    app = _app()
+    _fill(app, method="sobol", seed="7")
+    _generate(app)
+    app.text_input(key="seed").input("bad").run()
+    app.button(key="generate").click().run()
+    assert not app.exception
+    assert len(app.error) == 1
+    assert "design" not in app.session_state
+    assert len(app.get("download_button")) == 0
+
+
 def test_page_shows_report_plot_and_downloads() -> None:
     app = _app()
     assert len(app.info) == 1  # prompt before the first design
@@ -202,7 +220,8 @@ def test_page_shows_report_plot_and_downloads() -> None:
     # Scatter-plot matrix and nearest-neighbour histogram.
     assert len(_chart_specs(app)) == 2
     assert [len(row) for row in _matrix_rows(app)] == [1, 2, 3]
-    assert len(app.multiselect) == 0  # at most six dimensions: all shown
+    # At most six dimensions: all shown, without a dimension picker.
+    assert len(_generate_tab(app).multiselect) == 0
     starts = [bar["start"] for bar in _matrix_rows(app)[1][1]["data"]["values"]]
     assert starts == pytest.approx([100.0 + 12.5 * k for k in range(8)])
     assert len(app.get("dataframe")) == 2  # no strata table: one bin per point
@@ -640,41 +659,56 @@ def test_documentation_view_with_table_bounds_and_charts(
 ) -> None:
     monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
     app = _app()
-    # Edit the sidebar bounds table, then show the manual before generating.
+    # Edit the sidebar bounds table and the tab inputs, then show the manual.
     app.session_state[_table_key(app)] = {
         "edited_rows": {0: {"name": "width", "lower": -5.0, "upper": 5.0}},
         "added_rows": [],
         "deleted_rows": [],
     }
-    app.text_input(key="seed").input("4").run()
+    app.text_input(key="seed").input("4")
+    app.selectbox(key="method").set_value("gfp").run()
+    app.number_input(key="config:gfp:candidate_ratio").set_value(3)
+    app.multiselect(key="compare:methods").set_value(["lhs", "sobol"]).run()
+    app.checkbox(key="compare:config:sobol:scramble").uncheck().run()
     app.toggle(key="show_docs").set_value(True).run()
     assert not app.exception
     assert len(app.data_editor) == 1  # the bounds editor stays in the sidebar
     assert _iframes(app) == [DOCS_URL + "index.html"]
-
-    # Generating while the manual is shown stores the design but keeps the
-    # manual in place of the results and charts.
-    design = _generate(app)
-    assert design.space.names == ("width", "x1")
-    assert design.space.bounds.tolist() == [[-5.0, 5.0], [0.0, 1.0]]
-    assert _iframes(app) == [DOCS_URL + "index.html"]
+    # The manual replaces the tabs, their inputs and results.
+    assert len(app.tabs) == 0
+    assert [button.key for button in app.button] == ["space:fill"]
     assert _chart_specs(app) == []
-    assert len(app.get("download_button")) == 0
-    assert len(app.data_editor) == 1
 
     app.toggle(key="show_docs").set_value(False).run()
     assert not app.exception
     assert _iframes(app) == []
-    assert app.session_state["design"] == design
+    # The tab inputs survive the documentation view.
+    assert app.selectbox(key="method").value == "gfp"
+    assert app.number_input(key="config:gfp:candidate_ratio").value == 3
+    assert app.multiselect(key="compare:methods").value == ["lhs", "sobol"]
+    assert app.checkbox(key="compare:config:sobol:scramble").value is False
+    assert _link_buttons(app) == {
+        "docs:home": DOCS_URL + "index.html",
+        "docs:method": DOCS_URL + "methods/gfp.html",
+    }
+
+    design = _generate(app)
+    assert design == api.sample(
+        state.DEFAULT_N_SAMPLES,
+        api.Space(np.array([[-5.0, 5.0], [0.0, 1.0]]), ("width", "x1")),
+        "gfp",
+        config=api.GFPConfig(candidate_ratio=3),
+        seed=4,
+    )
     assert len(_chart_specs(app)) == 2  # scatter matrix and nearest neighbours
     assert len(app.get("download_button")) == 2
     rows = _matrix_rows(app)
     assert rows[1][0]["encoding"]["x"]["axis"]["title"] == "width"
-    # The documentation links stay next to the inputs.
-    assert _link_buttons(app) == {
-        "docs:home": DOCS_URL + "index.html",
-        "docs:method": DOCS_URL + "methods/sobol.html",
-    }
+
+    app.toggle(key="show_docs").set_value(True).run()
+    app.toggle(key="show_docs").set_value(False).run()
+    assert app.session_state["design"] == design
+    assert len(_chart_specs(app)) == 2
 
 
 @pytest.mark.parametrize("value", [None, "file:///tmp/docs"])
@@ -691,3 +725,363 @@ def test_without_documentation_url_shows_build_instructions(
     assert [code.value for code in app.code] == [BUILD_COMMAND]
     assert _iframes(app) == []
     assert _link_buttons(app) == {}
+
+
+# --- method comparison -------------------------------------------------------
+
+COMPARED = ["sobol", "lhs", "maxpro"]
+
+
+def _fill_comparison(
+    app: AppTest,
+    *,
+    seed: str,
+    methods: list[str] = COMPARED,
+    bounds: str = BOUNDS_TEXT,
+    n_samples: int = N_SAMPLES,
+) -> None:
+    app.number_input(key="n_samples").set_value(n_samples)
+    _text_mode(app)
+    app.text_area(key="space:text").input(bounds)
+    app.text_input(key="seed").input(seed)
+    app.multiselect(key="compare:methods").set_value(methods).run()
+    for method in methods:
+        for name, value in CONFIG_WIDGETS[method].items():
+            key = f"compare:config:{method}:{name}"
+            if isinstance(value, bool):
+                app.checkbox(key=key).set_value(value)
+            elif isinstance(value, int):
+                app.number_input(key=key).set_value(value)
+            else:
+                app.selectbox(key=key).set_value(value)
+    app.run()
+    assert not app.exception
+
+
+def _compare(app: AppTest) -> Any:
+    app.button(key="compare_run").click().run()
+    assert not app.exception
+    assert [error.value for error in app.error] == []
+    return app.session_state["comparison"]
+
+
+def _compare_tab(app: AppTest) -> Any:
+    tab = app.tabs[1]
+    assert tab.label == "Compare methods"
+    return tab
+
+
+def test_tabs_share_the_sidebar_inputs() -> None:
+    app = _app()
+    assert [tab.label for tab in app.tabs] == ["Generate", "Compare methods"]
+    assert app.multiselect(key="compare:methods").value == api.list_methods()
+    # Each method has its own config widgets, separate from the Generate tab.
+    assert app.checkbox(key="compare:config:sobol:scramble").value is True
+    assert app.checkbox(key="config:sobol:scramble").value is True
+    assert "comparison" not in app.session_state
+
+
+def test_comparison_matches_api_for_each_method() -> None:
+    app = _app()
+    _fill_comparison(app, seed="17")
+    result = _compare(app)
+
+    assert result.seed == 17 and not result.seed_drawn
+    assert [r.method for r in result.results] == COMPARED
+    for method_result in result.results:
+        method = method_result.method
+        expected = api.sample(N_SAMPLES, SPACE, method, config=CONFIGS[method], seed=17)
+        assert np.array_equal(method_result.design.points, expected.points)
+        assert method_result.design == expected
+        assert method_result.report == api.evaluate(expected)
+
+    tab = _compare_tab(app)
+    assert any("`17`" in element.value for element in tab.markdown)
+    table = tab.dataframe[0].value
+    assert list(table["method"]) == COMPARED
+    assert "covering_radius ↓" in table.columns
+    assert "min_distance ↑" in table.columns
+    assert "time [s]" in table.columns
+    marked = [
+        value for value in table["maxpro_criterion ↓"] if comparison.BEST_MARK in value
+    ]
+    assert len(marked) >= 1
+    assert [button.proto.label for button in tab.get("download_button")] == [
+        f"{method} design (JSON)" for method in COMPARED
+    ]
+
+    # Small multiples: one scatter panel per method, dimensions 0 and 1.
+    (spec,) = [json.loads(chart.proto.spec) for chart in tab.get("vega_lite_chart")]
+    assert [panel["title"] for panel in spec["concat"]] == COMPARED
+    assert spec["concat"][0]["encoding"]["y"]["axis"]["title"] == "height"
+    # The Generate tab is unaffected.
+    assert "design" not in app.session_state
+
+
+def test_blank_seed_draws_one_shared_seed() -> None:
+    app = _app()
+    _fill_comparison(app, seed=" ", methods=["lhs", "gfp"])
+    result = _compare(app)
+
+    assert result.seed_drawn
+    assert {r.design.seed for r in result.results} == {result.seed}
+    for method_result in result.results:
+        again = api.sample(
+            N_SAMPLES,
+            SPACE,
+            method_result.method,
+            config=method_result.design.config,
+            seed=result.seed,
+        )
+        assert np.array_equal(method_result.design.points, again.points)
+    assert any(
+        f"`{result.seed}`" in element.value and "shared" in element.value
+        for element in _compare_tab(app).markdown
+    )
+
+
+def test_changing_plot_options_does_not_recompute(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _app()
+    _fill_comparison(app, seed="3", methods=["sobol", "gfp"])
+    result = _compare(app)
+
+    def no_sampling(*args: object, **kwargs: object) -> api.Design:
+        raise AssertionError("plot options must not sample again")
+
+    monkeypatch.setattr(api, "sample", no_sampling)
+    app.selectbox(key="compare:x").set_value(2).run()
+    app.radio(key="compare:coordinates").set_value("Unit cube").run()
+    assert not app.exception
+    assert app.session_state["comparison"] is result
+    (spec,) = [
+        json.loads(c.proto.spec) for c in _compare_tab(app).get("vega_lite_chart")
+    ]
+    assert spec["concat"][0]["encoding"]["x"]["field"] == "d2"
+    assert spec["concat"][0]["encoding"]["x"]["scale"]["domain"] == [0.0, 1.0]
+
+    # Same dimension twice: histograms of that dimension.
+    app.selectbox(key="compare:y").set_value(2).run()
+    (spec,) = [
+        json.loads(c.proto.spec) for c in _compare_tab(app).get("vega_lite_chart")
+    ]
+    assert [panel["mark"]["type"] for panel in spec["concat"]] == ["rect", "rect"]
+
+    # Pressing Compare again with the same inputs uses the cache.
+    again = _compare(app)
+    assert again == result
+
+
+def test_one_dimensional_comparison_shows_histograms() -> None:
+    app = _app()
+    _fill_comparison(app, seed="0", methods=["sobol", "lhs"], bounds="0, 1")
+    _compare(app)
+    tab = _compare_tab(app)
+    # No dimension pair to choose.
+    assert not {"compare:x", "compare:y"} & {box.key for box in tab.selectbox}
+    (spec,) = [json.loads(c.proto.spec) for c in tab.get("vega_lite_chart")]
+    assert [panel["mark"]["type"] for panel in spec["concat"]] == ["rect", "rect"]
+
+
+def test_comparison_shows_scatter_subset_caption(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(charts, "SCATTER_MARK_BUDGET", 20)
+    app = _app()
+    _fill_comparison(app, seed="1", methods=["sobol", "lhs"], n_samples=16)
+    _compare(app)
+    captions = " ".join(caption.value for caption in _compare_tab(app).caption)
+    assert "showing 10 of 16 points" in captions
+
+
+@pytest.mark.parametrize(
+    ("seed", "bounds", "methods", "message"),
+    [
+        ("0", "1, 0", COMPARED, "lower < upper"),
+        ("x", BOUNDS_TEXT, COMPARED, "decimal integer"),
+        ("0", BOUNDS_TEXT, [], "at least one method"),
+    ],
+)
+def test_invalid_comparison_input_shows_error(
+    seed: str, bounds: str, methods: list[str], message: str
+) -> None:
+    app = _app()
+    _fill_comparison(app, seed=seed, bounds=bounds, methods=methods)
+    app.button(key="compare_run").click().run()
+    assert not app.exception
+    errors = [error.value for error in _compare_tab(app).error]
+    assert len(errors) == 1
+    assert message in errors[0]
+    assert "comparison" not in app.session_state
+    assert len(_compare_tab(app).get("progress")) == 0
+
+
+def test_generate_and_compare_keep_separate_results() -> None:
+    app = _app()
+    _fill(app, method="lhs", seed="9", config=CONFIG_WIDGETS["lhs"])
+    design = _generate(app)
+    _fill_comparison(app, seed="9", methods=["lhs", "sobol"])
+    result = _compare(app)
+    assert result.results[0].design == design
+    assert app.session_state["design"] == design
+    # Generate tab: points, report; compare tab: metrics table.
+    assert len(_generate_tab(app).dataframe) == 2
+    assert len(_compare_tab(app).dataframe) == 1
+
+
+def _compare_outputs(app: AppTest) -> tuple[int, int, int]:
+    """Return the numbers of metric tables, charts and downloads of the tab."""
+    tab = _compare_tab(app)
+    return (
+        len(tab.dataframe),
+        len(tab.get("vega_lite_chart")),
+        len(tab.get("download_button")),
+    )
+
+
+def _stale_message(app: AppTest) -> list[str]:
+    return [
+        info.value for info in _compare_tab(app).info if "Inputs changed" in info.value
+    ]
+
+
+def test_changed_bounds_hide_previous_comparison() -> None:
+    app = _app()
+    _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
+    _compare(app)
+    assert _compare_outputs(app) == (1, 1, 2)
+    assert _stale_message(app) == []
+
+    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
+    assert not app.exception
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert len(_stale_message(app)) == 1
+
+    # Changing the bounds back shows the stored comparison again.
+    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    assert _compare_outputs(app) == (1, 1, 2)
+
+    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
+    result = _compare(app)
+    assert result.results[0].design.space.n_dim == 2
+    assert _compare_outputs(app) == (1, 1, 2)
+    assert _stale_message(app) == []
+
+
+def test_changed_config_or_seed_hides_previous_comparison() -> None:
+    app = _app()
+    _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
+    _compare(app)
+
+    app.checkbox(key="compare:config:sobol:scramble").set_value(True).run()
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert len(_stale_message(app)) == 1
+    app.checkbox(key="compare:config:sobol:scramble").set_value(False).run()
+    assert _compare_outputs(app) == (1, 1, 2)
+
+    for change in ("seed", "n_samples", "methods"):
+        if change == "seed":
+            app.text_input(key="seed").input("3").run()
+        elif change == "n_samples":
+            app.number_input(key="n_samples").set_value(N_SAMPLES + 1).run()
+        else:
+            app.multiselect(key="compare:methods").set_value(["sobol"]).run()
+        assert not app.exception
+        assert _compare_outputs(app) == (0, 0, 0)
+        assert len(_stale_message(app)) == 1
+        _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
+        assert _compare_outputs(app) == (1, 1, 2)
+
+
+def test_blank_seed_comparison_stays_current() -> None:
+    app = _app()
+    _fill_comparison(app, seed="", methods=["sobol", "lhs"])
+    _compare(app)
+    app.radio(key="compare:coordinates").set_value("Unit cube").run()
+    assert _compare_outputs(app) == (1, 1, 2)
+    assert _stale_message(app) == []
+
+
+def test_failed_compare_clears_previous_comparison() -> None:
+    app = _app()
+    _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
+    _compare(app)
+
+    app.text_input(key="seed").input("not a seed").run()
+    # Invalid inputs alone hide the results.
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert len(_stale_message(app)) == 1
+
+    app.button(key="compare_run").click().run()
+    assert not app.exception
+    errors = [error.value for error in _compare_tab(app).error]
+    assert len(errors) == 1 and "decimal integer" in errors[0]
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert "comparison" not in app.session_state
+    assert "comparison_request" not in app.session_state
+
+    # The old results do not come back with the old inputs.
+    app.text_input(key="seed").input("2").run()
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert [c.value for c in _compare_tab(app).caption][-1] == (
+        "Choose the methods and press Compare."
+    )
+
+
+def test_comparison_histograms_share_count_scale() -> None:
+    app = _app()
+    _fill_comparison(app, seed="17", methods=list(api.list_methods()), n_samples=32)
+    result = _compare(app)
+    app.selectbox(key="compare:y").set_value(0).run()
+    assert not app.exception
+    (spec,) = [
+        json.loads(c.proto.spec) for c in _compare_tab(app).get("vega_lite_chart")
+    ]
+    n_bins = charts.histogram_bin_count(32, charts.COMPARISON_CELL)
+    peaks = [
+        max(int(bar["count"]) for bar in charts.histogram_records(r.design, 0, n_bins))
+        for r in result.results
+    ]
+    assert len(set(peaks)) > 1  # the methods differ, so a shared scale matters
+    domains = [panel["encoding"]["y"]["scale"]["domain"] for panel in spec["concat"]]
+    assert domains == [[0, max(peaks)]] * len(api.list_methods())
+
+
+def test_generate_report_is_not_recomputed_on_rerun(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _app()
+    _fill(app, method="sobol", seed="0", n_samples=4)
+    design = _generate(app)
+    report = api.evaluate(design)
+
+    def no_evaluate(*args: object, **kwargs: object) -> api.QualityReport:
+        raise AssertionError("reruns must not evaluate the design again")
+
+    monkeypatch.setattr(api, "evaluate", no_evaluate)
+    app.radio(key="plot_coordinates").set_value("Unit cube").run()
+    app.multiselect(key="compare:methods").set_value(["lhs"]).run()
+    assert not app.exception
+    assert app.session_state["design_report"][1] == report
+    assert len(_generate_tab(app).dataframe) == 2
+
+
+def test_documentation_view_keeps_plot_controls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
+    app = _app()
+    bounds = "\n".join(f"v{k}, 0, {k + 1}" for k in range(7))
+    _fill(app, method="lhs", seed="5", bounds=bounds, n_samples=10)
+    _generate(app)
+    app.radio(key="plot_coordinates").set_value("Unit cube").run()
+    app.multiselect(key="plot_dimensions").set_value([6, 2]).run()
+
+    app.toggle(key="show_docs").set_value(True).run()
+    app.toggle(key="show_docs").set_value(False).run()
+    assert not app.exception
+    assert len(app.warning) == 0
+    assert app.radio(key="plot_coordinates").value == "Unit cube"
+    assert app.multiselect(key="plot_dimensions").value == [6, 2]
+    assert [len(row) for row in _matrix_rows(app)] == [1, 2]

@@ -65,6 +65,12 @@ alias with the structure of low-discrepancy sequences (every fourth Sobol'
 point, for example, can lie in one half of the cube).
 """
 
+COMPARISON_COLUMNS: Final[int] = 3
+"""Maximum number of panels per row of :func:`comparison_spec`."""
+
+COMPARISON_CELL: Final[int] = 220
+"""Width and height in pixels of one panel of :func:`comparison_spec`."""
+
 _TARGET_WIDTH: Final[int] = 720
 """Approximate total width of the scatter-plot matrix in pixels."""
 
@@ -831,6 +837,178 @@ def nearest_neighbor_spec(
     }
 
 
+def comparison_shown_points(n_points: int, n_panels: int) -> int:
+    """Return how many points each scatter panel of :func:`comparison_spec` draws.
+
+    The panels share the display budget :data:`SCATTER_MARK_BUDGET`, as the
+    cells of the scatter-plot matrix do (:func:`scatter_indices`).
+
+    Parameters
+    ----------
+    n_points : int
+        Number of points of each design.
+    n_panels : int
+        Number of panels (designs).
+
+    Returns
+    -------
+    int
+        ``n_points``, or about ``SCATTER_MARK_BUDGET // n_panels`` when that
+        is smaller.
+
+    Examples
+    --------
+    >>> comparison_shown_points(100, 5)
+    100
+    >>> comparison_shown_points(10_000, 5)
+    6000
+    """
+    return int(scatter_indices([DESIGN_ROLE] * n_points, max(n_panels, 1)).size)
+
+
+def comparison_spec(
+    designs: Sequence[api.Design],
+    dimensions: Sequence[int],
+    *,
+    unit_cube: bool = False,
+    titles: Sequence[str] | None = None,
+    cell_size: int = COMPARISON_CELL,
+) -> Spec:
+    """Return one panel per design side by side, for comparing methods.
+
+    With two dimensions each panel is a scatter plot of ``dimensions[0]``
+    (x) against ``dimensions[1]`` (y), drawing the points of
+    :func:`scatter_indices` with the display budget shared by all panels
+    (:func:`comparison_shown_points`). With one dimension each panel is a
+    histogram of that dimension over its bounds, with
+    :func:`histogram_bin_count` bins counted in Python from all points. Every
+    panel spans the bounds (or ``[0, 1]`` in unit-cube coordinates), so the
+    panels share their scales; histogram panels also share one count axis from
+    zero to the largest bin count of any panel, with integer ticks. Panels
+    wrap after :data:`COMPARISON_COLUMNS`.
+
+    Parameters
+    ----------
+    designs : sequence of Design
+        Designs on the same space, at least one.
+    dimensions : sequence of int
+        One dimension index, or two distinct ones.
+    unit_cube : bool, default False
+        Show unit-cube coordinates instead of the real coordinates.
+    titles : sequence of str or None, default None
+        Panel titles, one per design; ``None`` uses each design's method.
+    cell_size : int, default COMPARISON_CELL
+        Width and height of one panel in pixels.
+
+    Returns
+    -------
+    dict
+        Vega-Lite specification with a wrapped ``concat`` of panels; each
+        panel carries its own data.
+
+    Raises
+    ------
+    ValueError
+        If there is no design, the designs have different spaces, the number
+        of titles differs from the number of designs, or ``dimensions`` does
+        not hold one or two distinct valid indices.
+
+    Examples
+    --------
+    >>> space = api.Space([[0.0, 1.0], [0.0, 2.0]], ("a", "b"))
+    >>> designs = [api.sample(4, space, m, seed=0) for m in ("sobol", "lhs")]
+    >>> spec = comparison_spec(designs, (0, 1))
+    >>> [panel["title"] for panel in spec["concat"]], spec["columns"]
+    (['sobol', 'lhs'], 2)
+    >>> spec["concat"][1]["encoding"]["y"]["field"]
+    'd1'
+    >>> comparison_spec(designs, (1,))["concat"][0]["mark"]["type"]
+    'rect'
+    """
+    if not designs:
+        raise ValueError("expected at least one design to compare, got none")
+    space = designs[0].space
+    for design in designs[1:]:
+        if design.space != space:
+            raise ValueError(
+                "expected designs on the same space, got spaces with bounds "
+                f"{space.bounds.tolist()} and {design.space.bounds.tolist()}"
+            )
+    labels = [design.method for design in designs] if titles is None else titles
+    if len(labels) != len(designs):
+        raise ValueError(
+            f"expected one title per design ({len(designs)}), got {len(labels)}"
+        )
+    if len(dimensions) not in (1, 2):
+        raise ValueError(
+            f"expected one or two dimensions to plot, got {len(dimensions)}"
+        )
+    _check_dimensions(dimensions, space.n_dim)
+    if isinstance(cell_size, bool) or not isinstance(cell_size, int) or cell_size < 1:
+        raise ValueError(f"expected a positive int cell size, got {cell_size!r}")
+
+    domains = _domains(designs[0], unit_cube)
+    names = space.names
+    histograms: list[tuple[int, list[dict[str, float | int | str]]]] = []
+    if len(dimensions) == 1:
+        for design in designs:
+            n_bins = histogram_bin_count(design.n_samples, cell_size)
+            histograms.append(
+                (
+                    n_bins,
+                    histogram_records(
+                        design, dimensions[0], n_bins, unit_cube=unit_cube
+                    ),
+                )
+            )
+    # One count scale for every histogram panel, so the bars compare.
+    count_max = max(
+        (int(record["top"]) for _, records in histograms for record in records),
+        default=1,
+    )
+    panels: list[Spec] = []
+    for position, (design, title) in enumerate(zip(designs, labels, strict=True)):
+        if len(dimensions) == 1:
+            (dimension,) = dimensions
+            n_bins, records = histograms[position]
+            panel = _histogram_cell(
+                records,
+                domains[dimension],
+                n_bins,
+                x_axis=_x_axis(names[dimension]),
+                first_column=True,
+                size=cell_size,
+                color=None,
+                count_max=count_max,
+            )
+        else:
+            x_dim, y_dim = dimensions
+            indices = scatter_indices([DESIGN_ROLE] * design.n_samples, len(designs))
+            panel = _scatter_cell(
+                x_dim,
+                y_dim,
+                domains,
+                names,
+                x_axis=_x_axis(names[x_dim]),
+                y_axis=_y_axis(names[y_dim], True),
+                size=cell_size,
+                marker=marker_style(int(indices.size)),
+                color=None,
+            )
+            panel["data"] = {
+                "values": point_records(
+                    design, dimensions, unit_cube=unit_cube, indices=indices
+                )
+            }
+        panel["title"] = title
+        panels.append(panel)
+    return {
+        "concat": panels,
+        "columns": min(len(panels), COMPARISON_COLUMNS),
+        "spacing": 2 * _SPACING,
+    }
+
+
 def _check_dimensions(dimensions: Sequence[int], n_dim: int) -> None:
     for dimension in dimensions:
         if not 0 <= dimension < n_dim:
@@ -912,6 +1090,7 @@ def _histogram_cell(
     first_column: bool,
     size: int,
     color: Spec | None,
+    count_max: int | None = None,
 ) -> Spec:
     lo, hi = domain
     scale = {"domain": [lo, hi], "nice": False, "zero": False}
@@ -921,7 +1100,13 @@ def _histogram_cell(
         orient="left" if first_column else "right",
     )
     # Integer counts: never more ticks than the largest count.
-    top = max((int(record["top"]) for record in records), default=1)
+    if count_max is None:
+        top = max((int(record["top"]) for record in records), default=1)
+        y_scale: Spec = {"domainMin": 0}
+    else:
+        # A fixed count domain shared with other panels.
+        top = max(count_max, 1)
+        y_scale = {"domain": [0, top], "nice": False, "zero": True}
     y_axis.update({"tickMinStep": 1, "tickCount": min(top, 5), "format": "d"})
     encoding: Spec = {
         "x": {"field": "start", "type": "quantitative", "scale": scale, "axis": x_axis},
@@ -929,7 +1114,7 @@ def _histogram_cell(
         "y": {
             "field": "base",
             "type": "quantitative",
-            "scale": {"domainMin": 0},
+            "scale": y_scale,
             "axis": y_axis,
         },
         "y2": {"field": "top"},

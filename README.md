@@ -105,9 +105,11 @@ unreadable files, and 2 for usage errors.
 optiseed-gui   # needs the gui extra (see Installation)
 ```
 
-Choose the method, number of points, bounds, seed and config in the sidebar,
-then inspect the points, the quality report and the effective seed, and
-download the design JSON or the points CSV.
+Set the number of points, bounds and seed in the sidebar. The **Generate** tab
+samples one method: inspect the points, the quality report and the effective
+seed, and download the design JSON or the points CSV. The **Compare methods**
+tab samples several methods with the same inputs and one shared seed, and
+compares their quality metrics, timings and point plots side by side.
 
 ## Methods
 

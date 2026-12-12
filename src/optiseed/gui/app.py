@@ -13,7 +13,7 @@ importing this module works without the ``gui`` extra.
 from __future__ import annotations
 
 from optiseed import api
-from optiseed.gui import state
+from optiseed.gui import charts, state
 
 # Session-state key of the most recently generated design. (A bare string
 # below an assignment would be rendered by Streamlit's "magic" commands.)
@@ -116,24 +116,7 @@ def _show_design(design: api.Design) -> None:
     st.caption(f"Config: `{design.config!r}`")
     st.dataframe(state.points_table(design), key="points")
 
-    names = list(design.space.names)
-    if len(names) >= 2:
-        columns = st.columns(2)
-        x = columns[0].selectbox("x axis", names, index=0, key="plot_x")
-        y = columns[1].selectbox("y axis", names, index=1, key="plot_y")
-        if x == y:
-            st.info("Choose two different dimensions to plot.")
-        else:
-            table = state.points_table(design)
-            # Fixed column names: Altair parses ":" and other characters in
-            # field names, so dimension names are shown only as axis labels.
-            st.scatter_chart(
-                {"x": table[x], "y": table[y]},
-                x="x",
-                y="y",
-                x_label=x,
-                y_label=y,
-            )
+    _show_charts(design)
 
     st.subheader("Quality")
     st.dataframe(state.report_table(api.evaluate(design)), key="report")
@@ -153,6 +136,59 @@ def _show_design(design: api.Design) -> None:
         mime="text/csv",
         key="download_csv",
     )
+
+
+def _show_charts(design: api.Design) -> None:
+    import streamlit as st
+
+    st.subheader("Distribution")
+    names = design.space.names
+    all_dimensions = list(range(design.space.n_dim))
+    controls = st.columns(2)
+    coordinates = controls[0].radio(
+        "Coordinates",
+        ["Real", "Unit cube"],
+        horizontal=True,
+        key="plot_coordinates",
+    )
+    if len(all_dimensions) > charts.MAX_DEFAULT_DIMENSIONS:
+        selected = controls[1].multiselect(
+            "Dimensions",
+            all_dimensions,
+            default=list(charts.default_dimensions(len(all_dimensions))),
+            format_func=lambda index: names[index],
+            key="plot_dimensions",
+        )
+        dimensions = tuple(sorted(selected))
+    else:
+        dimensions = tuple(all_dimensions)
+
+    if dimensions:
+        options = charts.MatrixOptions(
+            dimensions=dimensions, unit_cube=coordinates == "Unit cube"
+        )
+        st.caption(
+            "Lower triangle: scatter plots of each pair of dimensions. "
+            f"Diagonal: histograms with {design.n_samples} equal-width bins "
+            "over the bounds (a Latin hypercube has one point per bin)."
+        )
+        st.vega_lite_chart(
+            charts.scatter_matrix_spec(design, options),
+            width="content",
+            key="plot_matrix",
+        )
+    else:
+        st.info("Choose at least one dimension to plot.")
+
+    spec = charts.nearest_neighbor_spec(design)
+    if spec is not None:
+        st.markdown("**Nearest-neighbour distances**")
+        st.caption(
+            "Distance in the unit cube from each point to its nearest other "
+            "point. A narrow distribution means the points are evenly spread; "
+            "a tail towards zero shows clustered points."
+        )
+        st.vega_lite_chart(spec, width="content", key="plot_nn")
 
 
 if __name__ == "__main__":

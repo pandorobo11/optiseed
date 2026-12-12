@@ -25,6 +25,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
   from a point of the unit cube to its nearest design point, computed on a
   fixed probe set (a scrambled Sobol' sequence with a fixed scrambling seed
   that no optiseed seed reproduces, plus cube corners up to ten dimensions).
+- GUI distribution charts: a scatter-plot matrix of all pairs of dimensions
+  with per-dimension histograms of `n_samples` equal-width bins on the
+  diagonal (one point per bin for a Latin hypercube), a switch between real
+  and unit-cube coordinates, a dimension selection for designs with more than
+  six dimensions, and a histogram of nearest-neighbour distances. They replace
+  the scatter plot of two selectable dimensions.
 
 ### Changed
 

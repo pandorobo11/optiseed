@@ -4,6 +4,7 @@ The points generated through the widgets must equal :func:`optiseed.api.sample`
 with the same inputs exactly (``np.array_equal``).
 """
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,16 @@ def _fill(
         else:
             app.selectbox(key=key).set_value(value)
     app.run()
+
+
+def _chart_specs(app: AppTest) -> list[dict[str, Any]]:
+    # Streamlit moves inline data into separate datasets; only the spec stays.
+    return [json.loads(chart.proto.spec) for chart in app.get("vega_lite_chart")]
+
+
+def _matrix_rows(app: AppTest) -> list[list[dict[str, Any]]]:
+    matrix = _chart_specs(app)[0]
+    return [row["hconcat"] for row in matrix["vconcat"]]
 
 
 def _generate(app: AppTest) -> api.Design:
@@ -159,10 +170,19 @@ def test_page_shows_report_plot_and_downloads() -> None:
     assert len(app.get("download_button")) == 2
     assert len(app.info) == 0
 
-    app.selectbox(key="plot_y").set_value("width").run()
-    assert [info.value for info in app.info] == [
-        "Choose two different dimensions to plot."
-    ]
+    # Scatter-plot matrix and nearest-neighbour histogram.
+    assert len(_chart_specs(app)) == 2
+    assert [len(row) for row in _matrix_rows(app)] == [1, 2, 3]
+    assert len(app.multiselect) == 0  # at most six dimensions: all shown
+    histogram = _matrix_rows(app)[1][1]["encoding"]["x"]
+    assert histogram["bin"]["extent"] == [100.0, 200.0]
+    assert histogram["bin"]["step"] == 100.0 / 8
+
+    app.radio(key="plot_coordinates").set_value("Unit cube").run()
+    assert not app.exception
+    histogram = _matrix_rows(app)[1][1]["encoding"]["x"]
+    assert histogram["bin"]["extent"] == [0.0, 1.0]
+    assert histogram["bin"]["step"] == 1.0 / 8
     # Changing other widgets keeps the last design on screen.
     assert app.session_state["design"] == design
 
@@ -175,14 +195,53 @@ def test_names_with_special_characters_plot_without_error() -> None:
     assert design.space.names == ("x:y", "length [m]")
     assert len(app.dataframe) == 2
     assert len(app.get("download_button")) == 2
+    rows = _matrix_rows(app)
+    assert rows[1][0]["encoding"]["x"]["axis"]["title"] == "x:y"
+    assert rows[1][0]["encoding"]["y"]["axis"]["title"] == "length [m]"
 
 
-def test_one_dimensional_design_has_no_plot_axes() -> None:
+def test_one_dimensional_design_shows_only_histograms() -> None:
     app = _app()
     _fill(app, method="sobol", seed="0", bounds="0, 1", n_samples=4)
     _generate(app)
-    keys = {element.key for element in app.selectbox}
-    assert "plot_x" not in keys
+    rows = _matrix_rows(app)
+    assert len(rows) == 1 and len(rows[0]) == 1
+    assert rows[0][0]["mark"]["type"] == "bar"
+    assert len(_chart_specs(app)) == 2  # plus the nearest-neighbour histogram
+
+
+def test_single_point_skips_nearest_neighbor_histogram() -> None:
+    app = _app()
+    _fill(app, method="sobol", seed="0", n_samples=1)
+    _generate(app)
+    assert len(_chart_specs(app)) == 1
+
+
+def test_many_dimensions_let_the_user_pick_plotted_dimensions() -> None:
+    app = _app()
+    bounds = "\n".join(f"v{k}, 0, {k + 1}" for k in range(7))
+    _fill(app, method="lhs", seed="5", bounds=bounds, n_samples=10)
+    _generate(app)
+
+    picker = app.multiselect(key="plot_dimensions")
+    assert picker.value == list(range(6))
+    assert len(_matrix_rows(app)) == 6
+
+    picker.set_value([6, 2]).run()
+    assert not app.exception
+    rows = _matrix_rows(app)
+    assert [len(row) for row in rows] == [1, 2]
+    # Sorted by dimension index; names appear only as axis titles.
+    assert rows[1][0]["encoding"]["x"]["field"] == "d2"
+    assert rows[1][0]["encoding"]["x"]["axis"]["title"] == "v2"
+    assert rows[1][0]["encoding"]["y"]["axis"]["title"] == "v6"
+
+    app.multiselect(key="plot_dimensions").set_value([]).run()
+    assert not app.exception
+    assert [info.value for info in app.info] == [
+        "Choose at least one dimension to plot."
+    ]
+    assert len(_chart_specs(app)) == 1  # nearest-neighbour histogram only
 
 
 def test_app_path_points_to_bundled_page() -> None:

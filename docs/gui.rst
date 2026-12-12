@@ -50,8 +50,19 @@ Results
 
 After generation, the page shows
 
-- the points as a table (one column per dimension) and, for two or more
-  dimensions, a scatter plot of two selectable dimensions;
+- the points as a table (one column per dimension);
+- a scatter-plot matrix of the dimensions: the lower triangle holds a
+  scatter plot of every pair, and the diagonal a histogram of each dimension
+  with as many equal-width bins over its bounds as there are points, so a
+  Latin hypercube design shows exactly one point per bin. With one dimension
+  only the histogram is shown. Up to six dimensions are shown; with more, a
+  **Dimensions** selection chooses which ones (the first six by default). The
+  **Coordinates** switch shows real coordinates or unit-cube coordinates
+  (each dimension scaled from its bounds to ``[0, 1]``);
+- for two or more points, a histogram of nearest-neighbour distances: the
+  Euclidean distance, in unit-cube coordinates, from each point to its
+  nearest other point. A narrow distribution means the points are evenly
+  spread; a tail towards zero shows points that are close together;
 - the effective seed, which regenerates the same points in the GUI, the
   command line or Python (see :doc:`reproducibility`);
 - the quality report of :func:`~optiseed.api.evaluate`;

@@ -459,3 +459,33 @@ def test_sources() -> None:
     assert candidates.SOURCES == (candidates.GENERATE, candidates.UPLOAD)
     assert candidates.DEFAULT_MAX_CANDIDATES == api.FeasibleConfig().max_candidates
     api.FeasibleConfig(max_candidates=candidates.MAX_MAX_CANDIDATES)
+
+
+def test_constraint_text_and_upload_digest_make_requests_differ() -> None:
+    pool = _pool(constraint_text="")
+    plain = _request(candidates=None, pool=pool)
+    commented = _request(candidates=None, pool=pool, constraint_text="# later")
+    assert not selection.is_current(plain, commented)
+    assert selection.is_current(
+        commented, _request(candidates=None, pool=pool, constraint_text="# later")
+    )
+    # A changed row that the constraint filters out still changes the request.
+    failing = int(np.flatnonzero(GRID.sum(axis=1) > 2)[0])
+    changed = GRID.copy()
+    changed[failing, 0] = 1.5
+    assert changed[failing].sum() > 2
+    first = _request(constraint=CONSTRAINT)
+    second = _request(candidates=changed, constraint=CONSTRAINT)
+    assert first.filtered is not None and second.filtered is not None
+    np.testing.assert_array_equal(first.filtered.rows, second.filtered.rows)
+    assert first.filtered.digest != second.filtered.digest
+    assert not selection.is_current(first, second)
+
+
+def test_points_digest() -> None:
+    assert candidates.points_digest(GRID) == candidates.points_digest(GRID.copy())
+    assert candidates.points_digest(GRID) != candidates.points_digest(GRID[:-1])
+    assert candidates.points_digest(GRID) != candidates.points_digest(
+        GRID.reshape(3, 6)
+    )
+    assert candidates.points_digest(GRID.T) == candidates.points_digest(GRID.T.copy())

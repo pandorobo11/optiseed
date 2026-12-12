@@ -68,8 +68,10 @@ def _same_filter(
 ) -> bool:
     if first is None or second is None:
         return first is second
-    return first.n_uploaded == second.n_uploaded and np.array_equal(
-        first.rows, second.rows
+    return (
+        first.n_uploaded == second.n_uploaded
+        and first.digest == second.digest
+        and np.array_equal(first.rows, second.rows)
     )
 
 
@@ -117,6 +119,9 @@ class SelectRequest:
     filtered : FilteredCandidates or None, default None
         Outcome of that filter: ``candidates`` are its points, and the
         selected indices are mapped back to its file row numbers.
+    constraint_text : str, default ""
+        Constraints text as entered (comments included), so that any edit
+        of it makes a stored result stale.
 
     Examples
     --------
@@ -138,6 +143,7 @@ class SelectRequest:
     pool: candidate_sources.PoolRequest | None = None
     constraint: api.ConstraintExpression | None = None
     filtered: candidate_sources.FilteredCandidates | None = None
+    constraint_text: str = ""
 
     def __post_init__(self) -> None:
         if (self.candidates is None) == (self.pool is None):
@@ -160,6 +166,7 @@ class SelectRequest:
             and self.config == other.config
             and self.pool == other.pool
             and self.constraint == other.constraint
+            and self.constraint_text == other.constraint_text
             and _same_filter(self.filtered, other.filtered)
             and (
                 self.candidates is None
@@ -301,6 +308,7 @@ def build_select_request(
     existing: npt.ArrayLike | None = None,
     pool: candidate_sources.PoolRequest | None = None,
     constraint: api.ConstraintExpression | None = None,
+    constraint_text: str = "",
 ) -> SelectRequest:
     """Convert the Select tab's inputs into a :class:`SelectRequest`.
 
@@ -323,6 +331,9 @@ def build_select_request(
     constraint : ConstraintExpression or None, default None
         Constraint the uploaded candidates must satisfy, or ``None``. It is
         applied here, so that the request knows the passing candidates.
+    constraint_text : str, default ""
+        Constraints text as entered; only compared, so that editing it (even
+        a comment) makes a stored result stale.
 
     Returns
     -------
@@ -422,6 +433,7 @@ def build_select_request(
         pool=pool,
         constraint=constraint,
         filtered=filtered,
+        constraint_text=constraint_text,
     )
 
 

@@ -16,12 +16,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
   selected point** (default 10) × the number of points to select with
   `api.feasible_candidates` and the sidebar seed (the effective seed is
   shown; **Generation budget** sets `max_candidates`), shows the feasible
-  count, evaluated count and feasible fraction, and offers **Download
+  count, evaluated count and feasible fraction (also without constraints),
+  and offers **Download
   candidate pool (CSV)**; the selected indices are rows of that pool. With
   a seed, the pool is reused while its inputs are unchanged. **Upload CSV**
   with constraints selects only from the candidates that satisfy them, says
   how many passed, and keeps the selected indices as rows of the uploaded
-  file. Together with existing points this builds initial designs inside a
+  file. Any edit of the constraints text (even a comment) or of the
+  uploaded file (even a filtered-out row) hides the previous result, and
+  switching to **Generate in the space** drops the uploaded file. Together
+  with existing points this builds initial designs inside a
   constrained region and adds points to existing ones there. The
   **Generate** and **Augment** tabs point to it for constrained regions.
   Sampled points of the library do not change.

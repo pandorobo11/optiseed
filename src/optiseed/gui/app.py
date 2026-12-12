@@ -391,10 +391,14 @@ def _select_tab(inputs: SharedInputs) -> None:
         ),
     )
     generate = source == candidates.GENERATE
-    constraint, constraint_error = _constraint_input(space)
+    constraint_text, constraint, constraint_error = _constraint_input(space)
     uploaded: npt.NDArray[np.float64] | None = None
     candidates_error = ""
-    if not generate:
+    if generate:
+        # The hidden uploader loses its file; drop the kept copy too, so that
+        # an empty uploader never selects from an earlier file.
+        _clear_candidates()
+    else:
         uploaded, candidates_error = _candidates_input(space)
     st.markdown("**Existing points** (optional)")
     st.caption(
@@ -475,7 +479,7 @@ def _select_tab(inputs: SharedInputs) -> None:
             pool = (
                 candidates.build_pool_request(
                     space=space,
-                    constraint_text=constraint.text if constraint else "",
+                    constraint_text=constraint_text,
                     n_select=int(n_select),
                     ratio=ratio,
                     seed_text=inputs.seed_text,
@@ -492,6 +496,7 @@ def _select_tab(inputs: SharedInputs) -> None:
                 existing=existing,
                 pool=pool,
                 constraint=None if generate else constraint,
+                constraint_text=constraint_text,
             )
         except ValueError as error:
             input_error = str(error)
@@ -547,11 +552,11 @@ def _select_tab(inputs: SharedInputs) -> None:
 
 def _constraint_input(
     space: api.Space | None,
-) -> tuple[api.ConstraintExpression | None, str]:
+) -> tuple[str, api.ConstraintExpression | None, str]:
     """Render the constraints text area and return the parsed constraint.
 
-    Returns the constraint (``None`` for none) and the parse error, which is
-    shown under the text area.
+    Returns the text as entered, the constraint (``None`` for none) and the
+    parse error, which is shown under the text area.
     """
     import streamlit as st
 
@@ -573,13 +578,14 @@ def _constraint_input(
     documentation.render_topic_link(
         "Constraint syntax", "select.html", key="docs:select:constraints"
     )
+    text = str(text or "")
     if space is None:
-        return None, ""
+        return text, None, ""
     try:
-        return candidates.parse_constraint(text, space), ""
+        return text, candidates.parse_constraint(text, space), ""
     except ValueError as error:
         st.error(str(error))
-        return None, str(error)
+        return text, None, str(error)
 
 
 # Tabs of the main area: label and render function, in display order.
@@ -1417,18 +1423,17 @@ def _show_selection(result: selection.SelectResult) -> None:
         f"({chosen.config.criterion}{existing})"
     )
     if pool is not None:
-        if pool.constraint_text is None:
-            st.caption(
-                f"Pool: the first {pool.points.shape[0]} points of a scrambled "
-                f"Sobol' sequence in the whole space; seed {pool.seed}."
-            )
-        else:
-            st.caption(
-                f"Pool: {pool.n_accepted} of {pool.n_evaluated} evaluated points "
-                "satisfy the constraints (feasible fraction "
-                f"{pool.feasible_fraction:.3g}); the first {pool.points.shape[0]} "
-                f"form the pool; seed {pool.seed}."
-            )
+        region = (
+            "lie in the whole space (no constraints)"
+            if pool.constraint_text is None
+            else "satisfy the constraints"
+        )
+        st.caption(
+            f"Pool: {pool.n_accepted} of {pool.n_evaluated} evaluated points of a "
+            f"scrambled Sobol' sequence {region} (feasible fraction "
+            f"{pool.feasible_fraction:.3g}); the first {pool.points.shape[0]} "
+            f"form the pool; seed {pool.seed}."
+        )
     st.caption(
         "Rows in selection order; index is the 0-based row number of each "
         "selected point in the "

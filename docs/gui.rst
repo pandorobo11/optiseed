@@ -440,8 +440,9 @@ existing points and press **Select** again.
 
 **Select** shows
 
-- with a generated pool, its size and, with constraints, how many of the
-  evaluated points satisfied them (the feasible fraction), and its seed;
+- with a generated pool, how many of the evaluated points satisfied the
+  constraints (all of them without constraints), the feasible fraction, the
+  pool size and its seed;
 - the selected points in selection order, with an ``index`` column holding
   each point's 0-based row number among the candidates (the rows of the
   uploaded file, or of the candidate pool download);

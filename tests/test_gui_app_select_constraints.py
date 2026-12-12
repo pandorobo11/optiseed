@@ -132,8 +132,10 @@ def test_generate_is_the_default_source_and_samples_the_whole_space(
     assert result.pool.constraint_text is None
     assert result.selection == api.select(pool.points, N_SELECT, space=SPACE)
     assert any(
-        f"first {10 * N_SELECT} points of a scrambled Sobol' sequence" in caption
-        and f"seed {SEED}" in caption
+        f"{result.pool.n_evaluated} of {result.pool.n_evaluated} evaluated points"
+        in caption
+        and "whole space (no constraints) (feasible fraction 1)" in caption
+        and f"the first {10 * N_SELECT} form the pool; seed {SEED}." in caption
         for caption in _captions(app)
     )
     downloads = _downloads(app)
@@ -183,7 +185,8 @@ def test_generate_inside_constraints_matches_library() -> None:
     points = result.selection.points
     assert bool((points[:, 0] + points[:, 1] / 50 <= 3).all())
     assert any(
-        f"{pool.n_accepted} of {pool.n_evaluated} evaluated points satisfy" in c
+        f"{pool.n_accepted} of {pool.n_evaluated} evaluated points" in c
+        and "satisfy the constraints" in c
         and f"{pool.feasible_fraction:.3g}" in c
         for c in _captions(app)
     )
@@ -386,3 +389,53 @@ def test_generate_and_augment_tabs_point_to_select() -> None:
     for index in (0, 2):
         captions = [c.value for c in app.tabs[index].caption]
         assert gui_app.CONSTRAINED_HINT in captions
+
+
+def _upload_grid(app: AppTest, points: npt.NDArray[np.float64] = GRID) -> None:
+    app.file_uploader(key="select:candidates:upload").upload(
+        "grid.csv", state.array_csv(points, SPACE), "text/csv"
+    ).run()
+    assert not app.exception
+
+
+def test_source_round_trip_drops_the_uploaded_file() -> None:
+    app = _app()
+    app.radio(key="select:source").set_value(candidates.UPLOAD).run()
+    _upload_grid(app)
+    _select(app)
+    assert _shown(app)
+    app.radio(key="select:source").set_value(candidates.GENERATE).run()
+    assert "select:candidates:file" not in app.session_state
+    app.radio(key="select:source").set_value(candidates.UPLOAD).run()
+    assert not app.exception
+    # The uploader is empty again, and so are the candidates.
+    assert not _shown(app)
+    assert not any("candidate(s) from grid.csv" in c for c in _captions(app))
+    app.button(key="select_run").click().run()
+    assert "select_result" not in app.session_state
+    assert _errors(app) == [gui_app.NO_CANDIDATES]
+
+
+def test_comment_edit_makes_the_result_stale() -> None:
+    app = _app()
+    _select(app)
+    assert _shown(app)
+    _constrain(app, "# nothing yet")
+    assert not _shown(app)
+    assert len([info for info in _infos(app) if STALE in info]) == 1
+
+
+def test_changed_filtered_out_row_makes_the_result_stale() -> None:
+    app = _app()
+    app.radio(key="select:source").set_value(candidates.UPLOAD).run()
+    _upload_grid(app)
+    _constrain(app, CONSTRAINT)
+    _select(app)
+    assert _shown(app)
+    changed = GRID.copy()
+    failing = int(np.flatnonzero(GRID[:, 0] + GRID[:, 1] / 50 > 3)[0])
+    changed[failing, 1] = 199.0  # still filtered out
+    assert changed[failing, 0] + changed[failing, 1] / 50 > 3
+    _upload_grid(app, changed)
+    assert not _shown(app)
+    assert len([info for info in _infos(app) if STALE in info]) == 1

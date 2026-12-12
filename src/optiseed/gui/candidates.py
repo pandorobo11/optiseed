@@ -26,6 +26,7 @@ True
 
 from __future__ import annotations
 
+import hashlib
 import keyword
 import math
 from dataclasses import dataclass
@@ -421,6 +422,9 @@ class FilteredCandidates:
         0-based row number in the file of each passing candidate.
     n_uploaded : int
         Number of uploaded candidates.
+    digest : str, default ""
+        Fingerprint of all uploaded candidates (see :func:`points_digest`),
+        so that a change of a filtered-out row is noticed too.
 
     Examples
     --------
@@ -434,6 +438,35 @@ class FilteredCandidates:
     points: npt.NDArray[np.float64]
     rows: npt.NDArray[np.intp]
     n_uploaded: int
+    digest: str = ""
+
+
+def points_digest(points: npt.ArrayLike) -> str:
+    """Return a fingerprint of a point array.
+
+    Parameters
+    ----------
+    points : array_like
+        Points; converted to ``float64``.
+
+    Returns
+    -------
+    str
+        SHA-256 hex digest of the shape and the bytes of the values in C
+        order, so that equal digests mean bitwise equal arrays (for all
+        practical purposes).
+
+    Examples
+    --------
+    >>> points_digest([[0.0]]) == points_digest(np.zeros((1, 1)))
+    True
+    >>> points_digest([[0.0]]) == points_digest([[-0.0]])
+    False
+    """
+    array = np.ascontiguousarray(points, dtype=np.float64)
+    digest = hashlib.sha256(repr(array.shape).encode("ascii"))
+    digest.update(array.tobytes())
+    return digest.hexdigest()
 
 
 def filter_candidates(
@@ -465,7 +498,7 @@ def filter_candidates(
     passed.setflags(write=False)
     rows = np.flatnonzero(mask).astype(np.intp)
     rows.setflags(write=False)
-    return FilteredCandidates(passed, rows, int(points.shape[0]))
+    return FilteredCandidates(passed, rows, int(points.shape[0]), points_digest(points))
 
 
 def pool_csv(pool: api.FeasibleCandidates) -> bytes:

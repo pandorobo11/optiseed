@@ -108,7 +108,8 @@ A CSV file is evaluated against the space it was written with, since its
 header must match the space names; the same holds for `augment --existing`,
 which keeps the CSV points and adds `--n` new ones, and for `select`, which
 writes the selected candidates to `--out` and their 0-based row numbers to
-`--indices-out`. `--out` ending in `.json` writes the full design and `.csv` the
+`--indices-out` (both CSV files, which must differ). For `sample` and
+`augment`, `--out` ending in `.json` writes the full design and `.csv` the
 points only. The exit status is 0 on success, 1 for invalid input values or
 unreadable files, and 2 for usage errors.
 

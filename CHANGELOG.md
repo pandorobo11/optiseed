@@ -73,7 +73,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   to an existing point are never selected. Also the `optiseed select`
   subcommand (`--out` points CSV, optional `--indices-out` with the 0-based
   candidate rows) and the "Selecting points from a candidate set" manual
-  page. `sample` and `augment` results are unchanged.
+  page. `--out` and `--indices-out` must be different files. `sample` and
+  `augment` results are unchanged.
 - `augment` (in `optiseed.api` and `optiseed`) adds `n_new` space-filling
   points to an arbitrary existing point set with `gfp`, `best-candidate` or
   `maxpro`, keeping the existing points unchanged and first. `sobol` and

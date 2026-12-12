@@ -115,7 +115,9 @@ selection is deterministic, so there is no ``--seed``:
    Optional ``*.csv`` file with the single column ``index``: the 0-based row
    number of each selected point in ``CANDIDATES`` (data rows, header
    excluded), in selection order. The indices are kept in a separate file so
-   that ``--out`` stays a plain points file.
+   that ``--out`` stays a plain points file. It must not be the same file as
+   ``--out`` (also through a symbolic or hard link); otherwise the command
+   fails before writing anything.
 
 .. code-block:: console
 

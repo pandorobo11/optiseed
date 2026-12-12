@@ -2,6 +2,7 @@
 
 import itertools
 import tracemalloc
+from collections.abc import Callable
 from fractions import Fraction
 
 import numpy as np
@@ -232,8 +233,8 @@ def test_maximin_with_existing_beats_naive_choice() -> None:
     assert selection.indices[0] == int(np.argmax(distances))
 
 
-def test_maxpro_on_grid_gives_distinct_coordinates_when_possible() -> None:
-    # A 5x5 grid has 5 levels per dimension: 5 points can use every level once.
+def test_maxpro_on_5x5_grid_happens_to_use_every_level() -> None:
+    # An observed result on this grid, not a guarantee (see the next test).
     candidates = _grid(5, 2)
     selection = api.select(candidates, 5, space=UNIT_2D, config=MAXPRO)
     for column in range(2):
@@ -241,6 +242,25 @@ def test_maxpro_on_grid_gives_distinct_coordinates_when_possible() -> None:
     # Selecting all candidates works too (repeated levels are unavoidable).
     everything = api.select(candidates, 25, space=UNIT_2D, config=MAXPRO)
     assert sorted(everything.indices.tolist()) == list(range(25))
+
+
+@pytest.mark.parametrize(
+    ("levels", "n_dim", "n_select", "expected"),
+    [
+        # Level 0 and 6 are used twice in both dimensions while 4 is unused.
+        (7, 2, 7, [[3, 3], [0, 0], [6, 6], [1, 5], [5, 1], [2, 2], [0, 6]]),
+        # The third point repeats level 3 of the last dimension.
+        (4, 3, 4, [[1, 1, 1], [3, 3, 3], [0, 0, 3], [0, 3, 0]]),
+    ],
+)
+def test_maxpro_on_grid_does_not_guarantee_distinct_levels(
+    levels: int, n_dim: int, n_select: int, expected: list[list[int]]
+) -> None:
+    # The discrete-factor term penalizes shared levels but does not forbid
+    # them, even when enough unused levels are left.
+    space = api.Space(np.array([[0.0, 1.0]] * n_dim))
+    selection = api.select(_grid(levels, n_dim), n_select, space=space, config=MAXPRO)
+    assert np.rint(selection.points * (levels - 1)).astype(int).tolist() == expected
 
 
 def test_maxpro_on_grid_with_existing_avoids_their_levels() -> None:
@@ -280,6 +300,19 @@ def test_selectable_rows_and_offsets() -> None:
     offsets = discrete_offsets(_grid(3, 2), np.array([[0.1, 0.5]]))
     np.testing.assert_allclose(offsets, [1 / 4, 1 / 3])
     np.testing.assert_array_equal(discrete_offsets(np.array([[0.2], [0.4]]), None), [0])
+
+
+def test_offsets_switch_on_a_single_repeated_value() -> None:
+    # The inference is a heuristic: one repeated value makes the whole
+    # dimension discrete, with as many levels as it has distinct values.
+    distinct = np.array([[0.1, 0.0], [0.4, 0.5], [0.8, 1.0]])
+    np.testing.assert_array_equal(discrete_offsets(distinct, None), [0.0, 0.0])
+    repeated = np.vstack([distinct, [[0.8, 0.3]]])
+    np.testing.assert_allclose(discrete_offsets(repeated, None), [1 / 3, 0.0])
+    # An existing point counts too, both for the repeat and for the levels.
+    np.testing.assert_allclose(
+        discrete_offsets(distinct, np.array([[0.4, 0.7]])), [1 / 3, 0.0]
+    )
 
 
 def test_selection_is_deterministic_and_independent_of_layout() -> None:
@@ -354,6 +387,10 @@ def test_select_config_validates_criterion() -> None:
         ({"indices": [0.5]}, r"expected integer indices"),
         ({"indices": [[0]]}, r"expected indices of shape"),
         ({"indices": [-1]}, r"expected non-negative indices, got -1"),
+        (
+            {"indices": np.array([2**64 - 1], dtype=np.uint64)},
+            rf"expected indices <= {np.iinfo(np.intp).max}, got {2**64 - 1}",
+        ),
         ({"indices": [0, 0], "points": [[0.1], [0.2]]}, r"expected distinct"),
         ({"points": [[0.1], [0.2]]}, r"expected one point per index \(1\)"),
         ({"points": [[2.0]]}, r"expected points within bounds"),
@@ -390,6 +427,28 @@ def test_selection_equality_and_hashing() -> None:
 # --- memory ------------------------------------------------------------------------
 
 
+def _peak_allocation(
+    function: Callable[[], api.Selection],
+) -> tuple[api.Selection, int]:
+    """Return the result of ``function`` and the peak memory it allocated.
+
+    Tracing that is already active (``python -X tracemalloc``) is kept: the
+    peak is reset and the increment over the current allocation is measured.
+    """
+    started = not tracemalloc.is_tracing()
+    if started:
+        tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        before, _ = tracemalloc.get_traced_memory()
+        result = function()
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        if started:
+            tracemalloc.stop()
+    return result, peak - before
+
+
 @pytest.mark.parametrize("config", [api.SelectConfig(), MAXPRO])
 def test_large_candidate_set_memory_is_linear(config: api.SelectConfig) -> None:
     # 100,000 x 10 candidates are 8 MB; a pairwise distance matrix would be
@@ -397,16 +456,26 @@ def test_large_candidate_set_memory_is_linear(config: api.SelectConfig) -> None:
     space = api.Space(np.array([[0.0, 1.0]] * 10))
     candidates = np.random.default_rng(2).random((100_000, 10))
     existing = np.random.default_rng(3).random((20, 10))
-    tracemalloc.start()
-    try:
-        selection = api.select(
+    selection, peak = _peak_allocation(
+        lambda: api.select(
             candidates, 10, space=space, existing=existing, config=config
         )
-        _, peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
+    )
     assert selection.n_samples == 10
     assert peak < 80 * 2**20
+
+
+def test_many_existing_points_memory_is_bounded() -> None:
+    # Without chunking over the existing points, the nearest distances of
+    # 4096 candidates to 30,000 existing points would need ~940 MiB at once.
+    space = UNIT_2D
+    candidates = np.random.default_rng(4).random((5_000, 2))
+    existing = np.random.default_rng(5).random((30_000, 2))
+    selection, peak = _peak_allocation(
+        lambda: api.select(candidates, 5, space=space, existing=existing)
+    )
+    assert selection.n_samples == 5
+    assert peak < 64 * 2**20
 
 
 def test_select_indices_validates_space_and_config() -> None:

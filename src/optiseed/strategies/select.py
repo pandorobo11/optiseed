@@ -168,7 +168,9 @@ def discrete_offsets(
     (as on a grid), and as a continuous factor otherwise. A discrete
     dimension with ``m`` distinct values gets the offset ``1 / m`` of
     Joseph, Gul and Ba (2020), eq. (9); a continuous one gets ``0``, which
-    is the original MaxPro term.
+    is the original MaxPro term. The inference is a heuristic: a single
+    repeated value makes the whole dimension discrete, and existing points
+    count both for repeats and for the number of levels.
 
     Parameters
     ----------

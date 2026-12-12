@@ -134,6 +134,11 @@ def _validate_indices(value: object) -> npt.NDArray[np.intp]:
         raise ValueError(
             f"expected non-negative indices, got {int(array[array < 0][0])}"
         )
+    limit = np.iinfo(np.intp).max
+    if np.any(array > limit):
+        raise ValueError(
+            f"expected indices <= {limit}, got {int(array[array > limit][0])}"
+        )
     if np.unique(array).size != array.size:
         raise ValueError("expected distinct indices, got duplicates")
     return np.array(array, dtype=np.intp)

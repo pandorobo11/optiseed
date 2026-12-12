@@ -306,10 +306,26 @@ def select(
     point is the candidate farthest (unit-cube Euclidean distance) from its
     nearest existing or already selected point. With ``"maxpro"``, each point
     is the candidate that adds the least to the MaxPro criterion of the
-    existing and selected points; dimensions whose candidate values repeat
-    use the discrete-factor term of Joseph, Gul and Ba (2020). Without
-    existing points, the first point is the candidate nearest to the centre
-    of the unit cube. Ties go to the smallest candidate index.
+    existing and selected points. Without existing points, the first point
+    is the candidate nearest to the centre of the unit cube.
+
+    MaxPro treats a dimension as a discrete numeric factor, with the term
+    ``(|x_ik - x_jk| + 1/m_k)^2`` of Joseph, Gul and Ba (2020), eq. (9), when
+    its unit-cube values repeat among the distinct rows of the candidates
+    and the existing points; ``m_k`` is its number of distinct values there,
+    so existing points off the candidate grid add levels. Other dimensions
+    keep the original continuous term. This inference is a heuristic and is
+    discontinuous: one incidental repeated value makes the whole dimension
+    discrete. A shared level is penalized but not forbidden, so the selected
+    points need not use distinct levels even when unused levels are left.
+    (An explicit per-dimension override may be added in the future.)
+
+    Ties go to the smallest candidate index. Scores within ``1e-9`` count as
+    ties so that rounding does not decide between mathematically equal
+    candidates: the tolerance is relative on the *squared* distances for the
+    centre and for ``"maximin"``, and absolute on the logarithm of the MaxPro
+    score (relative on the score) for ``"maxpro"``. Comparisons right at the
+    tolerance are not guaranteed to agree across platforms.
 
     Examples
     --------

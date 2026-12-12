@@ -91,24 +91,22 @@ The original MaxPro criterion,
 
    \sum_{i<j} \frac{1}{\prod_{k=1}^{p} (x_{ik} - x_{jk})^2},
 
-is infinite as soon as two points share a coordinate. On a grid every
-candidate shares coordinates with the points chosen so far, so every
-candidate would be infinite and the criterion could no longer tell them
-apart. ``select`` therefore uses the extension of MaxPro to discrete
-numeric factors by Joseph, Gul & Ba (2020), eq. (9): a dimension ``k`` whose
-values repeat contributes ``(|x_{ik} - x_{jk}| + 1/m_k)^2`` instead of
-``(x_{ik} - x_{jk})^2``, where ``m_k`` is its number of levels. Sharing a level
-is then penalized but finite, and as ``m_k`` grows the term approaches the
-continuous one.
+is infinite as soon as two points share a coordinate. On a grid, a candidate
+that shares a row or column (more generally, a level in some dimension)
+with a point chosen so far would get an infinite score. The candidates in
+unused levels keep finite scores only while such levels are left in every
+dimension; after that, every remaining candidate is infinite and the
+criterion can no longer tell them apart. ``select`` therefore uses the
+extension of MaxPro to discrete numeric factors by Joseph, Gul & Ba (2020),
+eq. (9): a dimension ``k`` treated as discrete contributes
+``(|x_{ik} - x_{jk}| + 1/m_k)^2`` instead of ``(x_{ik} - x_{jk})^2``, where
+``m_k`` is its number of levels. Sharing a level is then penalized but
+finite, and as ``m_k`` grows the term approaches the continuous one.
 
-A dimension is treated as discrete when its unit-cube values repeat among the
-distinct rows of the candidates and existing points; ``m_k`` is its number of
-distinct values there. Otherwise it is continuous and keeps the original term,
-so for candidates without repeated coordinates (for example a uniform random
-pool) the criterion is exactly the original one, as in the greedy start of
-:func:`~optiseed.api.augment` with ``"maxpro"``.
-On a grid, the selected points use distinct levels as long as enough levels
-are left:
+The penalty for a shared level is finite, so it can be outweighed by the
+distances in the other dimensions: the selected points do **not** always use
+distinct levels, even when enough unused levels are left. On a 5 x 5 grid,
+five selected points happen to use all five levels of each dimension:
 
 .. doctest::
 
@@ -117,6 +115,23 @@ are left:
    >>> chosen = optiseed.select(grid5, 5, space=space, config=maxpro).points
    >>> [len(set(chosen[:, k])) for k in range(2)]
    [5, 5]
+
+On a 7 x 7 grid, however, seven selected points use only six levels of each
+dimension (the levels 0 and 6 of ``0, ..., 6`` twice, level 4 not at all),
+and on a 4 x 4 x 4 grid the third selected point already repeats a level of
+an earlier one. ``select`` does not enforce distinct levels.
+
+Which dimensions are discrete is inferred, not declared. A dimension is
+treated as discrete when its unit-cube values repeat among the distinct rows
+of the candidates *and* the existing points; ``m_k`` is its number of
+distinct values there, so existing points off the candidate grid add levels.
+Otherwise it is continuous and keeps the original term, so for candidates
+without repeated coordinates (for example a uniform random pool) the
+criterion is exactly the original one, as in the greedy start of
+:func:`~optiseed.api.augment` with ``"maxpro"``. This is a heuristic and it is
+discontinuous: a single incidental repeated value switches the whole
+dimension from continuous to discrete. An explicit per-dimension override
+may be added in the future.
 
 Determinism and ties
 --------------------
@@ -128,10 +143,15 @@ memory layout of the arrays.
 
 - Without existing points, the first selected point is the candidate nearest
   to the centre of the unit cube.
-- Ties go to the smallest candidate index. Scores that differ by less than a
-  relative ``1e-9`` count as ties, so that rounding (for example of
-  ``2/3 - 0.5`` versus ``0.5 - 1/3``) does not decide between candidates
-  that are mathematically equally good.
+- Ties go to the smallest candidate index. Scores within a tolerance of
+  ``1e-9`` count as ties, so that rounding (for example of ``2/3 - 0.5``
+  versus ``0.5 - 1/3``, or of the mapping of the bounds to the unit cube)
+  does not decide between candidates that are mathematically equally good.
+  For the centre and for ``"maximin"`` the tolerance is relative and applies
+  to *squared* distances; ``"maxpro"`` compares the logarithms of its scores,
+  so there it is an absolute tolerance on the log score (a relative one on
+  the score). Comparisons that fall right at the tolerance can come out
+  differently on other platforms or library versions.
 - Duplicate candidates (equal in the coordinates of the space) and candidates
   equal to an existing point are never selected; of equal candidates, only
   the first can be selected. If fewer than ``n_samples`` distinct candidates
@@ -143,10 +163,13 @@ Cost
 Let ``N`` be the number of candidates, ``E`` the number of existing points,
 ``n`` the number of selected points and ``d`` the dimension. Both criteria
 keep one score per candidate and update it after each selection, so they take
-``O(N * (E + n) * d)`` time and ``O(N * d)`` memory; no matrix of pairwise
-distances is formed. Removing duplicates sorts the candidates once
-(``O(N log N * d)``). For example, selecting from 100,000 candidates in ten
-dimensions needs a few tens of megabytes.
+``O(N * (E + n) * d)`` time; no matrix of pairwise distances is formed.
+Removing duplicates sorts the candidates and existing points together once
+(``O((N + E) log(N + E) * d)`` time and ``O((N + E) * d)`` memory). The
+memory is therefore ``O((N + E) * d)``; ``"maximin"`` also computes the
+distances to the existing points in blocks of at most 4096 candidates by
+1024 existing points (32 MiB). For example, selecting from 100,000
+candidates in ten dimensions needs a few tens of megabytes.
 
 Command line
 ------------

@@ -599,6 +599,70 @@ def test_select_errors_exit_1(
     assert not (tmp_path / "o.csv").exists()
 
 
+def _alias_same(tmp_path: Path) -> tuple[Path, Path]:
+    return tmp_path / "result.csv", tmp_path / "result.csv"
+
+
+def _alias_relative(tmp_path: Path) -> tuple[Path, Path]:
+    (tmp_path / "sub").mkdir()
+    return tmp_path / "result.csv", tmp_path / "sub" / ".." / "result.csv"
+
+
+def _alias_symlink(tmp_path: Path) -> tuple[Path, Path]:
+    target = tmp_path / "result.csv"
+    target.write_text("keep\n", encoding="utf-8")
+    link = tmp_path / "link.csv"
+    try:
+        link.symlink_to(target)
+    except OSError:  # pragma: no cover - symlinks need privileges on Windows
+        pytest.skip("symbolic links are not available")
+    return target, link
+
+
+def _alias_hardlink(tmp_path: Path) -> tuple[Path, Path]:
+    target = tmp_path / "result.csv"
+    target.write_text("keep\n", encoding="utf-8")
+    link = tmp_path / "hard.csv"
+    try:
+        link.hardlink_to(target)
+    except OSError:  # pragma: no cover - file systems without hard links
+        pytest.skip("hard links are not available")
+    return target, link
+
+
+@pytest.mark.parametrize(
+    "aliases", [_alias_same, _alias_relative, _alias_symlink, _alias_hardlink]
+)
+def test_select_rejects_aliased_outputs_before_writing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], aliases: Any
+) -> None:
+    space_path, candidates, _, _ = _select_inputs(tmp_path)
+    out, indices_out = aliases(tmp_path)
+    before = out.read_text(encoding="utf-8") if out.exists() else None
+    argv = ["select", str(candidates), "--space", str(space_path), "--n", "2"]
+    err = _error(capsys, [*argv, "--out", str(out), "--indices-out", str(indices_out)])
+    assert "expected --out and --indices-out to be different files" in err
+    if before is None:
+        assert not out.exists()
+    else:
+        assert out.read_text(encoding="utf-8") == before
+
+
+def test_select_accepts_distinct_existing_outputs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    space_path, candidates, _, space = _select_inputs(tmp_path)
+    out = tmp_path / "selected.csv"
+    indices_out = tmp_path / "indices.csv"
+    out.write_text("old\n", encoding="utf-8")
+    indices_out.write_text("old\n", encoding="utf-8")
+    argv = ["select", str(candidates), "--space", str(space_path), "--n", "2"]
+    assert main([*argv, "--out", str(out), "--indices-out", str(indices_out)]) == 0
+    assert api.load_points(out, space=space).shape == (2, 2)
+    assert indices_out.read_text(encoding="utf-8").splitlines()[0] == "index"
+    capsys.readouterr()
+
+
 def test_select_requires_space_n_and_out(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -35,6 +35,13 @@ from scipy.spatial.distance import cdist
 _CHUNK_SIZE: Final[int] = 4096
 """Candidates per :func:`scipy.spatial.distance.cdist` call, to bound memory."""
 
+_FIXED_CHUNK_SIZE: Final[int] = 1024
+"""Fixed points per :func:`scipy.spatial.distance.cdist` call.
+
+Together with :data:`_CHUNK_SIZE`, the distance temporary has at most
+``4096 * 1024`` entries (32 MiB), however many fixed points there are.
+"""
+
 MAX_REDRAWS: Final[int] = 10
 """Additional candidate draws before augmentation gives up on coincidences.
 
@@ -205,9 +212,18 @@ def nearest_squared_distances(
     nearest = np.empty(candidates.shape[0])
     for start in range(0, candidates.shape[0], _CHUNK_SIZE):
         chunk = candidates[start : start + _CHUNK_SIZE]
-        nearest[start : start + chunk.shape[0]] = np.min(
-            cdist(chunk, fixed, "sqeuclidean"), axis=1
+        target = nearest[start : start + chunk.shape[0]]
+        # Each pairwise distance is computed independently, and the minimum
+        # of block minima is the overall minimum, so the result does not
+        # depend on the block size.
+        target[:] = np.min(
+            cdist(chunk, fixed[:_FIXED_CHUNK_SIZE], "sqeuclidean"), axis=1
         )
+        for fixed_start in range(_FIXED_CHUNK_SIZE, fixed.shape[0], _FIXED_CHUNK_SIZE):
+            block = fixed[fixed_start : fixed_start + _FIXED_CHUNK_SIZE]
+            np.minimum(
+                target, np.min(cdist(chunk, block, "sqeuclidean"), axis=1), out=target
+            )
     return nearest
 
 
@@ -216,9 +232,13 @@ TIE_TOLERANCE: Final[float] = 1e-9
 
 Mathematically equal scores (for example, on a grid of decimal values) can
 differ by rounding; with this tolerance the smallest candidate index wins
-such ties instead of the rounding error. It is used only for the selection
-from a user-supplied candidate set, so sampling and augmentation results do
-not depend on it.
+such ties instead of the rounding error. It is relative for squared
+distances and absolute for MaxPro log scores. The rounding grows with the
+offset of the bounds relative to their width (for example ``[1e4, 1e4 +
+0.3]``), which needs a tolerance near ``1e-9`` on a grid; tighter values such
+as ``1e-12`` break ties already for offsets of about 100 widths. It is used
+only for the selection from a user-supplied candidate set, so sampling and
+augmentation results do not depend on it.
 """
 
 

@@ -41,7 +41,8 @@ Formats:
     to ``--out`` (a ``*.csv`` file with a header row of dimension names, so
     :func:`optiseed.api.load_points` reads it back). ``--indices-out`` writes
     the 0-based candidate row numbers (data rows, header excluded) in
-    selection order as a CSV file with the single column ``index``.
+    selection order as a CSV file with the single column ``index``; it must
+    be a different file from ``--out`` (also through links).
 
 ``sample`` and ``augment`` print one summary line including the effective
 seed, so a CSV output can be regenerated with ``--seed``. ``augment`` writes
@@ -62,6 +63,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -318,6 +320,8 @@ def _select(args: argparse.Namespace) -> None:
         if args.indices_out is None
         else _csv_path(args.indices_out, "--indices-out")
     )
+    if indices_out is not None:
+        _check_distinct_outputs(out, indices_out)
     space = api.load_space(args.space)
     candidates = api.load_points(args.candidates, space=space)
     existing = (
@@ -346,6 +350,22 @@ def _csv_path(path: Path, option: str) -> Path:
     if path.suffix.lower() != ".csv":
         raise ValueError(f"expected {option} to end with .csv, got {str(path)!r}")
     return path
+
+
+def _check_distinct_outputs(out: Path, indices_out: Path) -> None:
+    """Raise ``ValueError`` if ``--out`` and ``--indices-out`` name one file.
+
+    Paths are compared after resolving symbolic links; when both files
+    already exist, hard links to the same file are detected as well.
+    """
+    same = out.resolve() == indices_out.resolve()
+    if not same and out.exists() and indices_out.exists():
+        same = os.path.samefile(out, indices_out)
+    if same:
+        raise ValueError(
+            "expected --out and --indices-out to be different files, got "
+            f"{str(out)!r} and {str(indices_out)!r}"
+        )
 
 
 def _output_path(out: Path) -> Path:

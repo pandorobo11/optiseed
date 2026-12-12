@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from optiseed import api
 from optiseed.core.config import LHSConfig
 from optiseed.core.design import Design
 from optiseed.core.space import Space
@@ -43,6 +44,31 @@ def test_round_trip_is_bit_exact(tmp_path: Path) -> None:
     assert loaded.points.tobytes() == design.points.tobytes()
     assert loaded.seed == 2**63 - 1
     assert path.read_text(encoding="utf-8").endswith("}\n")
+
+
+@pytest.mark.parametrize("n_existing", [0, 5])
+def test_maxpro_design_json_resolves_null_swap_budget(
+    tmp_path: Path, n_existing: int
+) -> None:
+    space = api.Space(np.array([[0.0, 1.0]] * 3))
+    config = api.MaxProConfig(continuous=False)
+    if n_existing:
+        existing = api.sample(n_existing, space, "lhs", seed=0).points
+        original = api.augment(existing, 34, space, "maxpro", config=config, seed=1)
+    else:
+        original = api.sample(34, space, "maxpro", config=config, seed=1)
+
+    data = original.to_dict()
+    data["config"]["swap_iterations"] = None
+    path = _write(tmp_path, data)
+    loaded = api.load_design(path)
+    assert loaded.config == api.MaxProConfig(swap_iterations=1020, continuous=False)
+    assert loaded == original
+
+    api.save_design(loaded, path)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["config"]["swap_iterations"] == 1020
+    assert saved == original.to_dict()
 
 
 def test_write_rejects_non_design(tmp_path: Path) -> None:

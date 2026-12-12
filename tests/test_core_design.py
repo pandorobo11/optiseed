@@ -36,6 +36,22 @@ def test_fields_and_n_samples() -> None:
     assert dict(design.versions) == VERSIONS
 
 
+@pytest.mark.parametrize("n_existing", [0, 5])
+def test_maxpro_design_resolves_auto_budget(n_existing: int) -> None:
+    points = np.random.default_rng(0).random((34 + n_existing, 3))
+    space = Space(np.array([[0.0, 1.0]] * 3))
+    config = MaxProConfig()
+    design = _design(
+        points=points,
+        space=space,
+        method="maxpro",
+        config=config,
+        n_existing=n_existing,
+    )
+    assert design.config == MaxProConfig(swap_iterations=1020)
+    assert config.swap_iterations is None
+
+
 def test_points_are_a_read_only_copy() -> None:
     source = POINTS.copy()
     design = _design(points=source)

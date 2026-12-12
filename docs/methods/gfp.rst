@@ -20,6 +20,13 @@ pool; the selected points are distinct candidates, so the design has no
 duplicates. A larger ``candidate_ratio`` can improve the spacing, at a linear
 cost; it does not guarantee a larger minimum distance for a given seed.
 
+The default ``candidate_ratio=10`` balances spacing and uniformity. Larger
+candidate pools tend to move points toward the boundary, increasing
+centered discrepancy. In a benchmark of 200 points in six dimensions, a
+ratio of 30 increased minimum distance by 6.6% and centered discrepancy by
+58% relative to 10. The change in estimated covering radius was within
+seed-to-seed variation.
+
 Example
 -------
 

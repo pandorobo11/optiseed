@@ -44,6 +44,26 @@ def test_default_config_is_recorded() -> None:
     assert design.config == api.GFPConfig()
 
 
+def test_maxpro_automatic_budget_counts_only_new_points(tmp_path: Path) -> None:
+    design = api.augment(
+        EXISTING, 34, SPACE, "maxpro", config=api.MaxProConfig(continuous=False), seed=0
+    )
+    assert design.config == api.MaxProConfig(swap_iterations=1020, continuous=False)
+    path = tmp_path / "augmented.json"
+    api.save_design(design, path)
+    loaded = api.load_design(path)
+    assert loaded == design
+    assert loaded.to_dict()["config"]["swap_iterations"] == 1020
+    assert loaded == api.augment(
+        loaded.points[: loaded.n_existing],
+        loaded.n_samples - loaded.n_existing,
+        loaded.space,
+        loaded.method,
+        config=loaded.config,
+        seed=loaded.seed,
+    )
+
+
 def test_integer_existing_points_are_kept_as_float() -> None:
     space = api.Space(np.array([[0.0, 10.0], [0.0, 10.0]]))
     design = api.augment([[1, 2], [3, 4]], 2, space, "gfp", seed=0)

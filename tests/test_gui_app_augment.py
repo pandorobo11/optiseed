@@ -212,6 +212,9 @@ def test_table_entry_path() -> None:
     app.run()
     assert "3 existing point(s)." in [c.value for c in _tab(app).caption]
     app.selectbox(key="augment:method").set_value("maxpro").run()
+    app.checkbox(key="augment:config:maxpro:swap_iterations:auto").set_value(
+        False
+    ).run()
     app.number_input(key="augment:config:maxpro:swap_iterations").set_value(30)
     app.number_input(key="augment:config:maxpro:max_iterations").set_value(10).run()
     design = _augment(app)

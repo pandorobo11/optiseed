@@ -83,6 +83,8 @@ def _fill(
     app.text_input(key="seed").input(seed)
     for name, value in (config or {}).items():
         key = f"config:{method}:{name}"
+        if name == "swap_iterations":
+            app.checkbox(key=f"{key}:auto").set_value(False).run()
         if isinstance(value, bool):
             app.checkbox(key=key).set_value(value)
         elif isinstance(value, int):
@@ -145,6 +147,33 @@ def test_generated_points_match_api(method: Any, seed: int) -> None:
     assert np.array_equal(design.points, expected.points)
     assert design == expected
     assert any(str(seed) in element.value for element in app.markdown)
+
+
+def test_maxpro_auto_swap_widget_sets_effective_budget() -> None:
+    app = _app()
+    _fill(app, method="maxpro", seed="7", n_samples=34, config={"continuous": False})
+    key = "config:maxpro:swap_iterations"
+    auto_key = f"{key}:auto"
+    assert app.checkbox(key=auto_key).value is True
+    assert app.number_input(key=key).proto.disabled
+    design = _generate(app)
+    assert design == api.sample(
+        34,
+        SPACE,
+        "maxpro",
+        config=api.MaxProConfig(swap_iterations=1020, continuous=False),
+        seed=7,
+    )
+
+    app.checkbox(key=auto_key).set_value(False).run()
+    assert not app.number_input(key=key).proto.disabled
+    app.number_input(key=key).set_value(30).run()
+    assert _generate(app).config == api.MaxProConfig(
+        swap_iterations=30, continuous=False
+    )
+    app.checkbox(key=auto_key).set_value(True).run()
+    assert app.number_input(key=key).proto.disabled
+    assert _generate(app) == design
 
 
 @pytest.mark.parametrize("method", ["sobol", "gfp", "best-candidate"])
@@ -677,6 +706,8 @@ def _fill_comparison(
     for method in methods:
         for name, value in CONFIG_WIDGETS[method].items():
             key = f"compare:config:{method}:{name}"
+            if name == "swap_iterations":
+                app.checkbox(key=f"{key}:auto").set_value(False).run()
             if isinstance(value, bool):
                 app.checkbox(key=key).set_value(value)
             elif isinstance(value, int):

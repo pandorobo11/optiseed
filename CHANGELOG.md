@@ -131,6 +131,11 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- Faster MaxPro sampling and augmentation. Annealing reuses log differences,
+  and continuous refinement computes the objective and gradient together in
+  bounded blocks. With continuous refinement enabled, small rounding
+  differences can change the generated points for a fixed seed. Individual
+  coordinates can move farther when the optimizer follows a different path.
 - `api.save_design` and `api.save_space` write `\n` line endings on every
   platform (previously the platform's line ending), so a design or space file
   has the same bytes on Windows as elsewhere. Reading is unchanged.

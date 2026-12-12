@@ -71,8 +71,8 @@ greedy start costs ``O(AUGMENT_CANDIDATE_RATIO * n_new * (n_existing + n_new)
 
 _INFEASIBLE_LOG_PSI: Final[float] = 1e6
 # Finite stand-in for log(psi) = inf in stage 2. Any finite log(psi) of points
-# in [0, 1] is far below this (squared differences are >= ~1e-308, so
-# log(psi) <= ~710 + log(n^2)), so L-BFGS-B's line search simply backtracks
+# in [0, 1] is far below this (even the smallest positive float64 gap
+# gives -2 log(gap) < 1500), so L-BFGS-B's line search simply backtracks
 # from steps that project two points onto the same face of the cube. Passing
 # inf instead makes SciPy stop at the starting point.
 
@@ -158,11 +158,13 @@ def anneal_swaps(
     >>> bool(log_maxpro_criterion(best) <= log_maxpro_criterion(start))
     True
     """
-    design = points.copy()
-    n_samples, n_dim = design.shape
+    n_samples, n_dim = points.shape
+    # Below eight dimensions NumPy sums sequentially even on a contiguous
+    # axis. Store columns contiguously there for faster row comparisons.
+    design = points.copy(order="F" if n_dim < 8 else "C")
     n_free = n_samples - n_fixed
     normalizer = math.log(augment_pair_count(n_fixed, n_free))
-    shift = _pair_log_sum(design, n_fixed)
+    shift = _pair_log_sum(np.ascontiguousarray(design), n_fixed)
     total = 1.0
     current_value = best_value = (shift - normalizer) / n_dim
     best_design = design.copy()
@@ -176,10 +178,10 @@ def anneal_swaps(
         if math.isinf(shift):
             rng.random()
             continue
-        old = _row_terms(design, a, b)
+        old, new = _swap_terms(design, a, b, column_index)
         column[a], column[b] = column[b], column[a]
         candidate_shift, candidate_total = _updated_sum(
-            design, n_fixed, a, b, old, shift, total
+            design, n_fixed, old, new, shift, total
         )
         candidate_value = (
             candidate_shift + math.log(candidate_total) - normalizer
@@ -195,7 +197,7 @@ def anneal_swaps(
             column[a], column[b] = column[b], column[a]
         # Amortize a full refresh over at least n_free proposals.
         if (iteration + 1) % max(1024, n_free) == 0:
-            shift = _pair_log_sum(design, n_fixed)
+            shift = _pair_log_sum(np.ascontiguousarray(design), n_fixed)
             total = 1.0
             current_value = (shift - normalizer) / n_dim
 
@@ -209,31 +211,35 @@ def anneal_swaps(
     return best_design if exact_best <= log_maxpro_criterion(points) else points.copy()
 
 
-def _row_terms(
-    design: npt.NDArray[np.float64], a: int, b: int
-) -> npt.NDArray[np.float64]:
-    """Return log weights of changed pairs, each counted once."""
-    gaps = design[[a, b], None, :] - design
+def _swap_terms(
+    design: npt.NDArray[np.float64], a: int, b: int, column: int
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    """Reuse log gaps before and after a swap, preserving reduction order."""
+    if design.shape[1] < 8:
+        gaps = design.T[:, None, :] - design.T[:, [a, b], None]
+        gaps = gaps.transpose(1, 2, 0)
+    else:
+        gaps = design[[a, b], None, :] - design
     # Exclude self pairs and (a, b), whose absolute gaps never change.
-    gaps[:, [a, b], :] = 1.0
+    gaps[:, a] = gaps[:, b] = 1.0
     np.abs(gaps, out=gaps)
     np.log(gaps, out=gaps)
-    terms = -2.0 * gaps.sum(axis=2)
-    terms[:, [a, b]] = -math.inf
-    return terms
+    old = -2.0 * gaps.sum(axis=2)
+    gaps[:, :, column] = gaps[::-1, :, column].copy()
+    new = -2.0 * gaps.sum(axis=2)
+    old[:, a] = old[:, b] = new[:, a] = new[:, b] = -math.inf
+    return old, new
 
 
 def _updated_sum(
     design: npt.NDArray[np.float64],
     n_fixed: int,
-    a: int,
-    b: int,
     old: npt.NDArray[np.float64],
+    new: npt.NDArray[np.float64],
     shift: float,
     total: float,
 ) -> tuple[float, float]:
-    """Update exp(shift) * total after swapping a and b in design."""
-    new = _row_terms(design, a, b)
+    """Update exp(shift) * total after swapping two entries in design."""
     # Shift up before exponentiation, even for a subnormal new gap.
     peak = max(shift, float(new.max()))
     scaled = total * math.exp(shift - peak)
@@ -243,7 +249,7 @@ def _updated_sum(
     # Recover small residuals lost when a dominant pair disappears.
     # Also check against the original scale to catch cumulative shrinkage.
     if updated < 0.01 * max(1.0, scaled):
-        return _pair_log_sum(design, n_fixed), 1.0
+        return _pair_log_sum(np.ascontiguousarray(design), n_fixed), 1.0
     return peak, updated
 
 
@@ -262,7 +268,7 @@ def refine_continuous(
     n_fixed : int, optional
         Number of leading rows that are held fixed (for augmentation). Only
         the remaining rows are optimized, and the criterion leaves out the
-        pairs of two fixed rows (memory ``O(n_free * n_samples)``).
+        pairs of two fixed rows.
 
     Returns
     -------
@@ -286,9 +292,10 @@ def refine_continuous(
     def objective(
         flat: npt.NDArray[np.float64],
     ) -> tuple[float, npt.NDArray[np.float64]]:
-        value, gradient = log_maxpro_value_and_gradient(flat.reshape(shape))
-        if math.isinf(value):
-            return _INFEASIBLE_LOG_PSI, gradient.ravel()
+        with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
+            value, gradient = log_maxpro_value_and_gradient(flat.reshape(shape))
+        if not (math.isfinite(value) and np.all(np.isfinite(gradient))):
+            return _INFEASIBLE_LOG_PSI, np.zeros_like(flat)
         return value, gradient.ravel()
 
     result = minimize(
@@ -308,7 +315,7 @@ def refine_continuous(
 def _refine_augment(
     points: npt.NDArray[np.float64], max_iterations: int, n_fixed: int
 ) -> npt.NDArray[np.float64]:
-    """Run :func:`refine_continuous` on the free rows with memory ``O(n_free * n)``."""
+    """Run :func:`refine_continuous` on the free rows with bounded pair blocks."""
     fixed = points[:n_fixed]
     free_start = points[n_fixed:]
 

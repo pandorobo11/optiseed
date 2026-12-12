@@ -4,9 +4,11 @@ The points generated through the widgets must equal :func:`optiseed.api.sample`
 with the same inputs exactly (``np.array_equal``).
 """
 
+import csv
 import dataclasses
 import io
 import json
+import math
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -1190,7 +1192,7 @@ def test_comparison_caption_names_excluded_and_partial_metrics(
     app.number_input(key="compare:repeats").set_value(2).run()
     _compare(app)
     captions = " ".join(caption.value for caption in _compare_tab(app).caption)
-    assert "Undefined in some repeats" in captions
+    assert "Undefined for the method because some repeats are undefined" in captions
     assert "`maxpro_criterion` for sobol" in captions
     assert "Left out because undefined for some method: `maxpro_criterion`" in (
         captions
@@ -1209,3 +1211,115 @@ def test_comparison_caption_names_excluded_and_partial_metrics(
     captions = " ".join(caption.value for caption in _compare_tab(app).caption)
     assert "No metric of the focus is defined for every method" in captions
     assert "mean rank" not in _compare_tab(app).dataframe[0].value.columns
+
+
+def test_infinite_metric_in_repeats_does_not_crash() -> None:
+    # Review reproduction: a nearly degenerate dimension makes the MaxPro
+    # criterion of lhs infinite in both repeats.
+    app = _app()
+    _fill_comparison(
+        app,
+        seed="4",
+        methods=["lhs"],
+        bounds="1, 1.000000000000001\n0, 1",
+        n_samples=8,
+    )
+    app.number_input(key="compare:repeats").set_value(2).run()
+    result = _compare(app)
+    assert {run[0].report.maxpro_criterion for run in result.runs} == {math.inf}
+    table = _compare_tab(app).dataframe[0].value
+    assert list(table["maxpro_criterion ↓"]) == ["inf"]
+    assert all("±" in value for value in table["min_distance ↑"])
+
+
+def test_infinite_and_finite_repeats_rank_infinity_worst(
+    monkeypatch: pytest.MonkeyPatch, media: list[MemoryMediaFileStorage]
+) -> None:
+    evaluate = api.evaluate
+
+    def infinite_lhs_first(design: api.Design) -> api.QualityReport:
+        report = evaluate(design)
+        if design.method == "lhs" and design.seed == 6:
+            return dataclasses.replace(report, maxpro_criterion=math.inf)
+        return report
+
+    monkeypatch.setattr(api, "evaluate", infinite_lhs_first)
+    app = _app()
+    _fill_comparison(app, seed="6", methods=["sobol", "lhs"])
+    app.number_input(key="compare:repeats").set_value(2).run()
+    result = _compare(app)
+    app.selectbox(key="compare:focus").set_value("Projection").run()
+    lhs_values = [run[1].report.maxpro_criterion for run in result.runs]
+    assert lhs_values[0] == math.inf and math.isfinite(lhs_values[1])
+    tab = _compare_tab(app)
+    table = tab.dataframe[0].value
+    sobol_cell, lhs_cell = list(table["maxpro_criterion ↓"])
+    assert lhs_cell == "inf"
+    assert comparison.BEST_MARK in sobol_cell
+    assessment = comparison.assess(result, "Projection")
+    assert (
+        list(table["mean rank"])
+        == comparison.metrics_table(result, assessment)["mean rank"]
+    )
+    downloads = {b.proto.label: b for b in tab.get("download_button")}
+    summary = _download_bytes(media, downloads["Summary (CSV)"]).decode()
+    rows = list(csv.DictReader(io.StringIO(summary)))
+    assert rows[1]["maxpro_criterion_mean"] == "inf"
+    assert rows[1]["maxpro_criterion_sd"] == ""
+
+
+def test_focus_change_reserializes_only_the_summary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: dict[str, int] = {}
+
+    def counting(module: Any, name: str) -> None:
+        original = getattr(module, name)
+
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            calls[name] = calls.get(name, 0) + 1
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(module, name, wrapper)
+
+    for module, name in (
+        (state, "design_json"),
+        (state, "points_csv"),
+        (comparison, "metrics_csv"),
+        (comparison, "summary_csv"),
+    ):
+        counting(module, name)
+    app = _app()
+    _fill_comparison(app, seed="3", methods=["sobol", "lhs"])
+    _compare(app)
+    expected = {"design_json": 2, "points_csv": 2, "metrics_csv": 1, "summary_csv": 1}
+    assert calls == expected
+    app.radio(key="compare:coordinates").set_value("Unit cube").run()
+    assert calls == expected
+    app.selectbox(key="compare:focus").set_value("Coverage").run()
+    assert not app.exception
+    assert calls == {**expected, "summary_csv": 2}
+    app.selectbox(key="compare:focus").set_value("All metrics").run()
+    assert calls == {**expected, "summary_csv": 3}
+
+
+def test_focus_is_restored_when_the_results_are_shown_again() -> None:
+    app = _app()
+    _fill_comparison(app, seed="5", methods=["sobol", "lhs"])
+    app.number_input(key="compare:repeats").set_value(2).run()
+    result = _compare(app)
+    app.selectbox(key="compare:focus").set_value("Uniformity").run()
+
+    app.number_input(key="compare:repeats").set_value(3).run()
+    assert _compare_outputs(app) == (0, 0, 0)
+    app.number_input(key="compare:repeats").set_value(2).run()
+    assert not app.exception
+    assert _compare_outputs(app) == (1, 1, 7)
+    assert app.session_state["comparison"] is result
+    assert app.selectbox(key="compare:focus").value == "Uniformity"
+    table = _compare_tab(app).dataframe[0].value
+    uniformity = comparison.assess(result, "Uniformity")
+    assert (
+        list(table["mean rank"])
+        == comparison.metrics_table(result, uniformity)["mean rank"]
+    )

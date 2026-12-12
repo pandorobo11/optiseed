@@ -776,3 +776,147 @@ def test_metrics_and_summary_csv_of_repeats() -> None:
     assert files["design-lhs.json"] == state.design_json(result.results[1].design)
     archive = zipfile.ZipFile(io.BytesIO(comparison.comparison_zip(result, "Coverage")))
     assert archive.read("summary.csv") == text.encode()
+
+
+def test_summarize_keeps_infinite_means() -> None:
+    inf = math.inf
+    result = _repeated(
+        (_report(maxpro_criterion=inf), _report(maxpro_criterion=inf)),
+        (_report(maxpro_criterion=inf), _report(maxpro_criterion=5.0)),
+    )
+    both, mixed = comparison.summarize(result)
+    assert both.means["maxpro_criterion"] == inf
+    assert mixed.means["maxpro_criterion"] == inf
+    assert both.sds["maxpro_criterion"] is None
+    assert mixed.sds["maxpro_criterion"] is None
+    assert both.partial == mixed.partial == ()
+    # Other metrics are unaffected.
+    assert both.sds["min_distance"] == 0.0
+
+
+def test_summarize_mixed_signed_infinities_are_undefined() -> None:
+    result = _repeated(
+        (_report(min_distance=math.inf), _report(min_distance=-math.inf)),
+        (_report(min_distance=-math.inf), _report(min_distance=-math.inf)),
+    )
+    mixed, negative = comparison.summarize(result)
+    assert mixed.means["min_distance"] is None
+    assert mixed.sds["min_distance"] is None
+    assert mixed.partial == ("min_distance",)
+    assert negative.means["min_distance"] == -math.inf
+
+
+def test_summarize_does_not_overflow_with_huge_finite_values() -> None:
+    result = _repeated(
+        (_report(maxpro_criterion=1e308), _report(maxpro_criterion=1e308)),
+        (_report(maxpro_criterion=1e308), _report(maxpro_criterion=-1e308)),
+    )
+    same, opposite = comparison.summarize(result)
+    assert same.means["maxpro_criterion"] == pytest.approx(1e308)
+    assert same.sds["maxpro_criterion"] == 0.0
+    assert opposite.means["maxpro_criterion"] == 0.0
+    assert opposite.sds["maxpro_criterion"] == pytest.approx(math.sqrt(2) * 1e308)
+    # A standard deviation beyond the float range is inf, not an error.
+    huge = _repeated(
+        (_report(maxpro_criterion=1.7e308), _report()),
+        (_report(maxpro_criterion=-1.7e308), _report()),
+    )
+    assert comparison.summarize(huge)[0].sds["maxpro_criterion"] == math.inf
+
+
+def test_infinite_means_are_worst_for_lower_is_better() -> None:
+    inf = math.inf
+    result = _repeated(
+        (_report(maxpro_criterion=inf), _report(maxpro_criterion=7.0)),
+        (_report(maxpro_criterion=inf), _report(maxpro_criterion=9.0)),
+    )
+    assessment = comparison.assess(result, "Projection")
+    assert assessment.metrics == ("projection_2d_min_distance", "maxpro_criterion")
+    assert assessment.pareto == (False, True)
+    assert assessment.mean_ranks == (1.75, 1.25)
+    table = comparison.metrics_table(result, assessment)
+    assert table["maxpro_criterion ↓"] == ["inf", f"8 ± 1.4 {comparison.BEST_MARK}"]
+    assert table["mean rank"] == ["1.75", f"1.25 {comparison.BEST_MARK}"]
+    assert table["Pareto"] == ["", comparison.PARETO_MARK]
+    rows = list(csv.DictReader(io.StringIO(comparison.summary_csv(result).decode())))
+    assert rows[0]["maxpro_criterion_mean"] == "inf"
+    assert rows[0]["maxpro_criterion_sd"] == ""
+    assert float(rows[0]["maxpro_criterion_mean"]) == inf
+    raw = list(csv.DictReader(io.StringIO(comparison.metrics_csv(result).decode())))
+    assert [row["maxpro_criterion"] for row in raw] == ["inf", "inf", "7.0", "9.0"]
+
+
+def test_infinities_rank_with_both_directions() -> None:
+    inf = math.inf
+    assert comparison.mean_ranks([[inf], [1.0], [-inf]], ["lower"]) == [3.0, 2.0, 1.0]
+    assert comparison.mean_ranks([[inf], [1.0], [inf]], ["higher"]) == [1.5, 3.0, 1.5]
+    assert comparison.pareto_front([[inf, 1.0], [1.0, 1.0]], ["lower", "lower"]) == {1}
+
+
+def test_nan_is_rejected_by_the_assessment_functions() -> None:
+    for function in (comparison.pareto_front, comparison.mean_ranks):
+        with pytest.raises(ValueError, match="not NaN"):
+            function([[1.0], [math.nan]], ["lower"])
+
+
+def test_metrics_csv_writes_nan_as_empty_cell() -> None:
+    result = _comparison_with_reports(
+        _report(min_distance=math.nan), _report(min_distance=-math.inf)
+    )
+    rows = list(csv.DictReader(io.StringIO(comparison.metrics_csv(result).decode())))
+    assert [row["min_distance"] for row in rows] == ["", "-inf"]
+
+
+def test_close_values_tie_transitively_without_cyclic_dominance() -> None:
+    e = 0.75e-12
+    values = [[1, 1 + 2 * e, 1 + e], [1 + e, 1, 1 + 2 * e], [1 + 2 * e, 1 + e, 1]]
+    directions: list[Any] = ["lower"] * 3
+    # 1, 1 + e and 1 + 2e chain into one tie group on every metric.
+    assert comparison.mean_ranks(values, directions) == [2.0, 2.0, 2.0]
+    assert comparison.pareto_front(values, directions) == {0, 1, 2}
+    # A clear gap still separates groups.
+    assert comparison.mean_ranks([[1.0], [1 + e], [1.1]], ["lower"]) == [1.5, 1.5, 3.0]
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_pareto_front_is_never_empty_and_dominates_the_rest(seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    n_methods = int(rng.integers(1, 7))
+    n_metrics = int(rng.integers(1, 5))
+    # Few distinct levels with tiny perturbations, so near-ties are common.
+    levels = rng.integers(0, 3, size=(n_methods, n_metrics)).astype(float)
+    noise = rng.integers(-2, 3, size=(n_methods, n_metrics)) * 0.6e-12
+    values = (1.0 + levels) * (1.0 + noise)
+    if seed % 10 == 0:
+        values[0, 0] = math.inf
+    directions: list[Any] = list(rng.choice(["lower", "higher"], size=n_metrics))
+    rows = values.tolist()
+    front = comparison.pareto_front(rows, directions)
+    ranks = comparison.mean_ranks(rows, directions)
+    assert front
+    # A dominating method has a lower mean rank, so the best mean ranks are
+    # on the front.
+    assert {i for i, rank in enumerate(ranks) if rank == min(ranks)} <= front
+    for index in set(range(n_methods)) - front:
+        assert any(ranks[other] < ranks[index] for other in front)
+
+
+def test_comparison_files_reuse_fixed_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = comparison.run_comparison(_request(("sobol", "lhs")), {})
+    fixed = comparison.fixed_files(result)
+    assert list(fixed) == [
+        "metrics.csv",
+        "design-sobol.json",
+        "points-sobol.csv",
+        "design-lhs.json",
+        "points-lhs.csv",
+    ]
+
+    def fail(*args: object) -> bytes:
+        raise AssertionError("fixed files must be reused")
+
+    monkeypatch.setattr(state, "design_json", fail)
+    monkeypatch.setattr(comparison, "metrics_csv", fail)
+    files = comparison.comparison_files(result, "Coverage", fixed=fixed)
+    assert list(files) == ["metrics.csv", "summary.csv", *list(fixed)[1:]]
+    assert files["summary.csv"] == comparison.summary_csv(result, "Coverage")

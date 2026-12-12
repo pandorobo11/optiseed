@@ -177,7 +177,12 @@ The results are:
   one repeat, each metric is the mean over the repeats followed by ``±`` its
   sample standard deviation (with ``n - 1`` in the denominator); a metric
   that is undefined in some repeats of a method is undefined (``None``) for
-  that method, and a caption names it. The arrow in
+  that method, and a caption names it. An infinite value (for example the
+  ``maxpro_criterion`` of points that share a coordinate) is kept: the mean
+  of values that include ``inf`` (or ``-inf``) is that infinity and has no
+  standard deviation, and it compares as usual (``inf`` is the worst value of
+  a lower-is-better metric); when both ``inf`` and ``-inf`` occur, the metric
+  is undefined for the method. The arrow in
   each header gives the better direction: lower (↓) for
   ``centered_discrepancy``, ``covering_radius`` and ``maxpro_criterion``,
   higher (↑) for ``min_distance`` and ``projection_2d_min_distance``. A ★
@@ -203,8 +208,9 @@ The results are:
   ``repeats``, ``<metric>_mean`` and ``<metric>_sd`` for each metric,
   ``time_s_mean``, ``mean_rank``, ``pareto`` (``true`` or ``false``) and the
   ``focus`` used). Values are written at full precision, so they read back
-  exactly, and an undefined value (including the standard deviation of a
-  single repeat) is an empty cell. **All (ZIP)** is an archive
+  exactly; infinite values are written as ``inf`` or ``-inf``, and an
+  undefined value (including NaN and the standard deviation of a single
+  repeat) is an empty cell. **All (ZIP)** is an archive
   (``comparison.zip``) with ``metrics.csv``, ``summary.csv`` and the design
   JSON and points CSV of every method; and for each method its design JSON
   (``design-<method>.json``) and points CSV (``points-<method>.csv``, the same
@@ -224,18 +230,23 @@ Overall assessment
    ``projection_2d_min_distance`` of a one-dimensional space) is left out,
    and a caption names it.
 
-   **Pareto** (✓) marks the methods that no other compared method
-   dominates, that is, beats on at least one metric of the focus while being
-   at least as good on all the others (each metric in its better direction;
-   values within a relative tolerance of ``1e-12`` tie). **mean rank** ranks
-   the methods on each metric of the focus (1 is best; tied methods share the
-   average of their ranks) and averages the ranks over the metrics; ★ marks
-   the lowest mean rank.
+   Each metric of the focus ranks the methods from 1 (best), each in its
+   better direction. Ties are decided once per metric: sorted from best to
+   worst, a value ties with the one before it when the two are within a
+   relative tolerance of ``1e-12``, so a chain of close values forms one
+   group, and tied methods share the average of their ranks. **Pareto** (✓)
+   marks the methods that no other compared method dominates, that is, no
+   other method is at least as good on every metric of the focus and better
+   on at least one (by these ranks, so dominance has no cycles and at least
+   one method is always marked). **mean rank** averages each method's ranks
+   over the metrics; ★ marks the lowest mean rank, which is always on the
+   Pareto front.
 
    The assessment is relative to the compared methods only: adding or
    removing a method can change it. No method is best for every purpose, so
    choose the focus that matches what the design is for, and look at the
-   individual metrics and the plots as well.
+   individual metrics and the plots as well. The chosen focus is kept while
+   the results are hidden and comes back with them.
 
 Results are kept in the session, keyed by all their inputs (space, number of
 points, method, config and effective seed): changing the plotted dimensions or

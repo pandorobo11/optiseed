@@ -16,10 +16,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
   a chosen **Focus** (All metrics, Coverage, Projection, Uniformity) marks
   the Pareto front of the mean metrics and shows each method's mean rank
   (ties share their average rank), leaving out metrics undefined for any
-  compared method; it is relative to the compared methods only.
+  compared method; it is relative to the compared methods only. Ties are
+  grouped once per metric (neighbouring values within a relative tolerance
+  of 1e-12), so the Pareto front is never empty. Infinite metrics (such as
+  `maxpro_criterion` of points sharing a coordinate) are kept: their mean is
+  that infinity, without a standard deviation, and ranks as the worst value
+  of a lower-is-better metric.
   `metrics.csv` now has one row per method and repeat with a new `repeat`
-  column; the new `summary.csv` (also in the ZIP) has the means, standard
-  deviations, mean rank, Pareto flag and focus. Designs, points downloads
+  column, and NaN is written as an empty cell; the new `summary.csv` (also
+  in the ZIP) has the means, standard deviations, mean rank, Pareto flag and
+  focus. Changing the focus re-serializes only `summary.csv`. Designs, points downloads
   and charts are those of repeat 1. The result cache now keeps 60 method
   results, and a failed **Compare** also drops the previous downloads from
   the session. Sampled points do not change: Repeats = 1 reproduces the

@@ -43,6 +43,12 @@ COMPARISON_REQUEST_KEY = "comparison_request"
 COMPARISON_CACHE_KEY = "comparison_cache"
 COMPARE_FILES_KEY = "comparison_files"
 
+# Widget key of the Focus selection of the Compare methods tab, and the
+# session-state key that keeps its value while the results (and so the widget)
+# are hidden.
+COMPARE_FOCUS_WIDGET = "compare:focus"
+COMPARE_FOCUS_KEY = "comparison_focus"
+
 # Session-state keys of the last augmentation result and of the request it
 # was computed from.
 AUGMENT_RESULT_KEY = "augment_result"
@@ -1445,13 +1451,20 @@ def _show_comparison(result: comparison.Comparison) -> None:
     if n_repeats > 1:
         seeds = ", ".join(f"`{seed}`" for seed in result.seeds[1:])
         st.markdown(f"Seeds of repeats 2 to {n_repeats} (derived): {seeds}")
+    if COMPARE_FOCUS_WIDGET not in st.session_state:
+        # Streamlit forgets a widget's value while it is not shown; restore the
+        # focus chosen before the results were hidden.
+        saved = st.session_state.get(COMPARE_FOCUS_KEY)
+        st.session_state[COMPARE_FOCUS_WIDGET] = (
+            saved if saved in comparison.FOCUS_METRICS else comparison.DEFAULT_FOCUS
+        )
     focus = st.selectbox(
         "Focus",
         list(comparison.FOCUS_METRICS),
-        index=0,
         help="Metrics used for the Pareto front and the mean rank.",
-        key="compare:focus",
+        key=COMPARE_FOCUS_WIDGET,
     )
+    st.session_state[COMPARE_FOCUS_KEY] = focus
     assessment = comparison.assess(result, focus)
     st.dataframe(
         comparison.metrics_table(result, assessment),
@@ -1479,16 +1492,17 @@ def _show_comparison(result: comparison.Comparison) -> None:
     ]
     if partial:
         st.caption(
-            "Undefined in some repeats, so treated as undefined: "
-            + ", ".join(partial)
-            + "."
+            "Undefined for the method because some repeats are undefined (or "
+            "both inf and -inf occur): " + ", ".join(partial) + "."
         )
     focus_metrics = ", ".join(f"`{metric}`" for metric in assessment.metrics)
     if assessment.assessed:
         assessed = (
             f"{comparison.PARETO_COLUMN} {comparison.PARETO_MARK} marks the methods "
-            "that no other method beats on every metric of the focus "
-            f"({focus_metrics}); {comparison.MEAN_RANK_COLUMN} averages the rank "
+            "that no other method dominates on the metrics of the focus "
+            f"({focus_metrics}): no other method is at least as good on every "
+            "one of them and better on at least one. "
+            f"{comparison.MEAN_RANK_COLUMN} averages the rank "
             "of each method (1 is best, ties share their average rank) over "
             f"those metrics, and {comparison.BEST_MARK} marks the best. "
         )
@@ -1602,22 +1616,23 @@ def _comparison_files(result: comparison.Comparison, focus: str) -> dict[str, by
     """Return the comparison's download files, serialized once per result.
 
     Reruns that only change the plot keep the same result object in the
-    session, so its files are reused instead of serialized again; changing
-    the focus serializes them again (``summary.csv`` records it).
+    session, so its files are reused instead of serialized again. Changing
+    the focus rebuilds only ``summary.csv`` (which records it); the metrics,
+    designs and points of the same result are reused.
     """
     import streamlit as st
 
     cached = st.session_state.get(COMPARE_FILES_KEY)
-    if (
-        isinstance(cached, tuple)
-        and len(cached) == 3
-        and cached[0] is result
-        and cached[1] == focus
-    ):
-        files: dict[str, bytes] = cached[2]
-        return files
-    files = comparison.comparison_files(result, focus)
-    st.session_state[COMPARE_FILES_KEY] = (result, focus, files)
+    fixed: dict[str, bytes] | None = None
+    if isinstance(cached, tuple) and len(cached) == 4 and cached[0] is result:
+        if cached[2] == focus:
+            files: dict[str, bytes] = cached[3]
+            return files
+        fixed = cached[1]
+    if fixed is None:
+        fixed = comparison.fixed_files(result)
+    files = comparison.comparison_files(result, focus, fixed=fixed)
+    st.session_state[COMPARE_FILES_KEY] = (result, fixed, focus, files)
     return files
 
 

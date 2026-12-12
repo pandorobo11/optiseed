@@ -798,6 +798,9 @@ def summarize(comparison: Comparison) -> tuple[MethodSummary, ...]:
     A metric that is ``None`` (or NaN) in any repeat of a method is undefined
     for that method: its mean and standard deviation are ``None``, and it is
     listed in :attr:`MethodSummary.partial` when other repeats define it.
+    Infinite values are kept: when some repeats are infinite with one sign,
+    the mean is that infinity and the standard deviation is undefined; when
+    both ``inf`` and ``-inf`` occur, the metric is undefined (and partial).
 
     Parameters
     ----------
@@ -823,6 +826,12 @@ def summarize(comparison: Comparison) -> tuple[MethodSummary, ...]:
     (None, ('projection_2d_min_distance',))
     >>> summary.mean_seconds
     1.5
+    >>> infinite = api.QualityReport(2, 1, 0.1, 0.5, 0.25, None, math.inf)
+    >>> (summary,) = summarize(Comparison(0, False, (
+    ...     MethodResult(design, first, 1.0),),
+    ...     ((MethodResult(design, infinite, 2.0),),)))
+    >>> summary.means["maxpro_criterion"], summary.sds["maxpro_criterion"]
+    (inf, None)
     """
     summaries: list[MethodSummary] = []
     runs = comparison.runs
@@ -844,8 +853,16 @@ def summarize(comparison: Comparison) -> tuple[MethodSummary, ...]:
                 if values:
                     partial.append(metric)
                 continue
-            means[metric] = statistics.fmean(values)
-            sds[metric] = statistics.stdev(values) if len(values) > 1 else None
+            infinite = {value for value in values if math.isinf(value)}
+            if len(infinite) > 1:  # both inf and -inf: no meaningful mean
+                means[metric] = sds[metric] = None
+                partial.append(metric)
+            elif infinite:
+                means[metric] = infinite.pop()
+                sds[metric] = None
+            else:
+                means[metric] = _mean(values)
+                sds[metric] = _sample_sd(values) if len(values) > 1 else None
         summaries.append(
             MethodSummary(
                 method=result.method,
@@ -858,12 +875,63 @@ def summarize(comparison: Comparison) -> tuple[MethodSummary, ...]:
     return tuple(summaries)
 
 
-def _compare_values(a: float, b: float, direction: Direction) -> int:
-    """Return 1 if ``a`` is better than ``b``, -1 if worse, 0 if they tie."""
-    if a == b or math.isclose(a, b, rel_tol=BEST_RELATIVE_TOLERANCE, abs_tol=0.0):
-        return 0
-    better = a < b if direction == "lower" else a > b
-    return 1 if better else -1
+def _mean(values: Sequence[float]) -> float:
+    """Return the mean of finite values without intermediate overflow."""
+    try:
+        return statistics.fmean(values)
+    except OverflowError:
+        return math.fsum(value / len(values) for value in values)
+
+
+def _sample_sd(values: Sequence[float]) -> float:
+    """Return the sample standard deviation of finite values (``inf`` if it
+    overflows)."""
+    try:
+        return statistics.stdev(values)
+    except OverflowError:
+        scale = max(abs(value) for value in values)
+        return statistics.stdev([value / scale for value in values]) * scale
+
+
+def _tie(a: float, b: float) -> bool:
+    return a == b or math.isclose(a, b, rel_tol=BEST_RELATIVE_TOLERANCE, abs_tol=0.0)
+
+
+def _metric_ranks(column: Sequence[float], direction: Direction) -> list[float]:
+    """Rank one metric's values from 1 (best), tied values sharing their
+    average rank.
+
+    The values are sorted from best to worst and split into tie groups once:
+    a value joins the group of the value before it when the two are within
+    :data:`BEST_RELATIVE_TOLERANCE`. Chaining adjacent values makes the
+    grouping transitive, so the ranks are a consistent order that
+    :func:`pareto_front` and :func:`mean_ranks` share.
+    """
+    sign = 1.0 if direction == "lower" else -1.0
+    order = sorted(range(len(column)), key=lambda i: sign * column[i])
+    ranks = [0.0] * len(column)
+    start = 0
+    while start < len(order):
+        stop = start + 1
+        while stop < len(order) and _tie(column[order[stop - 1]], column[order[stop]]):
+            stop += 1
+        rank = (start + 1 + stop) / 2
+        for index in order[start:stop]:
+            ranks[index] = rank
+        start = stop
+    return ranks
+
+
+def _rank_table(
+    values: Sequence[Sequence[float]], directions: Sequence[Direction]
+) -> list[list[float]]:
+    """Return the per-metric ranks (rows: methods, columns: metrics)."""
+    _check_values(values, directions)
+    columns = [
+        _metric_ranks([row[column] for row in values], direction)
+        for column, direction in enumerate(directions)
+    ]
+    return [[ranks[index] for ranks in columns] for index in range(len(values))]
 
 
 def _check_values(
@@ -880,6 +948,8 @@ def _check_values(
                 f"expected {len(directions)} value(s) per method as directions, "
                 f"got {len(row)} for method {index}"
             )
+        if any(math.isnan(value) for value in row):
+            raise ValueError(f"expected values that are not NaN, got {list(row)}")
 
 
 def pareto_front(
@@ -888,9 +958,13 @@ def pareto_front(
     """Return the methods that no other method dominates.
 
     Method ``a`` dominates method ``b`` when ``a`` is at least as good as
-    ``b`` on every metric and better on at least one. Values within a relative
-    tolerance of :data:`BEST_RELATIVE_TOLERANCE` tie, so methods with equal
-    values do not dominate each other.
+    ``b`` on every metric and better on at least one. Better and tied are
+    decided by the per-metric ranks of :func:`mean_ranks` (tie groups of
+    values within a relative tolerance of :data:`BEST_RELATIVE_TOLERANCE`,
+    chained between neighbours), so methods with equal values do not
+    dominate each other, dominance has no cycles, and the front is never
+    empty when there is a method. Infinite values are allowed and compare as
+    usual (``inf`` is worst for a lower-is-better metric).
 
     Parameters
     ----------
@@ -908,8 +982,8 @@ def pareto_front(
     Raises
     ------
     ValueError
-        If a direction is unknown or a row has another length than
-        ``directions``.
+        If a direction is unknown, a row has another length than
+        ``directions``, or a value is NaN.
 
     Examples
     --------
@@ -919,25 +993,16 @@ def pareto_front(
     >>> sorted(pareto_front([[1.0], [1.0]], ["lower"]))
     [0, 1]
     """
-    _check_values(values, directions)
-    front: set[int] = set()
-    for index, row in enumerate(values):
-        dominated = False
-        for other_index, other in enumerate(values):
-            if other_index == index:
-                continue
-            outcomes = [
-                _compare_values(a, b, direction)
-                for a, b, direction in zip(other, row, directions, strict=True)
-            ]
-            if all(outcome >= 0 for outcome in outcomes) and any(
-                outcome > 0 for outcome in outcomes
-            ):
-                dominated = True
-                break
-        if not dominated:
-            front.add(index)
-    return front
+    ranks = _rank_table(values, directions)
+    return {
+        index
+        for index, row in enumerate(ranks)
+        if not any(
+            all(a <= b for a, b in zip(other, row, strict=True))
+            and any(a < b for a, b in zip(other, row, strict=True))
+            for other in ranks
+        )
+    }
 
 
 def mean_ranks(
@@ -945,9 +1010,12 @@ def mean_ranks(
 ) -> list[float]:
     """Return each method's rank averaged over the metrics.
 
-    Every metric ranks the methods from 1 (best) upwards; tied values (within
-    a relative tolerance of :data:`BEST_RELATIVE_TOLERANCE`) share the
-    average of their ranks. The ranks are then averaged over the metrics.
+    Every metric ranks the methods from 1 (best) upwards; tied values share
+    the average of their ranks. Ties are decided once per metric: sorted from
+    best to worst, a value ties with the value before it when the two are
+    within a relative tolerance of :data:`BEST_RELATIVE_TOLERANCE`, so a
+    chain of close values forms one group. The ranks are then averaged over
+    the metrics.
 
     Parameters
     ----------
@@ -964,8 +1032,8 @@ def mean_ranks(
     Raises
     ------
     ValueError
-        If there is no metric, a direction is unknown, or a row has another
-        length than ``directions``.
+        If there is no metric, a direction is unknown, a row has another
+        length than ``directions``, or a value is NaN.
 
     Examples
     --------
@@ -974,27 +1042,7 @@ def mean_ranks(
     """
     if not directions:
         raise ValueError("expected at least one metric to rank, got none")
-    _check_values(values, directions)
-    totals = [0.0] * len(values)
-    for column, direction in enumerate(directions):
-        sign = 1.0 if direction == "lower" else -1.0
-        order = sorted(range(len(values)), key=lambda i: sign * values[i][column])
-        start = 0
-        while start < len(order):
-            stop = start + 1
-            while (
-                stop < len(order)
-                and _compare_values(
-                    values[order[start]][column], values[order[stop]][column], direction
-                )
-                == 0
-            ):
-                stop += 1
-            rank = (start + 1 + stop) / 2
-            for index in order[start:stop]:
-                totals[index] += rank
-            start = stop
-    return [total / len(directions) for total in totals]
+    return [sum(row) / len(directions) for row in _rank_table(values, directions)]
 
 
 def assess(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> Assessment:
@@ -1162,7 +1210,8 @@ def metrics_csv(comparison: Comparison) -> bytes:
     ``method``, ``repeat`` (from 1), ``n_samples``, ``seed``, every metric of
     :func:`metric_names` under its plain name, and
     :data:`METRICS_CSV_TIME_COLUMN`. Floats are written with :func:`repr`, so
-    they read back exactly; an undefined metric is an empty cell. Unlike
+    they read back exactly (an infinite metric as ``inf`` or ``-inf``); an
+    undefined (``None`` or NaN) metric is an empty cell. Unlike
     :func:`metrics_table`, there are no arrows, best marks, means or rounding.
 
     Parameters
@@ -1221,10 +1270,11 @@ def summary_csv(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> bytes:
     ``method``, ``repeats``, ``<metric>_mean`` and ``<metric>_sd`` for every
     metric of :func:`metric_names` (:func:`summarize`), ``time_s_mean``,
     ``mean_rank``, ``pareto`` (``true`` or ``false``) and ``focus``
-    (:func:`assess`). Floats are written with :func:`repr`; an undefined
-    value (a metric undefined in some repeat, the standard deviation of one
-    repeat, or the assessment when no metric of the focus is defined for
-    every method) is an empty cell.
+    (:func:`assess`). Floats are written with :func:`repr` (an infinite mean
+    as ``inf`` or ``-inf``); an undefined value (a metric undefined in some
+    repeat, the standard deviation of one repeat or of infinite values, or
+    the assessment when no metric of the focus is defined for every method)
+    is an empty cell.
 
     Parameters
     ----------
@@ -1295,17 +1345,53 @@ def summary_csv(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> bytes:
     return buffer.getvalue().encode("utf-8")
 
 
+def fixed_files(comparison: Comparison) -> dict[str, bytes]:
+    """Return the downloadable files of a comparison that do not depend on
+    the focus.
+
+    The files are ``metrics.csv`` (:func:`metrics_csv`) and, for every method
+    in order, ``design-<method>.json`` and ``points-<method>.csv`` of repeat
+    1, with the same bytes as :func:`optiseed.gui.state.design_json` and
+    :func:`optiseed.gui.state.points_csv`.
+
+    Parameters
+    ----------
+    comparison : Comparison
+        Result of :func:`run_comparison`.
+
+    Returns
+    -------
+    dict of str to bytes
+        File name to content, in archive order.
+
+    Examples
+    --------
+    >>> design = api.sample(2, api.Space([[0.0, 1.0]]), "sobol", seed=0)
+    >>> result = Comparison(0, False, (
+    ...     MethodResult(design, api.evaluate(design), 0.5),))
+    >>> list(fixed_files(result))
+    ['metrics.csv', 'design-sobol.json', 'points-sobol.csv']
+    """
+    files = {"metrics.csv": metrics_csv(comparison)}
+    for result in comparison.results:
+        files[f"design-{result.method}.json"] = state.design_json(result.design)
+        files[f"points-{result.method}.csv"] = state.points_csv(result.design)
+    return files
+
+
 def comparison_files(
-    comparison: Comparison, focus: str = DEFAULT_FOCUS
+    comparison: Comparison,
+    focus: str = DEFAULT_FOCUS,
+    *,
+    fixed: Mapping[str, bytes] | None = None,
 ) -> dict[str, bytes]:
     """Return every downloadable file of a comparison, by file name.
 
-    The files are ``metrics.csv`` (:func:`metrics_csv`), ``summary.csv``
-    (:func:`summary_csv` with ``focus``) and, for every method in order,
-    ``design-<method>.json`` and ``points-<method>.csv`` of repeat 1, with the
-    same bytes as :func:`optiseed.gui.state.design_json` and
-    :func:`optiseed.gui.state.points_csv`. The per-method download buttons
-    and :func:`zip_archive` share them, so each file is serialized once.
+    The files are those of :func:`fixed_files`, with ``summary.csv``
+    (:func:`summary_csv` with ``focus``) after ``metrics.csv``. The
+    per-method download buttons and :func:`zip_archive` share them, so each
+    file is serialized once; pass ``fixed`` to reuse the focus-independent
+    files when only the focus changed.
 
     Parameters
     ----------
@@ -1313,6 +1399,8 @@ def comparison_files(
         Result of :func:`run_comparison`.
     focus : str, default DEFAULT_FOCUS
         A key of :data:`FOCUS_METRICS`, for ``summary.csv``.
+    fixed : Mapping of str to bytes or None, default None
+        :func:`fixed_files` of ``comparison``, or ``None`` to serialize them.
 
     Returns
     -------
@@ -1327,13 +1415,13 @@ def comparison_files(
     >>> list(comparison_files(result))
     ['metrics.csv', 'summary.csv', 'design-sobol.json', 'points-sobol.csv']
     """
+    if fixed is None:
+        fixed = fixed_files(comparison)
     files = {
-        "metrics.csv": metrics_csv(comparison),
+        "metrics.csv": fixed["metrics.csv"],
         "summary.csv": summary_csv(comparison, focus),
     }
-    for result in comparison.results:
-        files[f"design-{result.method}.json"] = state.design_json(result.design)
-        files[f"points-{result.method}.csv"] = state.points_csv(result.design)
+    files.update((name, data) for name, data in fixed.items() if name not in files)
     return files
 
 
@@ -1408,4 +1496,6 @@ def comparison_zip(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> bytes:
 
 
 def _raw_number(value: float | None) -> str:
-    return "" if value is None else repr(float(value))
+    if value is None or math.isnan(value):
+        return ""
+    return repr(float(value))

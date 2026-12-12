@@ -184,8 +184,9 @@ The results are:
   of every method; and for each method its design JSON
   (``design-<method>.json``) and points CSV (``points-<method>.csv``, the same
   format as the **Generate** tab's points CSV and
-  :func:`~optiseed.api.save_points`). The same comparison always gives the
-  same ZIP bytes.
+  :func:`~optiseed.api.save_points`). The archive's members have a fixed time,
+  permissions and "made by" system, so the same comparison gives the same ZIP
+  bytes on every platform (with the same zlib).
 
 Results are kept in the session, keyed by all their inputs (space, number of
 points, method, config and effective seed): changing the plotted dimensions or

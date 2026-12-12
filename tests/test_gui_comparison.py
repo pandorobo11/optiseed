@@ -5,6 +5,7 @@ import dataclasses
 import doctest
 import io
 import math
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -414,6 +415,9 @@ def test_comparison_zip_holds_every_file_and_is_deterministic(
         "points-gfp.csv",
     ]
     assert {info.date_time for info in archive.infolist()} == {comparison.ZIP_TIMESTAMP}
+    assert {info.create_system for info in archive.infolist()} == {
+        comparison.ZIP_CREATE_SYSTEM_UNIX
+    }
     assert archive.read("metrics.csv") == comparison.metrics_csv(result)
     for method_result in result.results:
         design = method_result.design
@@ -427,3 +431,15 @@ def test_comparison_zip_holds_every_file_and_is_deterministic(
         json_path = tmp_path / f"design-{method}.json"
         json_path.write_bytes(archive.read(f"design-{method}.json"))
         assert api.load_design(json_path) == design
+
+
+def test_zip_archive_does_not_depend_on_the_platform(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = comparison.run_comparison(_request(), {})
+    files = comparison.comparison_files(result)
+    data = comparison.zip_archive(files)
+    assert data == comparison.comparison_zip(result)
+    # zipfile records the current platform unless told otherwise.
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert comparison.zip_archive(files) == data

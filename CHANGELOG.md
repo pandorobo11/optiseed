@@ -13,8 +13,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   with raw, round-trippable numbers (columns `method`, `n_samples`, `seed`,
   every quality metric under its plain name, and `time_s`; undefined metrics
   are empty cells); **All (ZIP)** bundles `metrics.csv` with the design JSON
-  and points CSV of every method, with fixed timestamps so the archive is
-  byte-for-byte deterministic. Sampled points do not change.
+  and points CSV of every method, with fixed member metadata so the archive
+  is byte-for-byte deterministic. Sampled points do not change.
 - GUI **Select** tab: chooses points from an uploaded candidate set (points
   CSV or design JSON) with `api.select`, using the sidebar's bounds, its own
   number of points to select and criterion (`maximin` or `maxpro`), and
@@ -127,6 +127,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- `api.save_design` and `api.save_space` write `\n` line endings on every
+  platform (previously the platform's line ending), so a design or space file
+  has the same bytes on Windows as elsewhere. Reading is unchanged.
 - MaxPro sampling and augmentation now update only the affected pairs during
   annealing. This reduces memory use and speeds up large designs; designs
   with about as many dimensions as points or more can anneal somewhat more

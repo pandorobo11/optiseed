@@ -37,10 +37,11 @@ DESIGN_KEY = "design"
 DESIGN_REPORT_KEY = "design_report"
 
 # Session-state keys of the last comparison, of the request it was computed
-# from, and of the comparison cache.
+# from, of the comparison cache, and of the last comparison's download files.
 COMPARISON_KEY = "comparison"
 COMPARISON_REQUEST_KEY = "comparison_request"
 COMPARISON_CACHE_KEY = "comparison_cache"
+COMPARE_FILES_KEY = "comparison_files"
 
 # Session-state keys of the last augmentation result and of the request it
 # was computed from.
@@ -1548,17 +1549,18 @@ def _show_comparison(result: comparison.Comparison) -> None:
     )
 
     st.subheader("Downloads")
+    files = _comparison_files(result)
     summary = st.columns(2)
     summary[0].download_button(
         "Metrics (CSV)",
-        comparison.metrics_csv(result),
+        files["metrics.csv"],
         file_name="metrics.csv",
         mime="text/csv",
         key="compare_download_metrics",
     )
     summary[1].download_button(
         "All (ZIP)",
-        comparison.comparison_zip(result),
+        comparison.zip_archive(files),
         file_name="comparison.zip",
         mime="application/zip",
         key="compare_download_zip",
@@ -1568,18 +1570,35 @@ def _show_comparison(result: comparison.Comparison) -> None:
         column = columns[position % len(columns)]
         column.download_button(
             f"{design.method} design (JSON)",
-            state.design_json(design),
+            files[f"design-{design.method}.json"],
             file_name=f"design-{design.method}.json",
             mime="application/json",
             key=f"compare_download:{design.method}",
         )
         column.download_button(
             f"{design.method} points (CSV)",
-            state.points_csv(design),
+            files[f"points-{design.method}.csv"],
             file_name=f"points-{design.method}.csv",
             mime="text/csv",
             key=f"compare_download_csv:{design.method}",
         )
+
+
+def _comparison_files(result: comparison.Comparison) -> dict[str, bytes]:
+    """Return the comparison's download files, serialized once per result.
+
+    Reruns that only change the plot keep the same result object in the
+    session, so its files are reused instead of serialized again.
+    """
+    import streamlit as st
+
+    cached = st.session_state.get(COMPARE_FILES_KEY)
+    if isinstance(cached, tuple) and len(cached) == 2 and cached[0] is result:
+        files: dict[str, bytes] = cached[1]
+        return files
+    files = comparison.comparison_files(result)
+    st.session_state[COMPARE_FILES_KEY] = (result, files)
+    return files
 
 
 if __name__ == "__main__":

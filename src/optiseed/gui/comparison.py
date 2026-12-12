@@ -76,6 +76,10 @@ ZIP_TIMESTAMP: Final[tuple[int, int, int, int, int, int]] = (1980, 1, 1, 0, 0, 0
 """Modification time of every member of :func:`comparison_zip` (fixed, so
 the archive bytes depend only on the comparison)."""
 
+ZIP_CREATE_SYSTEM_UNIX: Final[int] = 3
+"""ZIP "made by" system of every member of :func:`zip_archive` (Unix), set
+explicitly because :mod:`zipfile` otherwise records the current platform."""
+
 MAX_CACHE_ENTRIES: Final[int] = 20
 """Number of method results kept by :func:`run_comparison`'s cache."""
 
@@ -635,16 +639,83 @@ def metrics_csv(comparison: Comparison) -> bytes:
     return buffer.getvalue().encode("utf-8")
 
 
+def comparison_files(comparison: Comparison) -> dict[str, bytes]:
+    """Return every downloadable file of a comparison, by file name.
+
+    The files are ``metrics.csv`` (:func:`metrics_csv`) and, for every
+    method in order, ``design-<method>.json`` and ``points-<method>.csv``,
+    with the same bytes as :func:`optiseed.gui.state.design_json` and
+    :func:`optiseed.gui.state.points_csv`. The per-method download buttons
+    and :func:`zip_archive` share them, so each file is serialized once.
+
+    Parameters
+    ----------
+    comparison : Comparison
+        Result of :func:`run_comparison`.
+
+    Returns
+    -------
+    dict of str to bytes
+        File name to content, in archive order.
+
+    Examples
+    --------
+    >>> design = api.sample(2, api.Space([[0.0, 1.0]]), "sobol", seed=0)
+    >>> result = Comparison(0, False, (
+    ...     MethodResult(design, api.evaluate(design), 0.5),))
+    >>> list(comparison_files(result))
+    ['metrics.csv', 'design-sobol.json', 'points-sobol.csv']
+    """
+    files = {"metrics.csv": metrics_csv(comparison)}
+    for result in comparison.results:
+        files[f"design-{result.method}.json"] = state.design_json(result.design)
+        files[f"points-{result.method}.csv"] = state.points_csv(result.design)
+    return files
+
+
+def zip_archive(files: Mapping[str, bytes]) -> bytes:
+    """Bundle files into one ZIP archive with fixed metadata.
+
+    Members are deflated, in the order of ``files``, with the fixed time
+    :data:`ZIP_TIMESTAMP`, Unix permissions ``0o644`` and a Unix "made by"
+    system, so the same files give the same archive bytes on every platform
+    (with the same zlib).
+
+    Parameters
+    ----------
+    files : Mapping of str to bytes
+        Member name to content, for example from :func:`comparison_files`.
+
+    Returns
+    -------
+    bytes
+        The ZIP archive, for a download button.
+
+    Examples
+    --------
+    >>> data = zip_archive({"a.txt": b"a"})
+    >>> zipfile.ZipFile(io.BytesIO(data)).read("a.txt")
+    b'a'
+    >>> data == zip_archive({"a.txt": b"a"})
+    True
+    """
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, data in files.items():
+            info = zipfile.ZipInfo(name, date_time=ZIP_TIMESTAMP)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = ZIP_CREATE_SYSTEM_UNIX
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, data)
+    return buffer.getvalue()
+
+
 def comparison_zip(comparison: Comparison) -> bytes:
     """Bundle every file of a comparison into one ZIP archive.
 
-    The archive holds ``metrics.csv`` (:func:`metrics_csv`) and, for every
-    method in order, ``design-<method>.json`` and ``points-<method>.csv``,
-    with the same bytes as the per-method downloads
-    (:func:`optiseed.gui.state.design_json` and
-    :func:`optiseed.gui.state.points_csv`). Members are deflated and have the
-    fixed time :data:`ZIP_TIMESTAMP`, so the same comparison always gives the
-    same bytes.
+    Shorthand for ``zip_archive(comparison_files(comparison))``; see
+    :func:`comparison_files` for the members and :func:`zip_archive` for the
+    fixed metadata that makes the bytes reproducible.
 
     Parameters
     ----------
@@ -667,20 +738,7 @@ def comparison_zip(comparison: Comparison) -> bytes:
     >>> data == comparison_zip(result)
     True
     """
-    members: list[tuple[str, bytes]] = [("metrics.csv", metrics_csv(comparison))]
-    for result in comparison.results:
-        members.append(
-            (f"design-{result.method}.json", state.design_json(result.design))
-        )
-        members.append((f"points-{result.method}.csv", state.points_csv(result.design)))
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        for name, data in members:
-            info = zipfile.ZipInfo(name, date_time=ZIP_TIMESTAMP)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            archive.writestr(info, data)
-    return buffer.getvalue()
+    return zip_archive(comparison_files(comparison))
 
 
 def _raw_number(value: float | None) -> str:

@@ -850,6 +850,12 @@ def test_foreground_quotas_never_exceed_the_limit_for_the_minimum_of_one() -> No
     assert charts._shares([100, 1, 1], 10) == [8, 1, 1]
 
 
+def test_shares_break_equal_remainders_by_order() -> None:
+    # 6 * 2 / 9 and 6 * 5 / 9 leave the same remainder (3/9) in exact
+    # arithmetic, which floating point does not reproduce.
+    assert charts._shares([2, 2, 5], 6) == [2, 1, 3]
+
+
 def test_shares_fill_the_capacity_exactly() -> None:
     rng = np.random.default_rng(3)
     for _ in range(2000):

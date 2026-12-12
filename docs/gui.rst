@@ -295,8 +295,10 @@ Criterion
 - the selected points in selection order, with an ``index`` column holding
   each point's 0-based row number among the candidates;
 - the scatter-plot matrix, strata table and nearest-neighbour histogram of
-  the **Generate** tab for the existing and selected points (existing grey,
-  selected red); the scatter plots also draw the unselected candidates
+  the **Generate** tab for the existing and selected points (existing grey
+  and selected red when there are existing points or candidates are drawn;
+  otherwise the selected points have the single colour of the **Generate**
+  tab); the scatter plots also draw the unselected candidates
   faintly in blue behind them (with a single dimension there is no scatter
   plot, and the candidates are not drawn). Each scatter cell draws at most
   30,000 divided by the number of scatter cells (2,000 with six dimensions)

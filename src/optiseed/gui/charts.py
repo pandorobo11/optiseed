@@ -506,11 +506,12 @@ def _shares(sizes: Sequence[int], capacity: int) -> list[int]:
     total = sum(sizes)
     if total <= capacity:
         return list(sizes)
-    exact = [capacity * size / total for size in sizes]
-    shares = [int(value) for value in exact]
+    # Integer arithmetic, so that equal remainders are exactly equal.
+    split = [divmod(capacity * size, total) for size in sizes]
+    shares = [quotient for quotient, _ in split]
     spare = capacity - sum(shares)
     # Earlier sizes win ties, so the split is deterministic.
-    order = sorted(range(len(sizes)), key=lambda i: (shares[i] - exact[i], i))
+    order = sorted(range(len(sizes)), key=lambda i: (-split[i][1], i))
     for i in order[:spare]:
         shares[i] += 1
     for i, size in enumerate(sizes):

@@ -541,7 +541,11 @@ def _read_candidates(
 
     cached = st.session_state.get(CANDIDATES_READ_KEY)
     if (
+        # A session can hold an entry of another shape after a code reload.
         isinstance(cached, tuple)
+        and len(cached) == 4
+        and isinstance(cached[3], tuple)
+        and len(cached[3]) == 3
         and cached[0] == name
         and cached[1] is data
         and cached[2] == space
@@ -551,6 +555,7 @@ def _read_candidates(
     # Dropped before reading, so that it is not kept alive alongside the
     # new entry.
     st.session_state.pop(CANDIDATES_READ_KEY, None)
+    del cached
     try:
         candidates = augmentation.read_points_file(
             name, data, space, hint=selection.CANDIDATES_HINT

@@ -741,3 +741,17 @@ def test_one_dimension_captions_mention_only_what_is_drawn() -> None:
     _select(app)
     colours = [c for c in _captions(app) if "Colours" in c]
     assert colours == ["Colours: existing points grey, selected points red."]
+
+
+@pytest.mark.parametrize("outcome", [None, np.zeros((1, 2)), (np.zeros((1, 2)), "")])
+def test_candidates_cache_of_another_shape_is_read_again(outcome: Any) -> None:
+    # A session can hold an entry of another shape after a code reload.
+    app = _app()
+    _upload(app, "pool.csv", _csv(CANDIDATES))
+    name, data = app.session_state["select:candidates:file"]
+    stale = (name, data, SPACE) if outcome is None else (name, data, SPACE, outcome)
+    app.session_state["select:candidates:read"] = stale
+    app.run()
+    assert not app.exception
+    assert "15 candidate(s) from pool.csv." in _captions(app)
+    assert _select(app).selection.n_samples == N_SELECT

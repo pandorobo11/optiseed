@@ -1,0 +1,406 @@
+"""Public API of optiseed.
+
+This module re-exports the public data types defined in :mod:`optiseed.core`
+and defines the public functions. The functions validate and normalize their
+input, then delegate to the strategies, metrics and I/O layers. The command
+line interface and the GUI use the library only through this module.
+
+Examples
+--------
+>>> from optiseed.api import Space, evaluate, sample
+>>> design = sample(8, Space([[0.0, 1.0], [-5.0, 5.0]]), "sobol", seed=0)
+>>> design.points.shape
+(8, 2)
+>>> evaluate(design).n_samples
+8
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from importlib import metadata
+from os import PathLike
+
+import numpy as np
+import numpy.typing as npt
+import scipy
+
+from optiseed.core.config import (
+    BestCandidateConfig,
+    Config,
+    GFPConfig,
+    LHSConfig,
+    MaxProConfig,
+    Method,
+    SobolConfig,
+    config_from_dict,
+    config_to_dict,
+)
+from optiseed.core.design import Design, QualityReport
+from optiseed.core.rng import make_generator, resolve_seed
+from optiseed.core.space import Space
+from optiseed.core.validation import validate_positive_int
+from optiseed.io import csv_io, json_io
+from optiseed.metrics.discrepancy import centered_discrepancy
+from optiseed.metrics.distance import min_distance
+from optiseed.metrics.maxpro import maxpro_criterion
+from optiseed.metrics.projection import projection_2d_min_distance
+from optiseed.strategies import registry
+
+__all__ = [
+    "BestCandidateConfig",
+    "Config",
+    "Design",
+    "GFPConfig",
+    "LHSConfig",
+    "MaxProConfig",
+    "Method",
+    "QualityReport",
+    "SobolConfig",
+    "Space",
+    "evaluate",
+    "evaluate_points",
+    "list_methods",
+    "load_design",
+    "load_points",
+    "make_config",
+    "sample",
+    "save_design",
+    "save_points",
+]
+
+
+def sample(
+    n_samples: int,
+    space: Space,
+    method: Method,
+    *,
+    config: Config | None = None,
+    seed: int | None = None,
+) -> Design:
+    """Generate a space-filling design.
+
+    Parameters
+    ----------
+    n_samples : int
+        Positive number of points (``bool`` is rejected).
+    space : Space
+        Search space to fill.
+    method : {"sobol", "lhs", "gfp", "best-candidate", "maxpro"}
+        Sampling method; see :func:`list_methods`.
+    config : Config, optional
+        Config dataclass of ``method``. ``None`` (the default) uses the
+        method's default config, which is recorded in the returned design.
+    seed : int, optional
+        Seed with ``0 <= seed < 2**63``. ``None`` draws an effective seed from
+        OS entropy. All randomness of the call is derived from one PCG64
+        generator seeded with the effective seed.
+
+    Returns
+    -------
+    Design
+        The points together with the method, config, effective seed and the
+        optiseed, NumPy and SciPy versions. Calling :func:`sample` again with
+        the recorded method, config, seed and ``n_samples`` reproduces the
+        points with the same package versions and environment.
+
+    Raises
+    ------
+    ValueError
+        If the method is unknown, the config does not belong to the method,
+        or ``n_samples``, ``space`` or ``seed`` is invalid.
+    RuntimeError
+        If the installed optiseed version cannot be determined.
+
+    Examples
+    --------
+    >>> space = Space([[0.0, 1.0], [-5.0, 5.0]])
+    >>> design = sample(4, space, "lhs", config=LHSConfig(optimization=None), seed=7)
+    >>> design.points.shape, design.seed
+    ((4, 2), 7)
+    >>> again = sample(4, space, design.method, config=design.config, seed=design.seed)
+    >>> again == design
+    True
+    """
+    spec = registry.get_method(method)
+    count = validate_positive_int(n_samples, "n_samples")
+    if not isinstance(space, Space):
+        raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
+    resolved = registry.resolve_config(spec.name, config)
+    versions = _versions()
+    effective_seed = resolve_seed(seed)
+    points = registry.generate_points(
+        spec.name, count, space, resolved, make_generator(effective_seed)
+    )
+    return Design(
+        points=points,
+        space=space,
+        method=spec.name,
+        config=resolved,
+        seed=effective_seed,
+        versions=versions,
+    )
+
+
+def make_config(method: Method, /, **values: object) -> Config:
+    """Build the config of ``method``, overriding selected default fields.
+
+    Parameters
+    ----------
+    method : {"sobol", "lhs", "gfp", "best-candidate", "maxpro"}
+        Sampling method.
+    **values
+        Field values of the method's config dataclass. Omitted fields keep
+        their defaults.
+
+    Returns
+    -------
+    Config
+        The validated config dataclass of ``method``.
+
+    Raises
+    ------
+    ValueError
+        If the method is unknown, a field name does not belong to the method's
+        config, or a value is invalid.
+
+    Examples
+    --------
+    >>> make_config("gfp", candidate_ratio=20)
+    GFPConfig(candidate_ratio=20)
+    >>> make_config("maxpro", continuous=False)
+    MaxProConfig(swap_iterations=1000, continuous=False, max_iterations=200)
+    """
+    spec = registry.get_method(method)
+    return config_from_dict(
+        spec.name, {**config_to_dict(spec.default_config), **values}
+    )
+
+
+def evaluate(design: Design) -> QualityReport:
+    """Compute the quality metrics of a design.
+
+    Equivalent to ``evaluate_points(design.points, space=design.space)``.
+
+    Parameters
+    ----------
+    design : Design
+        Design to evaluate.
+
+    Returns
+    -------
+    QualityReport
+        Metrics computed on the points mapped to the unit cube.
+
+    Raises
+    ------
+    ValueError
+        If ``design`` is not a :class:`Design`.
+
+    Examples
+    --------
+    >>> design = sample(8, Space([[0.0, 2.0]]), "lhs", seed=0)
+    >>> evaluate(design) == evaluate_points(design.points, space=design.space)
+    True
+    """
+    if not isinstance(design, Design):
+        raise ValueError(f"expected a Design, got {type(design).__name__}")
+    return evaluate_points(design.points, space=design.space)
+
+
+def evaluate_points(points: npt.ArrayLike, *, space: Space) -> QualityReport:
+    """Compute the quality metrics of a point set.
+
+    Parameters
+    ----------
+    points : array_like
+        Points of shape ``(n_samples, space.n_dim)`` within the bounds of
+        ``space``, for example from :func:`load_points`.
+    space : Space
+        Space of the points; it defines the normalization to the unit cube.
+
+    Returns
+    -------
+    QualityReport
+        Metrics computed on the points mapped to the unit cube.
+
+    Raises
+    ------
+    ValueError
+        If ``space`` is not a :class:`Space` or the points are invalid for it.
+
+    Examples
+    --------
+    >>> report = evaluate_points([[0.0, 10.0], [5.0, 20.0]], space=Space(
+    ...     [[0.0, 10.0], [10.0, 30.0]]))
+    >>> report.min_distance
+    0.7071067811865476
+    >>> report.projection_2d_min_distance
+    0.7071067811865476
+    """
+    if not isinstance(space, Space):
+        raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
+    unit = space.to_unit_cube(points)
+    return QualityReport(
+        n_samples=int(unit.shape[0]),
+        n_dim=int(unit.shape[1]),
+        centered_discrepancy=centered_discrepancy(unit),
+        min_distance=min_distance(unit),
+        projection_2d_min_distance=projection_2d_min_distance(unit),
+        maxpro_criterion=maxpro_criterion(unit),
+    )
+
+
+def list_methods() -> list[Method]:
+    """Return the names of all sampling methods.
+
+    Returns
+    -------
+    list of str
+        Method names in canonical order.
+
+    Examples
+    --------
+    >>> list_methods()
+    ['sobol', 'lhs', 'gfp', 'best-candidate', 'maxpro']
+    """
+    return registry.list_methods()
+
+
+def save_design(design: Design, path: str | PathLike[str]) -> None:
+    """Save a design as JSON.
+
+    Parameters
+    ----------
+    design : Design
+        Design to save.
+    path : str or os.PathLike
+        Destination file; it is overwritten if it exists.
+
+    Raises
+    ------
+    ValueError
+        If ``design`` is not a :class:`Design`.
+    OSError
+        If the file cannot be written.
+
+    Examples
+    --------
+    >>> import pathlib, tempfile
+    >>> design = sample(4, Space([[0.0, 1.0]]), "sobol", seed=1)
+    >>> with tempfile.TemporaryDirectory() as directory:
+    ...     path = pathlib.Path(directory) / "design.json"
+    ...     save_design(design, path)
+    ...     load_design(path) == design
+    True
+    """
+    json_io.write_design(design, path)
+
+
+def load_design(path: str | PathLike[str]) -> Design:
+    """Load a design saved by :func:`save_design`.
+
+    Parameters
+    ----------
+    path : str or os.PathLike
+        JSON file (schema version 1).
+
+    Returns
+    -------
+    Design
+        The design; its points equal the saved ones bit for bit.
+
+    Raises
+    ------
+    ValueError
+        If the file is not valid JSON or does not describe a valid design.
+    OSError
+        If the file cannot be read.
+
+    Examples
+    --------
+    See :func:`save_design`.
+    """
+    return json_io.read_design(path)
+
+
+def save_points(
+    points: npt.ArrayLike, path: str | PathLike[str], *, space: Space
+) -> None:
+    """Save points as CSV with a header row of ``space.names``.
+
+    Parameters
+    ----------
+    points : array_like
+        Points of shape ``(n_samples, space.n_dim)`` within the bounds.
+    path : str or os.PathLike
+        Destination file; it is overwritten if it exists.
+    space : Space
+        Space of the points.
+
+    Raises
+    ------
+    ValueError
+        If ``space`` is not a :class:`Space` or the points are invalid for it.
+    OSError
+        If the file cannot be written.
+
+    Examples
+    --------
+    >>> import pathlib, tempfile
+    >>> space = Space([[0.0, 1.0], [-5.0, 5.0]])
+    >>> design = sample(4, space, "lhs", seed=3)
+    >>> with tempfile.TemporaryDirectory() as directory:
+    ...     path = pathlib.Path(directory) / "points.csv"
+    ...     save_points(design.points, path, space=space)
+    ...     bool((load_points(path, space=space) == design.points).all())
+    True
+    """
+    csv_io.write_points(points, path, space)
+
+
+def load_points(path: str | PathLike[str], *, space: Space) -> npt.NDArray[np.float64]:
+    """Load points from a CSV file, for example to evaluate an external design.
+
+    Parameters
+    ----------
+    path : str or os.PathLike
+        CSV file whose header row equals ``space.names``.
+    space : Space
+        Space the points must belong to.
+
+    Returns
+    -------
+    numpy.ndarray
+        Array of shape ``(n_samples, space.n_dim)``.
+
+    Raises
+    ------
+    ValueError
+        If the header does not match, rows have inconsistent column counts, or
+        a value is not a finite number within the bounds. The message names
+        the offending line.
+    OSError
+        If the file cannot be read.
+
+    Examples
+    --------
+    See :func:`save_points`.
+    """
+    return csv_io.read_points(path, space)
+
+
+def _versions() -> Mapping[str, str]:
+    try:
+        optiseed_version = metadata.version("optiseed")
+    except metadata.PackageNotFoundError as error:
+        raise RuntimeError(
+            "cannot determine the optiseed version: the package metadata is "
+            "missing; install optiseed (for example `pip install optiseed` or "
+            "`uv sync` in a checkout)"
+        ) from error
+    return {
+        "optiseed": optiseed_version,
+        "numpy": np.__version__,
+        "scipy": scipy.__version__,
+    }

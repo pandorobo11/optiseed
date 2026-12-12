@@ -17,7 +17,7 @@ from streamlit.testing.v1 import AppTest
 
 from optiseed import api
 from optiseed.gui import APP_PATH, charts, comparison, state
-from optiseed.gui.documentation import BUILD_COMMAND, DOCUMENTATION_TOPICS
+from optiseed.gui.documentation import BUILD_COMMAND
 from optiseed.gui.launcher import DOCS_URL_ENV
 
 # Generous: the first run imports Streamlit and SciPy, and CI runners on
@@ -601,10 +601,6 @@ def _link_buttons(app: AppTest) -> dict[str | None, str]:
     return {button.key: button.proto.url for button in app.get("link_button")}
 
 
-def _iframes(app: AppTest) -> list[str]:
-    return [element.proto.src for element in app.get("iframe")]
-
-
 def test_documentation_links_follow_selected_method(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -620,117 +616,41 @@ def test_documentation_links_follow_selected_method(
     assert _link_buttons(app)["docs:method"] == (
         DOCS_URL + "methods/best-candidate.html"
     )
-    assert _iframes(app) == []
-
-
-def test_documentation_view_embeds_selected_topic(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
-    app = _app()
-    app.toggle(key="show_docs").set_value(True).run()
-    assert not app.exception
-    assert _iframes(app) == [DOCS_URL + "index.html"]
-    assert _link_buttons(app)["docs:open"] == DOCS_URL + "index.html"
-    assert len(app.info) == 0  # the result area is replaced
-
-    app.selectbox(key="docs:topic").set_value("Method: lhs").run()
-    assert _iframes(app) == [DOCS_URL + "methods/lhs.html"]
-    assert _link_buttons(app)["docs:open"] == DOCS_URL + "methods/lhs.html"
-    assert list(app.selectbox(key="docs:topic").options) == list(DOCUMENTATION_TOPICS)
-
-    app.toggle(key="show_docs").set_value(False).run()
-    assert _iframes(app) == []
-    assert len(app.info) == 1
-
-
-def test_documentation_view_keeps_generated_design(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
-    app = _app()
-    _fill(app, method="sobol", seed="0", n_samples=4)
-    design = _generate(app)
-    app.toggle(key="show_docs").set_value(True).run()
-    assert len(app.dataframe) == 0
-    app.toggle(key="show_docs").set_value(False).run()
-    assert app.session_state["design"] == design
-    assert len(_generate_tab(app).dataframe) == 2
-
-
-def test_documentation_view_with_table_bounds_and_charts(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
-    app = _app()
-    # Edit the sidebar bounds table and the tab inputs, then show the manual.
-    app.session_state[_table_key(app)] = {
-        "edited_rows": {0: {"name": "width", "lower": -5.0, "upper": 5.0}},
-        "added_rows": [],
-        "deleted_rows": [],
-    }
-    app.text_input(key="seed").input("4")
-    app.selectbox(key="method").set_value("gfp").run()
-    app.number_input(key="config:gfp:candidate_ratio").set_value(3)
-    app.multiselect(key="compare:methods").set_value(["lhs", "sobol"]).run()
-    app.checkbox(key="compare:config:sobol:scramble").uncheck().run()
-    app.toggle(key="show_docs").set_value(True).run()
-    assert not app.exception
-    assert len(app.sidebar.data_editor) == 1  # the bounds editor stays in the sidebar
-    assert _iframes(app) == [DOCS_URL + "index.html"]
-    # The manual replaces the tabs, their inputs and results.
-    assert len(app.tabs) == 0
-    assert [button.key for button in app.button] == ["space:fill"]
-    assert _chart_specs(app) == []
-
-    app.toggle(key="show_docs").set_value(False).run()
-    assert not app.exception
-    assert _iframes(app) == []
-    # The tab inputs survive the documentation view.
-    assert app.selectbox(key="method").value == "gfp"
-    assert app.number_input(key="config:gfp:candidate_ratio").value == 3
-    assert app.multiselect(key="compare:methods").value == ["lhs", "sobol"]
-    assert app.checkbox(key="compare:config:sobol:scramble").value is False
-    assert _link_buttons(app) == {
-        "docs:home": DOCS_URL + "index.html",
-        "docs:method": DOCS_URL + "methods/gfp.html",
-        "docs:augment:method": DOCS_URL + "methods/gfp.html",
-        "docs:select": DOCS_URL + "select.html",
-    }
-
-    design = _generate(app)
-    assert design == api.sample(
-        state.DEFAULT_N_SAMPLES,
-        api.Space(np.array([[-5.0, 5.0], [0.0, 1.0]]), ("width", "x1")),
-        "gfp",
-        config=api.GFPConfig(candidate_ratio=3),
-        seed=4,
+    app.selectbox(key="augment:method").set_value("maxpro").run()
+    assert _link_buttons(app)["docs:augment:method"] == (
+        DOCS_URL + "methods/maxpro.html"
     )
-    assert len(_chart_specs(app)) == 2  # scatter matrix and nearest neighbours
-    assert len(app.get("download_button")) == 2
-    rows = _matrix_rows(app)
-    assert rows[1][0]["encoding"]["x"]["axis"]["title"] == "width"
 
-    app.toggle(key="show_docs").set_value(True).run()
-    app.toggle(key="show_docs").set_value(False).run()
-    assert app.session_state["design"] == design
-    assert len(_chart_specs(app)) == 2
+
+def test_served_manual_is_linked_from_the_sidebar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
+    app = _app()
+    sidebar_links = {
+        button.key: button.proto.url for button in app.sidebar.get("link_button")
+    }
+    assert sidebar_links == {"docs:home": DOCS_URL + "index.html"}
+    # The manual opens in a new browser tab; the page keeps its tabs.
+    assert len(app.tabs) == 4
+    assert len(app.sidebar.code) == 0
+    assert app.get("iframe") == []
 
 
 @pytest.mark.parametrize("value", [None, "file:///tmp/docs"])
-def test_without_documentation_url_shows_build_instructions(
+def test_without_documentation_url_sidebar_shows_build_command(
     monkeypatch: pytest.MonkeyPatch, value: str | None
 ) -> None:
     if value is not None:
         monkeypatch.setenv(DOCS_URL_ENV, value)
     app = _app()
     assert _link_buttons(app) == {}
-    app.toggle(key="show_docs").set_value(True).run()
-    assert not app.exception
-    assert len(app.warning) == 1
-    assert [code.value for code in app.code] == [BUILD_COMMAND]
-    assert _iframes(app) == []
-    assert _link_buttons(app) == {}
+    assert [code.value for code in app.sidebar.code] == [BUILD_COMMAND]
+    assert any(
+        "manual is not built" in caption.value for caption in app.sidebar.caption
+    )
+    assert len(app.warning) == 0
+    assert len(app.tabs) == 4
 
 
 # --- method comparison -------------------------------------------------------
@@ -1081,23 +1001,3 @@ def test_generate_report_is_not_recomputed_on_rerun(
     assert not app.exception
     assert app.session_state["design_report"][1] == report
     assert len(_generate_tab(app).dataframe) == 2
-
-
-def test_documentation_view_keeps_plot_controls(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
-    app = _app()
-    bounds = "\n".join(f"v{k}, 0, {k + 1}" for k in range(7))
-    _fill(app, method="lhs", seed="5", bounds=bounds, n_samples=10)
-    _generate(app)
-    app.radio(key="plot_coordinates").set_value("Unit cube").run()
-    app.multiselect(key="plot_dimensions").set_value([6, 2]).run()
-
-    app.toggle(key="show_docs").set_value(True).run()
-    app.toggle(key="show_docs").set_value(False).run()
-    assert not app.exception
-    assert len(app.warning) == 0
-    assert app.radio(key="plot_coordinates").value == "Unit cube"
-    assert app.multiselect(key="plot_dimensions").value == [6, 2]
-    assert [len(row) for row in _matrix_rows(app)] == [1, 2]

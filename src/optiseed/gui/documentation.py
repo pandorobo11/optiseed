@@ -1,10 +1,10 @@
-"""Links to, and an embedded view of, the rendered manual in the GUI.
+"""Links to the rendered manual in the GUI.
 
 ``optiseed-gui`` serves the HTML manual locally and passes its base URL in
 the ``OPTISEED_DOCS_URL`` environment variable (see
 :mod:`optiseed.gui.launcher`). The functions here validate that URL and build
-page URLs only from :data:`DOCUMENTATION_TOPICS`. Streamlit is imported
-inside the rendering functions.
+page URLs only from :data:`DOCUMENTATION_TOPICS`; the links open the manual
+in a new browser tab. Streamlit is imported inside the rendering functions.
 """
 
 from __future__ import annotations
@@ -36,9 +36,6 @@ BUILD_COMMAND = "uv run --group docs sphinx-build -W -b html docs docs/_build/ht
 
 MAX_PORT = 65535
 """Largest TCP port number."""
-
-IFRAME_HEIGHT = 900
-"""Height in pixels of the embedded manual."""
 
 
 def documentation_base_url(environ: Mapping[str, str] | None = None) -> str | None:
@@ -143,11 +140,21 @@ def method_page(method: str) -> str:
 
 
 def render_home_link() -> None:
-    """Show a link button to the manual's home page, if the manual is served."""
+    """Link the manual's home page, or say how to build the manual.
+
+    Without a served manual, a short caption and :data:`BUILD_COMMAND` are
+    shown instead, so a source checkout learns how to get the links.
+    """
     import streamlit as st
 
     base_url = documentation_base_url()
     if base_url is None:
+        st.caption(
+            "The manual is not built. Installed wheels include it; in a source "
+            "checkout, build it from the repository root and restart "
+            "optiseed-gui:"
+        )
+        st.code(BUILD_COMMAND, language="console")
         return
     st.link_button(
         "Manual",
@@ -211,26 +218,3 @@ def render_topic_link(label: str, page: str, *, key: str) -> None:
         type="tertiary",
         key=key,
     )
-
-
-def render_documentation() -> None:
-    """Render the manual browser, or instructions to build the manual."""
-    import streamlit as st
-
-    st.header("Documentation")
-    base_url = documentation_base_url()
-    if base_url is None:
-        st.warning(
-            "No rendered manual is available. Installed wheels include it; "
-            "in a source checkout, build it from the repository root and "
-            "restart optiseed-gui:"
-        )
-        st.code(BUILD_COMMAND, language="console")
-        return
-
-    topic = st.selectbox("Topic", tuple(DOCUMENTATION_TOPICS), key="docs:topic")
-    target = documentation_topic_url(DOCUMENTATION_TOPICS[str(topic)], base_url)
-    st.link_button(
-        "Open in new tab", target, icon=":material/open_in_new:", key="docs:open"
-    )
-    st.iframe(target, height=IFRAME_HEIGHT)

@@ -1,0 +1,303 @@
+"""Translate a limited expression grammar into vectorized NumPy operations."""
+
+from __future__ import annotations
+
+import ast
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Never, cast
+
+import numpy as np
+import numpy.typing as npt
+
+from optiseed.core.space import Space
+from optiseed.core.validation import as_float_array
+
+type _Points = npt.NDArray[np.float64]
+type _Mask = npt.NDArray[np.bool_]
+type _Value = _Points | _Mask
+type _Operation = Callable[[_Points, _Mask], _Value]
+
+_FUNCTIONS = {
+    "abs": np.absolute,
+    "sqrt": np.sqrt,
+    "exp": np.exp,
+    "log": np.log,
+    "sin": np.sin,
+    "cos": np.cos,
+    "tan": np.tan,
+    "min": np.minimum,
+    "max": np.maximum,
+}
+_CONSTANTS = {"pi": np.pi, "e": np.e}
+_BINARY = {
+    ast.Add: np.add,
+    ast.Sub: np.subtract,
+    ast.Mult: np.multiply,
+    ast.Div: np.divide,
+    ast.Pow: np.power,
+}
+_UNARY = {ast.UAdd: np.positive, ast.USub: np.negative, ast.Not: np.logical_not}
+_COMPARE = {
+    ast.Lt: np.less,
+    ast.LtE: np.less_equal,
+    ast.Gt: np.greater,
+    ast.GtE: np.greater_equal,
+}
+_MAX_DEPTH = 48
+_MAX_LENGTH = 4096
+
+# Strings are forbidden. Only quoted names can contain a comment marker.
+_TOKEN = re.compile(r"`(?:[^`]|``)*`|#.*|['\"()`\[\]{}]")
+
+
+def _apply(op: np.ufunc, operands: list[_Operation]) -> _Operation:
+    def run(points: _Points, valid: _Mask) -> _Value:
+        value = operands[0](points, valid)
+        if len(operands) == 1:
+            value = op(value)
+        for operand in operands[1:]:
+            value = op(value, operand(points, valid))
+        valid &= ~np.isnan(value)
+        return value
+
+    return run
+
+
+def _chain(ops: list[np.ufunc], operands: list[_Operation]) -> _Operation:
+    def run(points: _Points, valid: _Mask) -> _Mask:
+        left = operands[0](points, valid)
+        result = np.ones(len(points), dtype=bool)
+        for op, operand in zip(ops, operands[1:], strict=True):
+            right = operand(points, valid)
+            result &= op(left, right)
+            left = right
+        return result
+
+    return run
+
+
+class _Line:
+    def __init__(self, number: int, source: str, names: tuple[str, ...]) -> None:
+        self.number = number
+        self.names = names
+        self.indent = len(source) - len(source.lstrip(" \t"))
+        self.quoted: dict[int, str] = {}
+        chars = list(source[self.indent :])
+        depth = 0
+        for match in _TOKEN.finditer(source[self.indent :]):
+            token = match[0]
+            start, end = match.span()
+            if token.startswith("#"):
+                del chars[start:]
+                break
+            if token in {"'", '"', "`"}:
+                self.error(
+                    start, f"unexpected {token!r}, expected a complete name or number"
+                )
+            if token.startswith("`"):
+                if start and ("_" + chars[start - 1]).isidentifier():
+                    self.error(start, "expected an operator before quoted name")
+                self.quoted[start] = token
+                # Resolve by position, preserving columns and avoiding aliasing
+                # with actual dimension names made of underscores.
+                chars[start:end] = "_" * len(token)
+            elif token in "([{":
+                depth += 1
+                if depth > _MAX_DEPTH:
+                    self.error(start, "expression nested too deeply")
+            else:
+                depth -= 1
+        self.source = "".join(chars)
+
+    def error(self, offset: int, message: str) -> Never:
+        raise ValueError(
+            f"line {self.number}, column {self.indent + offset + 1}: {message}"
+        )
+
+    def parse(self) -> _Operation:
+        try:
+            root = ast.parse(self.source, mode="eval").body
+        except SyntaxError as exc:
+            self.error(max(0, (exc.offset or 1) - 1), f"invalid syntax: {exc.msg}")
+        except (ValueError, RecursionError, OverflowError):
+            self.error(0, "invalid or excessively nested expression")
+        return self.build(root, boolean=True)
+
+    def offset(self, node: ast.expr) -> int:
+        # AST columns count UTF-8 bytes, while diagnostics count characters.
+        return len(self.source.encode()[: node.col_offset].decode())
+
+    def name(self, node: ast.Name) -> str:
+        # Preserve exact spelling even for Python's NFKC-normalized identifiers.
+        return self.source.encode()[node.col_offset : node.end_col_offset].decode()
+
+    def build(self, node: ast.expr, boolean: bool, depth: int = 0) -> _Operation:
+        pos = self.offset(node)
+        if depth > _MAX_DEPTH:
+            self.error(pos, "expression nested too deeply")
+
+        def child(expr: ast.expr, condition: bool = False) -> _Operation:
+            return self.build(expr, condition, depth + 1)
+
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
+            if isinstance(node.op, ast.Not) == boolean:
+                return _apply(_UNARY[type(node.op)], [child(node.operand, boolean)])
+        if boolean:
+            if isinstance(node, ast.BoolOp):
+                op = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
+                return _apply(op, [child(v, True) for v in node.values])
+            if isinstance(node, ast.Compare):
+                if any(type(op) not in _COMPARE for op in node.ops):
+                    self.error(
+                        pos, "expected <, <=, > or >=, got unsupported comparison"
+                    )
+                return _chain(
+                    [_COMPARE[type(op)] for op in node.ops],
+                    [child(v) for v in [node.left, *node.comparators]],
+                )
+            self.error(pos, f"expected a boolean condition, got {type(node).__name__}")
+
+        if isinstance(node, ast.BinOp) and type(node.op) in _BINARY:
+            return _apply(_BINARY[type(node.op)], [child(node.left), child(node.right)])
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            name = self.name(node.func)
+            if name not in _FUNCTIONS or node.keywords:
+                self.error(
+                    pos, f"expected a supported positional function call, got {name!r}"
+                )
+            many = name in {"min", "max"}
+            if (many and len(node.args) < 2) or (not many and len(node.args) != 1):
+                expected = "at least two arguments" if many else "one argument"
+                self.error(pos, f"expected {expected} for {name}, got {len(node.args)}")
+            return _apply(_FUNCTIONS[name], [child(arg) for arg in node.args])
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            try:
+                number = float(cast(int | float, node.value))
+            except OverflowError:
+                self.error(pos, "expected a real number, got oversized integer")
+            return lambda points, valid: np.asarray(number)
+        if isinstance(node, ast.Name):
+            name = self.name(node)
+            if pos in self.quoted:
+                token = self.quoted[pos]
+                if len(name) != len(token):
+                    self.error(pos, "expected an operator after quoted name")
+                name = token[1:-1].replace("``", "`")
+            elif name in _CONSTANTS:
+                return lambda points, valid: np.asarray(_CONSTANTS[name])
+            elif name in _FUNCTIONS:
+                self.error(pos, f"expected a call to {name}, got bare function name")
+            if name not in self.names:
+                self.error(pos, f"unknown name {name!r}, expected one of {self.names}")
+            index = self.names.index(name)
+            return lambda points, valid: points[:, index]
+        if (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.value, ast.Name)
+            and self.name(node.value) == "x"
+        ):
+            sub = node.slice
+            if (
+                not isinstance(sub, ast.Constant)
+                or type(sub.value) is not int
+                or not 0 <= sub.value < len(self.names)
+            ):
+                self.error(
+                    self.offset(sub),
+                    f"expected integer index in [0, {len(self.names)}), "
+                    f"got {ast.get_source_segment(self.source, sub)!r}",
+                )
+            index = sub.value
+            return lambda points, valid: points[:, index]
+        self.error(pos, f"expected arithmetic, got unsupported {type(node).__name__}")
+
+
+@dataclass(frozen=True)
+class ConstraintExpression:
+    """A parsed condition on real coordinates.
+
+    Parameters
+    ----------
+    text : str
+        Source text, with one condition per non-blank line.
+    space : Space
+        Names and order of the coordinate columns.
+
+    Examples
+    --------
+    >>> condition = ConstraintExpression("x0 < 1", Space([[0, 2]]))
+    >>> condition([[0.5], [1.5]]).tolist()
+    [True, False]
+    """
+
+    text: str
+    space: Space
+    _conditions: tuple[_Operation, ...] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.space, Space):
+            raise ValueError(f"expected Space, got {type(self.space).__name__}")
+        if not isinstance(self.text, str) or len(self.text) > _MAX_LENGTH:
+            raise ValueError(
+                f"line 1, column 1: expected text of at most {_MAX_LENGTH} characters"
+            )
+        conditions = []
+        for number, source in enumerate(
+            self.text.replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1
+        ):
+            line = _Line(number, source, self.space.names)
+            if line.source.strip():
+                conditions.append(line.parse())
+        if not conditions:
+            raise ValueError("line 1, column 1: expected a condition, got empty input")
+        object.__setattr__(self, "_conditions", tuple(conditions))
+
+    def __call__(self, points: npt.ArrayLike) -> _Mask:
+        """Return a boolean mask for a batch of real coordinates.
+
+        Parameters
+        ----------
+        points : array_like
+            Shape ``(m, space.n_dim)``. Bounds are not checked.
+
+        Returns
+        -------
+        numpy.ndarray
+            Shape ``(m,)``. Any NaN in a row or intermediate makes it infeasible.
+        """
+        array = as_float_array(points, "points")
+        if array.ndim != 2 or array.shape[1] != self.space.n_dim:
+            raise ValueError(
+                f"expected points of shape (m, {self.space.n_dim}), got {array.shape}"
+            )
+        valid = ~np.isnan(array).any(axis=1)
+        with np.errstate(all="ignore"):
+            for condition in self._conditions:
+                valid &= cast(_Mask, condition(array, valid))
+        return valid
+
+
+def parse_constraint(text: str, space: Space) -> ConstraintExpression:
+    """Parse conditions without executing Python code.
+
+    Parameters
+    ----------
+    text : str
+        Comparisons in real coordinates, combined across lines with AND.
+    space : Space
+        Search space defining the dimension names.
+
+    Returns
+    -------
+    ConstraintExpression
+        Reusable vectorized predicate.
+
+    Examples
+    --------
+    >>> test = parse_constraint("0 < x[0] <= pi", Space([[0, 4]]))
+    >>> test([[0], [3], [4]]).tolist()
+    [False, True, False]
+    """
+    return ConstraintExpression(text, space)

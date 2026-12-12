@@ -7,6 +7,11 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- Generate feasible candidate pools for initial designs and augmentation
+  with `api.feasible_candidates` and `api.select`. Use a vectorized callable
+  or parse constraints in real coordinates with `api.parse_constraint` to
+  filter a supplied candidate set.
+
 - GUI **Select** tab: chooses points from an uploaded candidate set (points
   CSV or design JSON) with `api.select`, using the sidebar's bounds, its own
   number of points to select and criterion (`maximin` or `maxpro`), and

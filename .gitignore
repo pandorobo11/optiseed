@@ -1,11 +1,15 @@
-# Python-generated files
+.DS_Store
+/.claude/
+.coverage
+.coverage.*
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.venv/
 __pycache__/
-*.py[oc]
 build/
 dist/
-wheels/
-*.egg-info
-.mypy_cache/
-
-# Virtual environments
-.venv
+docs/_build/
+docs/_autosummary/
+*.egg-info/
+*.py[cod]

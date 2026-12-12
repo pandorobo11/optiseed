@@ -1,0 +1,215 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.12"
+            coverage: false
+          - os: ubuntu-latest
+            python: "3.13"
+            coverage: false
+          - os: ubuntu-latest
+            python: "3.14"
+            coverage: true
+          - os: macos-latest
+            python: "3.13"
+            coverage: false
+          - os: windows-latest
+            python: "3.13"
+            coverage: false
+    defaults:
+      run:
+        shell: bash
+    env:
+      # .python-version pins 3.12 for local work; the matrix must win here.
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.9.13"
+          enable-cache: true
+      - run: uv sync --all-groups --all-extras --locked
+      - name: Verify the matrix Python version is in use
+        env:
+          EXPECTED_PYTHON: ${{ matrix.python }}
+        run: |
+          actual="$(uv run python -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')"
+          uv run python --version
+          if [[ "${actual}" != "${EXPECTED_PYTHON}" ]]; then
+            echo "::error::expected Python ${EXPECTED_PYTHON}, got ${actual}"
+            exit 1
+          fi
+      - name: Run normal test suite with coverage
+        if: matrix.coverage == true
+        run: bash scripts/check-coverage.sh
+      - name: Run normal test suite without coverage
+        if: matrix.coverage == false
+        run: uv run pytest -m "not package_artifact" --no-cov -n auto
+
+  lint:
+    name: Ruff lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.9.13"
+          enable-cache: true
+      - run: uv sync --all-groups --all-extras --locked
+      - run: uv run ruff check .
+
+  format:
+    name: Ruff format check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.9.13"
+          enable-cache: true
+      - run: uv sync --all-groups --all-extras --locked
+      - run: uv run ruff format --check .
+
+  typecheck:
+    name: Mypy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.9.13"
+          enable-cache: true
+      - run: uv sync --all-groups --all-extras --locked
+      - run: uv run mypy
+
+  docs:
+    name: Documentation build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.9.13"
+          enable-cache: true
+      - run: uv sync --all-groups --all-extras --locked
+      - name: Build HTML documentation
+        run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html
+      - name: Run documentation doctests
+        run: uv run sphinx-build -W --keep-going -b doctest docs docs/_build/doctest
+
+  package-wheel:
+    name: Python wheel build and verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.9.13"
+          enable-cache: true
+      - run: uv sync --all-groups --all-extras --locked
+      - name: Build Python wheel
+        run: uv run python -m build --wheel
+      - name: Verify clean wheel installation
+        env:
+          OPTISEED_TEST_ARTIFACT_DIRECTORY: dist
+        run: uv run pytest -m "package_artifact and not package_sdist" --no-cov
+
+  package-sdist:
+    name: Python sdist build and verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          version: "0.9.13"
+          enable-cache: true
+      - run: uv sync --all-groups --all-extras --locked
+      - name: Build source distribution
+        run: uv run python -m build --sdist
+      - name: Verify clean sdist installation
+        env:
+          OPTISEED_TEST_ARTIFACT_DIRECTORY: dist
+        run: uv run pytest -m "package_artifact and package_sdist" --no-cov
+
+  ci-gate:
+    name: CI gate
+    if: always()
+    # Keep needs and every result check below synchronized with required CI jobs.
+    needs:
+      - test
+      - lint
+      - format
+      - typecheck
+      - docs
+      - package-wheel
+      - package-sdist
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every CI job to succeed
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          FORMAT_RESULT: ${{ needs.format.result }}
+          TYPECHECK_RESULT: ${{ needs.typecheck.result }}
+          DOCS_RESULT: ${{ needs.docs.result }}
+          PACKAGE_WHEEL_RESULT: ${{ needs['package-wheel'].result }}
+          PACKAGE_SDIST_RESULT: ${{ needs['package-sdist'].result }}
+        run: |
+          failed=0
+          for check in \
+            "test=${TEST_RESULT}" \
+            "lint=${LINT_RESULT}" \
+            "format=${FORMAT_RESULT}" \
+            "typecheck=${TYPECHECK_RESULT}" \
+            "docs=${DOCS_RESULT}" \
+            "package-wheel=${PACKAGE_WHEEL_RESULT}" \
+            "package-sdist=${PACKAGE_SDIST_RESULT}"
+          do
+            name="${check%%=*}"
+            result="${check#*=}"
+            if [[ "${result}" != "success" ]]; then
+              echo "::error::${name} finished with ${result}"
+              failed=1
+            fi
+          done
+          exit "${failed}"

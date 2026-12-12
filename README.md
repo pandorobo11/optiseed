@@ -1,39 +1,36 @@
 # optiseed
 
-Seed generation utilities for optimization workflows (e.g., Bayesian optimization). Provides space-filling initial designs, discrepancy evaluation, and both CLI/GUI front ends.
+Space-filling initial designs (seeds) for optimization algorithms such as
+Bayesian optimization, CMA-ES, and genetic algorithms.
 
-## Features (planned)
-- Sobol, Latin Hypercube, and greedy farthest-point initial sampling  
-  - Sobol: Sobol, I.M. (1967). On the distribution of points in a cube and the approximate evaluation of integrals. USSR Comput. Math. & Math. Phys.  
-  - Latin Hypercube: McKay, M.D. et al. (1979). A Comparison of Three Methods for Selecting Values of Input Variables in the Analysis of Output from a Computer Code. Technometrics.  
-  - Greedy farthest-point: Kamath, C. (2022). *Intelligent sampling for surrogate modeling, hyperparameter optimization, and data analysis*. Machine Learning with Applications, 9, 100373.
-- LHS supports optional optimization (e.g., `random-cd`) via SciPy’s `LatinHypercube.optimize`.
-- Sample plotting for quick inspection
-- Discrepancy/space-filling quality indices
-- CLI and GUI entrypoints
+> **Status:** the project is being rebuilt. The roadmap is in
+> [`devdocs/plan.md`](devdocs/plan.md); the public API described there is not
+> available yet.
 
-## Getting started
-- Requires Python 3.12+
-- Install uv (https://github.com/astral-sh/uv) and run:
-  ```bash
-  uv sync
-  ```
+## Planned features
+
+- Sampling methods: Sobol, Latin hypercube (optionally `random-cd` optimized),
+  greedy farthest point, Best Candidate, and MaxPro.
+- Quality metrics: centered discrepancy, minimum pairwise distance, minimum
+  distance over 2-D projections, and the MaxPro criterion.
+- Reproducible designs saved as JSON (method, configuration, seed, versions)
+  and point sets as CSV.
+- Three interfaces over one API: Python (`optiseed.api`), a CLI (`optiseed`),
+  and an optional Streamlit GUI (`optiseed[gui]`).
+
+## Requirements
+
+Python 3.12 or newer. Runtime dependencies are `numpy` and `scipy` only.
 
 ## Development
-- Uses a `src/` layout; install dependencies and an editable build with:
-  ```bash
-  uv sync
-  ```
-- GUI (Streamlit) optional dependencies:
-  ```bash
-  uv sync --extra gui
-  uv run streamlit run src/optiseed/gui/app.py
-  # or use the console script
-  uv run optiseed-gui
-  ```
-- Examples live under `examples/`:
-  ```bash
-  uv run python examples/sobol_demo.py
-  uv run python examples/lhs_demo.py
-  ```
-- Format/lint/test steps will be added as the codebase grows.
+
+```console
+uv sync --all-groups --all-extras --locked
+scripts/check.sh
+```
+
+See [`DEVELOPMENT.md`](DEVELOPMENT.md) for the full workflow.
+
+## License
+
+MIT

@@ -5,23 +5,106 @@ build-backend = "hatchling.build"
 [project]
 name = "optiseed"
 version = "0.1.0"
-description = "Add your description here"
+description = "Space-filling initial designs (seeds) for optimization algorithms"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = [
-    "numpy",
-    "scipy",
+license = "MIT"
+keywords = ["design-of-experiments", "latin-hypercube", "optimization", "sobol"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Mathematics",
+  "Typing :: Typed",
 ]
-
-[project.scripts]
-optiseed-gui = "optiseed.gui.cli:main"
+dependencies = [
+  "numpy>=2.0",
+  "scipy>=1.15",
+]
 
 [project.optional-dependencies]
 gui = [
-    "streamlit",
-    "pandas",
-    "plotly",
+  "streamlit",
+]
+
+[project.urls]
+Issues = "https://github.com/pandorobo11/optiseed/issues"
+Repository = "https://github.com/pandorobo11/optiseed"
+
+[dependency-groups]
+dev = [
+  "build>=1.2",
+  "mypy>=1.13",
+  "pytest>=8.3",
+  "pytest-cov>=6.0",
+  "pytest-xdist>=3.6",
+  "ruff>=0.8",
+  "scipy-stubs>=1.15",
+]
+docs = [
+  "numpydoc>=1.8",
+  "pydata-sphinx-theme>=0.16",
+  "sphinx>=8.1",
+]
+security = [
+  "pip-audit>=2.10.1,<3",
+]
+
+[tool.hatch.build.targets.sdist]
+exclude = [
+  "/.claude",
+  "/.venv",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/optiseed"]
+
+[tool.pytest.ini_options]
+addopts = [
+  "--strict-config",
+  "--strict-markers",
+  "--cov=optiseed",
+  "--cov-branch",
+  "--cov-report=term-missing",
+]
+testpaths = ["tests"]
+markers = [
+  "package_artifact: checks clean installations of the built wheel and sdist",
+  "package_sdist: clean installation of the sdist (builds a wheel from the sdist); a subset of package_artifact",
+]
+
+[tool.coverage.run]
+source = ["optiseed"]
+omit = [
+  "src/optiseed/gui/app.py",
+]
+
+[tool.coverage.report]
+precision = 2
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "if __name__ == .__main__.:",
+  "raise NotImplementedError",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+# Planning notes contain illustrative stubs, not formatted source.
+extend-exclude = ["devdocs"]
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "N", "NPY", "RUF", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["N802"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]

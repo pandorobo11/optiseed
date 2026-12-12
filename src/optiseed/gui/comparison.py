@@ -506,9 +506,11 @@ def run_comparison(
         seed = result.design.seed
         key = cache_key(request.n_samples, request.space, method, config, seed)
         cache[key] = result
+        # Trim after every insertion so that a comparison failing part-way
+        # cannot leave the cache above its limit.
+        while len(cache) > MAX_CACHE_ENTRIES:
+            del cache[next(iter(cache))]
         results.append(result)
-    while len(cache) > MAX_CACHE_ENTRIES:
-        del cache[next(iter(cache))]
     return Comparison(
         seed=results[0].design.seed,
         seed_drawn=request.seed is None,

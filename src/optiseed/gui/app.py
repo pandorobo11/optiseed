@@ -133,6 +133,9 @@ def _generate_tab(inputs: SharedInputs) -> None:
             with st.spinner("Generating..."):
                 st.session_state[DESIGN_KEY] = request.run()
         except ValueError as error:
+            # Do not leave the previous design (and its downloads) next to
+            # the error, as if it belonged to the inputs that failed.
+            st.session_state.pop(DESIGN_KEY, None)
             st.error(str(error))
 
     design = st.session_state.get(DESIGN_KEY)

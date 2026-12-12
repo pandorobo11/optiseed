@@ -160,7 +160,8 @@ The results are:
 Results are kept in the session, keyed by all their inputs (space, number of
 points, method, config and effective seed): changing the plotted dimensions or
 coordinates never samples again, and pressing **Compare** again with an
-explicit seed reuses the results already computed (with their original time).
+explicit seed reuses the results already computed (with their original time)
+while they are among the 20 most recently used results kept in the session.
 A blank seed draws a new seed on every press.
 
 The results belong to the inputs they were computed from. When the number of

@@ -219,6 +219,36 @@ def test_cache_is_trimmed_to_most_recently_used(
     assert [key[3] for key in cache] == ["gfp", "best-candidate", "sobol", "maxpro"]
 
 
+def test_cache_stays_within_limit_when_a_comparison_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(comparison, "MAX_CACHE_ENTRIES", 2)
+    cache: dict[comparison.CacheKey, comparison.MethodResult] = {}
+    comparison.run_comparison(_request(("sobol", "lhs")), cache)
+    real_sample = api.sample
+
+    def failing_sample(n: int, space: api.Space, method: str, **kw: object) -> object:
+        if method == "gfp":
+            raise ValueError("injected failure")
+        return real_sample(n, space, method, **kw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(api, "sample", failing_sample)
+    for seed in (11, 12, 13):
+        request = comparison.ComparisonRequest(
+            4,
+            SPACE,
+            (
+                ("best-candidate", api.BestCandidateConfig()),
+                ("maxpro", api.MaxProConfig(swap_iterations=5, max_iterations=2)),
+                ("gfp", api.GFPConfig()),
+            ),
+            seed,
+        )
+        with pytest.raises(ValueError, match="injected failure"):
+            comparison.run_comparison(request, cache)
+        assert len(cache) <= 2
+
+
 def test_run_comparison_rejects_empty_request() -> None:
     request = comparison.ComparisonRequest(4, SPACE, (), 0)
     with pytest.raises(ValueError, match="at least one method"):

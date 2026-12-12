@@ -195,6 +195,18 @@ def test_invalid_input_shows_error(seed: str, bounds: str, message: str) -> None
     assert "design" not in app.session_state
 
 
+def test_failed_generate_hides_previous_design() -> None:
+    app = _app()
+    _fill(app, method="sobol", seed="7")
+    _generate(app)
+    app.text_input(key="seed").input("bad").run()
+    app.button(key="generate").click().run()
+    assert not app.exception
+    assert len(app.error) == 1
+    assert "design" not in app.session_state
+    assert len(app.get("download_button")) == 0
+
+
 def test_page_shows_report_plot_and_downloads() -> None:
     app = _app()
     assert len(app.info) == 1  # prompt before the first design

@@ -263,6 +263,60 @@ def test_table_edits_survive_a_dimension_change() -> None:
     assert app.session_state["augment:rows"] == {"d0": [1.0], "d1": [120.0]}
 
 
+def test_fractional_edits_after_the_documentation_view_are_kept() -> None:
+    app = _app()
+    # Integer edits, as the editor may send them, are folded as floats so the
+    # editor's columns stay fractional.
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"d0": 1, "d1": 120}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    app.toggle(key="show_docs").set_value(True).run()
+    app.toggle(key="show_docs").set_value(False).run()
+    rows = app.session_state["augment:rows"]
+    assert rows == {"d0": [1.0], "d1": [120.0]}
+    assert all(type(cell) is float for cells in rows.values() for cell in cells)
+    assert _augment(app).points[0].tolist() == [1.0, 120.0]
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"d0": 1.5, "d1": 120.5}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    design = _augment(app)
+    assert design.points[0].tolist() == [1.5, 120.5]
+    assert design == api.augment([[1.5, 120.5]], N_NEW, SPACE, "gfp", seed=7)
+
+
+def test_removed_mismatched_design_is_not_loaded_later() -> None:
+    other = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    previous = api.sample(3, other, "sobol", seed=0)
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    _upload(app, "old.json", state.design_json(previous))
+    assert len(_errors(app)) == 1
+    app.file_uploader(key="augment:upload").clear().run()
+    assert not app.exception
+    assert _errors(app) == []
+    assert "augment:pending" not in app.session_state
+    assert "augment:mismatch" not in app.session_state
+    # The points loaded before stay; matching bounds do not load old.json.
+    app.text_area(key="space:text").input("a, -5, 5\nb, 100, 200").run()
+    assert [s.value for s in _tab(app).success] == []
+    assert app.session_state["augment:rows"] == {
+        "d0": EXISTING[:, 0].tolist(),
+        "d1": EXISTING[:, 1].tolist(),
+    }
+    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 2").run()
+    assert [s.value for s in _tab(app).success] == []
+    assert app.session_state["augment:rows"] == {
+        "d0": EXISTING[:, 0].tolist(),
+        "d1": EXISTING[:, 1].tolist(),
+    }
+
+
 def test_table_edits_survive_the_documentation_view() -> None:
     app = _app()
     app.session_state[_table_key(app)] = {
@@ -385,8 +439,15 @@ def test_partly_empty_row_is_reported() -> None:
     app.run()
     message = "row 1: expected a finite number for height, got an empty cell"
     assert _errors(app) == [message]
+    # Clear stays available for a partly filled table.
+    assert "Clear" in [button.label for button in _tab(app).button]
+    # Augment does not repeat the error shown under the table.
     app.button(key="augment_run").click().run()
-    assert _errors(app) == [message, message]
+    assert not app.exception
+    assert _errors(app) == [message]
+    app.button(key="augment:clear").click().run()
+    assert _errors(app) == []
+    assert app.session_state["augment:rows"] == {"d0": [None], "d1": [None]}
 
 
 def test_duplicate_exhaustion_error_is_shown() -> None:
@@ -423,6 +484,28 @@ def test_invalid_bounds_disable_the_points_input() -> None:
     # The points are kept for when the bounds are valid again.
     app.text_area(key="space:text").input(BOUNDS_TEXT).run()
     assert "3 existing point(s)." in [c.value for c in _tab(app).caption]
+
+
+def test_upload_with_invalid_bounds_is_read_once_they_are_valid() -> None:
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    _augment(app)
+    app.text_area(key="space:text").input("width, 5, -5").run()
+    _upload(app, "new.csv", b"width,height\n1.5,120.5\n")
+    assert "Fix the bounds in the sidebar to read new.csv" in " ".join(_infos(app))
+    assert app.session_state["augment:rows"] == {
+        "d0": EXISTING[:, 0].tolist(),
+        "d1": EXISTING[:, 1].tolist(),
+    }
+    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    assert not app.exception
+    assert [s.value for s in _tab(app).success] == ["Loaded 1 point(s) from new.csv."]
+    assert app.session_state["augment:rows"] == {"d0": [1.5], "d1": [120.5]}
+    # The result of the old points is not shown for the new ones.
+    assert _outputs(app) == (0, 0)
+    assert len([info for info in _infos(app) if STALE in info]) == 1
+    design = _augment(app)
+    assert design == api.augment([[1.5, 120.5]], N_NEW, SPACE, "gfp", seed=7)
 
 
 def test_only_augment_methods_are_offered() -> None:

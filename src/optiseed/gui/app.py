@@ -300,6 +300,8 @@ def _augment_tab(inputs: SharedInputs) -> None:
 
     current: augmentation.AugmentRequest | None = None
     input_error = points_error
+    # With valid bounds, the points input has already shown its error.
+    shown_error = points_error if space is not None else ""
     if space is None:
         input_error = "expected valid bounds in the sidebar; fix the bounds first"
     elif existing is not None:
@@ -326,7 +328,8 @@ def _augment_tab(inputs: SharedInputs) -> None:
                 st.session_state[AUGMENT_RESULT_KEY] = augmentation.run_augment(current)
             st.session_state[AUGMENT_REQUEST_KEY] = current
         except ValueError as error:
-            st.error(str(error))
+            if str(error) != shown_error:
+                st.error(str(error))
 
     result = st.session_state.get(AUGMENT_RESULT_KEY)
     stored = st.session_state.get(AUGMENT_REQUEST_KEY)
@@ -340,12 +343,12 @@ def _augment_tab(inputs: SharedInputs) -> None:
         st.info("Inputs changed — press Augment to add points with the current inputs.")
 
 
+# Tabs of the main area: label and render function, in display order.
 TABS: tuple[tuple[str, Callable[[SharedInputs], None]], ...] = (
     ("Generate", _generate_tab),
     ("Compare methods", _compare_tab),
     ("Augment", _augment_tab),
 )
-"""Tabs of the main area: label and render function, in display order."""
 
 
 def _existing_points_input(
@@ -372,9 +375,16 @@ def _existing_points_input(
     )
     if space is None:
         _fold_point_edits()
-        st.session_state.pop(POINTS_PENDING_KEY, None)
         _show_points_message()
-        st.info("Fix the bounds in the sidebar to enter existing points.")
+        pending = st.session_state.get(POINTS_PENDING_KEY)
+        if isinstance(pending, tuple):
+            # The upload is read with the space once the bounds are valid.
+            st.info(
+                f"Fix the bounds in the sidebar to read {pending[0]} and enter "
+                "existing points."
+            )
+        else:
+            st.info("Fix the bounds in the sidebar to enter existing points.")
         return None, "expected valid bounds in the sidebar; fix the bounds first"
 
     _read_pending_upload(space)
@@ -420,19 +430,19 @@ def _existing_points_input(
             for column, name in zip(columns, space.names, strict=True)
         },
     )
-    try:
-        points = augmentation.parse_point_rows(state.table_rows(value), space.names)
-    except ValueError as error:
-        st.error(str(error))
-        return None, str(error)
     controls = st.columns([3, 1])
-    controls[0].caption(f"{points.shape[0]} existing point(s).")
     controls[1].button(
         "Clear",
         on_click=_clear_points,
         args=(space.n_dim,),
         key="augment:clear",
     )
+    try:
+        points = augmentation.parse_point_rows(state.table_rows(value), space.names)
+    except ValueError as error:
+        st.error(str(error))
+        return None, str(error)
+    controls[0].caption(f"{points.shape[0]} existing point(s).")
     return points, ""
 
 
@@ -469,7 +479,8 @@ def _fold_point_edits() -> None:
     except ValueError as error:
         st.session_state[POINTS_MESSAGE_KEY] = ("error", str(error))
         return
-    _store_points(folded)
+    # Float cells keep the editor's columns fractional (see float_cells).
+    _store_points(augmentation.float_cells(folded))
 
 
 def _clear_points(n_dim: int) -> None:
@@ -480,11 +491,17 @@ def _clear_points(n_dim: int) -> None:
 
 
 def _on_points_upload() -> None:
-    """Keep a new upload until the page has read the current space."""
+    """Keep a new upload until the page has read the current space.
+
+    Removing the upload drops it, and the design waiting for a matching
+    space, but keeps the points already in the table.
+    """
     import streamlit as st
 
     uploaded = st.session_state.get(POINTS_UPLOAD_KEY)
     if uploaded is None:
+        st.session_state.pop(POINTS_PENDING_KEY, None)
+        st.session_state.pop(POINTS_MISMATCH_KEY, None)
         return
     st.session_state[POINTS_PENDING_KEY] = (uploaded.name, uploaded.getvalue())
     st.session_state.pop(POINTS_MISMATCH_KEY, None)

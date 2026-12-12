@@ -151,6 +151,41 @@ def rows_are_empty(rows: Mapping[str, Sequence[object]]) -> bool:
     return all(state.is_empty_cell(cell) for cells in rows.values() for cell in cells)
 
 
+def float_cells(rows: Mapping[str, Sequence[object]]) -> PointRows:
+    """Return the cells of a points table with every number as a ``float``.
+
+    The table editor infers a column's type from its base rows, so a column
+    holding only ``int`` cells would truncate later fractional edits. Other
+    cells, such as empty ones and ``bool`` values, are kept as they are.
+
+    Parameters
+    ----------
+    rows : Mapping of str to sequence
+        Cells per column.
+
+    Returns
+    -------
+    dict of str to list
+        The same columns with ``int`` and NumPy number cells as ``float``.
+
+    Examples
+    --------
+    >>> float_cells({"d0": [1, None, True], "d1": [np.int64(2), "x", 0.5]})
+    {'d0': [1.0, None, True], 'd1': [2.0, 'x', 0.5]}
+    """
+    return {
+        column: [_float_cell(cell) for cell in cells] for column, cells in rows.items()
+    }
+
+
+def _float_cell(cell: object) -> object:
+    if isinstance(cell, bool | np.bool_):
+        return cell
+    if isinstance(cell, int | float | np.integer | np.floating):
+        return float(cell)
+    return cell
+
+
 def parse_point_rows(
     rows: Mapping[str, Sequence[object]], names: Sequence[str]
 ) -> npt.NDArray[np.float64]:

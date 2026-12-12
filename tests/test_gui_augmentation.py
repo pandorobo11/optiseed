@@ -26,6 +26,18 @@ def test_rows_are_empty() -> None:
     assert augmentation.rows_are_empty({})
 
 
+def test_float_cells_converts_numbers_only() -> None:
+    rows: dict[str, list[object]] = {
+        "d0": [1, np.int64(2), np.float32(0.5), 3.0],
+        "d1": [None, True, np.bool_(False), " "],
+    }
+    converted = augmentation.float_cells(rows)
+    assert converted == {"d0": [1.0, 2.0, 0.5, 3.0], "d1": [None, True, False, " "]}
+    assert all(type(cell) is float for cell in converted["d0"])
+    assert converted["d1"][1] is True and converted["d1"][2] is np.bool_(False)
+    assert rows["d0"][0] == 1 and type(rows["d0"][0]) is int
+
+
 def test_parse_point_rows_skips_blank_rows_and_reads_strings() -> None:
     rows = {"d0": [None, 0.5, "0.25", None], "d1": [None, 15, "12", float("nan")]}
     points = augmentation.parse_point_rows(rows, SPACE.names)

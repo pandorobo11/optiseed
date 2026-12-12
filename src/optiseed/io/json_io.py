@@ -58,7 +58,8 @@ def write_design(design: Design, path: str | PathLike[str]) -> None:
     if not isinstance(design, Design):
         raise ValueError(f"expected a Design, got {type(design).__name__}")
     text = json.dumps(design.to_dict(), indent=2, allow_nan=False)
-    with open(path, "w", encoding="utf-8") as stream:
+    # newline="\n": the same bytes on every platform.
+    with open(path, "w", encoding="utf-8", newline="\n") as stream:
         stream.write(text + "\n")
 
 
@@ -132,7 +133,8 @@ def write_space(space: Space, path: str | PathLike[str]) -> None:
         raise ValueError(f"expected a Space, got {type(space).__name__}")
     data = {"bounds": space.bounds.tolist(), "names": list(space.names)}
     text = json.dumps(data, indent=2, allow_nan=False)
-    with open(path, "w", encoding="utf-8") as stream:
+    # newline="\n": the same bytes on every platform.
+    with open(path, "w", encoding="utf-8", newline="\n") as stream:
         stream.write(text + "\n")
 
 

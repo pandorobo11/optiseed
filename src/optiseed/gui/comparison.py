@@ -31,9 +31,12 @@ True
 
 from __future__ import annotations
 
+import csv
 import dataclasses
+import io
 import math
 import time
+import zipfile
 from collections.abc import Callable, Hashable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal
@@ -65,6 +68,17 @@ BEST_MARK: Final[str] = "★"
 
 TIME_COLUMN: Final[str] = "time [s]"
 """Column of :func:`metrics_table` with the wall-clock sampling time."""
+
+METRICS_CSV_TIME_COLUMN: Final[str] = "time_s"
+"""Column of :func:`metrics_csv` with the wall-clock sampling time in seconds."""
+
+ZIP_TIMESTAMP: Final[tuple[int, int, int, int, int, int]] = (1980, 1, 1, 0, 0, 0)
+"""Modification time of every member of :func:`comparison_zip` (fixed, so
+the archive bytes depend only on the comparison)."""
+
+ZIP_CREATE_SYSTEM_UNIX: Final[int] = 3
+"""ZIP "made by" system of every member of :func:`zip_archive` (Unix), set
+explicitly because :mod:`zipfile` otherwise records the current platform."""
 
 MAX_CACHE_ENTRIES: Final[int] = 20
 """Number of method results kept by :func:`run_comparison`'s cache."""
@@ -570,3 +584,162 @@ def _format_metric(value: float | None, best: bool) -> str:
         return "None"
     text = f"{value:.6g}"
     return f"{text} {BEST_MARK}" if best else text
+
+
+def metrics_csv(comparison: Comparison) -> bytes:
+    """Serialize the comparison's metrics as a CSV table with raw numbers.
+
+    There is one row per method, in the order of the comparison, with the
+    columns ``method``, ``n_samples``, ``seed``, every metric of
+    :func:`metric_names` under its plain name, and
+    :data:`METRICS_CSV_TIME_COLUMN`. Floats are written with :func:`repr`, so
+    they read back exactly; an undefined metric is an empty cell. Unlike
+    :func:`metrics_table`, there are no arrows, best marks or rounding.
+
+    Parameters
+    ----------
+    comparison : Comparison
+        Result of :func:`run_comparison`.
+
+    Returns
+    -------
+    bytes
+        UTF-8 CSV with a header row and one line per method, for a download button.
+
+    Examples
+    --------
+    >>> design = api.sample(2, api.Space([[0.0, 1.0]]), "sobol", seed=0)
+    >>> report = api.QualityReport(2, 1, 0.1, 0.5, 0.25, None, 1 / 3)
+    >>> header, row = metrics_csv(Comparison(0, False, (
+    ...     MethodResult(design, report, 0.0125),))).decode().splitlines()
+    >>> header.split(",")[:4]
+    ['method', 'n_samples', 'seed', 'centered_discrepancy']
+    >>> header.split(",")[-2:]
+    ['maxpro_criterion', 'time_s']
+    >>> row
+    'sobol,2,0,0.1,0.5,0.25,,0.3333333333333333,0.0125'
+    """
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    metrics = metric_names()
+    writer.writerow(("method", "n_samples", "seed", *metrics, METRICS_CSV_TIME_COLUMN))
+    for result in comparison.results:
+        values: list[float | None] = [
+            getattr(result.report, metric) for metric in metrics
+        ]
+        writer.writerow(
+            (
+                result.method,
+                result.design.n_samples,
+                result.design.seed,
+                *(_raw_number(value) for value in values),
+                _raw_number(result.seconds),
+            )
+        )
+    return buffer.getvalue().encode("utf-8")
+
+
+def comparison_files(comparison: Comparison) -> dict[str, bytes]:
+    """Return every downloadable file of a comparison, by file name.
+
+    The files are ``metrics.csv`` (:func:`metrics_csv`) and, for every
+    method in order, ``design-<method>.json`` and ``points-<method>.csv``,
+    with the same bytes as :func:`optiseed.gui.state.design_json` and
+    :func:`optiseed.gui.state.points_csv`. The per-method download buttons
+    and :func:`zip_archive` share them, so each file is serialized once.
+
+    Parameters
+    ----------
+    comparison : Comparison
+        Result of :func:`run_comparison`.
+
+    Returns
+    -------
+    dict of str to bytes
+        File name to content, in archive order.
+
+    Examples
+    --------
+    >>> design = api.sample(2, api.Space([[0.0, 1.0]]), "sobol", seed=0)
+    >>> result = Comparison(0, False, (
+    ...     MethodResult(design, api.evaluate(design), 0.5),))
+    >>> list(comparison_files(result))
+    ['metrics.csv', 'design-sobol.json', 'points-sobol.csv']
+    """
+    files = {"metrics.csv": metrics_csv(comparison)}
+    for result in comparison.results:
+        files[f"design-{result.method}.json"] = state.design_json(result.design)
+        files[f"points-{result.method}.csv"] = state.points_csv(result.design)
+    return files
+
+
+def zip_archive(files: Mapping[str, bytes]) -> bytes:
+    """Bundle files into one ZIP archive with fixed metadata.
+
+    Members are deflated, in the order of ``files``, with the fixed time
+    :data:`ZIP_TIMESTAMP`, Unix permissions ``0o644`` and a Unix "made by"
+    system, so the same files give the same archive bytes on every platform
+    (with the same zlib).
+
+    Parameters
+    ----------
+    files : Mapping of str to bytes
+        Member name to content, for example from :func:`comparison_files`.
+
+    Returns
+    -------
+    bytes
+        The ZIP archive, for a download button.
+
+    Examples
+    --------
+    >>> data = zip_archive({"a.txt": b"a"})
+    >>> zipfile.ZipFile(io.BytesIO(data)).read("a.txt")
+    b'a'
+    >>> data == zip_archive({"a.txt": b"a"})
+    True
+    """
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, data in files.items():
+            info = zipfile.ZipInfo(name, date_time=ZIP_TIMESTAMP)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = ZIP_CREATE_SYSTEM_UNIX
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, data)
+    return buffer.getvalue()
+
+
+def comparison_zip(comparison: Comparison) -> bytes:
+    """Bundle every file of a comparison into one ZIP archive.
+
+    Shorthand for ``zip_archive(comparison_files(comparison))``; see
+    :func:`comparison_files` for the members and :func:`zip_archive` for the
+    fixed metadata that makes the bytes reproducible.
+
+    Parameters
+    ----------
+    comparison : Comparison
+        Result of :func:`run_comparison`.
+
+    Returns
+    -------
+    bytes
+        The ZIP archive, for a download button.
+
+    Examples
+    --------
+    >>> design = api.sample(2, api.Space([[0.0, 1.0]]), "sobol", seed=0)
+    >>> result = Comparison(0, False, (
+    ...     MethodResult(design, api.evaluate(design), 0.5),))
+    >>> data = comparison_zip(result)
+    >>> zipfile.ZipFile(io.BytesIO(data)).namelist()
+    ['metrics.csv', 'design-sobol.json', 'points-sobol.csv']
+    >>> data == comparison_zip(result)
+    True
+    """
+    return zip_archive(comparison_files(comparison))
+
+
+def _raw_number(value: float | None) -> str:
+    return "" if value is None else repr(float(value))

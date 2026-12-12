@@ -1,5 +1,9 @@
 """Tests of the Augment tab's helpers in :mod:`optiseed.gui.augmentation`."""
 
+import math
+import re
+from typing import cast
+
 import numpy as np
 import pytest
 
@@ -20,22 +24,46 @@ def test_point_columns_and_rows() -> None:
         augmentation.point_rows([[1.0, 2.0, 3.0]], 2)
 
 
+@pytest.mark.parametrize(
+    ("points", "shape"),
+    [([[1, 2, 3, 4]], "(1, 4)"), ([1, 2], "(2,)"), (np.zeros((1, 2, 2)), "(1, 2, 2)")],
+)
+def test_point_rows_rejects_other_shapes(points: object, shape: str) -> None:
+    with pytest.raises(
+        ValueError,
+        match=re.escape(f"expected points of shape (n_points, 2), got {shape}"),
+    ):
+        augmentation.point_rows(points, 2)  # type: ignore[arg-type]
+
+
 def test_rows_are_empty() -> None:
     assert augmentation.rows_are_empty({"d0": [None, ""], "d1": [float("nan"), None]})
     assert not augmentation.rows_are_empty({"d0": [None, 0.0]})
     assert augmentation.rows_are_empty({})
 
 
-def test_float_cells_converts_numbers_only() -> None:
+def test_editor_cells_converts_numbers_and_clears_other_cells() -> None:
     rows: dict[str, list[object]] = {
-        "d0": [1, np.int64(2), np.float32(0.5), 3.0],
-        "d1": [None, True, np.bool_(False), " "],
+        "d0": [1, np.int64(2), np.float32(0.5), "0.25", float("inf")],
+        "d1": [None, True, np.bool_(False), " ", "x"],
     }
-    converted = augmentation.float_cells(rows)
-    assert converted == {"d0": [1.0, 2.0, 0.5, 3.0], "d1": [None, True, False, " "]}
+    converted, problems = augmentation.editor_cells(rows, SPACE.names)
+    assert converted == {
+        "d0": [1.0, 2.0, 0.5, 0.25, float("inf")],
+        "d1": [None, None, None, None, None],
+    }
     assert all(type(cell) is float for cell in converted["d0"])
-    assert converted["d1"][1] is True and converted["d1"][2] is np.bool_(False)
+    assert problems == [
+        "row 2: expected a number for b, got True; the cell was cleared",
+        "row 3: expected a number for b, got False; the cell was cleared",
+        "row 5: expected a number for b, got 'x'; the cell was cleared",
+    ]
     assert rows["d0"][0] == 1 and type(rows["d0"][0]) is int
+    nan_rows, nan_problems = augmentation.editor_cells(
+        {"d0": [float("nan")], "d1": [object()]}, SPACE.names
+    )
+    assert math.isnan(cast(float, nan_rows["d0"][0])) and nan_rows["d1"] == [None]
+    assert len(nan_problems) == 1 and nan_problems[0].startswith("row 1: ")
 
 
 def test_parse_point_rows_skips_blank_rows_and_reads_strings() -> None:

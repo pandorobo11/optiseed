@@ -111,7 +111,7 @@ def point_rows(points: npt.ArrayLike, n_dim: int) -> PointRows:
     Raises
     ------
     ValueError
-        If ``points`` does not have ``n_dim`` columns.
+        If non-empty ``points`` is not of shape ``(n_points, n_dim)``.
 
     Examples
     --------
@@ -119,10 +119,18 @@ def point_rows(points: npt.ArrayLike, n_dim: int) -> PointRows:
     {'d0': [1.0], 'd1': [2.0]}
     >>> point_rows(np.empty((0, 2)), 2)
     {'d0': [None], 'd1': [None]}
+    >>> point_rows([[1, 2, 3, 4]], 2)
+    Traceback (most recent call last):
+    ...
+    ValueError: expected points of shape (n_points, 2), got (1, 4)
     """
-    array = np.asarray(points, dtype=np.float64).reshape(-1, n_dim)
-    if array.shape[0] == 0:
+    array = np.asarray(points, dtype=np.float64)
+    if array.size == 0:
         return {column: [None] for column in point_columns(n_dim)}
+    if array.ndim != 2 or array.shape[1] != n_dim:
+        raise ValueError(
+            f"expected points of shape (n_points, {n_dim}), got {array.shape}"
+        )
     return {
         column: array[:, index].tolist()
         for index, column in enumerate(point_columns(n_dim))
@@ -151,39 +159,81 @@ def rows_are_empty(rows: Mapping[str, Sequence[object]]) -> bool:
     return all(state.is_empty_cell(cell) for cells in rows.values() for cell in cells)
 
 
-def float_cells(rows: Mapping[str, Sequence[object]]) -> PointRows:
-    """Return the cells of a points table with every number as a ``float``.
+def editor_cells(
+    rows: Mapping[str, Sequence[object]], names: Sequence[str]
+) -> tuple[PointRows, list[str]]:
+    """Return the cells of a points table as base rows for the table editor.
 
-    The table editor infers a column's type from its base rows, so a column
-    holding only ``int`` cells would truncate later fractional edits. Other
-    cells, such as empty ones and ``bool`` values, are kept as they are.
+    The editor infers a column's type from its base rows and rejects a
+    number column holding ``bool`` or text cells, and a column holding only
+    ``int`` cells would truncate later fractional edits. Numbers and numeric
+    strings therefore become ``float``, empty cells ``None`` (a NaN float is
+    kept), and every other cell is cleared to ``None`` and reported.
 
     Parameters
     ----------
     rows : Mapping of str to sequence
-        Cells per column.
+        Cells per data column (``d0``, ``d1``, ...).
+    names : sequence of str
+        Dimension names of the columns, used in the messages.
 
     Returns
     -------
-    dict of str to list
-        The same columns with ``int`` and NumPy number cells as ``float``.
+    rows : dict of str to list
+        The same columns with ``float`` or ``None`` cells.
+    problems : list of str
+        One message per cleared cell, naming its row (counting from 1) and
+        dimension, in row order.
 
     Examples
     --------
-    >>> float_cells({"d0": [1, None, True], "d1": [np.int64(2), "x", 0.5]})
-    {'d0': [1.0, None, True], 'd1': [2.0, 'x', 0.5]}
+    >>> editor_cells({"d0": [1, "2", True], "d1": [np.int64(3), " ", "x"]},
+    ...              ["a", "b"])  # doctest: +NORMALIZE_WHITESPACE
+    ({'d0': [1.0, 2.0, None], 'd1': [3.0, None, None]},
+     ['row 3: expected a number for a, got True; the cell was cleared',
+      "row 3: expected a number for b, got 'x'; the cell was cleared"])
     """
-    return {
-        column: [_float_cell(cell) for cell in cells] for column, cells in rows.items()
-    }
+    columns = list(rows)
+    labels = dict(zip(point_columns(len(names)), names, strict=True))
+    converted: PointRows = {column: [] for column in columns}
+    problems: list[str] = []
+    n_rows = max((len(cells) for cells in rows.values()), default=0)
+    for row in range(n_rows):
+        for column in columns:
+            cells = rows[column]
+            if row >= len(cells):
+                continue
+            cell = cells[row]
+            value = _editor_cell(cell)
+            if value is _INVALID:
+                shown = cell.item() if isinstance(cell, np.generic) else cell
+                problems.append(
+                    f"row {row + 1}: expected a number for "
+                    f"{labels.get(column, column)}, got {shown!r}; the cell was "
+                    "cleared"
+                )
+                value = None
+            converted[column].append(value)
+    return converted, problems
 
 
-def _float_cell(cell: object) -> object:
+_INVALID = object()
+
+
+def _editor_cell(cell: object) -> object:
+    """Return a cell as ``float`` or ``None``, or ``_INVALID`` for other cells."""
     if isinstance(cell, bool | np.bool_):
-        return cell
+        return _INVALID
     if isinstance(cell, int | float | np.integer | np.floating):
         return float(cell)
-    return cell
+    if state.is_empty_cell(cell):
+        return None
+    if isinstance(cell, str):
+        try:
+            return float(cell)
+        except ValueError:
+            return _INVALID
+    return _INVALID
 
 
 def parse_point_rows(

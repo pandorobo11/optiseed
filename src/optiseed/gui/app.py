@@ -42,10 +42,12 @@ AUGMENT_REQUEST_KEY = "augment_request"
 
 # Session-state keys of the existing-points input of the Augment tab: the base
 # rows of the points table and its version (a new version discards the
-# editor's edits), an upload waiting to be read with the current space, an
-# uploaded design whose space differs from the sidebar space, and a message.
+# editor's edits), the column labels the editor was last rendered with, an
+# upload waiting to be read with the current space, an uploaded design whose
+# space differs from the sidebar space, and the messages to show next.
 POINTS_ROWS_KEY = "augment:rows"
 POINTS_VERSION_KEY = "augment:version"
+POINTS_LABELS_KEY = "augment:labels"
 POINTS_UPLOAD_KEY = "augment:upload"
 POINTS_PENDING_KEY = "augment:pending"
 POINTS_MISMATCH_KEY = "augment:mismatch"
@@ -361,7 +363,7 @@ def _existing_points_input(
     """
     import streamlit as st
 
-    st.file_uploader(
+    uploaded = st.file_uploader(
         "Load points CSV or design JSON",
         type=["csv", "json"],
         help=(
@@ -373,6 +375,11 @@ def _existing_points_input(
         key=POINTS_UPLOAD_KEY,
         on_change=_on_points_upload,
     )
+    if uploaded is None:
+        # The uploader comes back empty after it was not rendered (for
+        # example while the manual is shown); a file it no longer shows must
+        # not be loaded later.
+        _drop_unseen_upload()
     if space is None:
         _fold_point_edits()
         _show_points_message()
@@ -396,7 +403,10 @@ def _existing_points_input(
         rows = augmentation.point_rows([], space.n_dim)
         st.session_state[POINTS_ROWS_KEY] = rows
     st.session_state.setdefault(POINTS_VERSION_KEY, 0)
-    if len(rows) != space.n_dim:
+    labels = tuple(space.names)
+    if len(rows) != space.n_dim or st.session_state.get(POINTS_LABELS_KEY) != labels:
+        # Streamlit resets a table editor whose column labels change, so its
+        # edits are folded into the base rows first.
         _fold_point_edits()
         rows = st.session_state[POINTS_ROWS_KEY]
         if augmentation.rows_are_empty(rows):
@@ -419,6 +429,7 @@ def _existing_points_input(
         return None, message
 
     columns = augmentation.point_columns(space.n_dim)
+    st.session_state[POINTS_LABELS_KEY] = labels
     value = st.data_editor(
         rows,
         key=_points_table_key(st.session_state[POINTS_VERSION_KEY]),
@@ -477,10 +488,15 @@ def _fold_point_edits() -> None:
     try:
         folded = state.apply_column_edits(rows, edits, list(rows))
     except ValueError as error:
-        st.session_state[POINTS_MESSAGE_KEY] = ("error", str(error))
+        _add_points_message("error", str(error))
         return
-    # Float cells keep the editor's columns fractional (see float_cells).
-    _store_points(augmentation.float_cells(folded))
+    # The editor's columns stay numeric and fractional (see editor_cells).
+    labels = st.session_state.get(POINTS_LABELS_KEY)
+    names = labels if isinstance(labels, tuple) and len(labels) == len(rows) else ()
+    cells, problems = augmentation.editor_cells(folded, names)
+    for problem in problems:
+        _add_points_message("error", problem)
+    _store_points(cells)
 
 
 def _clear_points(n_dim: int) -> None:
@@ -507,6 +523,21 @@ def _on_points_upload() -> None:
     st.session_state.pop(POINTS_MISMATCH_KEY, None)
 
 
+def _drop_unseen_upload() -> None:
+    """Drop an upload that the (empty) uploader no longer shows."""
+    import streamlit as st
+
+    pending = st.session_state.pop(POINTS_PENDING_KEY, None)
+    mismatch = st.session_state.pop(POINTS_MISMATCH_KEY, None)
+    for dropped in (pending, mismatch):
+        if isinstance(dropped, tuple):
+            _add_points_message(
+                "info",
+                f"{dropped[0]} was not loaded and is no longer selected; upload "
+                "it again to load its points.",
+            )
+
+
 def _read_pending_upload(space: api.Space) -> None:
     import streamlit as st
 
@@ -520,19 +551,14 @@ def _read_pending_upload(space: api.Space) -> None:
         st.session_state[POINTS_MISMATCH_KEY] = (name, data)
         return
     except ValueError as error:
-        st.session_state[POINTS_MESSAGE_KEY] = ("error", str(error))
+        _add_points_message("error", str(error))
         return
     _load_points(name, points, space.n_dim)
 
 
 def _load_points(name: str, points: npt.NDArray[np.float64], n_dim: int) -> None:
-    import streamlit as st
-
     _store_points(augmentation.point_rows(points, n_dim))
-    st.session_state[POINTS_MESSAGE_KEY] = (
-        "success",
-        f"Loaded {points.shape[0]} point(s) from {name}.",
-    )
+    _add_points_message("success", f"Loaded {points.shape[0]} point(s) from {name}.")
 
 
 def _resolve_space_mismatch(space: api.Space) -> None:
@@ -560,7 +586,7 @@ def _resolve_space_mismatch(space: api.Space) -> None:
         return
     except ValueError as error:
         st.session_state.pop(POINTS_MISMATCH_KEY, None)
-        st.session_state[POINTS_MESSAGE_KEY] = ("error", str(error))
+        _add_points_message("error", str(error))
         return
     st.session_state.pop(POINTS_MISMATCH_KEY, None)
     _load_points(name, points, space.n_dim)
@@ -573,7 +599,7 @@ def _load_design_space(name: str, data: bytes) -> None:
     try:
         space = state.space_from_file(name, data)
     except ValueError as error:
-        st.session_state[POINTS_MESSAGE_KEY] = ("error", str(error))
+        _add_points_message("error", str(error))
         st.session_state.pop(POINTS_MISMATCH_KEY, None)
         return
     _set_table(keys, state.space_rows(space))
@@ -583,14 +609,25 @@ def _load_design_space(name: str, data: bytes) -> None:
     )
 
 
+def _add_points_message(kind: str, text: str) -> None:
+    """Queue a message (``"error"``, ``"info"`` or ``"success"``) for the input."""
+    import streamlit as st
+
+    messages = st.session_state.get(POINTS_MESSAGE_KEY)
+    if not isinstance(messages, list):
+        messages = []
+    st.session_state[POINTS_MESSAGE_KEY] = [*messages, (kind, text)]
+
+
 def _show_points_message() -> None:
     import streamlit as st
 
-    message = st.session_state.pop(POINTS_MESSAGE_KEY, None)
-    if isinstance(message, tuple):
-        kind, text = message
+    messages = st.session_state.pop(POINTS_MESSAGE_KEY, None)
+    for kind, text in messages if isinstance(messages, list) else []:
         if kind == "error":
             st.error(text)
+        elif kind == "info":
+            st.info(text)
         else:
             st.success(text)
 

@@ -525,3 +525,121 @@ def test_other_tabs_are_unaffected() -> None:
     assert _outputs(app) == (2, 3)
     roles = charts.design_roles(app.session_state["augment_result"].design)
     assert roles.count("new") == N_NEW
+
+
+def _rename(app: AppTest) -> None:
+    app.text_area(key="space:text").input("u, -5, 5\nv, 100, 200").run()
+    assert not app.exception
+
+
+def test_edits_of_uploaded_points_survive_renaming_dimensions() -> None:
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"d0": 1.0}},
+        "added_rows": [{"d0": 2.0, "d1": 130.0}],
+        "deleted_rows": [1],
+    }
+    app.run()
+    expected = [[1.0, 110.0], [3.5, 190.0], [2.0, 130.0]]
+    assert "3 existing point(s)." in [c.value for c in _tab(app).caption]
+    _rename(app)
+    assert app.session_state["augment:rows"] == {
+        "d0": [row[0] for row in expected],
+        "d1": [row[1] for row in expected],
+    }
+    assert "3 existing point(s)." in [c.value for c in _tab(app).caption]
+    design = _augment(app)
+    assert design.space.names == ("u", "v")
+    assert design.points[:3].tolist() == expected
+
+
+def test_entered_points_survive_renaming_dimensions() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"d0": -4.0, "d1": 110.0}},
+        "added_rows": [{"d0": 0.0, "d1": 150.0}],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert "2 existing point(s)." in [c.value for c in _tab(app).caption]
+    _rename(app)
+    assert "2 existing point(s)." in [c.value for c in _tab(app).caption]
+    # Renaming back keeps them as well.
+    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    assert "2 existing point(s)." in [c.value for c in _tab(app).caption]
+    design = _augment(app)
+    assert design.points[:2].tolist() == EXISTING[:2].tolist()
+
+
+def _toggle_documentation(app: AppTest) -> None:
+    app.toggle(key="show_docs").set_value(True).run()
+    app.toggle(key="show_docs").set_value(False).run()
+    assert not app.exception
+
+
+def test_mismatched_design_is_dropped_by_the_documentation_view() -> None:
+    other = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    previous = api.sample(3, other, "sobol", seed=0)
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    _upload(app, "old.json", state.design_json(previous))
+    assert len(_errors(app)) == 1
+    _toggle_documentation(app)
+    # The uploader comes back empty, so the design it held is dropped.
+    assert app.file_uploader(key="augment:upload").value is None
+    assert "augment:pending" not in app.session_state
+    assert "augment:mismatch" not in app.session_state
+    assert _errors(app) == []
+    assert any("old.json was not loaded" in info for info in _infos(app))
+    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 2").run()
+    assert [s.value for s in _tab(app).success] == []
+    assert app.session_state["augment:rows"] == {
+        "d0": EXISTING[:, 0].tolist(),
+        "d1": EXISTING[:, 1].tolist(),
+    }
+
+
+def test_upload_waiting_for_bounds_is_dropped_by_the_documentation_view() -> None:
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    app.text_area(key="space:text").input("width, 5, -5").run()
+    _upload(app, "new.csv", b"width,height\n1.5,120.5\n")
+    assert "Fix the bounds in the sidebar to read new.csv" in " ".join(_infos(app))
+    _toggle_documentation(app)
+    assert app.file_uploader(key="augment:upload").value is None
+    assert "augment:pending" not in app.session_state
+    infos = " ".join(_infos(app))
+    assert "new.csv was not loaded" in infos and "to read new.csv" not in infos
+    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    assert [s.value for s in _tab(app).success] == []
+    assert app.session_state["augment:rows"] == {
+        "d0": EXISTING[:, 0].tolist(),
+        "d1": EXISTING[:, 1].tolist(),
+    }
+
+
+def test_non_numeric_edits_are_cleared_with_an_error() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"d0": True, "d1": 120.0}},
+        "added_rows": [{"d0": "x", "d1": 130.0}],
+        "deleted_rows": [],
+    }
+    app.run()
+    _toggle_documentation(app)
+    assert app.session_state["augment:rows"] == {
+        "d0": [None, None],
+        "d1": [120.0, 130.0],
+    }
+    errors = _errors(app)
+    assert "row 1: expected a number for width, got True; the cell was cleared" in (
+        errors
+    )
+    assert "row 2: expected a number for width, got 'x'; the cell was cleared" in (
+        errors
+    )
+    # The partly empty rows stay invalid until they are completed.
+    assert any("row 1: expected a finite number for width" in e for e in errors)
+    app.button(key="augment_run").click().run()
+    assert "augment_result" not in app.session_state

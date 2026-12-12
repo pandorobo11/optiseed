@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from optiseed.core.config import GFPConfig, LHSConfig, SobolConfig
+from optiseed.core.config import GFPConfig, LHSConfig, MaxProConfig, SobolConfig
 from optiseed.core.design import Design, QualityReport
 from optiseed.core.space import Space
 
@@ -87,6 +87,10 @@ def test_design_is_unhashable() -> None:
         ({"points": np.empty((0, 2))}, "shape"),
         ({"points": [[0.5, 5.5]]}, "outside"),
         ({"points": [[np.nan, 0.0]]}, "finite"),
+        ({"n_existing": -1}, "non-negative"),
+        ({"n_existing": True}, "n_existing to be an integer"),
+        ({"n_existing": 3}, "smaller than the number of points"),
+        ({"n_existing": 1}, "'gfp', 'best-candidate', 'maxpro'"),
     ],
 )
 def test_invalid_fields_raise(overrides: dict[str, Any], message: str) -> None:
@@ -99,7 +103,7 @@ def test_to_dict_layout() -> None:
         space=Space(np.array([[0.0, 1.0], [-5.0, 5.0]]), ("a", "b"))
     ).to_dict()
     assert data == {
-        "schema_version": 1,
+        "schema_version": 2,
         "versions": VERSIONS,
         "method": "lhs",
         "config": {"optimization": "random-cd", "scramble": True},
@@ -107,6 +111,7 @@ def test_to_dict_layout() -> None:
         "rng": "PCG64",
         "space": {"bounds": [[0.0, 1.0], [-5.0, 5.0]], "names": ["a", "b"]},
         "points": POINTS.tolist(),
+        "n_existing": 0,
     }
 
 
@@ -129,7 +134,8 @@ def _data(**overrides: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("data", "message"),
     [
-        (_data(schema_version=2), "unsupported schema_version"),
+        (_data(schema_version=3), "unsupported schema_version"),
+        (_data(schema_version=0), "unsupported schema_version"),
         (_data(schema_version=True), "unsupported schema_version"),
         (_data(schema_version="1"), "unsupported schema_version"),
         (_data(extra=1), "unknown \\['extra'\\]"),
@@ -146,6 +152,13 @@ def _data(**overrides: Any) -> dict[str, Any]:
         (_data(config={"optimization": "x", "scramble": True}), "optimization"),
         (_data(seed=2**63), "seed"),
         (_data(seed=1.5), "seed"),
+        ({k: v for k, v in _data().items() if k != "n_existing"}, "missing"),
+        ({k: v for k, v in _data().items() if k != "schema_version"}, "missing"),
+        (_data(schema_version=1), "unknown \\['n_existing'\\]"),
+        (_data(n_existing=-1), "non-negative"),
+        (_data(n_existing=1.0), "n_existing to be an integer"),
+        (_data(n_existing=3), "smaller than the number of points 3"),
+        (_data(n_existing=1), "n_existing > 0"),
         (_data(points=[[0.2, -3.1], [0.5]]), "rectangular"),
         (_data(points=[0.2, -3.1]), "shape"),
         (_data(points=[[0.2, 6.0]]), "outside"),
@@ -193,3 +206,28 @@ def test_quality_report_is_frozen() -> None:
     assert report.projection_2d_min_distance is None
     with pytest.raises(FrozenInstanceError):
         report.n_dim = 3  # type: ignore[misc]
+
+
+def test_n_existing_defaults_to_zero_and_is_compared() -> None:
+    design = _design(method="gfp", config=GFPConfig())
+    assert design.n_existing == 0
+    augmented = _design(method="gfp", config=GFPConfig(), n_existing=2)
+    assert augmented.n_existing == 2
+    assert augmented != design
+    assert Design.from_dict(augmented.to_dict()) == augmented
+
+
+def test_n_existing_accepts_numpy_integers() -> None:
+    design = _design(method="maxpro", config=MaxProConfig(), n_existing=np.int64(1))
+    assert design.n_existing == 1
+    assert type(design.n_existing) is int
+
+
+def test_from_dict_reads_schema_version_1() -> None:
+    data = _design().to_dict()
+    del data["n_existing"]
+    data["schema_version"] = 1
+    restored = Design.from_dict(data)
+    assert restored == _design()
+    assert restored.n_existing == 0
+    assert restored.to_dict()["schema_version"] == 2

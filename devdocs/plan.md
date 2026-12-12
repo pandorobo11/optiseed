@@ -138,6 +138,7 @@ class Design:
     config: Config
     seed: int                         # 実効 seed（0 <= seed < 2**63）
     versions: Mapping[str, str]       # {"optiseed": ..., "numpy": ..., "scipy": ...}。__post_init__ でコピーし MappingProxyType にする
+    n_existing: int = 0               # augment に渡した既存点の数（points の先頭行）。sample では 0。正なら n_samples 未満で、method は augment 対応手法
 
     def to_dict(self) -> dict[str, Any]: ...
     @classmethod
@@ -169,6 +170,17 @@ def sample(
     seed: int | None = None,
 ) -> Design: ...
 
+def augment(
+    existing: ArrayLike,              # (n_existing, n_dim)、n_existing >= 1、有限、bounds 内。重複可
+    n_new: int,
+    space: Space,
+    method: Method,                   # "gfp" / "best-candidate" / "maxpro"。sobol と lhs は理由つきの ValueError
+    *,
+    config: Config | None = None,
+    seed: int | None = None,
+) -> Design: ...                      # points = vstack(existing, new)（既存行はビット単位で不変）、n_existing = len(existing)
+def list_augment_methods() -> list[Method]: ...
+
 def evaluate(design: Design) -> QualityReport: ...            # evaluate_points(design.points, space=design.space)
 def evaluate_points(points: ArrayLike, *, space: Space) -> QualityReport: ...
 def list_methods() -> list[Method]: ...
@@ -191,16 +203,19 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
   "method": "lhs",
   "config": {"optimization": "random-cd", "scramble": true},
   "seed": 42,
   "rng": "PCG64",
   "space": {"bounds": [[0.0, 1.0], [-5.0, 5.0]], "names": ["x0", "x1"]},
-  "points": [[0.2, -3.1], [0.5, 1.7]]
+  "points": [[0.2, -3.1], [0.5, 1.7]],
+  "n_existing": 0
 }
 ```
+
+- schema v2 で `n_existing` を追加した。`to_dict` は常に v2 を書き、`from_dict` は v1（`n_existing` キーなし、`n_existing = 0`）も読む。
 
 - `from_dict` は、`sample` が受け付けない値を持つ `Design` を作らない。次のどれかに当てはまれば `ValueError`:
   - `schema_version` が未知、未知のキーがある、必須のキーがない
@@ -209,7 +224,7 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
   - `space` が `Space` の検証に通らない、`method` が未知、`config` が `method` と対応しない、または Config の値が不正
   - `seed` が範囲外
   - `points` の shape が `(n_samples, n_dim)` でない、有限でない値や bounds の範囲外の値がある
-- 再生成に使う `n_samples` は `points.shape[0]` から取る（JSON には別に持たない）。
+- 再生成に使う `n_samples` は `points.shape[0]` から取る（JSON には別に持たない）。`n_existing > 0` の設計は `augment(points[:n_existing], n_samples - n_existing, space, method, config=config, seed=seed)` で再生成する。
 - 保証の範囲:
   - **保存した座標の復元**: JSON から読み込んだ `points` は保存前とビット単位で一致する（Python の `json` は float を往復可能な形で書き出す）。これは常に保証する。
   - **設定からの再生成**: 記録した `method`・`config`・`seed`・`n_samples` で `sample` を再実行すると同じ点になることは、optiseed・numpy・scipy のバージョンと実行環境が同じ場合に限って保証する。numpy の乱数列の互換性方針と、SciPy の最適化結果の環境依存のため、異なる環境での完全一致は保証しない。`versions` はこの判断のために記録する。
@@ -388,6 +403,14 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
   - `n_samples = 1` では ψ が定義できず（分母の組み合わせ数が 0）、入れ替える2行もないので、初期 LHS の1点をそのまま返し、両段階とも行わない。
   - 最適化は原論文第3節に従う2段階で行う。第1段階: LHS から始め、同じ列の2要素を入れ替える焼きなましで、ψ を最小にする Latin hypercube を探す（`swap_iterations` 回）。焼きなましは悪化する交換も確率的に受け入れるので、初期設計を含む探索中の最良解を保持し、それを第1段階の結果として第2段階に渡す。第2段階（`continuous=True` のとき）: 第1段階の結果を初期値にして、log ψ を `scipy.optimize.minimize(method="L-BFGS-B", bounds=[(0, 1)] * (n * p))` で連続最適化する（`max_iterations` 回まで）。第2段階で ψ が改善しなければ第1段階の結果を返す。
   - 参考文献: Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380.
+- **既存点群への追加（augment）**
+  - 既存点を `Space.to_unit_cube` で正規化し、新しい点だけを単位立方体で作る。共通の貪欲選択は `strategies/_greedy.py`（固定点から初期化する farthest-first、MaxPro 基準の逐次選択）に置き、候補選択機能でも再利用する。
+  - GFP: 一様候補 `candidate_ratio * n_new` 個から、最近傍距離を既存点で初期化した farthest-first で選ぶ（ランダムな1点目は使わない）。
+  - Best Candidate: 新しい k 点目は `candidates_per_point * (n_existing + k - 1)` 個の新しい候補のうち、既存点と追加済みの点への最近傍距離が最大のもの。
+  - MaxPro: 目的関数は全体の ψ から「既存点どうしの対」を除いたもの（新しい点に依存しない定数なので、除いても最適解は同じ。既存点が座標を共有しても無限大にならない）。一様候補 `100 * n_new` 個から R の `MaxProAugment` と同じ逐次貪欲選択で初期点を作り、新しい点どうしの座標交換による焼きなまし（`swap_iterations`）、新しい点だけの L-BFGS-B（`continuous`、`max_iterations`）を行う。LHS から始める案、貪欲のみ、貪欲＋L-BFGS-B と比較したベンチマーク（`scripts/augment_benchmark.py`）で、新しい点を含む対の ψ の平均が全ケースで最良だった（10 次元では貪欲＋L-BFGS-B との差はシード間の標準偏差より小さい）。新しい点を含む対のみを保持し、メモリは `O(n_new * (n_existing + n_new))`。
+  - 共通: 既存点または追加済みの点と一致する候補（MaxPro では座標を共有する候補）は選ばない。一致の判定は単位立方体と、返す座標（`Space.from_unit_cube` で戻した値と入力の既存点）の両方で行う（写像の丸めで、単位立方体では異なる候補が既存点と同じ値に戻ることがあるため）。MaxPro の第2段階の結果が返す座標で座標を共有する場合は、その結果を使わない。第2段階では目的関数や勾配が有限でない試行点（非正規化数の座標の近くでのオーバーフローなど）を実行不可能として扱う。有効な候補が足りないとき（シードの再利用で候補が既存点と一致する場合など）は同じ Generator から候補を追加で引き、最大 10 回で足りなければ `ValueError`。既存点は単位立方体に変換したあと C 連続の float64 に揃え、メモリ配置（F 順、ストライド、JSON 復元）で結果が変わらないようにする。
+  - Sobol と LHS は既存点群の周りに点を足すと構造（デジタルネット、各層1点）を保てないので拒否する。optiseed の Sobol 設計は、同じ seed で `sample(n + m)` を呼べば先頭 n 点が変わらない（テストで確認）。
+  - 参考文献: Joseph, Gul & Ba (2015)（上記）。
 - **中心化食い違い量（評価指標）**
   - 点群が一様分布からどれだけずれているかを、すべての部分空間を考慮して測る指標。SciPy の `method="CD"` は平方根を取らない定義で、値は次元に依存するため、次元の異なる点群どうしの比較には使わない。
   - 参考文献: Hickernell, F. J. (1998). A generalized discrepancy and quadrature error bound. *Mathematics of Computation*, 67(221), 299–322. / Fang, K. T., Lin, D. K. J., Winker, P., & Zhang, Y. (2000). Uniform design: Theory and application. *Technometrics*, 42(3), 237–248.

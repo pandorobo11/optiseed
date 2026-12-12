@@ -5,6 +5,8 @@ Bayesian optimization, CMA-ES, and genetic algorithms.
 
 - Five sampling methods: Sobol, Latin hypercube (optionally `random-cd`
   optimized), greedy farthest point, Best Candidate, and MaxPro.
+- Augmentation: add space-filling points to any existing point set (`gfp`,
+  `best-candidate` or `maxpro`), keeping the existing points unchanged.
 - Quality metrics: centered discrepancy, minimum pairwise distance, minimum
   distance over 2-D projections, and the MaxPro criterion.
 - Reproducible: every design records its method, config, effective seed and
@@ -52,12 +54,18 @@ optiseed.save_points(design.points, "points.csv", space=space)
 assert optiseed.load_design("design.json") == design
 points = optiseed.load_points("points.csv", space=space)
 print(optiseed.evaluate_points(points, space=space).maxpro_criterion)
+
+# Add 8 points to existing ones (here the loaded CSV points).
+augmented = optiseed.augment(points, 8, space, "maxpro", seed=1)
+print(augmented.n_existing, augmented.n_samples)  # 16 24
 ```
 
 Regenerating a design from its recorded method, config, seed and number of
 points gives the same points with the same optiseed, NumPy and SciPy versions
-and environment; the saved JSON and CSV files restore the coordinates bit for
-bit everywhere.
+and environment; for an augmented design, also pass the existing points it
+started from, `design.points[:design.n_existing]`, which the saved design
+contains. The saved JSON and CSV files restore the coordinates bit for bit
+everywhere.
 
 ## Command line
 
@@ -82,10 +90,12 @@ wrote 20 points (lhs, n_dim=2, seed=42) to design.json
 $ optiseed sample --method gfp --n 20 --space space.json --config '{"candidate_ratio": 20}' --out points.csv
 $ optiseed evaluate design.json
 $ optiseed evaluate points.csv --space space.json
+$ optiseed augment --existing points.csv --space space.json --method gfp --n 10 --out augmented.json
 ```
 
 A CSV file is evaluated against the space it was written with, since its
-header must match the space names. `--out` ending in `.json` writes the full design and `.csv` the
+header must match the space names; the same holds for `augment --existing`,
+which keeps the CSV points and adds `--n` new ones. `--out` ending in `.json` writes the full design and `.csv` the
 points only. The exit status is 0 on success, 1 for invalid input values or
 unreadable files, and 2 for usage errors.
 

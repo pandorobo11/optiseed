@@ -127,22 +127,27 @@ alone are saved as CSV with a header row of dimension names:
    >>> restored == design, bool((points == design.points).all()), header
    (True, True, 'length,angle')
 
-The JSON layout (schema version 1) is:
+The JSON layout (schema version 2) is:
 
 .. code-block:: json
 
    {
-     "schema_version": 1,
+     "schema_version": 2,
      "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
      "method": "lhs",
      "config": {"optimization": "random-cd", "scramble": true},
      "seed": 42,
      "rng": "PCG64",
      "space": {"bounds": [[0.0, 1.0], [-5.0, 5.0]], "names": ["x0", "x1"]},
-     "points": [[0.2, -3.1], [0.5, 1.7]]
+     "points": [[0.2, -3.1], [0.5, 1.7]],
+     "n_existing": 0
    }
 
-Loading rejects unknown schema versions, unknown or missing keys, a bit
+``n_existing`` is the number of leading points that were given to
+:func:`~optiseed.api.augment` rather than generated (:doc:`augment`); it is
+``0`` for a design from :func:`~optiseed.api.sample`. Files of schema
+version 1, written before ``n_existing`` was added, have no such key and are
+still loaded, with ``n_existing = 0``. Loading rejects unknown schema versions, unknown or missing keys, a bit
 generator other than ``"PCG64"``, invalid seeds, a config that does not match
 the method, and points outside the bounds, all with :class:`ValueError`.
 

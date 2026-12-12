@@ -58,8 +58,24 @@ uses Semantic Versioning, including during the pre-1.0 period.
   nearest-neighbour distances (k-d tree). They replace the scatter plot of
   two selectable dimensions.
 
+- `augment` (in `optiseed.api` and `optiseed`) adds `n_new` space-filling
+  points to an arbitrary existing point set with `gfp`, `best-candidate` or
+  `maxpro`, keeping the existing points unchanged and first. `sobol` and
+  `lhs` are rejected with an explanation; a Sobol' design from optiseed is
+  extended by resampling with the same seed. Also `list_augment_methods`,
+  the `optiseed augment` subcommand, and the "Adding points to an existing
+  set" manual page. New points never coincide with an existing point or
+  with each other (MaxPro: never share a coordinate with one) in the
+  returned coordinates, also when the seed is reused or the unit-cube
+  mapping rounds, and the result does not depend on the memory layout of
+  the existing points.
+- `Design.n_existing` records how many leading points were given to
+  `augment` (0 for `sample`).
+
 ### Changed
 
+- Design JSON schema version 2 adds the `n_existing` key; version 1 files are
+  still read (with `n_existing = 0`).
 - The CLI's `--space` file is read by `api.load_space`. Its errors name the
   file by its path (for example `invalid JSON in '<path>'` or
   `invalid space in '<path>'`, previously `--space file '<path>'`),

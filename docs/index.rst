@@ -22,6 +22,7 @@ Python package, the ``optiseed`` command, and an optional Streamlit GUI.
 
    getting-started
    methods/index
+   augment
    reproducibility
    cli
    gui

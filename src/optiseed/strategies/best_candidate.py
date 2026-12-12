@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import numpy as np
 import numpy.typing as npt
-from scipy.spatial.distance import cdist
 
 from optiseed.core.config import BestCandidateConfig
 from optiseed.core.space import Space
@@ -19,41 +18,13 @@ from optiseed.strategies._candidates import (
     draw_candidates,
     uniform_candidates,
 )
-
-_CHUNK_SIZE = 4096
-
-
-def best_candidate_index(
-    candidates: npt.NDArray[np.float64], existing: npt.NDArray[np.float64]
-) -> int:
-    """Return the candidate farthest from its nearest existing point.
-
-    Parameters
-    ----------
-    candidates : numpy.ndarray
-        Array of shape ``(n_candidates, n_dim)``.
-    existing : numpy.ndarray
-        Already selected points, shape ``(n_existing, n_dim)`` with
-        ``n_existing >= 1``.
-
-    Returns
-    -------
-    int
-        Index of the best candidate; ties go to the smallest index.
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> best_candidate_index(np.array([[0.1], [0.9], [0.5]]), np.array([[0.0]]))
-    1
-    """
-    nearest = np.empty(candidates.shape[0])
-    for start in range(0, candidates.shape[0], _CHUNK_SIZE):
-        chunk = candidates[start : start + _CHUNK_SIZE]
-        nearest[start : start + chunk.shape[0]] = np.min(
-            cdist(chunk, existing, "sqeuclidean"), axis=1
-        )
-    return int(np.argmax(nearest))
+from optiseed.strategies._greedy import (
+    MAX_REDRAWS,
+    Chosen,
+    OutputCoordinates,
+    identity_output,
+    nearest_squared_distances,
+)
 
 
 def sample_unit(
@@ -68,7 +39,8 @@ def sample_unit(
 
     The first point is one uniform draw. The k-th point (``k >= 2``) is the
     best of ``config.candidates_per_point * (k - 1)`` fresh uniform
-    candidates according to :func:`best_candidate_index`.
+    candidates according to
+    :func:`~optiseed.strategies._greedy.best_candidate_index`.
 
     Parameters
     ----------
@@ -94,13 +66,116 @@ def sample_unit(
     >>> sample_unit(3, 2, BestCandidateConfig(), np.random.default_rng(0)).shape
     (3, 2)
     """
-    points = np.empty((n_samples, n_dim))
-    points[0] = draw_candidates(candidate_sampler, 1, n_dim, rng)[0]
-    for k in range(2, n_samples + 1):
-        count = config.candidates_per_point * (k - 1)
-        candidates = draw_candidates(candidate_sampler, count, n_dim, rng)
-        points[k - 1] = candidates[best_candidate_index(candidates, points[: k - 1])]
-    return points
+    first = draw_candidates(candidate_sampler, 1, n_dim, rng)
+    rest = augment_unit(
+        first, n_samples - 1, config, rng, candidate_sampler=candidate_sampler
+    )
+    return np.concatenate((first, rest))
+
+
+def augment_unit(
+    existing: npt.NDArray[np.float64],
+    n_new: int,
+    config: BestCandidateConfig,
+    rng: np.random.Generator,
+    output: OutputCoordinates | None = None,
+    *,
+    candidate_sampler: CandidateSampler = uniform_candidates,
+) -> npt.NDArray[np.float64]:
+    """Return ``n_new`` best candidate points that extend ``existing``.
+
+    The k-th new point (``k >= 1``) is the best of
+    ``config.candidates_per_point * (n_existing + k - 1)`` fresh uniform
+    candidates according to
+    :func:`~optiseed.strategies._greedy.best_candidate_index`, measured against
+    the existing points and the ``k - 1`` points added before it (the
+    candidate farthest from its nearest such point; ties go to the smallest
+    index). This is the rule of :func:`sample_unit` with the existing points
+    in place of the first points. A candidate that coincides with an existing
+    or added point (in the unit cube or in the coordinates of ``output``) is
+    never selected; the next best candidate is taken instead. When every
+    candidate coincides with an existing or added point (only possible when
+    the seed is reused so that candidates repeat existing points, or through
+    rounding in ``output``), the candidates are drawn again from ``rng``,
+    at most :data:`~optiseed.strategies._greedy.MAX_REDRAWS` times.
+
+    Parameters
+    ----------
+    existing : numpy.ndarray
+        Existing points in the unit cube, shape ``(n_existing, n_dim)`` with
+        ``n_existing >= 1``.
+    n_new : int
+        Number of points to add, ``n_new >= 0``.
+    config : BestCandidateConfig
+        Method config.
+    rng : numpy.random.Generator
+        Source of randomness.
+    output : OutputCoordinates, optional
+        The coordinates in which the new points are returned; the new points
+        are distinct from each other and from ``output.existing`` there (and
+        so in the unit cube). By default the unit cube.
+    candidate_sampler : CandidateSampler, optional
+        Replaces the uniform candidate generator (useful for testing).
+
+    Returns
+    -------
+    numpy.ndarray
+        The new points only, shape ``(n_new, n_dim)``, distinct from each
+        other and from the existing points.
+
+    Raises
+    ------
+    ValueError
+        If ``candidate_sampler`` keeps returning only coincident candidates.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> existing = np.array([[0.1, 0.1], [0.9, 0.9]])
+    >>> config = BestCandidateConfig()
+    >>> augment_unit(existing, 3, config, np.random.default_rng(0)).shape
+    (3, 2)
+    """
+    n_existing, n_dim = existing.shape
+    chosen = Chosen(
+        identity_output(existing) if output is None else output,
+        n_new,
+        by_coordinate=False,
+    )
+    points = np.empty((n_existing + n_new, n_dim))
+    points[:n_existing] = existing
+    for index in range(n_existing, n_existing + n_new):
+        count = config.candidates_per_point * index
+        for _ in range(MAX_REDRAWS + 1):
+            candidates = draw_candidates(candidate_sampler, count, n_dim, rng)
+            nearest = nearest_squared_distances(candidates, points[:index])
+            best = _best_selectable(candidates, nearest, chosen)
+            if best is not None:
+                break
+        else:
+            raise ValueError(
+                f"expected {n_new} new points distinct from the existing points, "
+                f"got only {index - n_existing} after {MAX_REDRAWS} additional "
+                "candidate draws"
+            )
+        points[index] = candidates[best]
+        chosen.add(candidates[best])
+    return points[n_existing:]
+
+
+def _best_selectable(
+    candidates: npt.NDArray[np.float64],
+    nearest: npt.NDArray[np.float64],
+    chosen: Chosen,
+) -> int | None:
+    """Return the farthest candidate that coincides with no chosen point, if any."""
+    while True:
+        best = int(np.argmax(nearest))
+        if not nearest[best] > 0.0:
+            return None
+        if not chosen.conflicts(candidates[best]):
+            return best
+        nearest[best] = -np.inf
 
 
 def generate(

@@ -30,6 +30,14 @@ METHODS: Final[tuple[Method, ...]] = (
 )
 """All method names, in their canonical order."""
 
+AUGMENT_METHODS: Final[tuple[Method, ...]] = ("gfp", "best-candidate", "maxpro")
+"""Methods that can add points to an arbitrary existing point set.
+
+Sobol' and Latin hypercube designs owe their quality to a global structure
+(a digital net, one point per stratum) that points added around an arbitrary
+set cannot keep.
+"""
+
 LHSOptimization = Literal["random-cd"]
 """Optimization scheme accepted by :class:`LHSConfig`."""
 

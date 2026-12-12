@@ -4,8 +4,9 @@ import numpy as np
 import pytest
 
 from optiseed.core.config import BestCandidateConfig
-from optiseed.strategies import best_candidate
-from optiseed.strategies.best_candidate import best_candidate_index, sample_unit
+from optiseed.strategies import _greedy
+from optiseed.strategies._greedy import best_candidate_index
+from optiseed.strategies.best_candidate import sample_unit
 
 
 class _RecordingSampler:
@@ -56,7 +57,7 @@ def test_best_candidate_index_ties_pick_smallest_index() -> None:
 def test_best_candidate_index_chunks_large_candidate_sets(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(best_candidate, "_CHUNK_SIZE", 3)
+    monkeypatch.setattr(_greedy, "_CHUNK_SIZE", 3)
     candidates = np.random.default_rng(1).random((10, 2))
     existing = np.random.default_rng(2).random((4, 2))
     nearest = ((candidates[:, None, :] - existing[None]) ** 2).sum(axis=2).min(axis=1)

@@ -1,0 +1,275 @@
+"""Generated designs, their JSON-compatible form, and quality reports."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any, Final
+
+import numpy as np
+import numpy.typing as npt
+
+from optiseed.core.config import (
+    Config,
+    Method,
+    config_from_dict,
+    config_to_dict,
+    validate_config,
+    validate_method,
+)
+from optiseed.core.rng import RNG_NAME
+from optiseed.core.space import Space
+from optiseed.core.validation import as_float_array, validate_points, validate_seed
+
+SCHEMA_VERSION: Final[int] = 1
+"""Version of the dictionary layout produced by :meth:`Design.to_dict`."""
+
+REQUIRED_VERSION_KEYS: Final[tuple[str, ...]] = ("optiseed", "numpy", "scipy")
+"""Package names that :attr:`Design.versions` must contain."""
+
+_DESIGN_KEYS: Final[frozenset[str]] = frozenset(
+    {"schema_version", "versions", "method", "config", "seed", "rng", "space", "points"}
+)
+_SPACE_KEYS: Final[frozenset[str]] = frozenset({"bounds", "names"})
+
+
+@dataclass(frozen=True, eq=False)
+class Design:
+    """A generated design together with everything needed to regenerate it.
+
+    Parameters
+    ----------
+    points : numpy.ndarray
+        Points of shape ``(n_samples, n_dim)`` in the coordinates of
+        ``space``. Copied to a read-only ``float64`` array.
+    space : Space
+        The search space the points belong to.
+    method : Method
+        Name of the sampling method.
+    config : Config
+        Config of ``method``; its type must match the method.
+    seed : int
+        Effective seed, ``0 <= seed < 2**63``.
+    versions : Mapping of str to str
+        Package versions used to generate the design. It must contain
+        ``"optiseed"``, ``"numpy"`` and ``"scipy"``; it is copied into a
+        read-only mapping. Supplying it is the caller's responsibility.
+
+    Raises
+    ------
+    ValueError
+        If any field is invalid.
+
+    Notes
+    -----
+    Designs are immutable and compare equal when all fields are equal
+    (points via :func:`numpy.array_equal`). They are unhashable.
+
+    Examples
+    --------
+    >>> from optiseed.core.config import SobolConfig
+    >>> design = Design(
+    ...     points=[[0.5, 2.0]],
+    ...     space=Space([[0.0, 1.0], [0.0, 4.0]]),
+    ...     method="sobol",
+    ...     config=SobolConfig(),
+    ...     seed=0,
+    ...     versions={"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
+    ... )
+    >>> Design.from_dict(design.to_dict()) == design
+    True
+    """
+
+    points: npt.NDArray[np.float64]
+    space: Space
+    method: Method
+    config: Config
+    seed: int
+    versions: Mapping[str, str]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.space, Space):
+            raise ValueError(
+                f"expected space to be a Space, got {type(self.space).__name__}"
+            )
+        method = validate_method(self.method)
+        validate_config(method, self.config)
+        object.__setattr__(self, "seed", validate_seed(self.seed))
+        object.__setattr__(self, "versions", _validate_versions(self.versions))
+        points = validate_points(self.points, self.space.bounds)
+        points.setflags(write=False)
+        object.__setattr__(self, "points", points)
+
+    @property
+    def n_samples(self) -> int:
+        """Number of points.
+
+        Returns
+        -------
+        int
+            ``points.shape[0]``.
+        """
+        return int(self.points.shape[0])
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-compatible dictionary (schema version 1).
+
+        Returns
+        -------
+        dict
+            Keys ``schema_version``, ``versions``, ``method``, ``config``,
+            ``seed``, ``rng``, ``space`` and ``points``. Floats are Python
+            ``float`` values, so :mod:`json` round-trips them exactly.
+        """
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "versions": dict(self.versions),
+            "method": self.method,
+            "config": config_to_dict(self.config),
+            "seed": self.seed,
+            "rng": RNG_NAME,
+            "space": {
+                "bounds": self.space.bounds.tolist(),
+                "names": list(self.space.names),
+            },
+            "points": self.points.tolist(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Design:
+        """Restore a design from :meth:`to_dict` output.
+
+        Parameters
+        ----------
+        data : Mapping
+            Dictionary in the schema version 1 layout. Unknown and missing keys
+            are rejected.
+
+        Returns
+        -------
+        Design
+            The restored design.
+
+        Raises
+        ------
+        ValueError
+            If the schema version, keys, ``rng``, versions, space, method,
+            config, seed or points are invalid.
+        """
+        if not isinstance(data, Mapping):
+            raise ValueError(
+                f"expected a mapping for a design, got {type(data).__name__}"
+            )
+        _check_keys(data, _DESIGN_KEYS, "design")
+        schema_version = data["schema_version"]
+        if (
+            isinstance(schema_version, bool)
+            or not isinstance(schema_version, int)
+            or schema_version != SCHEMA_VERSION
+        ):
+            raise ValueError(
+                f"unsupported schema_version {schema_version!r}; "
+                f"expected {SCHEMA_VERSION}"
+            )
+        if data["rng"] != RNG_NAME:
+            raise ValueError(f"expected rng {RNG_NAME!r}, got {data['rng']!r}")
+        space_data = data["space"]
+        if not isinstance(space_data, Mapping):
+            raise ValueError(
+                f"expected space to be a mapping, got {type(space_data).__name__}"
+            )
+        _check_keys(space_data, _SPACE_KEYS, "space")
+        names = space_data["names"]
+        if not isinstance(names, list | tuple):
+            raise ValueError(
+                f"expected space names to be a list, got {type(names).__name__}"
+            )
+        space = Space(as_float_array(space_data["bounds"], "bounds"), tuple(names))
+        method = validate_method(data["method"])
+        return cls(
+            points=as_float_array(data["points"], "points"),
+            space=space,
+            method=method,
+            config=config_from_dict(method, data["config"]),
+            seed=validate_seed(data["seed"]),
+            versions=data["versions"],
+        )
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Design):
+            return NotImplemented
+        return (
+            self.space == other.space
+            and self.method == other.method
+            and self.config == other.config
+            and self.seed == other.seed
+            and dict(self.versions) == dict(other.versions)
+            and np.array_equal(self.points, other.points)
+        )
+
+
+@dataclass(frozen=True)
+class QualityReport:
+    """Space-filling quality metrics of a point set.
+
+    All metrics are computed on the points mapped to the unit cube.
+
+    Parameters
+    ----------
+    n_samples : int
+        Number of points.
+    n_dim : int
+        Number of dimensions.
+    centered_discrepancy : float
+        Centered L2 discrepancy as returned by
+        ``scipy.stats.qmc.discrepancy(method="CD")`` (the squared definition).
+        It depends on the dimension, so do not compare across dimensions.
+    min_distance : float or None
+        Smallest Euclidean distance between two points; ``None`` when
+        ``n_samples < 2``.
+    projection_2d_min_distance : float or None
+        Smallest pairwise distance over all two-dimensional projections;
+        ``None`` when ``n_dim < 2`` or ``n_samples < 2``.
+    maxpro_criterion : float or None
+        MaxPro criterion of Joseph, Gul and Ba (2015), eq. (5); ``inf`` when a
+        pair of points shares a coordinate and ``None`` when
+        ``n_samples < 2``.
+
+    Examples
+    --------
+    >>> QualityReport(1, 2, 0.1, None, None, None).min_distance is None
+    True
+    """
+
+    n_samples: int
+    n_dim: int
+    centered_discrepancy: float
+    min_distance: float | None
+    projection_2d_min_distance: float | None
+    maxpro_criterion: float | None
+
+
+def _check_keys(data: Mapping[Any, Any], expected: frozenset[str], what: str) -> None:
+    keys = set(data)
+    missing = sorted(expected - keys)
+    unknown = sorted(map(str, keys - expected))
+    if missing or unknown:
+        raise ValueError(f"invalid {what} keys: missing {missing}, unknown {unknown}")
+
+
+def _validate_versions(versions: object) -> Mapping[str, str]:
+    if not isinstance(versions, Mapping):
+        raise ValueError(
+            f"expected versions to be a mapping, got {type(versions).__name__}"
+        )
+    copied = dict(versions)
+    for key, value in copied.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise ValueError(
+                f"expected versions to map str to str, got {key!r}: {value!r}"
+            )
+    missing = [key for key in REQUIRED_VERSION_KEYS if key not in copied]
+    if missing:
+        raise ValueError(f"expected versions to include {missing}")
+    return MappingProxyType(copied)

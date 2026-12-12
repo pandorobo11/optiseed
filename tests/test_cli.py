@@ -251,6 +251,7 @@ def _report_lines(report: api.QualityReport) -> list[str]:
         f"n_dim: {report.n_dim}",
         f"centered_discrepancy: {report.centered_discrepancy!r}",
         f"min_distance: {report.min_distance!r}",
+        f"covering_radius: {report.covering_radius!r}",
         f"projection_2d_min_distance: {report.projection_2d_min_distance!r}",
         f"maxpro_criterion: {report.maxpro_criterion!r}",
     ]
@@ -278,6 +279,7 @@ def test_evaluate_design_matches_api(
     values = _parse_report(output)
     assert values["centered_discrepancy"] == report.centered_discrepancy
     assert values["min_distance"] == report.min_distance
+    assert values["covering_radius"] == report.covering_radius
     assert values["maxpro_criterion"] == report.maxpro_criterion
 
 

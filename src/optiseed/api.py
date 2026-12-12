@@ -41,6 +41,7 @@ from optiseed.core.rng import make_generator, resolve_seed
 from optiseed.core.space import Space
 from optiseed.core.validation import validate_positive_int
 from optiseed.io import csv_io, json_io
+from optiseed.metrics.covering import covering_radius
 from optiseed.metrics.discrepancy import centered_discrepancy
 from optiseed.metrics.distance import min_distance
 from optiseed.metrics.maxpro import maxpro_criterion
@@ -246,6 +247,7 @@ def evaluate_points(points: npt.ArrayLike, *, space: Space) -> QualityReport:
         n_dim=int(unit.shape[1]),
         centered_discrepancy=centered_discrepancy(unit),
         min_distance=min_distance(unit),
+        covering_radius=covering_radius(unit),
         projection_2d_min_distance=projection_2d_min_distance(unit),
         maxpro_criterion=maxpro_criterion(unit),
     )

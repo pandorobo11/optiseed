@@ -56,7 +56,10 @@ def test_single_new_point_skips_annealing_when_augmenting() -> None:
     assert runtime.estimate_maxpro_seconds(
         1, 6, config, n_existing=50
     ) == pytest.approx(greedy)
-    assert runtime.estimate_maxpro_seconds(1, 6, config) > 0.0
+    # Sampling a single point returns it as drawn, whatever the budget.
+    many = api.MaxProConfig(swap_iterations=1_000_000)
+    assert runtime.estimate_maxpro_seconds(1, 6, many) == 0.0
+    assert runtime.maxpro_warning(1, 6, {"swap_iterations": 1_000_000}) is None
 
 
 def test_augment_candidate_ratio_matches_library() -> None:
@@ -153,3 +156,32 @@ def test_repeats_multiply_the_estimate() -> None:
     message = runtime.maxpro_warning(500, 6, {}, repeats=5)
     assert message is not None
     assert runtime.format_seconds(5 * seconds) in message
+
+
+@pytest.mark.parametrize(
+    ("n", "n_dim", "measured"),
+    [
+        # High dimensions, where the refinement falls back to the log domain.
+        (200, 80, 1.44),
+        (200, 100, 2.02),
+        (200, 120, 3.34),
+        (200, 150, 11.08),
+        (100, 150, 3.06),
+        (50, 300, 1.97),
+    ],
+)
+def test_high_dimensional_estimate_is_within_a_factor_of_three(
+    n: int, n_dim: int, measured: float
+) -> None:
+    config = api.MaxProConfig(swap_iterations=1000)
+    estimate = runtime.estimate_maxpro_seconds(n, n_dim, config)
+    assert measured / 3 < estimate < measured * 3
+
+
+def test_refinement_cost_grows_through_the_fallback_range() -> None:
+    costs = [
+        runtime.refine_seconds_per_pair_dimension(d) for d in (6, 100, 125, 150, 400)
+    ]
+    assert costs == sorted(costs)
+    assert costs[0] == costs[1] == runtime.REFINE_SECONDS
+    assert costs[3] == costs[4] == runtime.REFINE_LOG_SECONDS

@@ -52,6 +52,18 @@ other values scale the estimate linearly.
 REFINE_ITERATIONS: Final[int] = 200
 """``max_iterations`` at which :data:`REFINE_SECONDS` was calibrated."""
 
+REFINE_LOG_SECONDS: Final[float] = 4.5e-6
+"""Seconds of the continuous refinement per point pair and dimension when the
+pair products underflow and the refinement falls back to the slower
+log-domain computation (from about :data:`REFINE_LOG_FULL_DIM` dimensions)."""
+
+REFINE_LOG_START_DIM: Final[int] = 100
+"""Dimension up to which the refinement costs :data:`REFINE_SECONDS`."""
+
+REFINE_LOG_FULL_DIM: Final[int] = 150
+"""Dimension from which the refinement costs :data:`REFINE_LOG_SECONDS`; the
+cost is interpolated linearly in between."""
+
 GREEDY_SECONDS: Final[float] = 2.4e-9
 """Seconds of augmentation's greedy start per candidate, per point it is
 compared with, per ``n_dim + 7``."""
@@ -141,12 +153,15 @@ def estimate_maxpro_seconds(
     True
     """
     n_total = n_new + n_existing
+    if n_existing == 0 and n_new < 2:
+        # A single point is returned as drawn: no annealing, no refinement.
+        return 0.0
     seconds = 0.0
     if n_existing:
         candidates = _AUGMENT_CANDIDATE_RATIO * n_new
         seconds += GREEDY_SECONDS * candidates * n_total * (n_dim + GREEDY_DIM_OFFSET)
-    # Augmentation anneals only when at least two points are placed.
-    if n_existing == 0 or n_new >= 2:
+    # Annealing needs at least two points to swap.
+    if n_new >= 2:
         swaps = swap_budget(config, n_new, n_dim)
         per_swap = (
             SWAP_SECONDS * n_total * (n_dim + SWAP_DIM_OFFSET) + SWAP_OVERHEAD_SECONDS
@@ -155,8 +170,45 @@ def estimate_maxpro_seconds(
     if config.continuous:
         pairs = n_new * n_existing + n_new * (n_new - 1) / 2
         scale = config.max_iterations / REFINE_ITERATIONS
-        seconds += REFINE_SECONDS * pairs * n_dim * scale
+        seconds += refine_seconds_per_pair_dimension(n_dim) * pairs * n_dim * scale
     return seconds
+
+
+def refine_seconds_per_pair_dimension(n_dim: int) -> float:
+    """Return the refinement cost per point pair and dimension, in seconds.
+
+    The refinement multiplies the per-dimension terms of every pair directly
+    while the products stay well inside the floating-point range and falls
+    back to a slower log-domain computation when they underflow, which
+    happens for most pairs from about :data:`REFINE_LOG_FULL_DIM` dimensions.
+
+    Parameters
+    ----------
+    n_dim : int
+        Number of dimensions.
+
+    Returns
+    -------
+    float
+        :data:`REFINE_SECONDS` up to :data:`REFINE_LOG_START_DIM` dimensions,
+        :data:`REFINE_LOG_SECONDS` from :data:`REFINE_LOG_FULL_DIM` on, and a
+        linear interpolation in between.
+
+    Examples
+    --------
+    >>> refine_seconds_per_pair_dimension(6) == REFINE_SECONDS
+    True
+    >>> refine_seconds_per_pair_dimension(300) == REFINE_LOG_SECONDS
+    True
+    """
+    if n_dim <= REFINE_LOG_START_DIM:
+        return REFINE_SECONDS
+    if n_dim >= REFINE_LOG_FULL_DIM:
+        return REFINE_LOG_SECONDS
+    share = (n_dim - REFINE_LOG_START_DIM) / (
+        REFINE_LOG_FULL_DIM - REFINE_LOG_START_DIM
+    )
+    return REFINE_SECONDS + share * (REFINE_LOG_SECONDS - REFINE_SECONDS)
 
 
 def format_seconds(seconds: float) -> str:

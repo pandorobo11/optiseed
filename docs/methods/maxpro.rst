@@ -50,6 +50,11 @@ For thousands of points, try ``continuous=False`` first. Annealing uses
 time per swap. Initialization, checks for numerical drift and the final
 comparison each take :math:`O(n^2 p)` time, as does each evaluation during
 continuous refinement. Limit ``max_iterations`` if refinement is expensive.
+A swap recomputes the changed pairs over all :math:`p` coordinates, so when
+:math:`p` is comparable to or larger than :math:`n` (for example 100 points
+in 100 dimensions) annealing can be up to about 1.6 times slower than in
+earlier versions, which updated one coordinate but summed all
+:math:`n^2` pairs per swap.
 
 Example
 -------

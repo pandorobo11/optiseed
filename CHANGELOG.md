@@ -102,9 +102,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
 ### Changed
 
 - MaxPro sampling and augmentation now update only the affected pairs during
-  annealing. This reduces memory use and speeds up large designs. Different
-  floating-point summation can change acceptance decisions and the points
-  returned for a fixed seed.
+  annealing. This reduces memory use and speeds up large designs; designs
+  with about as many dimensions as points or more can anneal somewhat more
+  slowly. Different floating-point summation can change acceptance decisions
+  and the points returned for a fixed seed.
 
 - Design JSON schema version 2 adds the `n_existing` key; version 1 files are
   still read (with `n_existing = 0`).

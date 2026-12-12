@@ -168,6 +168,37 @@ def test_periodic_refresh_preserves_guard() -> None:
     assert log_maxpro_criterion(result) <= log_maxpro_criterion(design)
 
 
+def test_periodic_refresh_recomputes_the_sum(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Full sums outside _updated_sum (whose cancellation rebuilds are left
+    # out) happen at the start and after every 1024 proposals for n <= 1024.
+    proposals = 0
+    inside = False
+    refreshes: list[int] = []
+    pair_log_sum = metrics._pair_log_sum
+    updated_sum = maxpro._updated_sum
+
+    def spy_pair_log_sum(design: np.ndarray, n_fixed: int = 0) -> float:
+        if not inside:
+            refreshes.append(proposals)
+        return pair_log_sum(design, n_fixed)
+
+    def spy_updated_sum(*args: object) -> tuple[float, float]:
+        nonlocal proposals, inside
+        proposals += 1
+        inside = True
+        try:
+            return updated_sum(*args)  # type: ignore[arg-type]
+        finally:
+            inside = False
+
+    monkeypatch.setattr(maxpro, "_pair_log_sum", spy_pair_log_sum)
+    monkeypatch.setattr(maxpro, "_updated_sum", spy_updated_sum)
+    rng = np.random.default_rng(0)
+    anneal_swaps(initial_design(20, 5, rng), 2050, rng)
+    assert proposals == 2050
+    assert refreshes == [0, 1024, 2048]
+
+
 def test_remove_and_restore_dominant_pair() -> None:
     design = np.array([[0.0, 0.0], [1e-200, 1e-200], [0.5, 0.5], [0.9, 0.9]])
     shift = metrics._pair_log_sum(design)

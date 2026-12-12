@@ -83,6 +83,10 @@ In benchmarks with 100 existing points and 100 new points in six dimensions,
 Across those same three budgets, :math:`\psi` went from 23.38 to 23.25 to
 22.28 for 10 existing and 20 new points in eight dimensions, and from 15.34
 to 14.88 to 14.66 for 5 existing and 12 new points in twelve dimensions.
+These values are means over 5 seeds of :math:`\psi` computed over the pairs
+that include at least one new point. Over all pairs, as
+:func:`~optiseed.api.evaluate` reports it, the eight-dimensional case gives
+23.09, 22.96 and 22.02.
 
 For a higher-quality design when runtime allows, try an explicit budget of
 25 to 50 times ``n_free * n_dim`` and set ``max_iterations=600`` for

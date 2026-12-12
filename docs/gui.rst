@@ -91,6 +91,16 @@ Config
    defaults: a checkbox for ``bool`` fields, a number input for positive
    integers, and a selection for fields such as ``LHSConfig.optimization``.
 
+MaxPro runtime warning
+   MaxPro's continuous refinement grows with the square of the number of
+   points, so a large MaxPro design can take many seconds. When ``maxpro`` is
+   selected and its rough runtime estimate exceeds 5 s, a warning above the
+   run button gives the estimated time (it varies by machine) and suggests
+   turning off ``continuous`` or reducing the number of points. The
+   **Compare methods** and **Augment** tabs show the same warning for their
+   MaxPro runs. In **Compare methods**, the estimate is multiplied by
+   **Repeats**; for augmentation, it also counts the existing points.
+
 After generation, the tab shows
 
 - the points as a table (one column per dimension);
@@ -141,7 +151,8 @@ number of points. Select the methods (all by default), adjust the config of
 each under **Config:** *method* (these widgets are separate from those of the
 **Generate** tab), and press **Compare**. Every method is sampled with the
 sidebar's number of points, space and seed, with a progress bar while the
-methods run (MaxPro can take a while for many points).
+methods run (MaxPro can take a while for many points; see the MaxPro
+runtime warning above).
 
 All methods use one seed, so the comparison is fair and reproducible. With a
 blank seed, the first method is sampled with a fresh seed drawn by the library,

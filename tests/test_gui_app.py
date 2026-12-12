@@ -1354,3 +1354,64 @@ def test_focus_is_restored_when_the_results_are_shown_again() -> None:
         list(table["mean rank"])
         == comparison.metrics_table(result, uniformity)["mean rank"]
     )
+
+
+SIX_DIMENSIONS = "\n".join(f"x{i}, 0, 1" for i in range(6))
+
+
+def _runtime_warnings(tab: Any) -> list[str]:
+    return [w.value for w in tab.warning if "MaxPro may take" in w.value]
+
+
+def test_generate_warns_before_a_slow_maxpro_run() -> None:
+    app = _app()
+    app.selectbox(key="method").set_value("maxpro").run()
+    _text_mode(app)
+    app.text_area(key="space:text").input(SIX_DIMENSIONS).run()
+    tab = app.tabs[0]
+    assert _runtime_warnings(tab) == []
+
+    app.number_input(key="n_samples").set_value(1000).run()
+    warnings = _runtime_warnings(app.tabs[0])
+    assert len(warnings) == 1
+    assert "varies by machine" in warnings[0]
+    assert "turn off continuous" in warnings[0]
+    # Other tabs only warn about their own MaxPro runs.
+    assert _runtime_warnings(app.tabs[2]) == []
+
+    # Without the continuous refinement the estimate drops below the threshold.
+    app.checkbox(key="config:maxpro:continuous").set_value(False).run()
+    assert _runtime_warnings(app.tabs[0]) == []
+
+    app.checkbox(key="config:maxpro:continuous").set_value(True).run()
+    app.selectbox(key="method").set_value("sobol").run()
+    assert _runtime_warnings(app.tabs[0]) == []
+
+
+def test_compare_warns_when_maxpro_is_selected_and_slow() -> None:
+    app = _app()
+    _text_mode(app)
+    app.text_area(key="space:text").input(SIX_DIMENSIONS).run()
+    assert _runtime_warnings(_compare_tab(app)) == []
+
+    app.number_input(key="n_samples").set_value(1000).run()
+    warnings = _runtime_warnings(_compare_tab(app))
+    assert len(warnings) == 1 and "varies by machine" in warnings[0]
+
+    app.checkbox(key="compare:config:maxpro:continuous").set_value(False).run()
+    assert _runtime_warnings(_compare_tab(app)) == []
+
+    app.checkbox(key="compare:config:maxpro:continuous").set_value(True).run()
+    app.multiselect(key="compare:methods").set_value(["sobol", "lhs"]).run()
+    assert _runtime_warnings(_compare_tab(app)) == []
+
+
+def test_compare_warning_counts_repeats() -> None:
+    app = _app()
+    _text_mode(app)
+    app.text_area(key="space:text").input(SIX_DIMENSIONS)
+    app.number_input(key="n_samples").set_value(500).run()
+    assert _runtime_warnings(_compare_tab(app)) == []
+
+    app.number_input(key="compare:repeats").set_value(5).run()
+    assert len(_runtime_warnings(_compare_tab(app))) == 1

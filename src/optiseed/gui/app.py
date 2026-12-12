@@ -24,6 +24,7 @@ from optiseed.gui import (
     charts,
     comparison,
     documentation,
+    runtime,
     selection,
     state,
 )
@@ -137,6 +138,8 @@ def _generate_tab(inputs: SharedInputs) -> None:
     documentation.render_method_link(method)
     with st.expander("Config", expanded=True):
         config_values = _config_widgets(method, GENERATE_CONFIG_PREFIX)
+    if method == "maxpro":
+        _maxpro_runtime_warning(inputs.n_samples, inputs.bounds, config_values)
     generate = st.button("Generate", type="primary", key="generate")
 
     if generate:
@@ -193,6 +196,13 @@ def _compare_tab(inputs: SharedInputs) -> None:
         ),
         key="compare:repeats",
     )
+    if "maxpro" in config_values:
+        _maxpro_runtime_warning(
+            inputs.n_samples,
+            inputs.bounds,
+            config_values["maxpro"],
+            repeats=int(repeats),
+        )
     compare = st.button("Compare", type="primary", key="compare_run")
 
     current: comparison.ComparisonRequest | None = None
@@ -301,6 +311,13 @@ def _augment_tab(inputs: SharedInputs) -> None:
     documentation.render_method_link(method, key="docs:augment:method")
     with st.expander("Config", expanded=True):
         config_values = _config_widgets(method, AUGMENT_CONFIG_PREFIX)
+    if method == "maxpro" and space is not None:
+        _maxpro_runtime_warning(
+            int(n_new),
+            inputs.bounds,
+            config_values,
+            n_existing=0 if existing is None else len(existing),
+        )
     run = st.button("Augment", type="primary", key="augment_run")
 
     current: augmentation.AugmentRequest | None = None
@@ -1121,6 +1138,29 @@ def _load_table(keys: _SpaceKeys) -> None:
         "success",
         f"Loaded {space.n_dim} dimension(s) from {uploaded.name}.",
     )
+
+
+def _maxpro_runtime_warning(
+    n_new: int,
+    bounds: state.BoundsInput,
+    config_values: dict[str, object],
+    *,
+    n_existing: int = 0,
+    repeats: int = 1,
+) -> None:
+    """Warn above the run button when MaxPro is estimated to be slow."""
+    import streamlit as st
+
+    try:
+        n_dim = bounds.to_space().n_dim
+    except ValueError:
+        # The sidebar shows the bounds error.
+        return
+    message = runtime.maxpro_warning(
+        n_new, n_dim, config_values, n_existing=n_existing, repeats=repeats
+    )
+    if message is not None:
+        st.warning(message)
 
 
 def _config_widgets(method: str, prefix: str) -> dict[str, object]:

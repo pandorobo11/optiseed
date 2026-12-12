@@ -40,6 +40,7 @@ src/optiseed/
     documentation.py   # マニュアルのトピック表・URL 検証・リンク表示
     charts.py          # 結果表示用の Vega-Lite 仕様（純関数）
     comparison.py      # 手法比較: 共通 seed・結果キャッシュ・指標の向きと最良値（テスト対象）
+    runtime.py         # MaxPro の概算実行時間と遅い実行の警告文（純関数、テスト対象）
   _docs/               # wheel にのみ存在: hatch_build.py が生成した Sphinx HTML
 ```
 

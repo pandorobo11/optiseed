@@ -502,3 +502,121 @@ def test_space_file_rejects_duplicate_keys(
     argv = ["sample", "--method", "sobol", "--n", "2", "--space", str(space)]
     err = _error(capsys, [*argv, "--out", str(tmp_path / "d.json")])
     assert "duplicate key 'bounds'" in err
+
+
+# --- select -----------------------------------------------------------------
+
+
+def _select_inputs(tmp_path: Path) -> tuple[Path, Path, Path, api.Space]:
+    space = api.Space(np.array([[0.0, 4.0], [10.0, 20.0]]), ("a", "b"))
+    space_path = tmp_path / "space.json"
+    api.save_space(space, space_path)
+    grid = np.array([[x, y] for x in (0.0, 2.0, 4.0) for y in (10.0, 15.0, 20.0)])
+    candidates = tmp_path / "candidates.csv"
+    api.save_points(grid, candidates, space=space)
+    existing = tmp_path / "existing.csv"
+    api.save_points([[0.0, 10.0]], existing, space=space)
+    return space_path, candidates, existing, space
+
+
+@pytest.mark.parametrize("criterion", ["maximin", "maxpro"])
+def test_select_round_trip_matches_api(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], criterion: str
+) -> None:
+    space_path, candidates, existing, space = _select_inputs(tmp_path)
+    out = tmp_path / "selected.csv"
+    indices_out = tmp_path / "indices.csv"
+    argv = [
+        "select",
+        str(candidates),
+        "--space",
+        str(space_path),
+        "--n",
+        "3",
+        "--existing",
+        str(existing),
+        "--criterion",
+        criterion,
+        "--out",
+        str(out),
+        "--indices-out",
+        str(indices_out),
+    ]
+    assert main(argv) == 0
+    expected = api.select(
+        api.load_points(candidates, space=space),
+        3,
+        space=space,
+        existing=api.load_points(existing, space=space),
+        config=api.SelectConfig(criterion=criterion),  # type: ignore[arg-type]
+    )
+    np.testing.assert_array_equal(api.load_points(out, space=space), expected.points)
+    lines = indices_out.read_text(encoding="utf-8").splitlines()
+    assert lines == ["index", *map(str, expected.indices.tolist())]
+    assert capsys.readouterr().out == (
+        f"selected 3 of 9 candidates (1 existing; {criterion}, n_dim=2) to {out}\n"
+    )
+
+
+def test_select_defaults_to_maximin_without_existing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    space_path, candidates, _, space = _select_inputs(tmp_path)
+    out = tmp_path / "selected.csv"
+    argv = ["select", str(candidates), "--space", str(space_path), "--n", "2"]
+    assert main([*argv, "--out", str(out)]) == 0
+    assert api.load_points(out, space=space).tolist() == [[2.0, 15.0], [0.0, 10.0]]
+    assert "(0 existing; maximin, n_dim=2)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["--n", "10", "--out", "o.csv"], r"expected n_samples <= 9"),
+        (["--n", "2", "--out", "o.json"], r"expected --out to end with .csv"),
+        (
+            ["--n", "2", "--out", "o.csv", "--indices-out", "i.txt"],
+            r"expected --indices-out to end with .csv",
+        ),
+        (["--n", "2", "--out", "o.csv", "--existing", "missing.csv"], r"missing"),
+    ],
+)
+def test_select_errors_exit_1(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    extra: list[str],
+    message: str,
+) -> None:
+    space_path, candidates, _, _ = _select_inputs(tmp_path)
+    extra = [
+        str(tmp_path / item) if item.endswith((".csv", ".json", ".txt")) else item
+        for item in extra
+    ]
+    err = _error(
+        capsys, ["select", str(candidates), "--space", str(space_path), *extra]
+    )
+    assert re.search(message, err)
+    assert not (tmp_path / "o.csv").exists()
+
+
+def test_select_requires_space_n_and_out(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    err = _usage_error(capsys, ["select", "c.csv", "--n", "2", "--out", "o.csv"])
+    assert "--space" in err
+    err = _usage_error(
+        capsys,
+        [
+            "select",
+            "c.csv",
+            "--space",
+            "s.json",
+            "--n",
+            "2",
+            "--out",
+            "o.csv",
+            "--criterion",
+            "gfp",
+        ],
+    )
+    assert "invalid choice" in err

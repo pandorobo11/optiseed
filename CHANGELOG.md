@@ -48,6 +48,20 @@ uses Semantic Versioning, including during the pre-1.0 period.
   nearest-neighbour distances (k-d tree). They replace the scatter plot of
   two selectable dimensions.
 
+- `select` (in `optiseed.api` and `optiseed`) chooses `n_samples`
+  space-filling points from a user-supplied candidate set (feasible points
+  of a constrained domain, a grid, a pool of experiments), optionally taking
+  `existing` points into account, and returns a `Selection` (candidate
+  indices in selection order, points, space, config, `n_existing`).
+  `SelectConfig(criterion=...)` chooses `"maximin"` (farthest-first) or
+  `"maxpro"` (greedy MaxPro, with the discrete-factor terms of Joseph, Gul &
+  Ba, 2020, for dimensions whose values repeat). Selection is deterministic:
+  the first point is the candidate nearest to the centre, ties (up to a
+  relative 1e-9) go to the smallest index, and duplicates or candidates equal
+  to an existing point are never selected. Also the `optiseed select`
+  subcommand (`--out` points CSV, optional `--indices-out` with the 0-based
+  candidate rows) and the "Selecting points from a candidate set" manual
+  page. `sample` and `augment` results are unchanged.
 - `augment` (in `optiseed.api` and `optiseed`) adds `n_new` space-filling
   points to an arbitrary existing point set with `gfp`, `best-candidate` or
   `maxpro`, keeping the existing points unchanged and first. `sobol` and

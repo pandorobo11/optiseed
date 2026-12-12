@@ -13,13 +13,16 @@ src/optiseed/
   cli.py               # console script `optiseed`（argparse）。optiseed.api だけを import
   core/
     space.py           # Space: bounds・names の検証、単位立方体との相互変換
-    config.py          # Method と5手法の Config dataclass
+    config.py          # Method と5手法の Config dataclass、候補選択の SelectConfig
     design.py          # Design と QualityReport
+    selection.py       # Selection（select の結果: 候補の添字と点）
     rng.py             # seed の検証・解決（None → 実効 seed）、Generator の生成
     validation.py      # 点群・正整数・seed などの共通検証
   strategies/
     registry.py        # 手法名 → (Config 型, 既定 Config, 生成関数) の一元管理
     sobol.py  lhs.py  gfp.py  best_candidate.py  maxpro.py
+    _greedy.py         # 固定点つき farthest-first と MaxPro 逐次選択（gfp・augment・select で共有）
+    select.py          # 候補集合からの選択（重複除去、離散因子の判定、_greedy の呼び出し）
   metrics/
     discrepancy.py     # 中心化食い違い量（scipy.stats.qmc.discrepancy, method="CD"）
     distance.py        # 最小点間距離
@@ -178,6 +181,15 @@ def augment(
     seed: int | None = None,
 ) -> Design: ...                      # points = vstack(existing, new)（既存行はビット単位で不変）、n_existing = len(existing)
 def list_augment_methods() -> list[Method]: ...
+
+def select(
+    candidates: ArrayLike,            # (n_candidates, n_dim)、有限、bounds 内。重複可（先頭の行だけが選ばれ得る）
+    n_samples: int,                   # 1 以上、既存点と異なる相異なる候補の数以下
+    *,
+    space: Space,
+    existing: ArrayLike | None = None,  # 既に選んだ点。選択に影響するが返さない
+    config: SelectConfig | None = None, # criterion: "maximin"（既定）/ "maxpro"
+) -> Selection: ...                   # indices（選択順、読み取り専用 intp）、points（candidates[indices] の float64 コピー）、space、config、n_existing。乱数なし・seed なし。JSON 形式はない
 
 def evaluate(design: Design) -> QualityReport: ...            # evaluate_points(design.points, space=design.space)
 def evaluate_points(points: ArrayLike, *, space: Space) -> QualityReport: ...
@@ -409,6 +421,13 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
   - 共通: 既存点または追加済みの点と一致する候補（MaxPro では座標を共有する候補）は選ばない。一致の判定は単位立方体と、返す座標（`Space.from_unit_cube` で戻した値と入力の既存点）の両方で行う（写像の丸めで、単位立方体では異なる候補が既存点と同じ値に戻ることがあるため）。MaxPro の第2段階の結果が返す座標で座標を共有する場合は、その結果を使わない。第2段階では目的関数や勾配が有限でない試行点（非正規化数の座標の近くでのオーバーフローなど）を実行不可能として扱う。有効な候補が足りないとき（シードの再利用で候補が既存点と一致する場合など）は同じ Generator から候補を追加で引き、最大 10 回で足りなければ `ValueError`。既存点は単位立方体に変換したあと C 連続の float64 に揃え、メモリ配置（F 順、ストライド、JSON 復元）で結果が変わらないようにする。
   - Sobol と LHS は既存点群の周りに点を足すと構造（デジタルネット、各層1点）を保てないので拒否する。optiseed の Sobol 設計は、同じ seed で `sample(n + m)` を呼べば先頭 n 点が変わらない（テストで確認）。
   - 参考文献: Joseph, Gul & Ba (2015)（上記）。
+- **候補集合からの選択（select）**
+  - 利用者が与えた有限の候補集合（制約を満たす点、格子、実験可能な点のプール）から `n_samples` 点を選ぶ。候補と既存点を `Space.to_unit_cube` で正規化する。返す座標で一致する候補（`-0.0` と `0.0` は同じ）と既存点に一致する候補を先に除き（重複は先頭の添字だけを残す）、残りから `strategies/_greedy.py` の共通処理で貪欲に選ぶ。乱数は使わない。
+  - 既存点がないとき、1点目は単位立方体の中心に最も近い候補。同点は添字の小さい候補。格子上の 1/3 と 2/3 のように数学的に等しいスコアが丸めで異なることがあるので、相対差 `1e-9` 未満を同点とみなす（`TIE_TOLERANCE`。select だけで使い、sample と augment の結果は変わらない）。
+  - maximin: 既存点で最近傍距離を初期化した farthest-first（`farthest_first_continue` に許容差を渡す）。
+  - maxpro: 既存点と選択済みの点について、候補が MaxPro の和に加える項が最小の候補を選ぶ（R の `MaxProAugment` と同じ逐次規則）。格子では全候補が既存点と座標を共有して基準が無限大になるため、Joseph, Gul & Ba (2020) の式 (9) の離散数値因子の項 `(|x_ik − x_jk| + 1/m_k)^2` を使う。候補と既存点の相異なる行の中で値が重複する次元を離散（`m_k` はその次元の相異なる値の数）、重複しない次元を連続（元の項 `(x_ik − x_jk)^2`）とする。式は NSF の著者稿（par.nsf.gov/servlets/purl/10199193）で確認した。
+  - 計算量: どちらも候補ごとのスコアを1点選ぶたびに更新し、時間 `O(N (E + n) d)`、メモリ `O(N d)`（N 候補数、E 既存点数、n 選ぶ点数）。100,000 × 10 の候補でもペア行列は作らない（テストで tracemalloc により確認）。
+  - 参考文献: Gonzalez (1985)、Joseph, Gul & Ba (2015)（上記）。/ Joseph, V. R., Gul, E., & Ba, S. (2020). Designing computer experiments with multiple types of factors: the MaxPro approach. *Journal of Quality Technology*, 52(4), 343–354.
 - **中心化食い違い量（評価指標）**
   - 点群が一様分布からどれだけずれているかを、すべての部分空間を考慮して測る指標。SciPy の `method="CD"` は平方根を取らない定義で、値は次元に依存するため、次元の異なる点群どうしの比較には使わない。
   - 参考文献: Hickernell, F. J. (1998). A generalized discrepancy and quadrature error bound. *Mathematics of Computation*, 67(221), 299–322. / Fang, K. T., Lin, D. K. J., Winker, P., & Zhang, Y. (2000). Uniform design: Theory and application. *Technometrics*, 42(3), 237–248.

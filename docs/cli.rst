@@ -12,6 +12,9 @@ Synopsis
                    [--seed SEED] [--config JSON] --out PATH
    optiseed augment --existing POINTS.csv --space FILE --method METHOD --n N
                     [--seed SEED] [--config JSON] --out PATH
+   optiseed select CANDIDATES.csv --space FILE --n N [--existing POINTS.csv]
+                   [--criterion {maximin,maxpro}] --out OUT.csv
+                   [--indices-out INDICES.csv]
    optiseed evaluate DESIGN.json
    optiseed evaluate POINTS.csv --space FILE
    optiseed methods
@@ -84,6 +87,40 @@ points to ``--out``, the existing ones first:
 
    $ optiseed augment --existing points.csv --space space.json --method maxpro --n 10 --seed 1 --out augmented.json
    wrote 30 points (20 existing + 10 new; maxpro, n_dim=2, seed=1) to augmented.json
+
+``select``
+----------
+
+Selects ``N`` points from the candidates of a CSV file (:doc:`select`). The
+selection is deterministic, so there is no ``--seed``:
+
+``CANDIDATES``
+   CSV file of candidates with a header row equal to the dimension names of
+   ``--space``, read by :func:`~optiseed.api.load_points`.
+``--space FILE``
+   The space JSON file, as for ``sample``.
+``--n N``
+   Number of points to select.
+``--existing CSV``
+   Optional points already chosen, in the same CSV format. They are taken
+   into account but not written to ``--out``.
+``--criterion {maximin,maxpro}``
+   Selection criterion; default ``maximin``.
+``--out PATH``
+   A ``*.csv`` file of the selected points in selection order, with a header
+   row of dimension names, so :func:`~optiseed.api.load_points` and
+   ``optiseed evaluate`` read it like any points file. Other suffixes are an
+   error (there is no JSON format for selections).
+``--indices-out PATH``
+   Optional ``*.csv`` file with the single column ``index``: the 0-based row
+   number of each selected point in ``CANDIDATES`` (data rows, header
+   excluded), in selection order. The indices are kept in a separate file so
+   that ``--out`` stays a plain points file.
+
+.. code-block:: console
+
+   $ optiseed select feasible.csv --space space.json --n 10 --existing done.csv --criterion maxpro --out next.csv --indices-out next-rows.csv
+   selected 10 of 5000 candidates (3 existing; maxpro, n_dim=2) to next.csv
 
 ``evaluate``
 ------------

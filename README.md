@@ -7,6 +7,10 @@ Bayesian optimization, CMA-ES, and genetic algorithms.
   optimized), greedy farthest point, Best Candidate, and MaxPro.
 - Augmentation: add space-filling points to any existing point set (`gfp`,
   `best-candidate` or `maxpro`), keeping the existing points unchanged.
+- Candidate selection: choose space-filling points from a finite set you
+  supply (feasible points of a constrained domain, a grid, a pool of
+  available experiments), by maximin or MaxPro, optionally around points
+  already chosen. Deterministic, no seed.
 - Quality metrics: centered discrepancy, minimum pairwise distance, minimum
   distance over 2-D projections, and the MaxPro criterion.
 - Reproducible: every design records its method, config, effective seed and
@@ -58,6 +62,12 @@ print(optiseed.evaluate_points(points, space=space).maxpro_criterion)
 # Add 8 points to existing ones (here the loaded CSV points).
 augmented = optiseed.augment(points, 8, space, "maxpro", seed=1)
 print(augmented.n_existing, augmented.n_samples)  # 16 24
+
+# Select 4 of the augmented points, taking the first 2 as already chosen.
+selection = optiseed.select(
+    augmented.points[2:], 4, space=space, existing=augmented.points[:2]
+)
+print(selection.indices.shape, selection.points.shape)  # (4,) (4, 2)
 ```
 
 Regenerating a design from its recorded method, config, seed and number of
@@ -91,11 +101,14 @@ $ optiseed sample --method gfp --n 20 --space space.json --config '{"candidate_r
 $ optiseed evaluate design.json
 $ optiseed evaluate points.csv --space space.json
 $ optiseed augment --existing points.csv --space space.json --method gfp --n 10 --out augmented.json
+$ optiseed select points.csv --space space.json --n 5 --criterion maxpro --out selected.csv --indices-out indices.csv
 ```
 
 A CSV file is evaluated against the space it was written with, since its
 header must match the space names; the same holds for `augment --existing`,
-which keeps the CSV points and adds `--n` new ones. `--out` ending in `.json` writes the full design and `.csv` the
+which keeps the CSV points and adds `--n` new ones, and for `select`, which
+writes the selected candidates to `--out` and their 0-based row numbers to
+`--indices-out`. `--out` ending in `.json` writes the full design and `.csv` the
 points only. The exit status is 0 on success, 1 for invalid input values or
 unreadable files, and 2 for usage errors.
 

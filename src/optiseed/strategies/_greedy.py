@@ -2,15 +2,24 @@
 
 These helpers are shared by the candidate-based strategies: greedy farthest
 point sampling (:mod:`optiseed.strategies.gfp`), best candidate sampling
-(:mod:`optiseed.strategies.best_candidate`) and the augmentation of an
-existing point set. All distances are squared Euclidean distances, which
-select the same points as Euclidean distances. Ties go to the smallest
-candidate index.
+(:mod:`optiseed.strategies.best_candidate`), the augmentation of an
+existing point set, and the selection from a user-supplied candidate set
+(:mod:`optiseed.strategies.select`). All distances are squared Euclidean
+distances, which select the same points as Euclidean distances. Ties go to
+the smallest candidate index; selection from a user-supplied candidate set
+also treats scores within :data:`TIE_TOLERANCE` as ties.
 
 References
 ----------
 Gonzalez, T. F. (1985). Clustering to minimize the maximum intercluster
 distance. *Theoretical Computer Science*, 38, 293-306.
+
+Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for
+computer experiments. *Biometrika*, 102(2), 371-380.
+
+Joseph, V. R., Gul, E., & Ba, S. (2020). Designing computer experiments with
+multiple types of factors: the MaxPro approach. *Journal of Quality
+Technology*, 52(4), 343-354.
 """
 
 from __future__ import annotations
@@ -202,10 +211,23 @@ def nearest_squared_distances(
     return nearest
 
 
+TIE_TOLERANCE: Final[float] = 1e-9
+"""Relative difference below which selection from a finite pool sees a tie.
+
+Mathematically equal scores (for example, on a grid of decimal values) can
+differ by rounding; with this tolerance the smallest candidate index wins
+such ties instead of the rounding error. It is used only for the selection
+from a user-supplied candidate set, so sampling and augmentation results do
+not depend on it.
+"""
+
+
 def farthest_first_continue(
     candidates: npt.NDArray[np.float64],
     n_select: int,
     nearest: npt.NDArray[np.float64],
+    *,
+    tolerance: float = 0.0,
 ) -> npt.NDArray[np.intp]:
     """Continue a farthest-first traversal from given nearest distances.
 
@@ -225,6 +247,10 @@ def farthest_first_continue(
         Squared distance from each candidate to its nearest already chosen
         point (``inf`` when nothing is chosen yet), with ``-inf`` for
         candidates that are excluded. It is updated in place.
+    tolerance : float, default 0.0
+        Candidates whose entry of ``nearest`` is at least
+        ``(1 - tolerance)`` times the largest one count as tied, and the
+        smallest index among them is selected.
 
     Returns
     -------
@@ -241,6 +267,8 @@ def farthest_first_continue(
     order = np.empty(n_select, dtype=np.intp)
     for position in range(n_select):
         selected = int(np.argmax(nearest))
+        if tolerance > 0.0:
+            selected = int(np.argmax(nearest >= nearest[selected] * (1.0 - tolerance)))
         order[position] = selected
         nearest[selected] = -np.inf
         squared = np.sum((candidates - candidates[selected]) ** 2, axis=1)
@@ -474,6 +502,162 @@ def maxpro_greedy_augment(
     return candidates[order]
 
 
+def farthest_first_select(
+    candidates: npt.NDArray[np.float64],
+    n_select: int,
+    fixed: npt.NDArray[np.float64] | None,
+) -> npt.NDArray[np.intp]:
+    """Select candidates from a finite pool by farthest-first traversal.
+
+    With fixed points, the nearest distances start from them, so the first
+    selected candidate is the one farthest from them. Without fixed points,
+    the first selected candidate is the one nearest to the centre of the unit
+    cube. Ties, up to a relative difference of :data:`TIE_TOLERANCE`, go to
+    the smallest candidate index. The memory is
+    ``O(n_candidates * n_dim)`` and the time
+    ``O(n_candidates * (n_fixed + n_select) * n_dim)``.
+
+    Parameters
+    ----------
+    candidates : numpy.ndarray
+        Distinct unit-cube candidates, shape ``(n_candidates, n_dim)``.
+    n_select : int
+        Number of candidates to select, ``1 <= n_select <= n_candidates``.
+    fixed : numpy.ndarray or None
+        Fixed points of shape ``(n_fixed, n_dim)`` with ``n_fixed >= 1``, or
+        ``None``.
+
+    Returns
+    -------
+    numpy.ndarray
+        ``n_select`` distinct candidate indices in selection order.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> pool = np.array([[0.0], [0.25], [0.5], [0.75], [1.0]])
+    >>> farthest_first_select(pool, 3, None).tolist()
+    [2, 0, 4]
+    >>> farthest_first_select(pool, 2, np.array([[0.0]])).tolist()
+    [4, 2]
+    """
+    if fixed is not None:
+        return farthest_first_continue(
+            candidates,
+            n_select,
+            nearest_squared_distances(candidates, fixed),
+            tolerance=TIE_TOLERANCE,
+        )
+    first = _nearest_to_centre(candidates)
+    nearest = np.sum((candidates - candidates[first]) ** 2, axis=1)
+    nearest[first] = -np.inf
+    rest = farthest_first_continue(
+        candidates, n_select - 1, nearest, tolerance=TIE_TOLERANCE
+    )
+    return np.concatenate((np.array([first], dtype=np.intp), rest))
+
+
+def maxpro_greedy_select(
+    candidates: npt.NDArray[np.float64],
+    n_select: int,
+    fixed: npt.NDArray[np.float64] | None,
+    offsets: npt.NDArray[np.float64],
+) -> npt.NDArray[np.intp]:
+    r"""Select candidates from a finite pool one by one, minimizing MaxPro.
+
+    The next candidate ``c`` minimizes the terms it adds to the MaxPro sum of
+    Joseph, Gul and Ba (2020), eq. (9),
+
+    .. math::
+
+        \sum_{x \in F \cup S} \frac{1}{\prod_{k=1}^{p}
+        (|c_k - x_k| + o_k)^2},
+
+    over the fixed points ``F`` and the points ``S`` selected so far. An
+    offset ``o_k = 0`` gives the continuous-factor term of the original
+    criterion (Joseph, Gul and Ba, 2015, eq. (5)), as in
+    :func:`maxpro_greedy_augment`; ``o_k = 1 / m_k`` is the term of a
+    discrete numeric factor with ``m_k`` levels, which stays finite when
+    ``c_k = x_k``. Without fixed points, the first selected candidate is the
+    one nearest to the centre of the unit cube. Selected candidates are never
+    selected again; ties, up to a relative difference of
+    :data:`TIE_TOLERANCE` in the score (including several infinite scores),
+    go to the smallest candidate index. Scores are kept in the log domain, so the
+    memory is ``O(n_candidates * n_dim)`` and the time
+    ``O(n_candidates * (n_fixed + n_select) * n_dim)``.
+
+    Parameters
+    ----------
+    candidates : numpy.ndarray
+        Distinct unit-cube candidates, shape ``(n_candidates, n_dim)``.
+    n_select : int
+        Number of candidates to select, ``1 <= n_select <= n_candidates``.
+    fixed : numpy.ndarray or None
+        Fixed points of shape ``(n_fixed, n_dim)`` with ``n_fixed >= 1``, or
+        ``None``.
+    offsets : numpy.ndarray
+        Non-negative offset ``o_k`` per dimension, shape ``(n_dim,)``.
+
+    Returns
+    -------
+    numpy.ndarray
+        ``n_select`` distinct candidate indices in selection order.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> grid = np.array([[i / 2, j / 2] for i in range(3) for j in range(3)])
+    >>> maxpro_greedy_select(grid, 3, None, np.full(2, 1 / 3)).tolist()
+    [4, 0, 8]
+    """
+    if fixed is not None:
+        log_scores = _log_scores(candidates, fixed, offsets)
+        first = _tolerant_argmin(log_scores)
+    else:
+        first = _nearest_to_centre(candidates)
+        log_scores = np.full(candidates.shape[0], -np.inf)
+    order = np.empty(n_select, dtype=np.intp)
+    selected = first
+    for position in range(n_select):
+        order[position] = selected
+        # NaN marks selected candidates; logaddexp keeps them NaN.
+        with np.errstate(invalid="ignore"):
+            np.logaddexp(
+                log_scores,
+                _log_inverse_products(candidates, candidates[selected], offsets),
+                out=log_scores,
+            )
+        log_scores[selected] = np.nan
+        if position + 1 < n_select:
+            selected = _tolerant_argmin(log_scores)
+    return order
+
+
+def _tolerant_argmin(log_scores: npt.NDArray[np.float64]) -> int:
+    """Return the smallest index whose log score ties the smallest one.
+
+    NaN entries are skipped; if every other entry is ``inf``, the first of
+    them is returned. A log difference of :data:`TIE_TOLERANCE` is a relative
+    difference of the score.
+    """
+    values = np.where(np.isnan(log_scores), np.inf, log_scores)
+    best = values[int(np.argmin(values))]
+    if not np.isfinite(best):
+        return int(np.argmax(~np.isnan(log_scores)))
+    return int(np.argmax(values <= best + TIE_TOLERANCE))
+
+
+def _nearest_to_centre(candidates: npt.NDArray[np.float64]) -> int:
+    """Return the index of the candidate nearest to the unit-cube centre.
+
+    Ties, up to a relative difference of :data:`TIE_TOLERANCE`, go to the
+    smallest index.
+    """
+    squared = np.sum((candidates - 0.5) ** 2, axis=1)
+    best = squared[int(np.argmin(squared))]
+    return int(np.argmax(squared <= best * (1.0 + TIE_TOLERANCE)))
+
+
 def _check_redraws(redraws: int, n_found: int, n_select: int) -> int:
     """Return ``redraws + 1``, or raise when :data:`MAX_REDRAWS` is reached."""
     if redraws >= MAX_REDRAWS:
@@ -486,20 +670,33 @@ def _check_redraws(redraws: int, n_found: int, n_select: int) -> int:
 
 
 def _log_scores(
-    candidates: npt.NDArray[np.float64], points: npt.NDArray[np.float64]
+    candidates: npt.NDArray[np.float64],
+    points: npt.NDArray[np.float64],
+    offsets: npt.NDArray[np.float64] | None = None,
 ) -> npt.NDArray[np.float64]:
-    """Return ``log sum_x 1 / prod_k (c_k - x_k)^2`` over ``points`` per candidate."""
+    """Return ``log sum_x 1 / prod_k (|c_k - x_k| + o_k)^2`` per candidate."""
     log_scores = np.full(candidates.shape[0], -np.inf)
     for point in points:
         np.logaddexp(
-            log_scores, _log_inverse_products(candidates, point), out=log_scores
+            log_scores,
+            _log_inverse_products(candidates, point, offsets),
+            out=log_scores,
         )
     return log_scores
 
 
 def _log_inverse_products(
-    candidates: npt.NDArray[np.float64], point: npt.NDArray[np.float64]
+    candidates: npt.NDArray[np.float64],
+    point: npt.NDArray[np.float64],
+    offsets: npt.NDArray[np.float64] | None = None,
 ) -> npt.NDArray[np.float64]:
-    """Return ``log(1 / prod_k (c_k - point_k)^2)`` for every candidate ``c``."""
+    """Return ``log(1 / prod_k (|c_k - point_k| + o_k)^2)`` for every ``c``.
+
+    Without ``offsets`` all ``o_k`` are zero; that path is kept separate so
+    that augmentation results stay bit-for-bit unchanged.
+    """
+    differences = np.abs(candidates - point)
+    if offsets is not None:
+        differences += offsets
     with np.errstate(divide="ignore"):
-        return -2.0 * np.sum(np.log(np.abs(candidates - point)), axis=1)
+        return -2.0 * np.sum(np.log(differences), axis=1)

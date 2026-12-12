@@ -67,7 +67,7 @@ BoundsRows = dict[str, list[object]]
 ConfigValue = bool | int | str | None
 """Value of one config field as produced by a widget."""
 
-FieldKind = Literal["bool", "int", "choice"]
+FieldKind = Literal["bool", "int", "optional_int", "choice"]
 """Widget kind used for a config field."""
 
 _DIGITS = re.compile(r"[0-9]+")
@@ -831,9 +831,10 @@ class ConfigField:
     ----------
     name : str
         Field name of the config dataclass.
-    kind : {"bool", "int", "choice"}
-        ``"bool"`` for a checkbox, ``"int"`` for a positive integer input, and
-        ``"choice"`` for a selection among :attr:`choices`.
+    kind : {"bool", "int", "optional_int", "choice"}
+        ``"bool"`` for a checkbox, ``"int"`` for a positive integer input,
+        ``"optional_int"`` for a positive integer input with an Auto checkbox,
+        and ``"choice"`` for a selection among :attr:`choices`.
     default : bool, int, str or None
         Default value of the field.
     choices : tuple, optional
@@ -926,7 +927,7 @@ def config_fields(method: str) -> tuple[ConfigField, ...]:
     Examples
     --------
     >>> [(f.name, f.kind, f.default) for f in config_fields("maxpro")]
-    [('swap_iterations', 'int', 1000), ('continuous', 'bool', True), ('max_iterations', 'int', 200)]
+    [('swap_iterations', 'optional_int', None), ('continuous', 'bool', True), ('max_iterations', 'int', 200)]
     """  # noqa: E501
     default = api.make_config(parse_method(method))
     hints = typing.get_type_hints(type(default))
@@ -938,6 +939,8 @@ def config_fields(method: str) -> tuple[ConfigField, ...]:
             fields.append(ConfigField(field.name, "bool", value))
         elif hint is int:
             fields.append(ConfigField(field.name, "int", value))
+        elif hint == int | None:
+            fields.append(ConfigField(field.name, "optional_int", value))
         else:
             fields.append(
                 ConfigField(field.name, "choice", value, _literal_choices(hint))
@@ -968,7 +971,8 @@ def build_config(method: str, values: Mapping[str, object]) -> api.Config:
     method : str
         Method name.
     values : Mapping of str to object
-        Field values; omitted fields keep their defaults.
+        Field values. Optional integer widgets supply ``None`` when Auto is
+        checked. Omitted fields keep their defaults.
 
     Returns
     -------

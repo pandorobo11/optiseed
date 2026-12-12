@@ -147,14 +147,25 @@ class BestCandidateConfig:
         )
 
 
+_MAXPRO_SWAP_FACTOR: Final = 10
+_MAXPRO_MIN_SWAPS: Final = 1000
+_MAXPRO_MAX_SWAPS: Final = 60000
+
+
 @dataclass(frozen=True)
 class MaxProConfig:
     """Configuration of maximum projection (MaxPro) designs.
 
     Parameters
     ----------
-    swap_iterations : int, default 1000
-        Number of simulated annealing swaps on the Latin hypercube (stage 1).
+    swap_iterations : int or None, default None
+        Number of simulated annealing swap attempts (stage 1). A positive
+        integer sets the budget directly. With ``None``, the budget is
+        ``min(max(10 * n_free * n_dim, 1000), 60000)``, where ``n_free``
+        is the number of points being placed and ``n_dim`` is the number of
+        dimensions. Sampling uses ``n_samples`` and augmentation uses
+        ``n_new`` for ``n_free``. The returned design records the resolved
+        integer.
     continuous : bool, default True
         Run the continuous L-BFGS-B refinement (stage 2).
     max_iterations : int, default 200
@@ -166,16 +177,17 @@ class MaxProConfig:
     False
     """
 
-    swap_iterations: int = 1000
+    swap_iterations: int | None = None
     continuous: bool = True
     max_iterations: int = 200
 
     def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "swap_iterations",
-            validate_positive_int(self.swap_iterations, "swap_iterations"),
-        )
+        if self.swap_iterations is not None:
+            object.__setattr__(
+                self,
+                "swap_iterations",
+                validate_positive_int(self.swap_iterations, "swap_iterations"),
+            )
         object.__setattr__(
             self, "continuous", validate_bool(self.continuous, "continuous")
         )
@@ -183,6 +195,15 @@ class MaxProConfig:
             self,
             "max_iterations",
             validate_positive_int(self.max_iterations, "max_iterations"),
+        )
+
+    def _swap_budget(self, n_free: int, n_dim: int) -> int:
+        """Return the annealing budget for the number of points being placed."""
+        if self.swap_iterations is not None:
+            return self.swap_iterations
+        return min(
+            max(_MAXPRO_SWAP_FACTOR * n_free * n_dim, _MAXPRO_MIN_SWAPS),
+            _MAXPRO_MAX_SWAPS,
         )
 
 

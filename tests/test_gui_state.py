@@ -118,7 +118,7 @@ def test_config_field_kinds() -> None:
         "gfp": [("candidate_ratio", "int")],
         "best-candidate": [("candidates_per_point", "int")],
         "maxpro": [
-            ("swap_iterations", "int"),
+            ("swap_iterations", "optional_int"),
             ("continuous", "bool"),
             ("max_iterations", "int"),
         ],

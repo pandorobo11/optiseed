@@ -382,7 +382,7 @@ def sample_unit(
     design = initial_design(n_samples, n_dim, rng)
     if n_samples == 1:
         return design
-    design = anneal_swaps(design, config.swap_iterations, rng)
+    design = anneal_swaps(design, config._swap_budget(n_samples, n_dim), rng)
     if config.continuous:
         design = refine_continuous(design, config.max_iterations)
     return design
@@ -463,7 +463,9 @@ def augment_unit(
     )
     design = np.concatenate((existing, start))
     if n_new >= 2:
-        design = anneal_swaps(design, config.swap_iterations, rng, n_fixed=n_existing)
+        design = anneal_swaps(
+            design, config._swap_budget(n_new, n_dim), rng, n_fixed=n_existing
+        )
     if config.continuous:
         refined = refine_continuous(design, config.max_iterations, n_fixed=n_existing)
         if not shares_coordinate(

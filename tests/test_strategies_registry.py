@@ -8,6 +8,7 @@ from optiseed.core.config import (
     METHODS,
     GFPConfig,
     LHSConfig,
+    MaxProConfig,
     Method,
 )
 from optiseed.core.space import Space
@@ -48,11 +49,33 @@ def test_get_method_rejects_unknown() -> None:
 
 
 def test_resolve_config() -> None:
-    assert resolve_config("gfp", None) == GFPConfig()
+    assert resolve_config("gfp", None, n_free=2, n_dim=2) == GFPConfig()
     config = GFPConfig(candidate_ratio=2)
-    assert resolve_config("gfp", config) is config
+    assert resolve_config("gfp", config, n_free=2, n_dim=2) is config
     with pytest.raises(ValueError, match="expected config of type GFPConfig"):
-        resolve_config("gfp", LHSConfig())
+        resolve_config("gfp", LHSConfig(), n_free=2, n_dim=2)
+
+
+@pytest.mark.parametrize(
+    ("n_free", "n_dim", "expected"),
+    [
+        (49, 2, 1000),
+        (50, 2, 1000),
+        (51, 2, 1020),
+        (999, 6, 59940),
+        (1000, 6, 60000),
+        (1001, 6, 60000),
+    ],
+)
+def test_resolve_maxpro_automatic_budget(
+    n_free: int, n_dim: int, expected: int
+) -> None:
+    config = MaxProConfig(continuous=False, max_iterations=19)
+    resolved = resolve_config("maxpro", config, n_free=n_free, n_dim=n_dim)
+    assert resolved == MaxProConfig(
+        swap_iterations=expected, continuous=False, max_iterations=19
+    )
+    assert config.swap_iterations is None
 
 
 @pytest.mark.parametrize("n_samples", [0, -3, True, 2.0, "4", None])

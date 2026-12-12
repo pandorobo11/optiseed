@@ -59,6 +59,27 @@ evaluation runs again in the log domain. The final comparison always uses
 the log domain. Rounding differences can change the optimizer's path and
 the points returned for a fixed seed across versions.
 
+Choosing the swap budget
+------------------------
+
+By default, ``swap_iterations=None`` sets the annealing budget to
+``min(max(10 * n_free * n_dim, 1000), 60000)``. Here ``n_free`` is the
+number of points to generate or add and ``n_dim`` is the number of
+dimensions. In augmentation, existing points contribute to the cost of a
+swap and only the new points count toward the budget. The design and its
+saved JSON record the resolved integer.
+
+More swap attempts take longer and generally give a lower MaxPro criterion.
+With continuous refinement enabled, the automatic budget took about 0.3 s
+for 200 points, 1.3 s for 500 points and 4.7 s for 1000 points in
+six-dimensional sampling benchmarks on Apple Silicon.
+
+For a higher-quality design when runtime allows, try an explicit budget of
+25 to 50 times ``n_free * n_dim`` and set ``max_iterations=600`` for
+continuous refinement. Explicit budgets can exceed the automatic cap. To
+reproduce the previous default with the same seed, other settings and
+software versions, set ``swap_iterations=1000``.
+
 Example
 -------
 

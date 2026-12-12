@@ -1105,14 +1105,19 @@ def _config_widgets(method: str, prefix: str) -> dict[str, object]:
             values[field.name] = st.checkbox(
                 field.name, value=bool(field.default), key=key
             )
-        elif field.kind == "int":
-            values[field.name] = st.number_input(
+        elif field.kind in ("int", "optional_int"):
+            automatic = field.kind == "optional_int" and st.checkbox(
+                "Auto", value=field.default is None, key=f"{key}:auto"
+            )
+            number = st.number_input(
                 field.name,
                 min_value=1,
-                value=int(field.default or 1),
+                value=1000 if field.default is None else int(field.default),
                 step=1,
                 key=key,
+                disabled=automatic,
             )
+            values[field.name] = None if automatic else number
         else:
             labels = list(field.labels)
             label = st.selectbox(

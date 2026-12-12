@@ -1,5 +1,6 @@
 """Tests for optiseed.core.config."""
 
+import json
 from dataclasses import FrozenInstanceError
 from typing import Any
 
@@ -32,7 +33,7 @@ def test_defaults() -> None:
     assert GFPConfig().candidate_ratio == 10
     assert BestCandidateConfig().candidates_per_point == 10
     assert MaxProConfig() == MaxProConfig(
-        swap_iterations=1000, continuous=True, max_iterations=200
+        swap_iterations=None, continuous=True, max_iterations=200
     )
 
 
@@ -53,6 +54,7 @@ def test_configs_are_frozen() -> None:
         (GFPConfig, {"candidate_ratio": 2.0}, "integer"),
         (BestCandidateConfig, {"candidates_per_point": -1}, "positive"),
         (MaxProConfig, {"swap_iterations": 0}, "swap_iterations"),
+        (MaxProConfig, {"swap_iterations": True}, "swap_iterations to be an integer"),
         (MaxProConfig, {"continuous": None}, "continuous"),
         (MaxProConfig, {"max_iterations": False}, "max_iterations"),
     ],
@@ -101,10 +103,17 @@ def test_config_dict_round_trip(method: Any) -> None:
 
 def test_config_to_dict_values() -> None:
     assert config_to_dict(MaxProConfig(continuous=False)) == {
-        "swap_iterations": 1000,
+        "swap_iterations": None,
         "continuous": False,
         "max_iterations": 200,
     }
+
+
+def test_maxpro_auto_config_round_trips_through_json() -> None:
+    config = MaxProConfig(continuous=False)
+    encoded = json.dumps(config_to_dict(config))
+    assert '"swap_iterations": null' in encoded
+    assert config_from_dict("maxpro", json.loads(encoded)) == config
 
 
 @pytest.mark.parametrize(

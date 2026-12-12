@@ -169,11 +169,18 @@ def test_bounded_pair_storage(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(maxpro, "_BLOCK_ELEMENTS", 4096)
     points = np.random.default_rng(50).random((512, 4))
     # Even one float per unordered pair would require about 1 MiB.
-    tracemalloc.start()
+    # Tracing that is already active (``python -X tracemalloc``) is kept: the
+    # peak is reset and the increment over the current allocation is measured.
+    started = not tracemalloc.is_tracing()
+    if started:
+        tracemalloc.start()
     try:
+        tracemalloc.reset_peak()
+        before, _ = tracemalloc.get_traced_memory()
         log_maxpro_criterion(points)
         log_maxpro_value_and_gradient(points)
-        peak = tracemalloc.get_traced_memory()[1]
+        _, peak = tracemalloc.get_traced_memory()
     finally:
-        tracemalloc.stop()
-    assert peak < 512 * 1024
+        if started:
+            tracemalloc.stop()
+    assert peak - before < 512 * 1024

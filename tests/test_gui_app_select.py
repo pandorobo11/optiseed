@@ -417,26 +417,6 @@ def test_changed_inputs_hide_previous_result(change: str) -> None:
     assert len([info for info in _infos(app) if STALE in info]) == 1
 
 
-def test_candidates_survive_the_documentation_view() -> None:
-    app = _app()
-    _upload(app, "candidates.csv", _csv(CANDIDATES))
-    app.selectbox(key="select:criterion").set_value("maxpro").run()
-    _select(app)
-    app.toggle(key="show_docs").set_value(True).run()
-    app.toggle(key="show_docs").set_value(False).run()
-    assert not app.exception
-    assert app.file_uploader(key="select:candidates:upload").value is None
-    assert app.selectbox(key="select:criterion").value == "maxpro"
-    assert app.number_input(key="select:n").value == N_SELECT
-    assert "Candidates loaded from candidates.csv." in _captions(app)
-    assert "15 candidate(s) from candidates.csv." in _captions(app)
-    # The result still belongs to the inputs.
-    assert _outputs(app) == (2, 2)
-    app.button(key="select:candidates:clear").click().run()
-    assert "select:candidates:file" not in app.session_state
-    assert _outputs(app) == (0, 0)
-
-
 def test_removing_the_upload_drops_the_candidates() -> None:
     app = _app()
     _upload(app, "candidates.csv", _csv(CANDIDATES))
@@ -446,7 +426,7 @@ def test_removing_the_upload_drops_the_candidates() -> None:
     assert "Upload the candidates and press Select." in _captions(app)
 
 
-def test_existing_points_edits_survive_the_documentation_view() -> None:
+def test_existing_points_edits_survive_invalid_bounds() -> None:
     app = _app()
     app.session_state[_existing_table_key(app)] = {
         "edited_rows": {0: {"d0": 1, "d1": 120}},
@@ -454,8 +434,9 @@ def test_existing_points_edits_survive_the_documentation_view() -> None:
         "deleted_rows": [],
     }
     app.run()
-    app.toggle(key="show_docs").set_value(True).run()
-    app.toggle(key="show_docs").set_value(False).run()
+    # Invalid bounds hide the editor, whose edits are folded into its rows.
+    app.text_area(key="space:text").input("width, 5, -5").run()
+    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
     rows = app.session_state["select:existing:rows"]
     assert rows == {"d0": [1.0], "d1": [120.0]}
     assert all(type(cell) is float for cells in rows.values() for cell in cells)
@@ -659,16 +640,11 @@ def test_mismatched_existing_design_blocks_select_until_dismissed() -> None:
     )
 
 
-@pytest.mark.parametrize("action", ["remove", "documentation"])
-def test_mismatched_existing_design_block_ends_with_the_upload(action: str) -> None:
+def test_mismatched_existing_design_block_ends_with_the_upload() -> None:
     app = _app()
     _upload(app, "candidates.csv", _csv(CANDIDATES))
     _upload_mismatched_existing(app)
-    if action == "remove":
-        app.file_uploader(key="select:existing:upload").clear().run()
-    else:
-        app.toggle(key="show_docs").set_value(True).run()
-        app.toggle(key="show_docs").set_value(False).run()
+    app.file_uploader(key="select:existing:upload").clear().run()
     assert not app.exception
     assert _errors(app) == []
     result = _select(app)

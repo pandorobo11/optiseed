@@ -13,8 +13,8 @@ dependencies; ``uv run --with`` provides them for this run only)::
     uv run --with playwright playwright install chromium
     uv run --with playwright --with pillow python devdocs/capture_gui_screenshots.py
 
-The manual must be built first: the GUI then shows its documentation links,
-and the ``documentation.png`` screen shows the manual. The fixed inputs are a
+The manual must be built first: the GUI then shows its documentation links
+instead of the build hint. The fixed inputs are a
 three-dimensional space (``temperature`` 20-80, ``pressure`` 1-5, ``time``
 10-60), seed 42, the light theme and a 1600-pixel-wide window at device
 scale factor 2. The script stops with an error when the page shows an
@@ -332,14 +332,6 @@ def capture(page: Page, url: str, data: Path) -> None:
         panel.get_by_test_id("stVegaLiteChart").first,
         main_only=True,
     )
-
-    # Documentation: the manual inside the GUI.
-    side.get_by_text("Show documentation", exact=True).click()
-    settle(page)
-    frame = page.frame_locator("iframe").first
-    frame.locator("h1").first.wait_for(timeout=30_000)
-    page.wait_for_timeout(1000)
-    save(page, "documentation.png", 900.0)
 
 
 def main() -> None:

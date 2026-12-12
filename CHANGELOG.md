@@ -23,8 +23,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   and **Augment** (and hides their results) until it is replaced, removed,
   its space is loaded, or it is dismissed with **Keep the current table**. Subsampled scatter
   plots draw selected or new points first, and the unselected candidates only
-  use what the foreground points leave. The manual's topics in the GUI add the
-  augment and select pages. Sampled and selected points do not change.
+  use what the foreground points leave. The **Select** tab links the
+  manual's select page. Sampled and selected points do not change.
 - GUI **Augment** tab: adds new points to existing ones with `api.augment`
   (`gfp`, `best-candidate` or `maxpro`), using the sidebar's bounds and seed
   and its own number of new points. Existing points are typed into a table
@@ -45,13 +45,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
   hidden when the inputs change or a comparison fails. The main area is now split into
   **Generate** and **Compare methods** tabs; the method, its config and the
   **Generate** button moved from the sidebar into the **Generate** tab.
-  The **Generate** tab computes the quality report once per design, and its
-  plot controls survive the documentation view. Sampled points for a fixed seed do not change.
+  The **Generate** tab computes the quality report once per design. Sampled
+  points for a fixed seed do not change.
 - Wheels bundle the rendered HTML manual (`optiseed/_docs`, built by the
   Hatchling hook `hatch_build.py`). `optiseed-gui` serves it on `127.0.0.1`
   while the app runs (or `OPTISEED_DOCS_DIR`, or a checkout's
   `docs/_build/html`), and the GUI links the manual's home page and the
-  selected method's page and can show the manual in the page.
+  selected method's page; the links open the manual in a new browser tab.
 
 - Public API in `optiseed.api` (re-exported from `optiseed`): `sample`,
   `evaluate`, `evaluate_points`, `list_methods`, `make_config`, and JSON/CSV
@@ -146,11 +146,21 @@ uses Semantic Versioning, including during the pre-1.0 period.
   attached to a GitHub release only; the `pip install ... @ git+https://...`
   examples and the repository link in the manual's header are removed.
 
+### Removed
+
+- GUI: the **Show documentation** toggle and the manual embedded in the page
+  (with its topic selection). The sidebar's **Manual** link and the tabs'
+  **About** links already open the manual in a new browser tab. Without a
+  rendered manual, the sidebar now shows a short note with the command that
+  builds it. The **Clear candidates** button of the **Select** tab, which
+  only appeared after the documentation view emptied the uploader, is
+  removed as well; removing the file from the uploader drops the
+  candidates. Sampled and selected points do not change.
+
 ### Documentation
 
 - The manual's GUI page shows a screenshot of each tab (**Generate**,
-  **Compare methods**, **Augment**, **Select**) and of the documentation
-  view, and the README shows the **Generate** and **Select** tabs. The
+  **Compare methods**, **Augment**, **Select**), and the README shows the **Generate** and **Select** tabs. The
   screenshots are captured reproducibly with fixed inputs by
   `devdocs/capture_gui_screenshots.py` (see `DEVELOPMENT.md`).
 

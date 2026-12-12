@@ -263,7 +263,7 @@ def test_table_edits_survive_a_dimension_change() -> None:
     assert app.session_state["augment:rows"] == {"d0": [1.0], "d1": [120.0]}
 
 
-def test_fractional_edits_after_the_documentation_view_are_kept() -> None:
+def test_fractional_edits_after_invalid_bounds_are_kept() -> None:
     app = _app()
     # Integer edits, as the editor may send them, are folded as floats so the
     # editor's columns stay fractional.
@@ -273,8 +273,9 @@ def test_fractional_edits_after_the_documentation_view_are_kept() -> None:
         "deleted_rows": [],
     }
     app.run()
-    app.toggle(key="show_docs").set_value(True).run()
-    app.toggle(key="show_docs").set_value(False).run()
+    # Invalid bounds hide the editor, whose edits are folded into its rows.
+    app.text_area(key="space:text").input("width, 5, -5").run()
+    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
     rows = app.session_state["augment:rows"]
     assert rows == {"d0": [1.0], "d1": [120.0]}
     assert all(type(cell) is float for cells in rows.values() for cell in cells)
@@ -315,24 +316,6 @@ def test_removed_mismatched_design_is_not_loaded_later() -> None:
         "d0": EXISTING[:, 0].tolist(),
         "d1": EXISTING[:, 1].tolist(),
     }
-
-
-def test_table_edits_survive_the_documentation_view() -> None:
-    app = _app()
-    app.session_state[_table_key(app)] = {
-        "edited_rows": {0: {"d0": 1.0, "d1": 120.0}},
-        "added_rows": [],
-        "deleted_rows": [],
-    }
-    app.selectbox(key="augment:method").set_value("maxpro").run()
-    app.number_input(key="augment:config:maxpro:swap_iterations").set_value(30).run()
-    app.toggle(key="show_docs").set_value(True).run()
-    app.toggle(key="show_docs").set_value(False).run()
-    assert not app.exception
-    assert app.session_state["augment:rows"] == {"d0": [1.0], "d1": [120.0]}
-    assert app.selectbox(key="augment:method").value == "maxpro"
-    assert app.number_input(key="augment:config:maxpro:swap_iterations").value == 30
-    assert app.number_input(key="augment:n_new").value == N_NEW
 
 
 @pytest.mark.parametrize(
@@ -572,53 +555,6 @@ def test_entered_points_survive_renaming_dimensions() -> None:
     assert design.points[:2].tolist() == EXISTING[:2].tolist()
 
 
-def _toggle_documentation(app: AppTest) -> None:
-    app.toggle(key="show_docs").set_value(True).run()
-    app.toggle(key="show_docs").set_value(False).run()
-    assert not app.exception
-
-
-def test_mismatched_design_is_dropped_by_the_documentation_view() -> None:
-    other = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
-    previous = api.sample(3, other, "sobol", seed=0)
-    app = _app()
-    _upload(app, "points.csv", CSV)
-    _upload(app, "old.json", state.design_json(previous))
-    assert len(_errors(app)) == 1
-    _toggle_documentation(app)
-    # The uploader comes back empty, so the design it held is dropped.
-    assert app.file_uploader(key="augment:upload").value is None
-    assert "augment:pending" not in app.session_state
-    assert "augment:mismatch" not in app.session_state
-    assert _errors(app) == []
-    assert any("old.json was not loaded" in info for info in _infos(app))
-    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 2").run()
-    assert [s.value for s in _tab(app).success] == []
-    assert app.session_state["augment:rows"] == {
-        "d0": EXISTING[:, 0].tolist(),
-        "d1": EXISTING[:, 1].tolist(),
-    }
-
-
-def test_upload_waiting_for_bounds_is_dropped_by_the_documentation_view() -> None:
-    app = _app()
-    _upload(app, "points.csv", CSV)
-    app.text_area(key="space:text").input("width, 5, -5").run()
-    _upload(app, "new.csv", b"width,height\n1.5,120.5\n")
-    assert "Fix the bounds in the sidebar to read new.csv" in " ".join(_infos(app))
-    _toggle_documentation(app)
-    assert app.file_uploader(key="augment:upload").value is None
-    assert "augment:pending" not in app.session_state
-    infos = " ".join(_infos(app))
-    assert "new.csv was not loaded" in infos and "to read new.csv" not in infos
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
-    assert [s.value for s in _tab(app).success] == []
-    assert app.session_state["augment:rows"] == {
-        "d0": EXISTING[:, 0].tolist(),
-        "d1": EXISTING[:, 1].tolist(),
-    }
-
-
 def test_non_numeric_edits_are_cleared_with_an_error() -> None:
     app = _app()
     app.session_state[_table_key(app)] = {
@@ -627,7 +563,9 @@ def test_non_numeric_edits_are_cleared_with_an_error() -> None:
         "deleted_rows": [],
     }
     app.run()
-    _toggle_documentation(app)
+    # Invalid bounds hide the editor, whose edits are folded into its rows.
+    app.text_area(key="space:text").input("width, 5, -5").run()
+    assert not app.exception
     assert app.session_state["augment:rows"] == {
         "d0": [None, None],
         "d1": [120.0, 130.0],
@@ -640,7 +578,8 @@ def test_non_numeric_edits_are_cleared_with_an_error() -> None:
         errors
     )
     # The partly empty rows stay invalid until they are completed.
-    assert any("row 1: expected a finite number for width" in e for e in errors)
+    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    assert any("row 1: expected a finite number for width" in e for e in _errors(app))
     app.button(key="augment_run").click().run()
     assert "augment_result" not in app.session_state
 
@@ -694,10 +633,10 @@ def test_failed_upload_blocks_augment_with_the_old_table() -> None:
     assert not app.exception
     assert _errors(app) == errors
     assert "augment_result" not in app.session_state
-    # The documentation view empties the uploader, which drops the failure.
-    _toggle_documentation(app)
+    # Removing the upload drops the failure.
+    app.file_uploader(key="augment:upload").clear().run()
+    assert not app.exception
     assert _errors(app) == []
-    assert any("bad.csv was not loaded" in info for info in _infos(app))
     _upload(app, "bad.csv", b"width,height\n0,150\n6,150\n")
     assert _errors(app) == errors
     app.button(key="augment:keep").click().run()

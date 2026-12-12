@@ -134,7 +134,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - MaxPro's default swap budget scales with the number of points being placed
   and the number of dimensions. Fixed-seed points can change when the automatic
   budget differs from 1000. Pass `swap_iterations=1000` for the previous
-  behaviour.
+  behaviour. Loading a design JSON with `swap_iterations: null` resolves it
+  to the effective integer budget.
 - Faster MaxPro sampling and augmentation. Annealing reuses log differences,
   and continuous refinement computes the objective and gradient together in
   bounded blocks. With continuous refinement enabled, small rounding

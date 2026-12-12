@@ -12,7 +12,7 @@ that both tables agree.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Final
 
@@ -27,6 +27,7 @@ from optiseed.core.config import (
     MaxProConfig,
     Method,
     SobolConfig,
+    resolve_config_for_size,
     validate_config,
     validate_method,
 )
@@ -213,9 +214,7 @@ def resolve_config(
     resolved: Config = (
         spec.default_config if config is None else validate_config(spec.name, config)
     )
-    if isinstance(resolved, MaxProConfig) and resolved.swap_iterations is None:
-        return replace(resolved, swap_iterations=resolved._swap_budget(n_free, n_dim))
-    return resolved
+    return resolve_config_for_size(resolved, n_free=n_free, n_dim=n_dim)
 
 
 def generate_points(

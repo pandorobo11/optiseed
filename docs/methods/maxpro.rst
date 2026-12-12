@@ -67,12 +67,22 @@ By default, ``swap_iterations=None`` sets the annealing budget to
 number of points to generate or add and ``n_dim`` is the number of
 dimensions. In augmentation, existing points contribute to the cost of a
 swap and only the new points count toward the budget. The design and its
-saved JSON record the resolved integer.
+saved JSON record the resolved integer. When a design JSON contains
+``"swap_iterations": null``, loading it resolves the budget by the same rule.
 
 More swap attempts take longer and generally give a lower MaxPro criterion.
 With continuous refinement enabled, the automatic budget took about 0.3 s
 for 200 points, 1.3 s for 500 points and 4.7 s for 1000 points in
 six-dimensional sampling benchmarks on Apple Silicon.
+
+Augmentation starts with a greedy placement. If that placement is already
+strong, extra swaps can increase runtime while returning the same points.
+In benchmarks with 100 existing points and 100 new points in six dimensions,
+1,000 swaps, the automatic budget, and ``25 * n_free * n_dim`` gave the same
+:math:`\psi`. With fewer new points in higher dimensions, extra swaps helped.
+Across those same three budgets, :math:`\psi` went from 23.38 to 23.25 to
+22.28 for 10 existing and 20 new points in eight dimensions, and from 15.34
+to 14.88 to 14.66 for 5 existing and 12 new points in twelve dimensions.
 
 For a higher-quality design when runtime allows, try an explicit budget of
 25 to 50 times ``n_free * n_dim`` and set ``max_iterations=600`` for

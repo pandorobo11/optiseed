@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Final, Literal
 
@@ -328,6 +328,33 @@ def validate_config(method: Method, config: object) -> Config:
             f"expected config of type {expected.__name__} for method {method!r}, "
             f"got {type(config).__name__}"
         )
+    return config
+
+
+def resolve_config_for_size(config: Config, *, n_free: int, n_dim: int) -> Config:
+    """Resolve size-dependent settings in a validated config.
+
+    Parameters
+    ----------
+    config : Config
+        Validated config of a sampling method.
+    n_free : int
+        Number of points placed by sampling or augmentation.
+    n_dim : int
+        Number of dimensions.
+
+    Returns
+    -------
+    Config
+        Effective config with any automatic swap budget resolved.
+
+    Examples
+    --------
+    >>> resolve_config_for_size(MaxProConfig(), n_free=34, n_dim=3)
+    MaxProConfig(swap_iterations=1020, continuous=True, max_iterations=200)
+    """
+    if isinstance(config, MaxProConfig) and config.swap_iterations is None:
+        return replace(config, swap_iterations=config._swap_budget(n_free, n_dim))
     return config
 
 

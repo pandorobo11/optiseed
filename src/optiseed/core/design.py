@@ -16,6 +16,7 @@ from optiseed.core.config import (
     Method,
     config_from_dict,
     config_to_dict,
+    resolve_config_for_size,
     validate_config,
     validate_method,
 )
@@ -61,7 +62,9 @@ class Design:
     method : Method
         Name of the sampling method.
     config : Config
-        Config of ``method``; its type must match the method.
+        Config of ``method``. Its type must match the method. An automatic
+        MaxPro swap budget is resolved from the number of newly placed points
+        and the number of dimensions, including when loading a design.
     seed : int
         Effective seed, ``0 <= seed < 2**63``.
     versions : Mapping of str to str
@@ -115,7 +118,7 @@ class Design:
                 f"expected space to be a Space, got {type(self.space).__name__}"
             )
         method = validate_method(self.method)
-        validate_config(method, self.config)
+        config = validate_config(method, self.config)
         object.__setattr__(self, "seed", validate_seed(self.seed))
         object.__setattr__(self, "versions", _validate_versions(self.versions))
         points = validate_points(self.points, self.space.bounds)
@@ -134,6 +137,13 @@ class Design:
                     f"of {list(AUGMENT_METHODS)}, got {method!r}"
                 )
         object.__setattr__(self, "n_existing", n_existing)
+        object.__setattr__(
+            self,
+            "config",
+            resolve_config_for_size(
+                config, n_free=self.n_samples - n_existing, n_dim=self.space.n_dim
+            ),
+        )
 
     @property
     def n_samples(self) -> int:

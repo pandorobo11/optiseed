@@ -119,6 +119,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- Faster MaxPro sampling and augmentation. Annealing reuses log differences,
+  and continuous refinement computes the objective and gradient together in
+  bounded blocks. With continuous refinement enabled, small rounding
+  differences can change the generated points for a fixed seed. Individual
+  coordinates can move farther when the optimizer follows a different path.
+
 - MaxPro sampling and augmentation now update only the affected pairs during
   annealing. This reduces memory use and speeds up large designs; designs
   with about as many dimensions as points or more can anneal somewhat more

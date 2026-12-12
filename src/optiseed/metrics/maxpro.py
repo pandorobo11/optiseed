@@ -12,19 +12,10 @@ It is computed in the log domain with log-sum-exp, which avoids overflow when
 points are close in some coordinate. ``psi`` is infinite when a pair of
 points shares any coordinate.
 
-For a full design, pair terms are reduced in bounded blocks. The criterion
-uses constant working space beyond the validated input. The gradient adds
-only its (n, p) output. If the differences do not fit in one block,
-the gradient recomputes pair terms after finding the log normalizer.
-
-For augmentation, :func:`log_maxpro_augment_criterion` and
-:func:`log_maxpro_augment_value_and_gradient` evaluate the criterion over the
-pairs that involve at least one free (new) point, leaving out the pairs of
-two fixed (existing) points. The criterion streams large designs in bounded
-blocks. The gradient uses the ``(n_free, n_fixed + n_free)`` block of pair
-terms, so its memory is
-``O(n_free * (n_fixed + n_free))`` plus a bounded difference block, never
-``O((n_fixed + n_free)**2)``.
+Continuous refinement evaluates the value and gradient together using direct
+products when safe, falling back to log-sum-exp for small products. Both
+paths stream bounded pair blocks and use linear storage in the design size.
+Augmentation omits fixed-fixed pairs and returns only the free gradient.
 
 References
 ----------
@@ -134,6 +125,19 @@ def _differences(
         yield dims, gaps
 
 
+def _pair_tiles(n: int, n_fixed: int, side: int) -> Iterator[tuple[slice, slice]]:
+    """Visit each included pair once, twice within diagonal tiles."""
+    # Align a tile boundary with the first free row. Fixed rows only
+    # interact with free columns, even when the fixed prefix is very long.
+    for i in range(n_fixed - math.ceil(n_fixed / side) * side, n, side):
+        rows = slice(max(i, 0), i + side)
+        for j in range(max(i, n_fixed), n, side):
+            cols = slice(j, j + side)
+            if i == j and min(side, n - i) == 1:
+                continue
+            yield rows, cols
+
+
 def _pair_blocks(
     points: npt.NDArray[np.float64],
     n_fixed: int = 0,
@@ -141,27 +145,20 @@ def _pair_blocks(
     """Yield upper-triangle tiles of negative log products, excluding self pairs."""
     n, p = points.shape
     side = max(1, math.isqrt(_BLOCK_ELEMENTS // p))
-    # Align a tile boundary with the first free row. Fixed rows only
-    # interact with free columns, even when the fixed prefix is very long.
-    for i in range(n_fixed - math.ceil(n_fixed / side) * side, n, side):
-        rows = slice(max(i, 0), i + side)
-        for j in range(max(i, n_fixed), n, side):
-            cols = slice(j, j + side)
-            if i == j and len(points[rows]) == 1:
-                continue
-            terms = np.zeros((len(points[rows]), len(points[cols])))
-            for _, gaps in _differences(points, rows, cols):
-                np.abs(gaps, out=gaps)
-                if gaps.min() == 0.0:
-                    terms.fill(math.inf)
-                    yield rows, cols, terms
-                    return
-                # Squaring tiny gaps before taking logs can underflow.
-                np.log(gaps, out=gaps)
-                terms -= 2.0 * gaps.sum(axis=2)
-            if i == j:
-                np.fill_diagonal(terms, -math.inf)
-            yield rows, cols, terms
+    for rows, cols in _pair_tiles(n, n_fixed, side):
+        terms = np.zeros((len(points[rows]), len(points[cols])))
+        for _, gaps in _differences(points, rows, cols):
+            np.abs(gaps, out=gaps)
+            if gaps.min() == 0.0:
+                terms.fill(math.inf)
+                yield rows, cols, terms
+                return
+            # Squaring tiny gaps before taking logs can underflow.
+            np.log(gaps, out=gaps)
+            terms -= 2.0 * gaps.sum(axis=2)
+        if rows == cols:
+            np.fill_diagonal(terms, -math.inf)
+        yield rows, cols, terms
 
 
 def _pair_log_sum(points: npt.NDArray[np.float64], n_fixed: int = 0) -> float:
@@ -221,39 +218,85 @@ def log_maxpro_value_and_gradient(
     >>> gradient.shape
     (2, 1)
     """
-    n_samples, n_dim = points.shape
-    count = math.comb(n_samples, 2)
+    return _value_and_gradient(points, 0)
+
+
+def _value_and_gradient(
+    points: npt.NDArray[np.float64], n_fixed: int
+) -> tuple[float, npt.NDArray[np.float64]]:
+    """Retry the entire evaluation in logs if any product is unsafe."""
+    with np.errstate(under="ignore"):
+        result = _product_gradient(points, n_fixed)
+        if result is None:
+            return _log_gradient(points, n_fixed)
+        return result
+
+
+def _product_gradient(
+    points: npt.NDArray[np.float64], n_fixed: int
+) -> tuple[float, npt.NDArray[np.float64]] | None:
+    """Fuse pair weights and unnormalized derivatives in dimension-major tiles."""
+    n, p = points.shape
+    side = min(128, math.isqrt(_BLOCK_ELEMENTS // p))
+    if not side:
+        return None
+    coordinates = np.ascontiguousarray(points.T)
+    gradient = np.zeros((p, n))
+    total = 0.0
+    for rows, cols in _pair_tiles(n, n_fixed, side):
+        gaps = coordinates[:, rows, None] - coordinates[:, None, cols]
+        if rows == cols:
+            diagonal = np.arange(gaps.shape[1])
+            gaps[:, diagonal, diagonal] = 1.0
+        weights = gaps.prod(axis=0)
+        np.abs(weights, out=weights)
+        # All absolute gaps are <= 1, hence each is at least the product.
+        # This bounds weights by 1e180 and weights / gap by 1e270, leaving
+        # room for even an intp-sized row sum before normalization.
+        smallest = float(weights.min())
+        if not math.isfinite(smallest) or smallest < 1e-90:
+            # A zero product alone can also mean underflow.
+            if smallest == 0.0 and np.any(gaps == 0.0):
+                return math.inf, np.zeros_like(points[n_fixed:])
+            return None
+        np.square(weights, out=weights)
+        np.reciprocal(weights, out=weights)
+        if rows == cols:
+            np.fill_diagonal(weights, 0.0)
+        # Diagonal tiles contain both orientations of every pair.
+        total += float(weights.sum()) * (0.5 if rows == cols else 1.0)
+        np.divide(weights, gaps, out=gaps)
+        if rows.start >= n_fixed:
+            gradient[:, rows] += gaps.sum(axis=2)
+        if rows != cols:
+            gradient[:, cols] -= gaps.sum(axis=1)
+    if not math.isfinite(total) or not np.isfinite(gradient).all():
+        return None
+    gradient *= (-2.0 / p) / total
+    count = augment_pair_count(n_fixed, n - n_fixed)
+    return (math.log(total) - math.log(count)) / p, gradient[:, n_fixed:].T.copy()
+
+
+def _log_gradient(
+    points: npt.NDArray[np.float64], n_fixed: int
+) -> tuple[float, npt.NDArray[np.float64]]:
+    """Normalize weights in log space before dividing by possibly tiny gaps."""
+    n, p = points.shape
+    log_sum = _pair_log_sum(points, n_fixed)
+    if log_sum == math.inf:
+        return math.inf, np.zeros_like(points[n_fixed:])
     gradient = np.zeros_like(points)
-    if count * n_dim <= _BLOCK_ELEMENTS and n_samples * n_dim <= _BLOCK_ELEMENTS:
-        # Preserve both reductions for the optimizer when the triangle fits.
-        first, second = np.triu_indices(n_samples, k=1)
-        terms = _triangle_terms(points, first, second)
-        log_sum = float(logsumexp(terms))
-        if log_sum == math.inf:
-            return math.inf, gradient
-        weights = np.zeros((n_samples, n_samples))
-        weights[first, second] = weights[second, first] = np.exp(terms - log_sum)
-        step = _BLOCK_ELEMENTS // (n_samples * n_dim)
-        for start in range(0, n_samples, step):
-            rows = slice(start, start + step)
-            gaps = points[rows, None, :] - points[None, :, :]
-            diagonal = np.arange(len(gaps))
-            gaps[diagonal, start + diagonal] = 1.0
-            gradient[rows] = (weights[rows, :, None] / gaps).sum(axis=1)
-    else:
-        log_sum = _pair_log_sum(points)
-        if log_sum == math.inf:
-            return math.inf, gradient
-        for rows, cols, terms in _pair_blocks(points):
-            weights = np.exp(terms - log_sum)
-            for dims, gaps in _differences(points, rows, cols):
-                contributions = weights[:, :, None] / gaps
+    for rows, cols, terms in _pair_blocks(points, n_fixed):
+        weights = np.exp(terms - log_sum)
+        for dims, gaps in _differences(points, rows, cols):
+            contributions = weights[:, :, None] / gaps
+            if rows.start >= n_fixed:
                 gradient[rows, dims] += contributions.sum(axis=1)
-                # Diagonal tiles already include both orientations.
-                if rows != cols:
-                    gradient[cols, dims] -= contributions.sum(axis=0)
-    gradient *= -2.0 / n_dim
-    return (log_sum - math.log(count)) / n_dim, gradient
+            if rows != cols:
+                gradient[cols, dims] -= contributions.sum(axis=0)
+    gradient *= -2.0 / p
+    count = augment_pair_count(n_fixed, n - n_fixed)
+    return (log_sum - math.log(count)) / p, gradient[n_fixed:]
 
 
 def free_log_products(
@@ -436,28 +479,4 @@ def log_maxpro_augment_value_and_gradient(
     >>> gradient.shape
     (1, 1)
     """
-    n_free, n_dim = free.shape
-    n_fixed = fixed.shape[0]
-    log_products = free_log_products(fixed, free)
-    if np.any(np.isneginf(log_products)):
-        return math.inf, np.zeros_like(free)
-    log_sum = augment_log_sum(log_products, n_fixed)
-    weights = np.exp(-log_products - log_sum)
-    others = np.concatenate((fixed, free))
-    gradient = np.zeros_like(free)
-    rows = np.arange(n_free)
-    step = max(1, _BLOCK_ELEMENTS // (n_free * n_dim))
-    for start in range(0, others.shape[0], step):
-        block = others[start : start + step]
-        differences = free[:, np.newaxis, :] - block[np.newaxis, :, :]
-        # A free row paired with itself has weight 0; avoid 0 / 0 there.
-        local = n_fixed + rows - start
-        inside = (local >= 0) & (local < block.shape[0])
-        differences[rows[inside], local[inside]] = 1.0
-        gradient += np.sum(
-            weights[:, start : start + block.shape[0], np.newaxis] / differences,
-            axis=1,
-        )
-    gradient *= -2.0 / n_dim
-    value = (log_sum - math.log(augment_pair_count(n_fixed, n_free))) / n_dim
-    return value, gradient
+    return _value_and_gradient(np.concatenate((fixed, free)), len(fixed))

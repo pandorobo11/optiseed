@@ -143,10 +143,10 @@ def test_incremental_pair_sum(
     total = 1.0
     for _ in range(300):
         a, b = rng.choice(np.arange(n_fixed, len(design)), 2, replace=False)
-        col = rng.integers(design.shape[1])
-        old = maxpro._row_terms(design, a, b)
+        col = int(rng.integers(design.shape[1]))
+        old, new = maxpro._swap_terms(design, a, b, col)
         design[[a, b], col] = design[[b, a], col]
-        shift, total = maxpro._updated_sum(design, n_fixed, a, b, old, shift, total)
+        shift, total = maxpro._updated_sum(design, n_fixed, old, new, shift, total)
         actual = (shift + math.log(total) - math.log(pairs)) / design.shape[1]
         if n_fixed:
             products = metrics.free_log_products(design[:n_fixed], design[n_fixed:])
@@ -204,9 +204,9 @@ def test_remove_and_restore_dominant_pair() -> None:
     shift = metrics._pair_log_sum(design)
     total = 1.0
     for _ in range(2):
-        old = maxpro._row_terms(design, 1, 2)
+        old, new = maxpro._swap_terms(design, 1, 2, 0)
         design[[1, 2], 0] = design[[2, 1], 0]
-        shift, total = maxpro._updated_sum(design, 0, 1, 2, old, shift, total)
+        shift, total = maxpro._updated_sum(design, 0, old, new, shift, total)
         assert shift + math.log(total) == pytest.approx(
             metrics._pair_log_sum(design), abs=1e-12
         )
@@ -243,3 +243,22 @@ def test_annealing_memory(n_fixed: int, monkeypatch: pytest.MonkeyPatch) -> None
             tracemalloc.stop()
     # A single free-by-all float64 matrix would exceed 1.5 MiB.
     assert peak - before < 512 * 1024
+
+
+@pytest.mark.parametrize("n_dim", [1, 6, 7, 8, 20])
+def test_swap_terms_match_separate_reductions(n_dim: int) -> None:
+    points = np.random.default_rng(37).random((57, n_dim))
+    a, b, column = 3, 11, n_dim - 1
+
+    def reference() -> np.ndarray:
+        gaps = points[[a, b], None, :] - points
+        gaps[:, [a, b]] = 1.0
+        terms = -2.0 * np.log(np.abs(gaps)).sum(axis=2)
+        terms[:, [a, b]] = -math.inf
+        return terms
+
+    design = points.copy(order="F" if n_dim < 8 else "C")
+    old, new = maxpro._swap_terms(design, a, b, column)
+    np.testing.assert_array_equal(old, reference())
+    points[[a, b], column] = points[[b, a], column]
+    np.testing.assert_array_equal(new, reference())

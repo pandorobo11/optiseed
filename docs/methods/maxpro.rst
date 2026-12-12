@@ -17,8 +17,8 @@ maximum projection criterion of Joseph, Gul and Ba (2015), eq. (5), is
 Minimizing :math:`\psi` keeps points apart in the projections onto every
 subspace, not only in the full space: if any pair of points comes close in
 some coordinate, the product in the denominator becomes small. If a pair
-shares a coordinate exactly, :math:`\psi` is infinite. ``optiseed`` computes
-:math:`\log \psi` with log-sum-exp to avoid overflow.
+shares a coordinate exactly, :math:`\psi` is infinite. The reported criterion uses
+log-sum-exp to avoid overflow.
 
 Algorithm
 ---------
@@ -50,11 +50,14 @@ For thousands of points, try ``continuous=False`` first. Annealing uses
 time per swap. Initialization, checks for numerical drift and the final
 comparison each take :math:`O(n^2 p)` time, as does each evaluation during
 continuous refinement. Limit ``max_iterations`` if refinement is expensive.
-A swap recomputes the changed pairs over all :math:`p` coordinates, so when
-:math:`p` is comparable to or larger than :math:`n` (for example 100 points
-in 100 dimensions) annealing can be up to about 1.6 times slower than in
-earlier versions, which updated one coordinate but summed all
-:math:`n^2` pairs per swap.
+
+Each swap reuses the log differences for both affected rows by exchanging
+the contributions of the chosen column. Continuous refinement computes
+the objective and gradient together in bounded blocks, using direct products
+of coordinate differences. If a product is too small for safe division, the
+evaluation runs again in the log domain. The final comparison always uses
+the log domain. Rounding differences can change the optimizer's path and
+the points returned for a fixed seed across versions.
 
 Example
 -------

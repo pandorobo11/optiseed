@@ -179,8 +179,76 @@ def test_bounded_pair_storage(monkeypatch: pytest.MonkeyPatch) -> None:
         before, _ = tracemalloc.get_traced_memory()
         log_maxpro_criterion(points)
         log_maxpro_value_and_gradient(points)
+        maxpro.log_maxpro_augment_value_and_gradient(points[:123], points[123:])
         _, peak = tracemalloc.get_traced_memory()
     finally:
         if started:
             tracemalloc.stop()
     assert peak - before < 512 * 1024
+
+
+@pytest.mark.parametrize("n_fixed", [0, 5, 16])
+@pytest.mark.parametrize("p", [1, 6, 20])
+def test_fused_gradient_matches_log_domain(
+    monkeypatch: pytest.MonkeyPatch, n_fixed: int, p: int
+) -> None:
+    monkeypatch.setattr(maxpro, "_BLOCK_ELEMENTS", 16 * p)
+    points = np.random.default_rng(31).random((17, 2 * p))[:, ::2]
+    if n_fixed:
+        points[1] = points[0]
+    points[-2:, 0] = [0.0, 1.0]
+    result = maxpro._product_gradient(points, n_fixed)
+    assert result is not None
+    value, gradient = result
+    expected, derivative = maxpro._log_gradient(points, n_fixed)
+    np.testing.assert_allclose(value, expected, rtol=1e-12)
+    np.testing.assert_allclose(gradient, derivative, rtol=1e-11, atol=1e-14)
+
+
+@pytest.mark.parametrize("n_fixed", [0, 2])
+@pytest.mark.parametrize("gaps", [(1e-110, 1.0), (1e-200, 1e-200)])
+def test_unsafe_product_retries_in_logs(
+    n_fixed: int, gaps: tuple[float, float]
+) -> None:
+    # The first case would overflow weight / gap. The second underflows
+    # the product even before squaring it.
+    points = np.random.default_rng(44).random((7, 3))
+    points[0, :2] = 0.0
+    points[-1, :2] = gaps
+    with np.errstate(all="raise"):
+        with np.errstate(under="ignore"):
+            assert maxpro._product_gradient(points, n_fixed) is None
+            expected, derivative = maxpro._log_gradient(points, n_fixed)
+        if n_fixed:
+            value, gradient = maxpro.log_maxpro_augment_value_and_gradient(
+                points[:n_fixed], points[n_fixed:]
+            )
+        else:
+            value, gradient = log_maxpro_value_and_gradient(points)
+    assert np.isfinite(gradient).all()
+    np.testing.assert_allclose(value, expected, rtol=1e-12)
+    np.testing.assert_allclose(gradient, derivative, rtol=1e-12)
+
+
+@pytest.mark.parametrize("n_fixed", [0, 3])
+def test_tiled_gradient_directional_derivative(
+    monkeypatch: pytest.MonkeyPatch, n_fixed: int
+) -> None:
+    monkeypatch.setattr(maxpro, "_BLOCK_ELEMENTS", 4 * 4 * 3)
+    rng = np.random.default_rng(24)
+    points = rng.uniform(0.1, 0.9, (13, 3))
+    direction = rng.normal(size=points.shape)
+    direction[:n_fixed] = 0.0
+    result = maxpro._product_gradient(points, n_fixed)
+    assert result is not None
+    _, gradient = result
+
+    def objective(step: float) -> float:
+        trial = points + step * direction
+        return maxpro.log_maxpro_augment_criterion(trial[:n_fixed], trial[n_fixed:])
+
+    step = 1e-7
+    numeric = (objective(step) - objective(-step)) / (2 * step)
+    np.testing.assert_allclose(
+        (gradient * direction[n_fixed:]).sum(), numeric, rtol=1e-6
+    )

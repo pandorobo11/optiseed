@@ -20,6 +20,9 @@ from optiseed.api import (
     MaxProConfig,
     Method,
     QualityReport,
+    SelectConfig,
+    SelectCriterion,
+    Selection,
     SobolConfig,
     Space,
     augment,
@@ -35,6 +38,7 @@ from optiseed.api import (
     save_design,
     save_points,
     save_space,
+    select,
 )
 
 __version__ = "0.1.0"
@@ -48,6 +52,9 @@ __all__ = [
     "MaxProConfig",
     "Method",
     "QualityReport",
+    "SelectConfig",
+    "SelectCriterion",
+    "Selection",
     "SobolConfig",
     "Space",
     "__version__",
@@ -64,4 +71,5 @@ __all__ = [
     "save_design",
     "save_points",
     "save_space",
+    "select",
 ]

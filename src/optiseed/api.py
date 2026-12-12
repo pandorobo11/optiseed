@@ -32,12 +32,15 @@ from optiseed.core.config import (
     LHSConfig,
     MaxProConfig,
     Method,
+    SelectConfig,
+    SelectCriterion,
     SobolConfig,
     config_from_dict,
     config_to_dict,
 )
 from optiseed.core.design import Design, QualityReport
 from optiseed.core.rng import make_generator, resolve_seed
+from optiseed.core.selection import Selection
 from optiseed.core.space import Space
 from optiseed.core.validation import validate_positive_int
 from optiseed.io import csv_io, json_io
@@ -47,6 +50,7 @@ from optiseed.metrics.distance import min_distance
 from optiseed.metrics.maxpro import maxpro_criterion
 from optiseed.metrics.projection import projection_2d_min_distance
 from optiseed.strategies import registry
+from optiseed.strategies.select import select_indices
 
 __all__ = [
     "BestCandidateConfig",
@@ -57,6 +61,9 @@ __all__ = [
     "MaxProConfig",
     "Method",
     "QualityReport",
+    "SelectConfig",
+    "SelectCriterion",
+    "Selection",
     "SobolConfig",
     "Space",
     "augment",
@@ -72,6 +79,7 @@ __all__ = [
     "save_design",
     "save_points",
     "save_space",
+    "select",
 ]
 
 
@@ -240,6 +248,120 @@ def augment(
         seed=effective_seed,
         versions=versions,
         n_existing=int(old.shape[0]),
+    )
+
+
+def select(
+    candidates: npt.ArrayLike,
+    n_samples: int,
+    *,
+    space: Space,
+    existing: npt.ArrayLike | None = None,
+    config: SelectConfig | None = None,
+) -> Selection:
+    """Select space-filling points from a finite candidate set.
+
+    Use it when only some points are allowed or available: the feasible
+    points of a constrained domain, the nodes of a discrete grid, or a pool
+    of experiments that can be run. Points already chosen (``existing``) are
+    taken into account but not returned.
+
+    Parameters
+    ----------
+    candidates : array_like
+        Candidates of shape ``(n_candidates, space.n_dim)``, finite and within
+        the bounds of ``space``, for example from :func:`load_points`.
+        Duplicate rows are allowed; only the first of equal rows can be
+        selected.
+    n_samples : int
+        Number of points to select (``bool`` is rejected), at least 1 and at
+        most the number of distinct candidates that differ from every
+        existing point.
+    space : Space
+        Search space of the candidates; distances are measured in its unit
+        cube.
+    existing : array_like, optional
+        Already chosen points of shape ``(n_existing, space.n_dim)`` with
+        ``n_existing >= 1``, finite and within the bounds. They need not be
+        candidates. Candidates equal to an existing point are never selected.
+    config : SelectConfig, optional
+        Selection config; ``None`` uses ``SelectConfig()`` (``"maximin"``).
+
+    Returns
+    -------
+    Selection
+        The selected candidate indices in selection order, the selected
+        points, the space, the config and ``n_existing``.
+
+    Raises
+    ------
+    ValueError
+        If ``candidates``, ``n_samples``, ``space``, ``existing`` or
+        ``config`` is invalid, or fewer than ``n_samples`` selectable
+        candidates exist.
+
+    Notes
+    -----
+    Selection is deterministic and uses no seed. With ``"maximin"``, each
+    point is the candidate farthest (unit-cube Euclidean distance) from its
+    nearest existing or already selected point. With ``"maxpro"``, each point
+    is the candidate that adds the least to the MaxPro criterion of the
+    existing and selected points. Without existing points, the first point
+    is the candidate nearest to the centre of the unit cube.
+
+    MaxPro treats a dimension as a discrete numeric factor, with the term
+    ``(|x_ik - x_jk| + 1/m_k)^2`` of Joseph, Gul and Ba (2020), eq. (9), when
+    its unit-cube values repeat among the distinct rows of the candidates
+    and the existing points; ``m_k`` is its number of distinct values there,
+    so existing points off the candidate grid add levels. Other dimensions
+    keep the original continuous term. This inference is a heuristic and is
+    discontinuous: one incidental repeated value makes the whole dimension
+    discrete. A shared level is penalized but not forbidden, so the selected
+    points need not use distinct levels even when unused levels are left.
+    (An explicit per-dimension override may be added in the future.)
+
+    Ties go to the smallest candidate index. Scores within ``1e-9`` count as
+    ties so that rounding does not decide between mathematically equal
+    candidates: the tolerance is relative on the *squared* distances for the
+    centre and for ``"maximin"``, and absolute on the logarithm of the MaxPro
+    score (relative on the score) for ``"maxpro"``. Comparisons right at the
+    tolerance are not guaranteed to agree across platforms.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> space = Space([[0.0, 2.0], [0.0, 2.0]])
+    >>> grid = [[x, y] for x in (0.0, 1.0, 2.0) for y in (0.0, 1.0, 2.0)]
+    >>> selection = select(grid, 5, space=space)
+    >>> selection.indices.tolist()
+    [4, 0, 2, 6, 8]
+    >>> selection.points[:2].tolist()
+    [[1.0, 1.0], [0.0, 0.0]]
+    >>> existing = np.array([[0.0, 0.0]])
+    >>> after = select(grid, 2, space=space, existing=existing,
+    ...                config=SelectConfig(criterion="maxpro"))
+    >>> after.n_existing, after.points.tolist()
+    (1, [[2.0, 2.0], [1.0, 1.0]])
+    >>> report = evaluate_points(np.vstack([existing, after.points]), space=space)
+    >>> report.n_samples
+    3
+    """
+    if not isinstance(space, Space):
+        raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
+    resolved = SelectConfig() if config is None else config
+    if not isinstance(resolved, SelectConfig):
+        raise ValueError(
+            f"expected config to be a SelectConfig, got {type(resolved).__name__}"
+        )
+    points, indices, n_existing = select_indices(
+        candidates, n_samples, space, existing, resolved
+    )
+    return Selection(
+        indices=indices,
+        points=points[indices],
+        space=space,
+        config=resolved,
+        n_existing=n_existing,
     )
 
 

@@ -671,3 +671,59 @@ def test_cleared_cell_is_reported_with_the_new_names_on_renaming() -> None:
     assert "row 1: expected a number for u, got True; the cell was cleared" in (
         _errors(app)
     )
+
+
+def test_failed_upload_blocks_augment_with_the_old_table() -> None:
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    _augment(app)
+    assert _outputs(app)[1] > 0
+    _upload(app, "bad.csv", b"width,height\n0,150\n6,150\n")
+    errors = _errors(app)
+    assert len(errors) == 1 and "within" in errors[0]
+    # The old table stays, but neither it nor its result can be used while
+    # bad.csv is selected.
+    assert app.session_state["augment:rows"] == {
+        "d0": EXISTING[:, 0].tolist(),
+        "d1": EXISTING[:, 1].tolist(),
+    }
+    assert _outputs(app)[1] == 0
+    app.run()
+    assert _errors(app) == errors
+    app.button(key="augment_run").click().run()
+    assert not app.exception
+    assert _errors(app) == errors
+    assert "augment_result" not in app.session_state
+    # The documentation view empties the uploader, which drops the failure.
+    _toggle_documentation(app)
+    assert _errors(app) == []
+    assert any("bad.csv was not loaded" in info for info in _infos(app))
+    _upload(app, "bad.csv", b"width,height\n0,150\n6,150\n")
+    assert _errors(app) == errors
+    app.button(key="augment:keep").click().run()
+    assert _errors(app) == []
+    design = _augment(app)
+    assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=7)
+
+
+def test_mismatched_design_blocks_augment_with_the_old_table() -> None:
+    other = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    previous = api.sample(3, other, "sobol", seed=0)
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    _augment(app)
+    assert _outputs(app)[1] > 0
+    _upload(app, "old.json", state.design_json(previous))
+    errors = _errors(app)
+    assert len(errors) == 1 and "the space of 'old.json' differs" in errors[0]
+    assert _outputs(app)[1] == 0
+    app.button(key="augment_run").click().run()
+    assert not app.exception
+    assert _errors(app) == errors
+    assert "augment_result" not in app.session_state
+    assert _outputs(app)[1] == 0
+    app.button(key="augment:keep").click().run()
+    assert _errors(app) == []
+    assert "augment:mismatch" not in app.session_state
+    design = _augment(app)
+    assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=7)

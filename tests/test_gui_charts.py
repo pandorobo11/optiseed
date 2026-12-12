@@ -11,7 +11,7 @@ import numpy.typing as npt
 import pytest
 
 from optiseed import api
-from optiseed.gui import charts
+from optiseed.gui import charts, selection
 
 SPACE = api.Space(
     np.array([[-5.0, 5.0], [100.0, 200.0], [0.0, 0.001]]),
@@ -696,3 +696,187 @@ def test_strata_table_counts_strata_per_role() -> None:
     assert "with design" not in charts.strata_table(design, [0])
     with pytest.raises(ValueError, match="one role per point"):
         charts.strata_table(design, [0], roles=["new"])
+
+
+# --- background points (unselected candidates) ------------------------------
+
+
+def test_background_indices_use_the_budget_left() -> None:
+    assert charts.background_indices(100, 1, 10, budget=1000).size == 100
+    assert charts.background_indices(100, 2, 10, budget=100).size == 40
+    assert charts.background_indices(100, 2, 50, budget=100).size == 0
+    assert charts.background_indices(100, 3, 33, budget=100).size == 0
+    assert charts.background_indices(0, 1, 0).size == 0
+    assert charts.background_indices(5, 0, 0).size == 0
+    subset = charts.background_indices(50_000, 1, 10)
+    assert subset.size == charts.SCATTER_MARK_BUDGET - 10
+    assert np.array_equal(subset, charts.background_indices(50_000, 1, 10))
+
+
+def test_scatter_matrix_draws_background_faintly_behind() -> None:
+    space = api.Space(np.array([[0.0, 10.0], [0.0, 1.0]]), ("a", "b"))
+    design = api.sample(4, space, "sobol", seed=0)
+    background = np.array([[5.0, 0.5], [10.0, 1.0]])
+    spec = charts.scatter_matrix_spec(
+        design, charts.MatrixOptions((0, 1), unit_cube=True), background=background
+    )
+    records = spec["data"]["values"]
+    assert [r["role"] for r in records] == ["candidate"] * 2 + ["design"] * 4
+    assert records[0] == {"d0": 0.5, "d1": 0.5, "role": "candidate"}
+    scatter = spec["vconcat"][1]["hconcat"][0]
+    assert scatter["encoding"]["color"]["scale"]["domain"] == ["candidate", "design"]
+    opacity = scatter["encoding"]["opacity"]
+    assert opacity["scale"]["range"] == [
+        charts.CANDIDATE_OPACITY,
+        charts.FOREGROUND_OPACITY,
+    ]
+    # The histograms count the point set only.
+    histogram = spec["vconcat"][0]["hconcat"][0]
+    assert sum(bar["count"] for bar in histogram["data"]["values"]) == 4
+    assert {bar["role"] for bar in histogram["data"]["values"]} == {"design"}
+    summary = charts.matrix_summary(
+        design, charts.MatrixOptions((0, 1)), background=background
+    )
+    assert (summary.n_background, summary.shown_background) == (2, 2)
+    altair.VConcatChart.from_dict(spec)  # raises on an invalid spec
+
+
+def test_background_is_ignored_with_one_dimension_or_none_given() -> None:
+    space = api.Space(np.array([[0.0, 1.0]]))
+    design = api.sample(4, space, "sobol", seed=0)
+    spec = charts.scatter_matrix_spec(
+        design, charts.MatrixOptions((0,)), background=[[0.5]]
+    )
+    assert spec["data"]["values"] == []
+    assert "color" not in spec["vconcat"][0]["hconcat"][0]["encoding"]
+    plain = charts.scatter_matrix_spec(
+        api.sample(4, api.Space(np.array([[0.0, 1.0]] * 2)), "sobol", seed=0),
+        charts.MatrixOptions((0, 1)),
+        background=np.empty((0,)),
+    )
+    assert "opacity" not in plain["vconcat"][1]["hconcat"][0]["encoding"]
+
+
+def test_background_must_match_the_dimensions() -> None:
+    design = api.sample(4, api.Space(np.array([[0.0, 1.0]] * 2)), "sobol", seed=0)
+    with pytest.raises(ValueError, match=r"expected background points of shape"):
+        charts.scatter_matrix_spec(
+            design, charts.MatrixOptions((0, 1)), background=[[0.5]]
+        )
+
+
+# --- foreground priority of the scatter subset ------------------------------
+
+
+def test_selected_points_are_not_dropped_for_the_background() -> None:
+    # Six dimensions: 15 scatter cells and 2,000 marks per cell. Rounding the
+    # quota of each role down used to leave a spare slot that went to an
+    # unselected candidate while a selected point was dropped.
+    space = api.Space(np.array([[0.0, 1.0]] * 6))
+    existing = api.sample(2000, space, "sobol", seed=1).points
+    candidates = api.sample(5, space, "sobol", seed=2).points
+    combined = selection.SelectedPoints(
+        np.vstack([existing, candidates[:2]]), space, 2000
+    )
+    roles = combined.roles()
+    assert roles == [charts.EXISTING_ROLE] * 2000 + [charts.SELECTED_ROLE] * 2
+    spec = charts.scatter_matrix_spec(
+        combined,
+        charts.MatrixOptions(tuple(range(6))),
+        roles=roles,
+        background=candidates[2:],
+    )
+    shown = [record["role"] for record in spec["data"]["values"]]
+    assert shown.count(charts.SELECTED_ROLE) == 2
+    assert shown.count(charts.EXISTING_ROLE) == 1998
+    assert shown.count(charts.CANDIDATE_ROLE) == 0
+
+
+@pytest.mark.parametrize("priority", [charts.SELECTED_ROLE, charts.NEW_ROLE])
+@pytest.mark.parametrize("n_cells", [1, 3, 15])
+@pytest.mark.parametrize("budget", [10, 97, 1000, 30_000])
+def test_priority_roles_come_first_and_fill_the_limit(
+    priority: str, n_cells: int, budget: int
+) -> None:
+    limit = max(budget // n_cells, 1)
+    rng = np.random.default_rng(budget * 31 + n_cells)
+    for _ in range(20):
+        n_priority = int(rng.integers(1, 2 * limit + 2))
+        n_existing = int(rng.integers(0, 3 * limit + 2))
+        roles = [charts.EXISTING_ROLE] * n_existing + [priority] * n_priority
+        rng.shuffle(roles)
+        indices = charts.scatter_indices(roles, n_cells, budget=budget)
+        chosen = [roles[i] for i in indices]
+        n = len(roles)
+        assert indices.tolist() == sorted(set(indices.tolist()))
+        # Selected or new points are drawn in full whenever they fit.
+        if n_priority <= limit:
+            assert chosen.count(priority) == n_priority
+        # Every role stays visible.
+        assert set(chosen) == set(roles)
+        # The foreground uses the whole limit, and more only to keep one
+        # point of every role.
+        n_rest = int(n_existing > 0)
+        if n <= limit:
+            expected = n
+        elif n_priority <= limit:
+            expected = max(limit, n_priority + n_rest)
+        else:
+            expected = limit + n_rest
+        assert len(chosen) == expected
+        # So no mark is left for the background.
+        if n > limit:
+            left = charts.background_indices(1000, n_cells, len(chosen), budget=budget)
+            assert left.size == 0
+        assert np.array_equal(
+            indices, charts.scatter_indices(roles, n_cells, budget=budget)
+        )
+
+
+def test_foreground_quotas_use_the_largest_remainder() -> None:
+    roles = ["a"] * 5 + ["b"] * 5 + ["c"] * 5
+    chosen = [roles[i] for i in charts.scatter_indices(roles, 1, budget=10)]
+    # 10/3 each: the spare slot goes to the first role, not to the background.
+    assert len(chosen) == 10
+    assert sorted(chosen.count(role) for role in "abc") == [3, 3, 4]
+
+
+def test_foreground_quotas_never_exceed_the_limit_for_the_minimum_of_one() -> None:
+    # The minimum of one point per role is taken from the larger roles.
+    roles = ["a"] * 100 + ["b", "c"]
+    chosen = [roles[i] for i in charts.scatter_indices(roles, 1, budget=10)]
+    assert len(chosen) == 10
+    assert [chosen.count(role) for role in "abc"] == [8, 1, 1]
+    assert charts._shares([100, 1, 1], 10) == [8, 1, 1]
+
+
+def test_shares_break_equal_remainders_by_order() -> None:
+    # 6 * 2 / 9 and 6 * 5 / 9 leave the same remainder (3/9) in exact
+    # arithmetic, which floating point does not reproduce.
+    assert charts._shares([2, 2, 5], 6) == [2, 1, 3]
+
+
+def test_shares_fill_the_capacity_exactly() -> None:
+    rng = np.random.default_rng(3)
+    for _ in range(2000):
+        sizes = rng.integers(0, 60, size=int(rng.integers(1, 7))).tolist()
+        sizes[int(rng.integers(len(sizes)))] += 1  # at least one non-empty size
+        total = sum(sizes)
+        non_empty = sum(size > 0 for size in sizes)
+        capacity = int(rng.integers(0, total + 5))
+        shares = charts._shares(sizes, capacity)
+        assert all(0 <= s <= size for s, size in zip(shares, sizes, strict=True))
+        # Every non-empty size keeps at least one.
+        assert all(s >= 1 for s, size in zip(shares, sizes, strict=True) if size)
+        if capacity >= non_empty:
+            assert sum(shares) == min(capacity, total)
+        else:
+            assert sum(shares) == non_empty
+
+
+def test_one_dimension_shows_no_background() -> None:
+    design = api.sample(4, api.Space(np.array([[0.0, 1.0]])), "sobol", seed=0)
+    summary = charts.matrix_summary(
+        design, charts.MatrixOptions((0,)), background=[[0.5], [0.25]]
+    )
+    assert (summary.n_background, summary.shown_background) == (2, 0)

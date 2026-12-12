@@ -17,13 +17,15 @@ and ``import optiseed`` never imports it.
 Inputs
 ------
 
-The main area has three tabs, **Generate** (one design), **Compare
-methods** (several methods side by side) and **Augment** (new points around
-existing ones). The sidebar holds the inputs that the tabs share: the number
-of points, the bounds and the seed (the **Augment** tab uses the bounds and
-the seed, and asks for its own number of new points). Each tab has its own
-method selection and config; nothing is sampled until its button
-(**Generate**, **Compare** or **Augment**) is pressed.
+The main area has four tabs, **Generate** (one design), **Compare
+methods** (several methods side by side), **Augment** (new points around
+existing ones) and **Select** (points chosen from a candidate set). The
+sidebar holds the inputs that the tabs share: the number of points, the
+bounds and the seed (the **Augment** tab uses the bounds and the seed, and
+asks for its own number of new points; the **Select** tab uses only the
+bounds). Each tab has its own inputs; nothing is sampled or selected until
+its button (**Generate**, **Compare**, **Augment** or **Select**) is
+pressed.
 
 Number of points
    A positive integer.
@@ -101,8 +103,12 @@ After generation, the tab shows
   bounds to ``[0, 1]``). To keep the page responsive, the scatter plots draw
   about 30,000 points in total: above that they show a fixed pseudorandom
   subset of the points (evenly spaced indices would alias with Sobol'
-  designs), and a caption says "showing m of n points". The histograms,
-  the strata table and the quality report always use all points;
+  designs), and a caption says "showing m of n points". Each scatter cell
+  then draws 30,000 divided by the number of scatter cells (2,000 with six
+  dimensions). New points (**Augment**) and selected points (**Select**)
+  come first and are all drawn when they fit in that limit; the existing
+  points share the rest. The histograms, the strata table and the quality
+  report always use all points;
 - for two or more points, a histogram of nearest-neighbour distances: the
   Euclidean distance, in unit-cube coordinates, from each point to its
   nearest other point. A narrow distribution means similar local spacing; a
@@ -200,6 +206,14 @@ Existing points
      points are loaded.
 
    An invalid file is reported with its name and leaves the table unchanged.
+   While an invalid file, or a design whose space differs from the sidebar
+   space, stays selected in the uploader, the tab reports it, hides the
+   previous result and its downloads, and does not run, so the table the
+   file was meant to replace is not used by mistake. The block ends when the
+   file is removed from the uploader or replaced, when the documentation view
+   empties the uploader, when the design's space is loaded into (or entered
+   in) the sidebar, or when **Keep the current table** is pressed to dismiss
+   the file and run with the table as it is.
    The table columns follow the dimensions by position: renaming a dimension
    in the sidebar keeps the points. When the number of dimensions changes
    while the table holds points, the table is hidden with a warning until
@@ -239,6 +253,84 @@ again; a failed **Augment** clears the previous result. Errors, such as
 existing points outside the bounds or too few distinct candidates in very
 narrow bounds, are shown in the tab.
 
+Select
+------
+
+The **Select** tab chooses space-filling points from a finite set of
+candidates that you supply, with :func:`~optiseed.api.select` (see
+:doc:`select`): for example the feasible points of a constrained domain, the
+nodes of a grid, or a pool of experiments that can be run. It uses the
+sidebar's bounds only: selection is deterministic and uses no seed, and the
+number of points to select is entered in the tab.
+
+Candidates
+   **Load candidates CSV or design JSON** reads the candidates from a points
+   CSV whose header row equals the dimension names of the sidebar space
+   (read with :func:`~optiseed.api.load_points`, as the command line's
+   ``optiseed select`` does), or from all points of a design JSON with the
+   same space. Every row is a candidate, numbered from 0 in file order; the
+   number of candidates is shown below the uploader. The file is read again
+   with the current sidebar space whenever it changes, so candidates outside
+   new bounds are reported at once. A design JSON with another space is
+   reported with both spaces and a button that loads the design's space into
+   the sidebar. The candidates stay loaded while the manual is shown;
+   removing the file from the uploader, or **Clear candidates**, drops them.
+Existing points (optional)
+   Points already chosen, such as experiments that were run before. The
+   input is the one of the **Augment** tab (a table, or a points CSV or
+   design JSON to load into it), with its own points. The selection keeps
+   away from them, but does not return them; they need not be candidates.
+   Leave the table empty to select without existing points.
+Number of points to select
+   A positive integer, at most the number of distinct candidates that differ
+   from every existing point.
+Criterion
+   ``maximin`` (the default; farthest-first traversal) or ``maxpro`` (the
+   candidate that adds the least to the MaxPro criterion); see
+   :doc:`select`. A one-line description of the chosen criterion is shown
+   below the selection.
+
+**Select** shows
+
+- the selected points in selection order, with an ``index`` column holding
+  each point's 0-based row number among the candidates;
+- the scatter-plot matrix, strata table and nearest-neighbour histogram of
+  the **Generate** tab for the existing and selected points (existing grey
+  and selected red when there are existing points or candidates are drawn;
+  otherwise the selected points have the single colour of the **Generate**
+  tab); the scatter plots also draw the unselected candidates
+  faintly in blue behind them (with a single dimension there is no scatter
+  plot, and the candidates are not drawn). Each scatter cell draws at most
+  30,000 divided by the number of scatter cells (2,000 with six dimensions)
+  existing and selected points. The selected points come first and are all
+  drawn when they fit in that limit; the existing points share the rest, as
+  a fixed pseudorandom subset when they do not all fit. At least one
+  existing point is always drawn, so when the selected points alone fill
+  the limit, the scatter cells draw one point more than the limit (2,001 with
+  six dimensions). The unselected candidates only use what the selected and
+  existing points leave of the limit, again as a fixed pseudorandom subset,
+  and a caption says so.
+  The histograms, strata table and nearest-neighbour distances count only
+  the existing and selected points;
+- the quality report of :func:`~optiseed.api.evaluate_points` for the
+  existing and selected points together;
+- download buttons for the selected points as CSV (as written by
+  :func:`~optiseed.api.save_points`, the same file as ``--out`` of
+  ``optiseed select``), the selected indices as CSV (the single column
+  ``index`` in selection order, the same file as ``--indices-out``), and,
+  with existing points, the existing followed by the selected points as CSV.
+  There is no design JSON: a selection has no seed or method to record, and
+  is reproduced by selecting again from the same inputs.
+
+The selection equals that of :func:`~optiseed.api.select` for the same
+inputs. As in the other tabs, the result belongs to the inputs it was
+computed from: when the candidates, the existing points, the number of
+points to select, the space or the criterion changes (or the inputs become
+invalid), the result and its downloads are hidden and the tab asks to press
+**Select** again; a failed **Select** clears the previous result. Errors,
+such as more points requested than selectable candidates, are shown in the
+tab.
+
 Documentation
 -------------
 
@@ -253,8 +345,9 @@ and serves the first one that contains an ``index.html`` on ``127.0.0.1``, on
 a free port, while the app runs. When a manual is served,
 
 - **Manual** at the top of the sidebar opens its home page in a new tab;
-- **About** *method*, below the method selection of the **Generate** tab,
-  opens the page of the selected method;
+- **About** *method*, below the method selection of the **Generate** and
+  **Augment** tabs, opens the page of the selected method, and **About
+  selection** in the **Select** tab opens :doc:`select`;
 - **Show documentation** replaces the tabs with the manual: choose a topic to
   show it in the page, or open it in a new tab. Switching it off shows the
   tabs again with their inputs and last results.

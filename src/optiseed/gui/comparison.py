@@ -880,7 +880,8 @@ def _mean(values: Sequence[float]) -> float:
     try:
         return statistics.fmean(values)
     except OverflowError:
-        return math.fsum(value / len(values) for value in values)
+        # Exact rational arithmetic: the mean of finite floats is finite.
+        return float(statistics.mean(values))
 
 
 def _sample_sd(values: Sequence[float]) -> float:

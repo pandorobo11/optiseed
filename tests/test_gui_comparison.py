@@ -822,6 +822,12 @@ def test_summarize_does_not_overflow_with_huge_finite_values() -> None:
         (_report(maxpro_criterion=-1.7e308), _report()),
     )
     assert comparison.summarize(huge)[0].sds["maxpro_criterion"] == math.inf
+    # Even the largest finite value, repeated, has a finite mean.
+    largest = sys.float_info.max
+    top = _repeated(*[(_report(maxpro_criterion=largest), _report())] * 3)
+    summary = comparison.summarize(top)[0]
+    assert summary.means["maxpro_criterion"] == largest
+    assert summary.sds["maxpro_criterion"] == 0.0
 
 
 def test_infinite_means_are_worst_for_lower_is_better() -> None:

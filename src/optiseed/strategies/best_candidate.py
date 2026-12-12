@@ -18,7 +18,10 @@ from optiseed.strategies._candidates import (
     draw_candidates,
     uniform_candidates,
 )
-from optiseed.strategies._greedy import best_candidate_index
+from optiseed.strategies._greedy import (
+    MAX_REDRAWS,
+    nearest_squared_distances,
+)
 
 
 def sample_unit(
@@ -33,7 +36,8 @@ def sample_unit(
 
     The first point is one uniform draw. The k-th point (``k >= 2``) is the
     best of ``config.candidates_per_point * (k - 1)`` fresh uniform
-    candidates according to :func:`best_candidate_index`.
+    candidates according to
+    :func:`~optiseed.strategies._greedy.best_candidate_index`.
 
     Parameters
     ----------
@@ -78,10 +82,15 @@ def augment_unit(
 
     The k-th new point (``k >= 1``) is the best of
     ``config.candidates_per_point * (n_existing + k - 1)`` fresh uniform
-    candidates according to :func:`best_candidate_index`, measured against
-    the existing points and the ``k - 1`` points added before it. This is the
-    rule of :func:`sample_unit` with the existing points in place of the
-    first points.
+    candidates according to
+    :func:`~optiseed.strategies._greedy.best_candidate_index`, measured against
+    the existing points and the ``k - 1`` points added before it (the
+    candidate farthest from its nearest such point; ties go to the smallest
+    index). This is the rule of :func:`sample_unit` with the existing points
+    in place of the first points. When every candidate coincides with an
+    existing or added point (only possible when the seed is reused so that
+    candidates repeat existing points), the candidates are drawn again from
+    ``rng``, at most :data:`~optiseed.strategies._greedy.MAX_REDRAWS` times.
 
     Parameters
     ----------
@@ -100,7 +109,13 @@ def augment_unit(
     Returns
     -------
     numpy.ndarray
-        The new points only, shape ``(n_new, n_dim)``.
+        The new points only, shape ``(n_new, n_dim)``, distinct from each
+        other and from the existing points.
+
+    Raises
+    ------
+    ValueError
+        If ``candidate_sampler`` keeps returning only coincident candidates.
 
     Examples
     --------
@@ -115,8 +130,19 @@ def augment_unit(
     points[:n_existing] = existing
     for index in range(n_existing, n_existing + n_new):
         count = config.candidates_per_point * index
-        candidates = draw_candidates(candidate_sampler, count, n_dim, rng)
-        points[index] = candidates[best_candidate_index(candidates, points[:index])]
+        for _ in range(MAX_REDRAWS + 1):
+            candidates = draw_candidates(candidate_sampler, count, n_dim, rng)
+            nearest = nearest_squared_distances(candidates, points[:index])
+            best = int(np.argmax(nearest))
+            if nearest[best] > 0.0:
+                break
+        else:
+            raise ValueError(
+                f"expected {n_new} new points distinct from the existing points, "
+                f"got only {index - n_existing} after {MAX_REDRAWS} additional "
+                "candidate draws"
+            )
+        points[index] = candidates[best]
     return points[n_existing:]
 
 

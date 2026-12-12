@@ -1070,7 +1070,7 @@ def design_json(design: api.Design) -> bytes:
     Returns
     -------
     bytes
-        UTF-8 JSON (schema version 1), for a download button.
+        UTF-8 JSON (schema version 2), for a download button.
 
     Examples
     --------

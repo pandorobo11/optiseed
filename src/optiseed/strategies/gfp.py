@@ -19,8 +19,8 @@ from optiseed.strategies._candidates import (
     uniform_candidates,
 )
 from optiseed.strategies._greedy import (
+    farthest_first_augment,
     farthest_first_continue,
-    farthest_first_from_fixed,
 )
 
 
@@ -117,10 +117,15 @@ def augment_unit(
 ) -> npt.NDArray[np.float64]:
     """Return ``n_new`` greedy farthest points that extend ``existing``.
 
-    Exactly ``config.candidate_ratio * n_new`` uniform candidates are drawn.
-    The nearest distances of the traversal start from the existing points,
-    so the first new point is the candidate farthest from them; no random
-    first point is drawn.
+    ``config.candidate_ratio * n_new`` uniform candidates are drawn and
+    selected with
+    :func:`~optiseed.strategies._greedy.farthest_first_augment`: the nearest
+    distances of the traversal start from the existing points, so the first
+    new point is the candidate farthest from them; no random first point is
+    drawn. A candidate that coincides with an existing or already added point
+    is never selected; if too few remain (only possible when the seed is
+    reused so that candidates repeat existing points), more candidates are
+    drawn from ``rng``.
 
     Parameters
     ----------
@@ -139,7 +144,13 @@ def augment_unit(
     Returns
     -------
     numpy.ndarray
-        The new points only, shape ``(n_new, n_dim)``; distinct candidates.
+        The new points only, shape ``(n_new, n_dim)``, distinct from each
+        other and from the existing points.
+
+    Raises
+    ------
+    ValueError
+        If ``candidate_sampler`` keeps returning only coincident candidates.
 
     Examples
     --------
@@ -148,9 +159,12 @@ def augment_unit(
     >>> augment_unit(existing, 3, GFPConfig(), np.random.default_rng(0)).shape
     (3, 2)
     """
-    count = config.candidate_ratio * n_new
-    candidates = draw_candidates(candidate_sampler, count, existing.shape[1], rng)
-    return candidates[farthest_first_from_fixed(candidates, n_new, existing)]
+    n_dim = existing.shape[1]
+
+    def draw(count: int) -> npt.NDArray[np.float64]:
+        return draw_candidates(candidate_sampler, count, n_dim, rng)
+
+    return farthest_first_augment(existing, n_new, draw, config.candidate_ratio)
 
 
 def generate(

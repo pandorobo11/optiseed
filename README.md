@@ -62,8 +62,10 @@ print(augmented.n_existing, augmented.n_samples)  # 16 24
 
 Regenerating a design from its recorded method, config, seed and number of
 points gives the same points with the same optiseed, NumPy and SciPy versions
-and environment; the saved JSON and CSV files restore the coordinates bit for
-bit everywhere.
+and environment; for an augmented design, also pass the existing points it
+started from, `design.points[:design.n_existing]`, which the saved design
+contains. The saved JSON and CSV files restore the coordinates bit for bit
+everywhere.
 
 ## Command line
 

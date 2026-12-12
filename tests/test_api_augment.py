@@ -1,5 +1,7 @@
 """Tests of ``optiseed.augment``."""
 
+import tracemalloc
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -187,3 +189,114 @@ def test_new_points_are_better_spread_than_uniform_random_additions(
         random = np.concatenate((existing, rng.random((10, 3))))
         uniform.append(_new_point_min_distance(random, 10))
     assert np.mean(augmented) > 1.5 * np.mean(uniform)
+
+
+# --- memory layout of the existing points ----------------------------------------
+
+
+def _layouts(points: np.ndarray) -> dict[str, np.ndarray]:
+    wide = np.zeros((points.shape[0] * 2, points.shape[1] * 3))
+    wide[::2, ::3] = points
+    return {
+        "C": np.ascontiguousarray(points),
+        "F": np.asfortranarray(points),
+        "strided": wide[::2, ::3],
+        "transposed": np.ascontiguousarray(points.T).T,
+    }
+
+
+@pytest.mark.parametrize("method", api.list_augment_methods())
+@pytest.mark.parametrize("n_new", [1, 3])
+def test_new_points_do_not_depend_on_memory_layout(method: Any, n_new: int) -> None:
+    space = api.Space(np.array([[0.0, 1.0]] * 8))
+    config = FAST_CONFIGS[method]
+    for seed in range(3):
+        points = np.random.default_rng(100 + seed).random((7, 8))
+        designs = {
+            name: api.augment(layout, n_new, space, method, config=config, seed=seed)
+            for name, layout in _layouts(points).items()
+        }
+        reference = designs["C"]
+        restored = api.Design.from_dict(reference.to_dict())
+        again = api.augment(
+            restored.points[:7], n_new, space, method, config=config, seed=seed
+        )
+        for design in (*designs.values(), again):
+            assert design == reference
+            assert np.array_equal(design.points, reference.points)
+
+
+def test_maxpro_fortran_order_round_trip_with_default_config() -> None:
+    # Reproduction of a review finding (8 dimensions, default config).
+    space = api.Space(np.array([[0.0, 1.0]] * 8))
+    existing = np.asfortranarray(np.random.default_rng(100).random((7, 8)))
+    first = api.augment(existing, 1, space, "maxpro", seed=0)
+    restored = api.Design.from_dict(first.to_dict())
+    assert api.augment(restored.points[:7], 1, space, "maxpro", seed=0) == first
+
+
+# --- seed reuse: new points never repeat existing points ---------------------------
+
+
+def _assert_new_points_are_new(design: api.Design, *, maxpro: bool) -> None:
+    existing = design.points[: design.n_existing]
+    new = design.points[design.n_existing :]
+    everything = np.concatenate((existing, new))
+    for index, point in enumerate(new):
+        others = np.delete(everything, design.n_existing + index, axis=0)
+        assert not np.any(np.all(others == point, axis=1))
+        if maxpro:
+            assert not np.any(others == point)
+
+
+@pytest.mark.parametrize(("n_existing", "n_new"), [(100, 1), (200, 2)])
+def test_maxpro_reused_seed_does_not_repeat_existing_points(
+    n_existing: int, n_new: int
+) -> None:
+    # The candidates of seed 0 are exactly the existing points.
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]))
+    existing = np.random.default_rng(0).random((n_existing, 2))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        design = api.augment(existing, n_new, space, "maxpro", seed=0)
+    _assert_new_points_are_new(design, maxpro=True)
+
+
+@pytest.mark.parametrize(
+    ("method", "config"),
+    [
+        ("gfp", None),
+        ("best-candidate", api.BestCandidateConfig(candidates_per_point=1)),
+        ("maxpro", api.MaxProConfig(swap_iterations=20, max_iterations=5)),
+    ],
+)
+def test_repeated_single_point_augment_with_one_seed_stays_distinct(
+    method: Any, config: api.Config | None
+) -> None:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]))
+    points = np.random.default_rng(5).random((1, 2))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for _ in range(15):
+            design = api.augment(points, 1, space, method, config=config, seed=0)
+            _assert_new_points_are_new(design, maxpro=method == "maxpro")
+            points = design.points
+    assert np.unique(points, axis=0).shape[0] == 16
+
+
+# --- memory ------------------------------------------------------------------------
+
+
+def test_maxpro_augment_memory_grows_with_new_points_not_all_pairs() -> None:
+    # All pairs of 2005 points in 8 dimensions would need 2005**2 * 8 * 8 bytes
+    # (~245 MiB) for the difference tensor; only new-point pairs are stored.
+    space = api.Space(np.array([[0.0, 1.0]] * 8))
+    existing = np.random.default_rng(1).random((2000, 8))
+    config = api.MaxProConfig(swap_iterations=20, max_iterations=3)
+    tracemalloc.start()
+    try:
+        api.augment(existing, 5, space, "maxpro", config=config, seed=0)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 16 * 2**20

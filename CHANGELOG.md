@@ -39,7 +39,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
   `lhs` are rejected with an explanation; a Sobol' design from optiseed is
   extended by resampling with the same seed. Also `list_augment_methods`,
   the `optiseed augment` subcommand, and the "Adding points to an existing
-  set" manual page.
+  set" manual page. New points never coincide with an existing point or
+  with each other (MaxPro: never share a coordinate with one), also when the
+  seed is reused, and the result does not depend on the memory layout of
+  the existing points.
 - `Design.n_existing` records how many leading points were given to
   `augment` (0 for `sample`).
 

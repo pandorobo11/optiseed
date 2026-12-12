@@ -40,14 +40,16 @@ existing points normalized by :meth:`~optiseed.api.Space.to_unit_cube`.
    Draws ``candidate_ratio * n_new`` uniform candidates and selects ``n_new``
    of them by farthest-first traversal, with the nearest distances starting
    from the existing points. The first new point is the candidate farthest
-   from the existing points, so no random first point is drawn.
+   from the existing points, so no random first point is drawn. A candidate
+   that coincides with an existing or added point is never selected.
 ``best-candidate``
    The k-th new point is the best of
    ``candidates_per_point * (n_existing + k - 1)`` fresh uniform candidates:
    the one farthest from its nearest point among the existing points and the
    points added before it. This is exactly the rule of :func:`sample
    <optiseed.api.sample>` with the existing points in place of the first
-   points.
+   points. When every candidate coincides with an existing or
+   added point, the candidates are drawn again.
 ``maxpro``
    Minimizes the MaxPro criterion of the combined set over the new points
    only. Pairs of two existing points are left out of the objective, because
@@ -56,14 +58,27 @@ existing points normalized by :meth:`~optiseed.api.Space.to_unit_cube`.
    infinite. The new points start from a greedy selection: ``100 * n_new``
    uniform candidates are added one by one, each minimizing the criterion
    terms it adds, as ``MaxProAugment`` in the R package ``MaxPro`` does
-   (Joseph, Gul & Ba, 2015). Stage 1 then runs ``swap_iterations``
+   (Joseph, Gul & Ba, 2015). A candidate that shares a coordinate with an
+   existing or added point (and so makes the criterion infinite) is never
+   selected. The multiplier 100 is fixed, not a config field; the greedy
+   selection costs ``O(100 * n_new * (n_existing + n_new) * n_dim)`` time and
+   ``O(100 * n_new * n_dim)`` memory, so with many new points it can dominate
+   the run time. Stage 1 then runs ``swap_iterations``
    annealing swaps of coordinates between new points, and stage 2 (when
    ``continuous`` is true) refines the new points with L-BFGS-B for at most
    ``max_iterations`` iterations, used only when it improves the criterion
-   (:doc:`methods/maxpro`). In a benchmark on random existing sets
-   (``d = 2, 5, 10``), this gave a lower criterion over the pairs involving
-   new points than both the greedy selection alone and the two stages
-   started from a Latin hypercube of new points.
+   (:doc:`methods/maxpro`). Only the pairs that involve a new point are
+   stored, so stages 1 and 2 need ``O(n_new * (n_existing + n_new))``
+   memory, and each annealing swap costs ``O(n_new * (n_existing + n_new))``
+   time. In a benchmark on random existing sets (``d = 2, 5, 10``), this gave
+   a lower mean criterion over the pairs involving new points than the
+   greedy selection alone, the greedy selection followed by stage 2, and the
+   two stages started from a Latin hypercube of new points.
+
+When the seed is reused so that the uniform candidates repeat existing points
+(for example, existing points drawn from the same seed), more candidates are
+drawn from the same generator; the new points never coincide with an existing
+point or with each other.
 
 Why not Sobol' or Latin hypercube?
 ----------------------------------

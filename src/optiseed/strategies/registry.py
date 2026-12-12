@@ -326,5 +326,9 @@ def augment_points(
     except ValueError as error:
         raise ValueError(f"invalid existing points: {error}") from error
     resolved = resolve_config(spec.name, config)
-    new_unit = spec.augment(space.to_unit_cube(points), count, resolved, rng)
+    # One memory layout for every caller: the floating-point reductions of the
+    # strategies (and so the new points) must not depend on whether
+    # ``existing`` was Fortran-ordered, a strided view, or loaded from JSON.
+    unit = np.ascontiguousarray(space.to_unit_cube(points), dtype=np.float64)
+    new_unit = spec.augment(unit, count, resolved, rng)
     return points, space.from_unit_cube(new_unit)

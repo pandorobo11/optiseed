@@ -2,6 +2,7 @@
 
 import itertools
 import math
+import warnings
 
 import numpy as np
 import pytest
@@ -12,12 +13,18 @@ from optiseed.core.config import (
     GFPConfig,
     MaxProConfig,
 )
-from optiseed.metrics.maxpro import log_maxpro_criterion, log_maxpro_value_and_gradient
+from optiseed.metrics import maxpro as maxpro_metric
+from optiseed.metrics.maxpro import (
+    log_maxpro_augment_criterion,
+    log_maxpro_augment_value_and_gradient,
+    log_maxpro_criterion,
+)
 from optiseed.strategies import _greedy, best_candidate, gfp, maxpro, registry
 from optiseed.strategies._greedy import (
+    MAX_REDRAWS,
+    farthest_first_augment,
     farthest_first_continue,
-    farthest_first_from_fixed,
-    maxpro_greedy_select,
+    maxpro_greedy_augment,
     nearest_squared_distances,
 )
 
@@ -29,6 +36,26 @@ class _RecordingSampler:
     def __call__(self, count: int, n_dim: int, rng: np.random.Generator) -> np.ndarray:
         self.requests.append((count, n_dim))
         return rng.random((count, n_dim))
+
+
+def _restricted(points: np.ndarray, n_fixed: int) -> float:
+    if n_fixed == 0:
+        return log_maxpro_criterion(points)
+    return log_maxpro_augment_criterion(points[:n_fixed], points[n_fixed:])
+
+
+def _pool(candidates: np.ndarray) -> _greedy.Draw:
+    """Return a draw function that serves rows of ``candidates`` in order."""
+    position = 0
+
+    def draw(count: int) -> np.ndarray:
+        nonlocal position
+        rows = candidates[position : position + count]
+        position += count
+        assert rows.shape[0] == count, "test pool exhausted"
+        return rows
+
+    return draw
 
 
 def _brute_log_psi(points: np.ndarray, n_fixed: int) -> float:
@@ -60,35 +87,75 @@ def test_registry_augment_methods_match_core_table() -> None:
 def test_restricted_criterion_matches_brute_force(n_fixed: int) -> None:
     points = np.random.default_rng(n_fixed).random((5, 3))
     np.testing.assert_allclose(
-        log_maxpro_criterion(points, n_fixed), _brute_log_psi(points, n_fixed)
+        _restricted(points, n_fixed), _brute_log_psi(points, n_fixed)
     )
-    value, _ = log_maxpro_value_and_gradient(points, n_fixed)
+
+
+@pytest.mark.parametrize("n_fixed", [1, 3, 4])
+def test_augment_value_and_gradient_matches_brute_force(n_fixed: int) -> None:
+    points = np.random.default_rng(n_fixed).random((5, 3))
+    value, gradient = log_maxpro_augment_value_and_gradient(
+        points[:n_fixed], points[n_fixed:]
+    )
     np.testing.assert_allclose(value, _brute_log_psi(points, n_fixed))
+    assert gradient.shape == (5 - n_fixed, 3)
 
 
 def test_restricted_criterion_ignores_coincident_fixed_rows() -> None:
     points = np.array([[0.2, 0.2], [0.2, 0.8], [0.6, 0.5]])
     assert log_maxpro_criterion(points) == math.inf
-    assert math.isfinite(log_maxpro_criterion(points, 2))
-    value, gradient = log_maxpro_value_and_gradient(points, 2)
+    assert math.isfinite(_restricted(points, 2))
+    value, gradient = log_maxpro_augment_value_and_gradient(points[:2], points[2:])
     assert math.isfinite(value)
     assert np.all(np.isfinite(gradient))
-    infinite, zero = log_maxpro_value_and_gradient(points)
-    assert infinite == math.inf
-    assert not np.any(zero)
 
 
-def test_restricted_gradient_matches_finite_differences() -> None:
+def test_augment_criterion_is_infinite_when_a_free_pair_shares_a_coordinate() -> None:
+    fixed = np.array([[0.1, 0.1]])
+    free = np.array([[0.5, 0.3], [0.5, 0.7]])
+    assert log_maxpro_augment_criterion(fixed, free) == math.inf
+    value, gradient = log_maxpro_augment_value_and_gradient(fixed, free)
+    assert value == math.inf
+    assert not np.any(gradient)
+    assert log_maxpro_augment_criterion(fixed, np.array([[0.1, 0.9]])) == math.inf
+
+
+@pytest.mark.parametrize("block_elements", [1, 7, 1 << 18])
+def test_restricted_gradient_matches_finite_differences(
+    monkeypatch: pytest.MonkeyPatch, block_elements: int
+) -> None:
+    monkeypatch.setattr(maxpro_metric, "_BLOCK_ELEMENTS", block_elements)
     points = np.random.default_rng(3).random((6, 2))
-    _, gradient = log_maxpro_value_and_gradient(points, 3)
+    fixed, free = points[:3], points[3:]
+    value, gradient = log_maxpro_augment_value_and_gradient(fixed, free)
+    np.testing.assert_allclose(value, _brute_log_psi(points, 3))
     step = 1e-7
-    for row, column in itertools.product(range(3, 6), range(2)):
-        shifted = points.copy()
+    for row, column in itertools.product(range(3), range(2)):
+        shifted = free.copy()
         shifted[row, column] += step
         numeric = (
-            log_maxpro_criterion(shifted, 3) - log_maxpro_criterion(points, 3)
+            log_maxpro_augment_criterion(fixed, shifted)
+            - log_maxpro_augment_criterion(fixed, free)
         ) / step
         np.testing.assert_allclose(gradient[row, column], numeric, rtol=1e-4, atol=1e-6)
+
+
+def test_free_log_products_blocks_match_unblocked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rng = np.random.default_rng(8)
+    fixed, free = rng.random((7, 3)), rng.random((4, 3))
+    expected = maxpro_metric.free_log_products(fixed, free)
+    monkeypatch.setattr(maxpro_metric, "_BLOCK_ELEMENTS", 5)
+    np.testing.assert_array_equal(
+        maxpro_metric.free_log_products(fixed, free), expected
+    )
+    others = np.concatenate((fixed, free))
+    with np.errstate(divide="ignore"):
+        brute = np.log(np.abs(free[:, None, :] - others[None, :, :]))
+    brute = 2.0 * brute.sum(axis=2)
+    brute[np.arange(4), 7 + np.arange(4)] = np.inf
+    np.testing.assert_allclose(expected, brute)
 
 
 # --- greedy helpers -----------------------------------------------------------
@@ -106,12 +173,19 @@ def test_nearest_squared_distances_chunks(monkeypatch: pytest.MonkeyPatch) -> No
     np.testing.assert_allclose(expected, brute)
 
 
-def test_farthest_first_from_fixed_starts_farthest_from_fixed() -> None:
+def test_farthest_first_augment_starts_farthest_from_fixed() -> None:
     # Binary-exact values, so that the ties below are exact.
     candidates = np.array([[0.0], [0.375], [1.0], [0.625]])
-    order = farthest_first_from_fixed(candidates, 3, np.array([[0.0625], [0.9375]]))
-    # 0.375 and 0.625 tie, then 0.0 and 1.0 tie: smallest index first.
-    assert order.tolist() == [1, 3, 0]
+    new = farthest_first_augment(
+        np.array([[0.0625], [0.9375]]), 3, _pool(candidates[:3]), 1
+    )
+    # 0.375 is farthest from both fixed points, then 0.0 and 1.0 tie.
+    assert new.ravel().tolist() == [0.375, 0.0, 1.0]
+    new = farthest_first_augment(
+        np.array([[0.0625], [0.9375]]), 2, _pool(candidates), 2
+    )
+    # 0.375 and 0.625 tie: smallest index first.
+    assert new.ravel().tolist() == [0.375, 0.625]
 
 
 def test_farthest_first_continue_zero_selects_nothing() -> None:
@@ -119,18 +193,32 @@ def test_farthest_first_continue_zero_selects_nothing() -> None:
     assert order.tolist() == []
 
 
-def test_farthest_first_selects_distinct_candidates_even_when_coincident() -> None:
-    candidates = np.zeros((4, 2))
-    order = farthest_first_from_fixed(candidates, 4, np.zeros((1, 2)))
-    assert sorted(order.tolist()) == [0, 1, 2, 3]
+def test_farthest_first_augment_skips_coincident_candidates_and_redraws() -> None:
+    fixed = np.array([[0.25, 0.25]])
+    # Every first-batch candidate repeats the fixed point or the first pick.
+    pool = np.array([[0.25, 0.25], [0.75, 0.75], [0.75, 0.75], [0.5, 0.0]])
+    new = farthest_first_augment(fixed, 2, _pool(pool), 1)
+    assert new.tolist() == [[0.75, 0.75], [0.5, 0.0]]
 
 
-def test_maxpro_greedy_select_matches_brute_force() -> None:
+def test_farthest_first_augment_gives_up_after_bounded_redraws() -> None:
+    calls: list[int] = []
+
+    def draw(count: int) -> np.ndarray:
+        calls.append(count)
+        return np.zeros((count, 2))
+
+    with pytest.raises(ValueError, match=r"expected 3 new points distinct.*got only 0"):
+        farthest_first_augment(np.zeros((1, 2)), 3, draw, 2)
+    assert calls == [6] * (MAX_REDRAWS + 1)
+
+
+def test_maxpro_greedy_augment_matches_brute_force() -> None:
     rng = np.random.default_rng(5)
     candidates, fixed = rng.random((30, 3)), rng.random((4, 3))
-    order = maxpro_greedy_select(candidates, 5, fixed)
+    new = maxpro_greedy_augment(fixed, 5, _pool(candidates), 6)
     chosen = list(fixed)
-    expected = []
+    expected: list[int] = []
     for _ in range(5):
         scores = [
             math.inf
@@ -141,13 +229,26 @@ def test_maxpro_greedy_select_matches_brute_force() -> None:
         best = int(np.argmin(scores))
         expected.append(best)
         chosen.append(candidates[best])
-    assert order.tolist() == expected
+    assert np.array_equal(new, candidates[expected])
 
 
-def test_maxpro_greedy_select_falls_back_when_every_score_is_infinite() -> None:
-    candidates = np.array([[0.5, 0.1], [0.5, 0.2], [0.5, 0.3]])
-    order = maxpro_greedy_select(candidates, 3, np.array([[0.5, 0.9]]))
-    assert order.tolist() == [0, 1, 2]
+def test_maxpro_greedy_augment_redraws_when_every_score_is_infinite() -> None:
+    # Two candidates share x = 0.5 with the fixed point, and the other two of
+    # the first batch share y = 0.3, so the second point needs a redraw, whose
+    # first candidate shares y = 0.3 with the first pick.
+    pool = np.array(
+        [[0.5, 0.1], [0.5, 0.2], [0.2, 0.3], [0.7, 0.3], [0.9, 0.3], [0.1, 0.6]]
+    )
+    new = maxpro_greedy_augment(np.array([[0.5, 0.9]]), 2, _pool(pool), 2)
+    assert new.tolist() == [[0.2, 0.3], [0.1, 0.6]]
+
+
+def test_maxpro_greedy_augment_gives_up_after_bounded_redraws() -> None:
+    def draw(count: int) -> np.ndarray:
+        return np.full((count, 2), 0.5)
+
+    with pytest.raises(ValueError, match="sharing no coordinate"):
+        maxpro_greedy_augment(np.array([[0.5, 0.5]]), 1, draw, 3)
 
 
 # --- GFP ----------------------------------------------------------------------
@@ -206,6 +307,28 @@ def test_best_candidate_augment_measures_against_existing_and_added() -> None:
     assert new.ravel().tolist() == [0.5, 0.75]
 
 
+def test_coincident_candidate_sampler_raises() -> None:
+    def coincident(count: int, n_dim: int, rng: np.random.Generator) -> np.ndarray:
+        return np.full((count, n_dim), 0.5)
+
+    existing = np.array([[0.5, 0.5]])
+    rng = np.random.default_rng(0)
+    with pytest.raises(ValueError, match="distinct from the existing points"):
+        best_candidate.augment_unit(
+            existing,
+            1,
+            BestCandidateConfig(candidates_per_point=2),
+            rng,
+            candidate_sampler=coincident,
+        )
+    with pytest.raises(ValueError, match="distinct from the existing points"):
+        gfp.augment_unit(existing, 1, GFPConfig(), rng, candidate_sampler=coincident)
+    with pytest.raises(ValueError, match="sharing no coordinate"):
+        maxpro.augment_unit(
+            existing, 1, MaxProConfig(), rng, candidate_sampler=coincident
+        )
+
+
 # --- MaxPro -----------------------------------------------------------------------
 
 
@@ -232,10 +355,11 @@ def test_maxpro_augment_is_no_worse_than_its_greedy_start(
     new = maxpro.augment_unit(existing, n_new, config, np.random.default_rng(1))
     rng = np.random.default_rng(1)
     candidates = rng.random((maxpro.AUGMENT_CANDIDATE_RATIO * n_new, 3))
-    start = candidates[maxpro_greedy_select(candidates, n_new, existing)]
-    combined = np.concatenate((existing, new))
-    assert log_maxpro_criterion(combined, 4) <= log_maxpro_criterion(
-        np.concatenate((existing, start)), 4
+    start = maxpro_greedy_augment(
+        existing, n_new, _pool(candidates), maxpro.AUGMENT_CANDIDATE_RATIO
+    )
+    assert log_maxpro_augment_criterion(existing, new) <= (
+        log_maxpro_augment_criterion(existing, start)
     )
     assert np.all((new >= 0.0) & (new <= 1.0))
 
@@ -247,7 +371,10 @@ def test_maxpro_augment_without_stages_returns_greedy_start() -> None:
     rng = np.random.default_rng(2)
     candidates = rng.random((maxpro.AUGMENT_CANDIDATE_RATIO, 2))
     assert np.array_equal(
-        new, candidates[maxpro_greedy_select(candidates, 1, existing)]
+        new,
+        maxpro_greedy_augment(
+            existing, 1, _pool(candidates), maxpro.AUGMENT_CANDIDATE_RATIO
+        ),
     )
 
 
@@ -255,7 +382,7 @@ def test_maxpro_augment_handles_existing_points_sharing_coordinates() -> None:
     grid = np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0], [0.5, 0.5]])
     config = MaxProConfig(swap_iterations=100, max_iterations=50)
     new = maxpro.augment_unit(grid, 4, config, np.random.default_rng(0))
-    assert math.isfinite(log_maxpro_criterion(np.concatenate((grid, new)), 5))
+    assert math.isfinite(log_maxpro_augment_criterion(grid, new))
 
 
 def test_stages_keep_fixed_rows() -> None:
@@ -265,7 +392,41 @@ def test_stages_keep_fixed_rows() -> None:
     annealed = maxpro.anneal_swaps(design, 300, rng, n_fixed=3)
     assert np.array_equal(annealed[:3], fixed)
     assert np.array_equal(np.sort(annealed[3:], axis=0), np.sort(design[3:], axis=0))
-    assert log_maxpro_criterion(annealed, 3) <= log_maxpro_criterion(design, 3)
+    assert _restricted(annealed, 3) <= _restricted(design, 3)
     refined = maxpro.refine_continuous(annealed, 50, n_fixed=3)
     assert np.array_equal(refined[:3], fixed)
-    assert log_maxpro_criterion(refined, 3) <= log_maxpro_criterion(annealed, 3)
+    assert _restricted(refined, 3) <= _restricted(annealed, 3)
+
+
+def test_augment_annealing_keeps_start_when_the_exact_check_disagrees(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rng = np.random.default_rng(6)
+    design = np.concatenate((rng.random((2, 2)), maxpro.initial_design(4, 2, rng)))
+    values = iter([1.0, 0.0])  # best design, then the start
+    monkeypatch.setattr(
+        maxpro, "log_maxpro_augment_criterion", lambda fixed, free: next(values)
+    )
+    result = maxpro.anneal_swaps(design, 50, rng, n_fixed=2)
+    assert np.array_equal(result, design)
+    assert result is not design
+
+
+def test_augment_annealing_never_accepts_an_infinite_design() -> None:
+    # The free rows share x = 0.5 with the fixed row, so every design of the
+    # annealing is infinite and the start is returned.
+    design = np.array([[0.5, 0.1], [0.5, 0.2], [0.5, 0.6], [0.5, 0.9]])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = maxpro.anneal_swaps(design, 20, np.random.default_rng(0), n_fixed=1)
+    assert np.array_equal(result, design)
+
+
+def test_augment_refinement_without_improvement_returns_a_copy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(maxpro, "log_maxpro_augment_criterion", lambda fixed, free: 0.0)
+    design = np.random.default_rng(7).random((5, 2))
+    result = maxpro.refine_continuous(design, 5, n_fixed=2)
+    assert np.array_equal(result, design)
+    assert result is not design

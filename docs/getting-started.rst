@@ -5,17 +5,21 @@ Installation
 ------------
 
 ``optiseed`` requires Python 3.12 or newer. The library and the command line
-need only NumPy and SciPy:
+need only NumPy and SciPy. The package is distributed through
+`GitHub Releases <https://github.com/pandorobo11/optiseed/releases>`_, not PyPI: install the wheel attached to
+a release, or install straight from the repository:
 
 .. code-block:: console
 
-   pip install optiseed
+   pip install optiseed-0.1.0-py3-none-any.whl
+   pip install "optiseed @ git+https://github.com/pandorobo11/optiseed"
 
 The optional GUI needs Streamlit, installed with the ``gui`` extra:
 
 .. code-block:: console
 
-   pip install "optiseed[gui]"
+   pip install "optiseed-0.1.0-py3-none-any.whl[gui]"
+   pip install "optiseed[gui] @ git+https://github.com/pandorobo11/optiseed"
 
 Generating a design
 -------------------

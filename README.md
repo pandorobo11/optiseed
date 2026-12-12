@@ -17,9 +17,16 @@ Bayesian optimization, CMA-ES, and genetic algorithms.
 
 Python 3.12 or newer. The runtime dependencies are `numpy` and `scipy` only.
 
+optiseed is distributed through GitHub Releases, not PyPI. Install the wheel
+attached to a [release](https://github.com/pandorobo11/optiseed/releases), or install straight from the
+repository:
+
 ```console
-pip install optiseed
-pip install "optiseed[gui]"   # optional Streamlit GUI
+pip install optiseed-0.1.0-py3-none-any.whl
+pip install "optiseed-0.1.0-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
+
+pip install "optiseed @ git+https://github.com/pandorobo11/optiseed"
+pip install "optiseed[gui] @ git+https://github.com/pandorobo11/optiseed"
 ```
 
 ## Python quick start
@@ -58,6 +65,15 @@ bit everywhere.
 
 ## Command line
 
+The search space is given either inline with `--bounds` (a JSON list of
+`[lower, upper]` pairs; names default to `x0`, `x1`, ...) or with
+`--space FILE`, a JSON file with the bounds and optional names. The examples
+below use this `space.json`:
+
+```json
+{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}
+```
+
 ```console
 $ optiseed methods
 sobol
@@ -67,22 +83,20 @@ best-candidate
 maxpro
 $ optiseed sample --method lhs --n 20 --bounds '[[0, 1], [-5, 5]]' --seed 42 --out design.json
 wrote 20 points (lhs, n_dim=2, seed=42) to design.json
-$ optiseed sample --method gfp --n 20 --bounds '[[0, 1], [-5, 5]]' --config '{"candidate_ratio": 20}' --out points.csv
+$ optiseed sample --method gfp --n 20 --space space.json --config '{"candidate_ratio": 20}' --out points.csv
 $ optiseed evaluate design.json
 $ optiseed evaluate points.csv --space space.json
 ```
 
-`--space FILE` takes a JSON file such as
-`{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}` instead of
-`--bounds`. `--out` ending in `.json` writes the full design and `.csv` the
+A CSV file is evaluated against the space it was written with, since its
+header must match the space names. `--out` ending in `.json` writes the full design and `.csv` the
 points only. The exit status is 0 on success, 1 for invalid input values or
 unreadable files, and 2 for usage errors.
 
 ## GUI
 
 ```console
-pip install "optiseed[gui]"
-optiseed-gui
+optiseed-gui   # needs the gui extra (see Installation)
 ```
 
 Choose the method, number of points, bounds, seed and config in the sidebar,

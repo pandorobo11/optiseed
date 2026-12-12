@@ -6,12 +6,11 @@ goes through :mod:`optiseed.api`. It is excluded from coverage measurement and
 exercised by ``streamlit.testing.v1.AppTest`` in the test suite.
 
 Importing the module only defines :func:`render`; Streamlit runs the page as
-``__main__``, which calls it.
+``__main__``, which calls it. Streamlit is imported inside the functions, so
+importing this module works without the ``gui`` extra.
 """
 
 from __future__ import annotations
-
-import streamlit as st
 
 from optiseed import api
 from optiseed.gui import state
@@ -23,6 +22,8 @@ DESIGN_KEY = "design"
 
 def render() -> None:
     """Render the page: inputs, the generate button, and the last result."""
+    import streamlit as st
+
     st.set_page_config(page_title="optiseed", layout="wide")
     st.title("optiseed")
     st.caption("Space-filling initial designs for optimization algorithms.")
@@ -78,6 +79,8 @@ def render() -> None:
 
 
 def _config_widgets(method: str) -> dict[str, object]:
+    import streamlit as st
+
     values: dict[str, object] = {}
     for field in state.config_fields(method):
         key = f"config:{method}:{field.name}"
@@ -106,6 +109,8 @@ def _config_widgets(method: str) -> dict[str, object]:
 
 
 def _show_design(design: api.Design) -> None:
+    import streamlit as st
+
     st.subheader(f"{design.n_samples} points ({design.method})")
     st.markdown(f"Effective seed: `{design.seed}`")
     st.caption(f"Config: `{design.config!r}`")
@@ -120,7 +125,15 @@ def _show_design(design: api.Design) -> None:
             st.info("Choose two different dimensions to plot.")
         else:
             table = state.points_table(design)
-            st.scatter_chart({x: table[x], y: table[y]}, x=x, y=y)
+            # Fixed column names: Altair parses ":" and other characters in
+            # field names, so dimension names are shown only as axis labels.
+            st.scatter_chart(
+                {"x": table[x], "y": table[y]},
+                x="x",
+                y="y",
+                x_label=x,
+                y_label=y,
+            )
 
     st.subheader("Quality")
     st.dataframe(state.report_table(api.evaluate(design)), key="report")

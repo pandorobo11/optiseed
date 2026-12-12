@@ -36,9 +36,9 @@ def test_readme_optiseed_commands_succeed(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "space.json").write_text(
-        '{"bounds": [[0, 1], [-5, 5]], "names": ["x0", "x1"]}', encoding="utf-8"
-    )
+    # The space file is the one documented in the README itself.
+    (space_json,) = _blocks("json")
+    (tmp_path / "space.json").write_text(space_json, encoding="utf-8")
     commands = [
         line.removeprefix("$ ")
         for block in _blocks("console")

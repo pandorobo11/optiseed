@@ -120,3 +120,10 @@ def test_malformed_quoting_is_rejected(tmp_path: Path, text: str, message: str) 
 def test_header_only_error_names_a_line(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="line 2: expected at least one data row"):
         read_points(_write(tmp_path, "a,b\n"), SPACE)
+
+
+def test_name_starting_with_bom_round_trips(tmp_path: Path) -> None:
+    space = Space(np.array([[0.0, 1.0], [0.0, 1.0]]), ("\ufeffwidth", "b"))
+    path = tmp_path / "points.csv"
+    write_points([[0.25, 0.75]], path, space)
+    assert read_points(path, space).tolist() == [[0.25, 0.75]]

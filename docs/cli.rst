@@ -113,7 +113,7 @@ process:
    ...                    "--out", str(out)])
    ...     saved = json.loads(out.read_text())
    ...     _ = main(["evaluate", str(out)])
-   wrote 8 points (sobol, n_dim=2, seed=0) to .../design.json
+   wrote 8 points (sobol, n_dim=2, seed=0) to ...design.json
    n_samples: 8
    n_dim: 2
    centered_discrepancy: ...

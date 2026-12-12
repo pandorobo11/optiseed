@@ -1,6 +1,6 @@
 """Optional Streamlit GUI: the ``optiseed-gui`` console script.
 
-The GUI needs the ``gui`` extra (``pip install "optiseed[gui]"``). Streamlit
+The GUI needs the ``gui`` extra (see the README for installation). Streamlit
 is imported only inside :func:`main`, so importing this package, or
 :mod:`optiseed` itself, never requires it.
 """
@@ -36,7 +36,10 @@ def main() -> None:
     except ImportError as error:
         raise RuntimeError(
             "the optiseed GUI requires Streamlit, which is not installed; "
-            'install the gui extra with `pip install "optiseed[gui]"`'
+            "install the gui extra, for example "
+            '`pip install "optiseed[gui] @ '
+            'git+https://github.com/pandorobo11/optiseed"` '
+            '(or `pip install "<optiseed wheel>[gui]"`)'
         ) from error
     sys.argv = ["streamlit", "run", str(APP_PATH), *sys.argv[1:]]
     sys.exit(cli.main())

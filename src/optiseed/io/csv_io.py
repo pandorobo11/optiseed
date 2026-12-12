@@ -59,7 +59,14 @@ def write_points(
     array = validate_points(points, space.bounds)
     with open(path, "w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(space.names)
+        # The reader strips a leading UTF-8 BOM (utf-8-sig); quote the header
+        # when the first name itself starts with U+FEFF so it survives.
+        if space.names[0].startswith("\ufeff"):
+            csv.writer(stream, lineterminator="\n", quoting=csv.QUOTE_ALL).writerow(
+                space.names
+            )
+        else:
+            writer.writerow(space.names)
         for row in array:
             writer.writerow([repr(float(value)) for value in row])
 

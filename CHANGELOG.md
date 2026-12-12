@@ -7,6 +7,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- Generate feasible candidate pools for initial designs and augmentation
+  with `api.feasible_candidates` and `api.select`. Use a vectorized callable
+  or parse constraints in real coordinates with `api.parse_constraint` to
+  filter a supplied candidate set.
 - GUI **Compare methods** tab: CSV and ZIP downloads. Each method also has a
   points CSV (`points-<method>.csv`, the same format as the **Generate** tab
   and `api.save_points`); **Metrics (CSV)** downloads the comparison table

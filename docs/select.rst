@@ -171,6 +171,106 @@ distances to the existing points in blocks of at most 4096 candidates by
 1024 existing points (32 MiB). For example, selecting from 100,000
 candidates in ten dimensions needs a few tens of megabytes.
 
+Constraints
+-----------
+
+For an initial design, generate feasible candidates in the original units
+and choose a spread-out subset with :func:`~optiseed.api.select`.
+
+.. doctest::
+
+   >>> from optiseed import api
+   >>> space = api.Space([[20, 80], [1, 5]], ("x1", "x2"))
+   >>> n = 8
+   >>> pool = api.feasible_candidates(space, "x1 + 10*x2 <= 100", 10 * n, seed=0)
+   >>> initial = api.select(pool.points, n, space=space)
+   >>> initial.points.shape
+   (8, 2)
+
+For augmentation, pass the completed experiments as ``existing``. Only
+the new points are returned. Existing points guide the selection and are
+not filtered by the constraint.
+
+.. doctest::
+
+   >>> extra = api.select(pool.points, 4, space=space, existing=initial.points)
+   >>> extra.points.shape
+   (4, 2)
+
+To filter your own candidates, call the parsed expression on the whole
+array. The result is a boolean mask with one entry per row.
+
+.. doctest::
+
+   >>> import numpy as np
+   >>> test = api.parse_constraint("x1 + 10*x2 <= 100", space)
+   >>> candidates = np.array([[20, 1], [80, 5], [60, 3]])
+   >>> allowed = candidates[test(candidates)]
+   >>> allowed.tolist()
+   [[20, 1], [60, 3]]
+   >>> chosen = api.select(allowed, 1, space=space)
+
+Expression syntax
+~~~~~~~~~~~~~~~~~
+
+Write one condition per line. Every condition must hold. Blank lines and
+comments starting with ``#`` are ignored. Expressions use Python precedence.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Construct
+     - Examples
+   * - Dimension names and zero-based positions
+     - ``x1``, :code:`\`temperature [K]\``, ``x[0]``
+   * - Numbers and constants
+     - ``2``, ``1.5e-3``, ``pi``, ``e``
+   * - Arithmetic and unary signs
+     - ``-x1 + 2*x2``, ``(+x1 - x2)**2 / 4``
+   * - Comparisons, including chains
+     - ``0 <= x1 - x2 <= 3``, ``x1 > 0``, ``x2 < 5``, ``x2 >= 1``
+   * - Boolean combinations
+     - ``x1 < 60 and (x2 > 2 or not x1 > 40)``
+   * - Single-argument functions
+     - ``abs``, ``sqrt``, ``exp``, ``log``, ``sin``, ``cos``, ``tan``
+   * - Elementwise extrema of two or more arguments
+     - ``min(x1, x2)``, ``max(x1, x2, 0)``
+
+Use Python identifiers directly. Quote keywords, function names, constants
+and names containing spaces or punctuation in backticks. Double an embedded
+backtick. For example, ``pi`` is the constant and :code:`\`pi\`` is a column.
+A name that contains a line break cannot be quoted, because every line is a
+separate condition; select that column with ``x[i]``.
+Bare ``x`` names a dimension called ``x``. Positional ``x[i]`` always selects
+column ``i``, regardless of names. Use an integer literal for the index.
+Input is limited to 4,096 characters and 48 levels of nesting.
+
+All branches are evaluated with NumPy floating-point arithmetic. A NaN in
+the input row or any intermediate result makes the row infeasible, even
+under ``not`` or in an alternative of ``or``. Infinities follow NumPy
+comparison rules. Equality constraints are unsupported because a continuous
+sample is unlikely to hit an exact equality. Use a meaningful tolerance
+such as ``abs(x1 - 10*x2) <= 0.5`` when appropriate.
+
+Pool size and limitations
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Start with about ten feasible candidates per point to select, matching
+GFP's default ``candidate_ratio=10``. Larger pools can push maximin
+selections toward the boundary and worsen uniformity. Filtering and
+selection do not preserve Sobol balance or Latin hypercube stratification.
+
+:func:`~optiseed.api.feasible_candidates` keeps the first passing rows of
+one scrambled Sobol sequence. You can also pass a parsed expression for the
+same space or a callable that accepts a read-only ``(m, n_dim)`` array and
+returns a boolean NumPy array of shape ``(m,)``. Use the recorded ``pool.seed``
+to repeat a draw. ``pool.n_evaluated`` and ``pool.feasible_fraction`` include
+all rows of the final batch, even when some feasible rows were discarded.
+For a tiny feasible fraction, increase the default budget of ``2**20`` rows
+with ``config=api.FeasibleConfig(max_candidates=2**22)``. If too few rows
+pass, the error reports the count and observed fraction.
+
+
 Command line
 ------------
 

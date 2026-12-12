@@ -37,8 +37,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   Python (`n_samples` strata, one point per bin for a Latin hypercube, while
   each bin is at least two pixels wide; otherwise coarser bins plus a table
   of strata occupancy), a switch between real and unit-cube coordinates, a
-  scatter display budget of about 30,000 marks (an evenly spaced subset per
-  role, with a "showing m of n points" caption), and a histogram of exact
+  scatter display budget of about 30,000 marks (a fixed pseudorandom subset
+  per role, with a "showing m of n points" caption), and a histogram of exact
   nearest-neighbour distances (k-d tree). They replace the scatter plot of
   two selectable dimensions.
 

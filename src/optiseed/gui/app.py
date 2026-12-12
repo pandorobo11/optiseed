@@ -377,10 +377,10 @@ def _show_charts(design: api.Design) -> None:
             "Lower triangle: scatter plots of each pair of dimensions. "
             f"Diagonal: histograms with {bins}."
         )
-        if summary.shown_points < summary.n_points:
+        if len(options.dimensions) >= 2 and summary.shown_points < summary.n_points:
             st.caption(
                 f"Scatter plots: showing {summary.shown_points} of "
-                f"{summary.n_points} points (evenly spaced subset). Histograms "
+                f"{summary.n_points} points (fixed pseudorandom subset). Histograms "
                 "and statistics use all points."
             )
         st.vega_lite_chart(

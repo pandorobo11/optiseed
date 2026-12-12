@@ -91,8 +91,9 @@ After generation, the page shows
   six of them (the first six by default). The **Coordinates** switch shows
   real coordinates or unit-cube coordinates (each dimension scaled from its
   bounds to ``[0, 1]``). To keep the page responsive, the scatter plots draw
-  about 30,000 points in total: above that they show an evenly spaced subset
-  of the points, and a caption says "showing m of n points". The histograms,
+  about 30,000 points in total: above that they show a fixed pseudorandom
+  subset of the points (evenly spaced indices would alias with Sobol'
+  designs), and a caption says "showing m of n points". The histograms,
   the strata table and the quality report always use all points;
 - for two or more points, a histogram of nearest-neighbour distances: the
   Euclidean distance, in unit-cube coordinates, from each point to its

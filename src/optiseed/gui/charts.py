@@ -56,6 +56,15 @@ NN_MAX_BINS: Final[int] = 30
 SCATTER_MARK_BUDGET: Final[int] = 30_000
 """Approximate maximum number of points drawn over all scatter cells."""
 
+SUBSET_ENTROPY: Final[int] = 0x6F70_7469_7365_6564_2D73_6361_7474_6572
+"""Fixed ``SeedSequence`` entropy of the scatter display subset.
+
+It is the ASCII text ``"optiseed-scatter"`` read as a big-endian integer. A
+fixed pseudorandom subset is used instead of evenly spaced indices, which
+alias with the structure of low-discrepancy sequences (every fourth Sobol'
+point, for example, can lie in one half of the cube).
+"""
+
 _TARGET_WIDTH: Final[int] = 720
 """Approximate total width of the scatter-plot matrix in pixels."""
 
@@ -64,6 +73,9 @@ _AXIS_EXTENT: Final[int] = 40
 
 _TITLE_EXTENT: Final[int] = 16
 """Pixels taken by a rotated y axis title."""
+
+_TITLE_LIMIT: Final[int] = 160
+"""Maximum axis title length in pixels; longer titles are truncated."""
 
 _SPACING: Final[int] = 8
 """Spacing between matrix cells in pixels."""
@@ -94,7 +106,7 @@ class MatrixOptions:
     Raises
     ------
     ValueError
-        If ``cell_size`` is not ``None`` and not positive.
+        If ``cell_size`` is not ``None`` and not a positive ``int``.
 
     Examples
     --------
@@ -109,8 +121,11 @@ class MatrixOptions:
     cell_size: int | None = None
 
     def __post_init__(self) -> None:
-        if self.cell_size is not None and self.cell_size < 1:
-            raise ValueError(f"expected a positive cell size, got {self.cell_size}")
+        size = self.cell_size
+        if size is not None and (
+            isinstance(size, bool) or not isinstance(size, int) or size < 1
+        ):
+            raise ValueError(f"expected a positive int cell size, got {size!r}")
 
     @property
     def effective_cell_size(self) -> int:
@@ -302,9 +317,11 @@ def scatter_indices(
     """Return the indices of the points drawn in the scatter cells.
 
     When ``len(roles) * n_cells`` exceeds ``budget``, about
-    ``budget // n_cells`` points are kept: evenly spaced indices within each
-    role, in proportion to the role's size and at least one per role, so that
-    every role stays visible. The choice is deterministic.
+    ``budget // n_cells`` points are kept: a pseudorandom subset without
+    replacement within each role, in proportion to the role's size and at
+    least one per role, so that every role stays visible. The subset is drawn
+    from a generator seeded with :data:`SUBSET_ENTROPY`, so the choice is
+    deterministic and independent of the design's seed.
 
     Parameters
     ----------
@@ -323,8 +340,8 @@ def scatter_indices(
 
     Examples
     --------
-    >>> scatter_indices(["design"] * 10, n_cells=1, budget=4).tolist()
-    [0, 3, 6, 9]
+    >>> scatter_indices(["design"] * 10, n_cells=1, budget=4).size
+    4
     >>> scatter_indices(["a"] * 3, n_cells=0).tolist()
     []
     """
@@ -337,13 +354,12 @@ def scatter_indices(
     if n <= limit:
         return np.arange(n, dtype=np.intp)
     role_array = np.asarray(roles, dtype=object)
+    rng = np.random.Generator(np.random.PCG64(np.random.SeedSequence(SUBSET_ENTROPY)))
     selected: list[npt.NDArray[np.intp]] = []
     for role in dict.fromkeys(roles):
         members = np.flatnonzero(role_array == role)
         quota = max(limit * members.size // n, 1)
-        # Spacing >= 1, so the rounded positions are distinct.
-        positions = np.rint(np.linspace(0, members.size - 1, quota)).astype(np.intp)
-        selected.append(members[positions])
+        selected.append(rng.choice(members, size=quota, replace=False))
     return np.sort(np.concatenate(selected))
 
 
@@ -503,7 +519,9 @@ def histogram_records(
     all_roles = _roles(design, roles)
     lo, hi = _domains(design, unit_cube)[dimension]
     bins = _bin_indices(design, dimension, n_bins)
-    edges = [lo + (hi - lo) * b / n_bins for b in range(n_bins)] + [hi]
+    # Interpolate without multiplying (hi - lo) by b first, which overflows for
+    # large finite bounds such as [0, 1e308].
+    edges = [lo * (1 - b / n_bins) + hi * (b / n_bins) for b in range(n_bins)] + [hi]
     role_array = np.asarray(all_roles, dtype=object)
     base = np.zeros(n_bins, dtype=np.int64)
     records: list[dict[str, float | int | str]] = []
@@ -693,7 +711,8 @@ def scatter_matrix_spec(
                         color=color,
                     )
                 )
-        rows.append({"hconcat": cells, "spacing": _SPACING})
+        # "flush" keeps columns aligned whatever the width of axis titles.
+        rows.append({"hconcat": cells, "spacing": _SPACING, "bounds": "flush"})
     return {
         "data": {"values": records},
         "vconcat": rows,
@@ -861,7 +880,7 @@ def _color_encoding(roles: Sequence[str]) -> Spec | None:
 def _x_axis(title: str | None) -> Spec:
     if title is None:
         return {"title": None, "labels": False, "ticks": False}
-    return {"title": title, "labelOverlap": True}
+    return {"title": title, "labelOverlap": True, "titleLimit": _TITLE_LIMIT}
 
 
 def _y_axis(title: str | None, labelled: bool, *, orient: str = "left") -> Spec:
@@ -880,6 +899,7 @@ def _y_axis(title: str | None, labelled: bool, *, orient: str = "left") -> Spec:
         "maxExtent": _AXIS_EXTENT,
         "labelLimit": _AXIS_EXTENT - 8,
         "labelOverlap": True,
+        "titleLimit": _TITLE_LIMIT,
     }
 
 

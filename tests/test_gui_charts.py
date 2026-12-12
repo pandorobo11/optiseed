@@ -63,9 +63,9 @@ def test_matrix_options_validate_cell_size() -> None:
     assert charts.MatrixOptions((0, 1)).effective_cell_size == (
         charts.default_cell_size(2)
     )
-    for bad in (0, -3):
-        with pytest.raises(ValueError, match=f"positive cell size, got {bad}"):
-            charts.MatrixOptions((0,), cell_size=bad)
+    for bad in (0, -3, 2.5, True, float("nan")):
+        with pytest.raises(ValueError, match="positive int cell size"):
+            charts.MatrixOptions((0,), cell_size=bad)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -275,7 +275,7 @@ def test_strata_table_counts_the_n_equal_strata() -> None:
         charts.strata_table(clustered, [0, 0])
 
 
-def test_scatter_indices_keep_every_role_evenly_spaced() -> None:
+def test_scatter_indices_keep_every_role_in_proportion() -> None:
     roles = ["existing"] * 10 + ["design"] * 990
     assert charts.scatter_indices(roles, 1).tolist() == list(range(1000))
     indices = charts.scatter_indices(roles, 10, budget=1000)
@@ -283,16 +283,38 @@ def test_scatter_indices_keep_every_role_evenly_spaced() -> None:
     chosen = [roles[i] for i in indices]
     assert chosen.count("existing") == 1  # max(100 * 10 // 1000, 1)
     assert chosen.count("design") == 99
-    design_rows = [int(i) for i in indices if roles[i] == "design"]
-    assert design_rows[0] == 10 and design_rows[-1] == 999
-    gaps = np.diff(design_rows)
-    assert gaps.max() - gaps.min() <= 1
     # Deterministic.
     assert np.array_equal(indices, charts.scatter_indices(roles, 10, budget=1000))
     # Tiny roles keep at least one point.
     tiny = charts.scatter_indices(["a"] + ["b"] * 999, 1, budget=10)
     assert tiny[0] == 0 and len(tiny) == 10
     assert charts.scatter_indices(["a"] * 5, 0).size == 0
+
+
+def test_scatter_subset_does_not_alias_with_sobol() -> None:
+    # Every fourth point of this Sobol' design has x0 >= 0.5; an evenly spaced
+    # subset therefore left the left half of the matrix empty.
+    design = api.sample(7997, api.Space(np.array([[0.0, 1.0]] * 6)), "sobol", seed=7)
+    indices = charts.scatter_indices(["design"] * design.n_samples, 15)
+    shown = design.points[indices]
+    assert indices.size == 2000
+    assert 0.4 < float(np.mean(shown[:, 0] < 0.5)) < 0.6
+    cells = {(int(x * 8), int(y * 8)) for x, y in shown[:, :2]}
+    assert len(cells) == 64
+
+
+def test_histogram_edges_do_not_overflow() -> None:
+    design = _design(10, api.Space(np.array([[0.0, 1e308]])))
+    records = charts.histogram_records(design, 0, 10)
+    edges = [r["start"] for r in records] + [r["end"] for r in records]
+    assert all(np.isfinite(edges))
+
+
+def test_matrix_rows_are_flush_so_columns_align() -> None:
+    spec = charts.scatter_matrix_spec(
+        _design(), charts.MatrixOptions((0, 1, 2), cell_size=100)
+    )
+    assert all(row["bounds"] == "flush" for row in spec["vconcat"])
 
 
 def test_scatter_display_budget() -> None:

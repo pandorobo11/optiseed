@@ -1161,6 +1161,7 @@ gui = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "altair" },
     { name = "build" },
     { name = "hatchling" },
     { name = "mypy" },
@@ -1190,6 +1191,7 @@ provides-extras = ["gui"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "altair", specifier = ">=5.4" },
     { name = "build", specifier = ">=1.2" },
     { name = "hatchling", specifier = ">=1.27" },
     { name = "mypy", specifier = ">=1.13" },

@@ -42,6 +42,7 @@ Repository = "https://github.com/pandorobo11/optiseed"
 
 [dependency-groups]
 dev = [
+  "altair>=5.4",
   "build>=1.2",
   "hatchling>=1.27",
   "mypy>=1.13",

@@ -25,3 +25,9 @@ uv run coverage report \
     --include="src/optiseed/**/*.py" \
     --omit="src/optiseed/gui/**" \
     --fail-under=95
+
+echo
+echo "Enforcing GUI branch coverage >= 90%"
+uv run coverage report \
+    --include="src/optiseed/gui/**/*.py" \
+    --fail-under=90

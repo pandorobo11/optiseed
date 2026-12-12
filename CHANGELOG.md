@@ -11,6 +11,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
   `evaluate`, `evaluate_points`, `list_methods`, `make_config`, and JSON/CSV
   file functions `save_design`, `load_design`, `save_points`, `load_points`.
 - `optiseed` command with `sample`, `evaluate` and `methods` subcommands.
+- Optional Streamlit GUI (`optiseed-gui`, installed with `optiseed[gui]`) to
+  generate a design, inspect its points and quality metrics, and download the
+  design JSON and points CSV.
 
 ### Changed
 

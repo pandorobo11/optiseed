@@ -44,8 +44,9 @@ scripts/check-coverage.sh      # tests and per-layer coverage thresholds only
 ```
 
 Coverage thresholds: at least 95% branch coverage for the library outside
-`gui/`, and at least 90% for `gui/` once it exists. `gui/app.py` (the Streamlit
-page itself) is excluded from measurement; its logic lives in `gui/state.py`.
+`gui/`, and at least 90% for `gui/`. `gui/app.py` (the Streamlit page itself)
+is excluded from measurement; its logic lives in `gui/state.py`, and the page
+is driven end to end by `streamlit.testing.v1.AppTest` in `tests/test_gui_app.py`.
 
 The clean-install checks build the wheel and sdist and install each into a new
 virtual environment without extras:

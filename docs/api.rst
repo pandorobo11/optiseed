@@ -14,6 +14,11 @@ keyword-only. Invalid input raises :class:`ValueError`.
    sample
    augment
    select
+   feasible_candidates
+   parse_constraint
+   ConstraintExpression
+   FeasibleCandidates
+   FeasibleConfig
    make_config
    list_methods
    list_augment_methods
@@ -50,6 +55,21 @@ Generating designs
 .. autofunction:: list_methods
 
 .. autofunction:: list_augment_methods
+
+Constraints
+-----------
+
+.. autofunction:: feasible_candidates
+
+.. autofunction:: parse_constraint
+
+.. autoclass:: ConstraintExpression
+   :members: __call__
+
+.. autoclass:: FeasibleCandidates
+   :members: feasible_fraction
+
+.. autoclass:: FeasibleConfig
 
 Evaluating designs
 ------------------

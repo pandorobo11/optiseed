@@ -17,8 +17,8 @@ each selection, so the cost is :math:`O(m \, n \, d)` for :math:`m`
 candidates, :math:`n` points and :math:`d` dimensions. This is the
 farthest-first traversal of Gonzalez (1985) restricted to a finite candidate
 pool; the selected points are distinct candidates, so the design has no
-duplicates. A larger ``candidate_ratio`` increases the minimum distance at a
-linear cost.
+duplicates. A larger ``candidate_ratio`` can improve the spacing, at a linear
+cost; it does not guarantee a larger minimum distance for a given seed.
 
 Example
 -------

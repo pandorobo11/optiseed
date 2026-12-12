@@ -412,8 +412,8 @@ def _versions() -> Mapping[str, str]:
     except metadata.PackageNotFoundError as error:
         raise RuntimeError(
             "cannot determine the optiseed version: the package metadata is "
-            "missing; install optiseed (for example `pip install optiseed` or "
-            "`uv sync` in a checkout)"
+            "missing; install the optiseed package (see the README) or run "
+            "`uv sync` in a checkout"
         ) from error
     return {
         "optiseed": optiseed_version,

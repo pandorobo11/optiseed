@@ -1,11 +1,11 @@
 Graphical interface
 ===================
 
-The optional GUI is a Streamlit app. Install the ``gui`` extra and start it:
+The optional GUI is a Streamlit app. Install the ``gui`` extra (see
+:doc:`getting-started`) and start it:
 
 .. code-block:: console
 
-   pip install "optiseed[gui]"
    optiseed-gui
 
 Arguments after ``optiseed-gui`` are passed on to ``streamlit run``, for

@@ -167,6 +167,16 @@ def test_page_shows_report_plot_and_downloads() -> None:
     assert app.session_state["design"] == design
 
 
+def test_names_with_special_characters_plot_without_error() -> None:
+    app = _app()
+    bounds = "x:y, 0, 1\nlength [m], -5, 5"
+    _fill(app, method="sobol", seed="0", bounds=bounds, n_samples=4)
+    design = _generate(app)
+    assert design.space.names == ("x:y", "length [m]")
+    assert len(app.dataframe) == 2
+    assert len(app.get("download_button")) == 2
+
+
 def test_one_dimensional_design_has_no_plot_axes() -> None:
     app = _app()
     _fill(app, method="sobol", seed="0", bounds="0, 1", n_samples=4)

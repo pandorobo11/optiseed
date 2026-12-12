@@ -1,5 +1,6 @@
 """Tests of the ``optiseed-gui`` entry point (``optiseed.gui.main``)."""
 
+import importlib
 import subprocess
 import sys
 
@@ -14,7 +15,9 @@ def test_main_without_streamlit_raises_runtime_error(
 ) -> None:
     # ``None`` in sys.modules makes ``import streamlit`` raise ImportError.
     monkeypatch.setitem(sys.modules, "streamlit", None)
-    with pytest.raises(RuntimeError, match=r'pip install "optiseed\[gui\]"') as info:
+    with pytest.raises(
+        RuntimeError, match=r'pip install "optiseed\[gui\] @ git\+'
+    ) as info:
         main()
     assert isinstance(info.value.__cause__, ImportError)
 
@@ -47,3 +50,10 @@ def test_importing_optiseed_does_not_import_streamlit() -> None:
 
 def test_gui_package_exports_only_main() -> None:
     assert optiseed.gui.__all__ == ["main"]
+
+
+def test_app_module_imports_without_streamlit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "streamlit", None)
+    monkeypatch.delitem(sys.modules, "optiseed.gui.app", raising=False)
+    module = importlib.import_module("optiseed.gui.app")
+    assert callable(module.render)

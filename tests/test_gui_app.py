@@ -110,7 +110,7 @@ def _table_key(app: AppTest) -> str:
 
 def _table(app: AppTest) -> dict[str, list[Any]]:
     """Return the base rows of the visible bounds table editor."""
-    assert len(app.data_editor) == 1
+    assert len(app.sidebar.data_editor) == 1
     rows = app.session_state["space:rows"]
     assert isinstance(rows, dict)
     return rows
@@ -213,8 +213,8 @@ def test_page_shows_report_plot_and_downloads() -> None:
     _fill(app, method="lhs", seed="3", n_samples=8)
     design = _generate(app)
 
-    assert len(app.dataframe) == 2  # points and quality report
-    assert len(app.get("download_button")) == 2
+    assert len(_generate_tab(app).dataframe) == 2  # points and quality report
+    assert len(_generate_tab(app).get("download_button")) == 2
     assert len(app.info) == 0
 
     # Scatter-plot matrix and nearest-neighbour histogram.
@@ -224,7 +224,9 @@ def test_page_shows_report_plot_and_downloads() -> None:
     assert len(_generate_tab(app).multiselect) == 0
     starts = [bar["start"] for bar in _matrix_rows(app)[1][1]["data"]["values"]]
     assert starts == pytest.approx([100.0 + 12.5 * k for k in range(8)])
-    assert len(app.get("dataframe")) == 2  # no strata table: one bin per point
+    assert (
+        len(_generate_tab(app).get("dataframe")) == 2
+    )  # no strata table: one bin per point
 
     app.radio(key="plot_coordinates").set_value("Unit cube").run()
     assert not app.exception
@@ -240,8 +242,8 @@ def test_names_with_special_characters_plot_without_error() -> None:
     _fill(app, method="sobol", seed="0", bounds=bounds, n_samples=4)
     design = _generate(app)
     assert design.space.names == ("x:y", "length [m]")
-    assert len(app.dataframe) == 2
-    assert len(app.get("download_button")) == 2
+    assert len(_generate_tab(app).dataframe) == 2
+    assert len(_generate_tab(app).get("download_button")) == 2
     rows = _matrix_rows(app)
     assert rows[1][0]["encoding"]["x"]["axis"]["title"] == "x:y"
     assert rows[1][0]["encoding"]["y"]["axis"]["title"] == "length [m]"
@@ -308,8 +310,8 @@ def test_many_points_show_strata_table_and_scatter_subset(
     assert any("101 equal-width bins" in text for text in captions)
     assert "Scatter plots: showing 100 of 120 points" in " ".join(captions)
     # Points, strata occupancy, quality report (dataframes have no test key).
-    assert len(app.dataframe) == 3
-    strata = app.dataframe[1].value
+    assert len(_generate_tab(app).dataframe) == 3
+    strata = _generate_tab(app).dataframe[1].value
     assert list(strata["dimension"]) == list(design.space.names)
     assert list(strata["one point"]) == [120, 120, 120]
     assert list(strata["empty"]) == [0, 0, 0]
@@ -366,7 +368,7 @@ def test_table_errors_name_the_row() -> None:
 def test_text_mode_ignores_table_and_table_mode_ignores_text() -> None:
     app = _app()
     _fill(app, method="sobol", seed="0", bounds="a, 0, 2", n_samples=4)
-    assert len(app.data_editor) == 0
+    assert len(app.sidebar.data_editor) == 0
     design = _generate(app)
     assert design.space == api.Space(np.array([[0.0, 2.0]]), ("a",))
 
@@ -509,7 +511,7 @@ def test_table_edit_sent_with_mode_change_is_kept() -> None:
     }
     app.segmented_control(key="space:mode").set_value("Text").run()
     assert not app.exception
-    assert len(app.data_editor) == 0
+    assert len(app.sidebar.data_editor) == 0
     app.segmented_control(key="space:mode").set_value("Table").run()
     assert not app.exception
     expected = {"name": ["h", "z"], "lower": [0.0, 2.0], "upper": [9.0, 3.0]}
@@ -611,6 +613,7 @@ def test_documentation_links_follow_selected_method(
     assert _link_buttons(app) == {
         "docs:home": DOCS_URL + "index.html",
         "docs:method": DOCS_URL + "methods/sobol.html",
+        "docs:augment:method": DOCS_URL + "methods/gfp.html",
     }
     app.selectbox(key="method").set_value("best-candidate").run()
     assert _link_buttons(app)["docs:method"] == (
@@ -651,7 +654,7 @@ def test_documentation_view_keeps_generated_design(
     assert len(app.dataframe) == 0
     app.toggle(key="show_docs").set_value(False).run()
     assert app.session_state["design"] == design
-    assert len(app.dataframe) == 2
+    assert len(_generate_tab(app).dataframe) == 2
 
 
 def test_documentation_view_with_table_bounds_and_charts(
@@ -672,7 +675,7 @@ def test_documentation_view_with_table_bounds_and_charts(
     app.checkbox(key="compare:config:sobol:scramble").uncheck().run()
     app.toggle(key="show_docs").set_value(True).run()
     assert not app.exception
-    assert len(app.data_editor) == 1  # the bounds editor stays in the sidebar
+    assert len(app.sidebar.data_editor) == 1  # the bounds editor stays in the sidebar
     assert _iframes(app) == [DOCS_URL + "index.html"]
     # The manual replaces the tabs, their inputs and results.
     assert len(app.tabs) == 0
@@ -690,6 +693,7 @@ def test_documentation_view_with_table_bounds_and_charts(
     assert _link_buttons(app) == {
         "docs:home": DOCS_URL + "index.html",
         "docs:method": DOCS_URL + "methods/gfp.html",
+        "docs:augment:method": DOCS_URL + "methods/gfp.html",
     }
 
     design = _generate(app)
@@ -773,7 +777,11 @@ def _compare_tab(app: AppTest) -> Any:
 
 def test_tabs_share_the_sidebar_inputs() -> None:
     app = _app()
-    assert [tab.label for tab in app.tabs] == ["Generate", "Compare methods"]
+    assert [tab.label for tab in app.tabs] == [
+        "Generate",
+        "Compare methods",
+        "Augment",
+    ]
     assert app.multiselect(key="compare:methods").value == api.list_methods()
     # Each method has its own config widgets, separate from the Generate tab.
     assert app.checkbox(key="compare:config:sobol:scramble").value is True

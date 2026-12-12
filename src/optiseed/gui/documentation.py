@@ -155,13 +155,15 @@ def render_home_link() -> None:
     )
 
 
-def render_method_link(method: str) -> None:
+def render_method_link(method: str, *, key: str = "docs:method") -> None:
     """Link the selected method's manual page, if the manual is served.
 
     Parameters
     ----------
     method : str
         The selected method name.
+    key : str, default "docs:method"
+        Widget key of the link, distinct for each tab that shows one.
     """
     import streamlit as st
 
@@ -173,7 +175,7 @@ def render_method_link(method: str) -> None:
         documentation_topic_url(method_page(method), base_url),
         icon=":material/menu_book:",
         type="tertiary",
-        key="docs:method",
+        key=key,
     )
 
 

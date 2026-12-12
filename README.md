@@ -123,7 +123,10 @@ Set the number of points, bounds and seed in the sidebar. The **Generate** tab
 samples one method: inspect the points, the quality report and the effective
 seed, and download the design JSON or the points CSV. The **Compare methods**
 tab samples several methods with the same inputs and one shared seed, and
-compares their quality metrics, timings and point plots side by side.
+compares their quality metrics, timings and point plots side by side. The
+**Augment** tab adds new points to existing ones (an uploaded points CSV or
+design JSON, or points typed into a table), plots existing and new points in
+different colours, and downloads the combined design or the new points only.
 
 ## Methods
 

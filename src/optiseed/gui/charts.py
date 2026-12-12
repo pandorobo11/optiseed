@@ -16,8 +16,9 @@ one-point-per-stratum structure of a Latin hypercube. The specifications
 therefore carry pre-aggregated bars with explicit edges and counts.
 
 Every record carries a ``role`` field. All points of a generated design have
-the role :data:`DESIGN_ROLE`; the charts colour points by role only when more
-than one role is present.
+the role :data:`DESIGN_ROLE`; the points of an augmented design have the roles
+of :func:`design_roles`. The charts colour points by role, with the colours of
+:data:`ROLE_COLORS` and a legend, only when more than one role is present.
 
 Examples
 --------
@@ -46,6 +47,27 @@ from optiseed import api
 
 DESIGN_ROLE: Final[str] = "design"
 """Role of the points of a generated design."""
+
+EXISTING_ROLE: Final[str] = "existing"
+"""Role of the existing points of an augmented design."""
+
+NEW_ROLE: Final[str] = "new"
+"""Role of the points added by :func:`optiseed.api.augment`."""
+
+ROLE_COLORS: Final[dict[str, str]] = {
+    DESIGN_ROLE: "#4c78a8",
+    EXISTING_ROLE: "#9a9a9a",
+    NEW_ROLE: "#e45756",
+}
+"""Colour of each known role: existing points grey, new points red."""
+
+_FALLBACK_COLORS: Final[tuple[str, ...]] = (
+    "#f58518",
+    "#54a24b",
+    "#b279a2",
+    "#eeca3b",
+    "#72b7b2",
+)
 
 MAX_DIMENSIONS: Final[int] = 6
 """Maximum number of dimensions shown in the scatter-plot matrix at once."""
@@ -185,6 +207,36 @@ class MatrixSummary:
             ``histogram_bins == n_points``.
         """
         return self.histogram_bins == self.n_points
+
+
+def design_roles(design: api.Design) -> list[str]:
+    """Return the role of every point of a design, for the charts.
+
+    Parameters
+    ----------
+    design : Design
+        A design from :func:`optiseed.api.sample` or
+        :func:`optiseed.api.augment`.
+
+    Returns
+    -------
+    list of str
+        :data:`EXISTING_ROLE` for the first ``design.n_existing`` points and
+        :data:`NEW_ROLE` for the others; :data:`DESIGN_ROLE` for every point
+        when ``n_existing`` is 0.
+
+    Examples
+    --------
+    >>> design = api.augment([[0.5]], 2, api.Space([[0.0, 1.0]]), "gfp", seed=0)
+    >>> design_roles(design)
+    ['existing', 'new', 'new']
+    >>> design_roles(api.sample(2, api.Space([[0.0, 1.0]]), "sobol", seed=0))
+    ['design', 'design']
+    """
+    if design.n_existing == 0:
+        return [DESIGN_ROLE] * design.n_samples
+    n_new = design.n_samples - design.n_existing
+    return [EXISTING_ROLE] * design.n_existing + [NEW_ROLE] * n_new
 
 
 def default_dimensions(n_dim: int) -> tuple[int, ...]:
@@ -550,7 +602,10 @@ def histogram_records(
 
 
 def strata_table(
-    design: api.Design, dimensions: Sequence[int]
+    design: api.Design,
+    dimensions: Sequence[int],
+    *,
+    roles: Sequence[str] | None = None,
 ) -> dict[str, list[str | int]]:
     """Return how the points occupy the ``n_samples`` equal strata of dimensions.
 
@@ -563,17 +618,23 @@ def strata_table(
         Generated design.
     dimensions : sequence of int
         Dimension indices, in display order.
+    roles : sequence of str or None, default None
+        Role of each point. With more than one role, a column ``"with
+        <role>"`` per role (in order of first appearance) counts the strata
+        that hold at least one point of that role.
 
     Returns
     -------
     dict
         Columns ``"dimension"`` (names), ``"strata"``, ``"one point"``,
-        ``"empty"`` and ``"several points"`` (numbers of strata).
+        ``"empty"`` and ``"several points"`` (numbers of strata), then the
+        role columns, if any.
 
     Raises
     ------
     ValueError
-        If a dimension index is out of range or repeated.
+        If a dimension index is out of range or repeated, or ``roles`` does
+        not have one entry per point.
 
     Examples
     --------
@@ -581,8 +642,16 @@ def strata_table(
     >>> table = strata_table(design, [0])
     >>> table["one point"], table["empty"], table["several points"]
     ([4], [0], [0])
+    >>> design = api.augment([[0.1]], 3, api.Space([[0.0, 1.0]], ("a",)), "gfp",
+    ...                      seed=0)
+    >>> table = strata_table(design, [0], roles=design_roles(design))
+    >>> table["with existing"], table["with new"]
+    ([1], [3])
     """
     _check_dimensions(dimensions, design.space.n_dim)
+    all_roles = _roles(design, roles)
+    role_names = list(dict.fromkeys(all_roles)) if len(set(all_roles)) > 1 else []
+    role_array = np.asarray(all_roles, dtype=object)
     n = design.n_samples
     table: dict[str, list[str | int]] = {
         "dimension": [],
@@ -591,13 +660,19 @@ def strata_table(
         "empty": [],
         "several points": [],
     }
+    for role in role_names:
+        table[f"with {role}"] = []
     for dimension in dimensions:
-        counts = np.bincount(_bin_indices(design, dimension, n), minlength=n)
+        bins = _bin_indices(design, dimension, n)
+        counts = np.bincount(bins, minlength=n)
         table["dimension"].append(design.space.names[dimension])
         table["strata"].append(n)
         table["one point"].append(int(np.count_nonzero(counts == 1)))
         table["empty"].append(int(np.count_nonzero(counts == 0)))
         table["several points"].append(int(np.count_nonzero(counts > 1)))
+        for role in role_names:
+            occupied = np.unique(bins[role_array == role]).size
+            table[f"with {role}"].append(int(occupied))
     return table
 
 
@@ -1050,9 +1125,20 @@ def _domains(design: api.Design, unit_cube: bool) -> list[tuple[float, float]]:
 
 
 def _color_encoding(roles: Sequence[str]) -> Spec | None:
-    if len(set(roles)) < 2:
+    present = list(dict.fromkeys(roles))
+    if len(present) < 2:
         return None
-    return {"field": "role", "type": "nominal", "title": "role"}
+    colors = [
+        ROLE_COLORS.get(role, _FALLBACK_COLORS[position % len(_FALLBACK_COLORS)])
+        for position, role in enumerate(present)
+    ]
+    return {
+        "field": "role",
+        "type": "nominal",
+        "title": "points",
+        "scale": {"domain": present, "range": colors},
+        "legend": {"orient": "top"},
+    }
 
 
 def _x_axis(title: str | None) -> Spec:

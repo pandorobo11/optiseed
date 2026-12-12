@@ -17,11 +17,13 @@ and ``import optiseed`` never imports it.
 Inputs
 ------
 
-The main area has two tabs, **Generate** (one design) and **Compare
-methods** (several methods side by side). The sidebar holds the inputs that
-both tabs share: the number of points, the bounds and the seed. Each tab has
-its own method selection and config; nothing is sampled until its button
-(**Generate** or **Compare**) is pressed.
+The main area has three tabs, **Generate** (one design), **Compare
+methods** (several methods side by side) and **Augment** (new points around
+existing ones). The sidebar holds the inputs that the tabs share: the number
+of points, the bounds and the seed (the **Augment** tab uses the bounds and
+the seed, and asks for its own number of new points). Each tab has its own
+method selection and config; nothing is sampled until its button
+(**Generate**, **Compare** or **Augment**) is pressed.
 
 Number of points
    A positive integer.
@@ -168,6 +170,74 @@ The results belong to the inputs they were computed from. When the number of
 points, the space, the seed, the selected methods or a config changes, or a
 **Compare** fails, the previous results and their downloads are hidden and
 the tab asks to press **Compare** again.
+
+Augment
+-------
+
+The **Augment** tab adds space-filling points to points you already have,
+with :func:`~optiseed.api.augment` (see :doc:`augment`). It uses the sidebar's
+bounds and seed; the sidebar's number of points is not used here, because it
+would be ambiguous whether it counts the new points or all of them.
+
+Existing points
+   A table with one column per dimension of the sidebar space, labelled with
+   the dimension names. Type or paste points into it, add rows at the bottom
+   and delete rows by selecting them; rows whose cells are all empty are
+   ignored, and a partly empty row is reported with its row number. The
+   number of existing points is shown below the table, and **Clear** empties
+   it. **Load points CSV or design JSON** replaces the table with
+
+   - the points of a CSV file whose header row equals the dimension names of
+     the sidebar space (as written by :func:`~optiseed.api.save_points` or
+     the **Download points (CSV)** buttons), read with
+     :func:`~optiseed.api.load_points`; or
+   - all points of a design JSON written by
+     :func:`~optiseed.api.save_design` (including an augmented design, whose
+     points then all count as existing). The design's space must equal the
+     sidebar space. Otherwise the tab shows both spaces and offers a button
+     that loads the design's space into the sidebar bounds table; once the
+     sidebar space matches (by that button or by editing the bounds), the
+     points are loaded.
+
+   An invalid file is reported with its name and leaves the table unchanged.
+   The table columns follow the dimensions by position: renaming a dimension
+   in the sidebar keeps the points. When the number of dimensions changes
+   while the table holds points, the table is hidden with a warning until
+   the space is restored or the points are cleared.
+Number of new points
+   A positive integer.
+Method and config
+   ``gfp``, ``best-candidate`` or ``maxpro``
+   (:func:`~optiseed.api.list_augment_methods`), with the same config widgets
+   as the **Generate** tab (but separate values). Sobol' and Latin hypercube
+   designs are not offered: their structure holds only for the design as a
+   whole.
+
+**Augment** shows the combined design, the existing points first:
+
+- the points table with a ``role`` column (``existing`` or ``new``);
+- the scatter-plot matrix, strata table and nearest-neighbour histogram of
+  the **Generate** tab, with existing points in grey and new points in red
+  (with a legend); histogram bars are stacked by role, and the strata table
+  adds, for each role, the number of strata that hold a point of that role;
+- the effective seed (drawn when the seed is blank);
+- the quality report of the combined design;
+- download buttons for the design JSON (schema version 2, with
+  ``n_existing``), all points as CSV, and the new points only as CSV.
+
+The design equals that of :func:`~optiseed.api.augment` for the same inputs.
+To regenerate it from the design JSON in Python, run
+``api.augment(design.points[:design.n_existing], design.n_samples -
+design.n_existing, design.space, design.method, config=design.config,
+seed=design.seed)`` (see :doc:`reproducibility`).
+
+As in the **Compare methods** tab, the result belongs to the inputs it was
+computed from: when the existing points, the number of new points, the space,
+the method, its config or the seed changes (or the inputs become invalid),
+the result and its downloads are hidden and the tab asks to press **Augment**
+again; a failed **Augment** clears the previous result. Errors, such as
+existing points outside the bounds or too few distinct candidates in very
+narrow bounds, are shown in the tab.
 
 Documentation
 -------------

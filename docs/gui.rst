@@ -393,7 +393,9 @@ Upload CSV
    with the current sidebar space whenever it changes, so candidates outside
    new bounds are reported at once. A design JSON with another space is
    reported with both spaces and a button that loads the design's space into
-   the sidebar. Removing the file from the uploader drops the candidates.
+   the sidebar. Removing the file from the uploader, or switching to
+   **Generate in the space**, drops the candidates; upload the file again
+   after switching back.
    With constraints, only the candidates that satisfy them are selectable,
    and the tab says how many passed; the selected indices still refer to
    rows of the uploaded file.

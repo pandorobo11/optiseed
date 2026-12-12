@@ -387,7 +387,8 @@ def _select_tab(inputs: SharedInputs) -> None:
         key="select:source",
         help=(
             "Generate: the first feasible points of a scrambled Sobol' sequence "
-            "in the sidebar space. Upload: a points CSV or design JSON."
+            "in the sidebar space. Upload: a points CSV or design JSON. "
+            "Switching to Generate drops the uploaded file."
         ),
     )
     generate = source == candidates.GENERATE

@@ -465,7 +465,8 @@ def points_digest(points: npt.ArrayLike) -> str:
     """
     array = np.ascontiguousarray(points, dtype=np.float64)
     digest = hashlib.sha256(repr(array.shape).encode("ascii"))
-    digest.update(array.tobytes())
+    # The contiguous array exposes its buffer directly: no copy of the values.
+    digest.update(array)
     return digest.hexdigest()
 
 

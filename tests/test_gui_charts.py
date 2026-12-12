@@ -1,9 +1,11 @@
 """Tests of the Vega-Lite chart specifications in :mod:`optiseed.gui.charts`."""
 
+import dataclasses
 import doctest
 import math
 from typing import Any
 
+import altair
 import numpy as np
 import numpy.typing as npt
 import pytest
@@ -27,20 +29,13 @@ def _design(n_samples: int = 8, space: api.Space = SPACE) -> api.Design:
     )
 
 
+def _with_points(points: npt.NDArray[np.float64], space: api.Space) -> api.Design:
+    template = _design(len(points), space)
+    return dataclasses.replace(template, points=points)
+
+
 def _cells(spec: dict[str, Any]) -> list[list[dict[str, Any]]]:
     return [row["hconcat"] for row in spec["vconcat"]]
-
-
-def _bin_counts(values: list[float], bin_spec: dict[str, Any]) -> list[int]:
-    """Bin ``values`` the way Vega's bin transform does (last bin closed)."""
-    lo, hi = bin_spec["extent"]
-    step = bin_spec["step"]
-    n_bins = round((hi - lo) / step)
-    counts = [0] * n_bins
-    for value in values:
-        index = min(math.floor((value - lo) / step + 1e-14), n_bins - 1)
-        counts[index] += 1
-    return counts
 
 
 def test_module_doctests_pass() -> None:
@@ -54,16 +49,31 @@ def test_default_dimensions_and_cell_size() -> None:
     assert charts.default_dimensions(6) == tuple(range(6))
     assert charts.default_dimensions(7) == tuple(range(6))
     assert charts.default_cell_size(0) == 320
-    assert charts.default_cell_size(6) == 120
-    assert all(120 <= charts.default_cell_size(n) <= 320 for n in range(1, 20))
+    assert charts.default_cell_size(1) == 320
+    assert charts.default_cell_size(6) == 97
+    assert all(80 <= charts.default_cell_size(n) <= 320 for n in range(1, 20))
+    # Cells, spacing, two fixed axis extents and a title fill about 720 px.
+    for n in range(2, 7):
+        total = n * charts.default_cell_size(n) + (n - 1) * 8 + 2 * 40 + 16
+        assert 700 <= total <= 720
 
 
-def test_marker_style_shrinks_with_more_points() -> None:
-    small, large = charts.marker_style(10), charts.marker_style(10_000)
-    assert large["size"] < small["size"]
-    assert large["opacity"] < small["opacity"]
-    assert 0.0 < large["opacity"] <= small["opacity"] <= 1.0
-    assert charts.marker_style(0) == charts.marker_style(1)
+def test_matrix_options_validate_cell_size() -> None:
+    assert charts.MatrixOptions((0,), cell_size=1).effective_cell_size == 1
+    assert charts.MatrixOptions((0, 1)).effective_cell_size == (
+        charts.default_cell_size(2)
+    )
+    for bad in (0, -3):
+        with pytest.raises(ValueError, match=f"positive cell size, got {bad}"):
+            charts.MatrixOptions((0,), cell_size=bad)
+
+
+@pytest.mark.parametrize(
+    ("n_samples", "cell_size", "expected"),
+    [(1, 120, 1), (60, 120, 60), (61, 120, 60), (500, 97, 48), (5, 1, 1), (1, 1, 1)],
+)
+def test_histogram_bin_count(n_samples: int, cell_size: int, expected: int) -> None:
+    assert charts.histogram_bin_count(n_samples, cell_size) == expected
 
 
 def test_point_records_use_fixed_field_names_and_role() -> None:
@@ -104,6 +114,11 @@ def test_roles_must_match_points() -> None:
         charts.nearest_neighbor_spec(design, roles=["design"])
 
 
+def _histogram(cell: dict[str, Any]) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = cell["data"]["values"]
+    return records
+
+
 def test_scatter_matrix_layout_titles_and_domains() -> None:
     design = _design()
     spec = charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1, 2)))
@@ -116,18 +131,29 @@ def test_scatter_matrix_layout_titles_and_domains() -> None:
         for j, cell in enumerate(row):
             assert cell["width"] == cell["height"] == charts.default_cell_size(3)
             x = cell["encoding"]["x"]
-            assert x["field"] == f"d{j}"
             assert x["scale"]["domain"] == design.space.bounds[j].tolist()
             assert x["axis"]["title"] == (names[j] if i == 2 else None)
+            assert x["axis"].get("labels", True) == (i == 2)
+            y_axis = cell["encoding"]["y"]["axis"]
             if i == j:
-                assert cell["mark"]["type"] == "bar"
-                assert cell["encoding"]["y"]["aggregate"] == "count"
+                assert cell["mark"]["type"] == "rect"
+                assert x["field"] == "start"
+                assert cell["encoding"]["x2"] == {"field": "end"}
+                assert cell["encoding"]["y"]["field"] == "base"
+                assert cell["encoding"]["y2"] == {"field": "top"}
+                assert y_axis["orient"] == ("left" if j == 0 else "right")
+                assert y_axis["title"] == ("count" if j == 0 else None)
+                assert y_axis["minExtent"] == y_axis["maxExtent"] == 40
             else:
                 assert cell["mark"]["type"] == "circle"
+                assert x["field"] == f"d{j}"
                 y = cell["encoding"]["y"]
                 assert y["field"] == f"d{i}"
                 assert y["scale"]["domain"] == design.space.bounds[i].tolist()
-                assert y["axis"]["title"] == (names[i] if j == 0 else None)
+                assert y_axis["title"] == (names[i] if j == 0 else None)
+                # Fixed extents keep the columns aligned across rows.
+                extent = 40 if j == 0 else 0
+                assert y_axis["minExtent"] == y_axis["maxExtent"] == extent
                 tooltip = cell["encoding"]["tooltip"]
                 assert [t["title"] for t in tooltip] == [names[j], names[i]]
             assert "color" not in cell["encoding"]
@@ -138,24 +164,155 @@ def test_scatter_matrix_respects_selected_order_and_cell_size() -> None:
         _design(), charts.MatrixOptions((2, 0), cell_size=150)
     )
     rows = _cells(spec)
-    assert rows[0][0]["encoding"]["x"]["field"] == "d2"
+    assert rows[0][0]["encoding"]["x"]["scale"]["domain"] == [0.0, 0.001]
     assert rows[1][0]["encoding"]["x"]["field"] == "d2"
     assert rows[1][0]["encoding"]["y"]["field"] == "d0"
-    assert rows[1][1]["encoding"]["x"]["field"] == "d0"
+    assert rows[1][1]["encoding"]["x"]["scale"]["domain"] == [-5.0, 5.0]
     assert rows[1][0]["width"] == 150
     assert set(spec["data"]["values"][0]) == {"d0", "d2", "role"}
 
 
-def test_histograms_have_one_bin_per_point_over_the_bounds() -> None:
-    design = _design(10)
-    spec = charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1, 2)))
+@pytest.mark.parametrize(
+    ("bounds", "n_samples"),
+    [((0.0, 1.0), 150), ((0.0, 0.001), 115), ((-5.0, 5.0), 200)],
+)
+def test_lhs_histograms_have_one_point_in_every_bin(
+    bounds: tuple[float, float], n_samples: int
+) -> None:
+    # Regression: Vega's bin transform merged the last two bins of these.
+    space = api.Space(np.array([bounds, bounds]), ("a", "b"))
+    design = _design(n_samples, space)
+    for unit_cube in (False, True):
+        for dimension in (0, 1):
+            records = charts.histogram_records(
+                design, dimension, n_samples, unit_cube=unit_cube
+            )
+            assert len(records) == n_samples
+            assert all(record["count"] == 1 for record in records)
+            assert all(record["base"] == 0 and record["top"] == 1 for record in records)
+            lo, hi = (0.0, 1.0) if unit_cube else bounds
+            starts = [float(record["start"]) for record in records]
+            ends = [float(record["end"]) for record in records]
+            assert starts[0] == lo and ends[-1] == hi
+            assert starts[1:] == ends[:-1]
+            np.testing.assert_allclose(
+                starts, lo + (hi - lo) * np.arange(n_samples) / n_samples
+            )
+    # The matrix shows these bars when every bin is at least two pixels wide.
+    spec = charts.scatter_matrix_spec(
+        design, charts.MatrixOptions((0, 1), cell_size=2 * n_samples)
+    )
     for k, row in enumerate(_cells(spec)):
-        bin_spec = row[k]["encoding"]["x"]["bin"]
-        lo, hi = design.space.bounds[k].tolist()
-        assert bin_spec == {"extent": [lo, hi], "step": (hi - lo) / 10, "nice": False}
-        # A Latin hypercube has exactly one point per bin.
-        values = [record[f"d{k}"] for record in spec["data"]["values"]]
-        assert _bin_counts(values, bin_spec) == [1] * 10
+        assert _histogram(row[k]) == charts.histogram_records(design, k, n_samples)
+
+
+def test_histogram_records_close_the_last_bin_and_stack_roles() -> None:
+    space = api.Space(np.array([[0.0, 4.0]]), ("a",))
+    design = _with_points(np.array([[0.0], [4.0], [3.9], [1.0], [0.5]]), space)
+    roles = ["existing", "design", "existing", "design", "design"]
+    records = charts.histogram_records(design, 0, 2, roles=roles)
+    assert [
+        (r["start"], r["end"], r["base"], r["top"], r["count"], r["role"])
+        for r in records
+    ] == [
+        (0.0, 2.0, 0, 1, 1, "existing"),
+        (2.0, 4.0, 0, 1, 1, "existing"),
+        (0.0, 2.0, 1, 3, 2, "design"),
+        (2.0, 4.0, 1, 2, 1, "design"),
+    ]
+    with pytest.raises(ValueError, match="positive number of bins, got 0"):
+        charts.histogram_records(design, 0, 0)
+    with pytest.raises(ValueError, match="got 1"):
+        charts.histogram_records(design, 1, 2)
+
+
+def test_coarse_histograms_when_bins_would_be_too_narrow() -> None:
+    design = _design(120, api.Space(np.array([[0.0, 1.0]] * 6)))
+    options = charts.MatrixOptions(tuple(range(6)))
+    summary = charts.matrix_summary(design, options)
+    assert summary == charts.MatrixSummary(
+        n_points=120, shown_points=120, histogram_bins=48, cell_size=97
+    )
+    assert not summary.one_bin_per_point
+    spec = charts.scatter_matrix_spec(design, options)
+    for k, row in enumerate(_cells(spec)):
+        records = _histogram(row[k])
+        assert sum(r["count"] for r in records) == 120
+        widths = [r["end"] - r["start"] for r in records]
+        np.testing.assert_allclose(widths, 1.0 / 48, rtol=1e-9)
+        # Bins of two pixels: no separating stroke that would eat the fill.
+        assert "stroke" not in row[k]["mark"]
+    # One dimension with 320 points: 160 bins over 320 pixels.
+    single = _design(320, api.Space(np.array([[0.0, 1.0]])))
+    summary = charts.matrix_summary(single, charts.MatrixOptions((0,)))
+    assert (summary.histogram_bins, summary.cell_size) == (160, 320)
+    # Wide bins get a thin separator.
+    wide = charts.scatter_matrix_spec(_design(10), charts.MatrixOptions((0,)))
+    assert _cells(wide)[0][0]["mark"]["stroke"] == "white"
+
+
+def test_strata_table_counts_the_n_equal_strata() -> None:
+    design = _design(120, api.Space(np.array([[0.0, 1.0], [-5.0, 5.0]]), ("a", "b")))
+    assert charts.strata_table(design, [1, 0]) == {
+        "dimension": ["b", "a"],
+        "strata": [120, 120],
+        "one point": [120, 120],
+        "empty": [0, 0],
+        "several points": [0, 0],
+    }
+    clustered = _with_points(
+        np.array([[0.0], [0.1], [0.9], [1.0]]),
+        api.Space(np.array([[0.0, 1.0]]), ("x",)),
+    )
+    assert charts.strata_table(clustered, [0]) == {
+        "dimension": ["x"],
+        "strata": [4],
+        "one point": [0],
+        "empty": [2],
+        "several points": [2],
+    }
+    with pytest.raises(ValueError, match="distinct"):
+        charts.strata_table(clustered, [0, 0])
+
+
+def test_scatter_indices_keep_every_role_evenly_spaced() -> None:
+    roles = ["existing"] * 10 + ["design"] * 990
+    assert charts.scatter_indices(roles, 1).tolist() == list(range(1000))
+    indices = charts.scatter_indices(roles, 10, budget=1000)
+    assert indices.tolist() == sorted(set(indices.tolist()))
+    chosen = [roles[i] for i in indices]
+    assert chosen.count("existing") == 1  # max(100 * 10 // 1000, 1)
+    assert chosen.count("design") == 99
+    design_rows = [int(i) for i in indices if roles[i] == "design"]
+    assert design_rows[0] == 10 and design_rows[-1] == 999
+    gaps = np.diff(design_rows)
+    assert gaps.max() - gaps.min() <= 1
+    # Deterministic.
+    assert np.array_equal(indices, charts.scatter_indices(roles, 10, budget=1000))
+    # Tiny roles keep at least one point.
+    tiny = charts.scatter_indices(["a"] + ["b"] * 999, 1, budget=10)
+    assert tiny[0] == 0 and len(tiny) == 10
+    assert charts.scatter_indices(["a"] * 5, 0).size == 0
+
+
+def test_scatter_display_budget() -> None:
+    design = _design(3000, api.Space(np.array([[0.0, 1.0]] * 6)))
+    options = charts.MatrixOptions(tuple(range(6)))
+    summary = charts.matrix_summary(design, options)
+    assert summary.shown_points == charts.SCATTER_MARK_BUDGET // 15 == 2000
+    spec = charts.scatter_matrix_spec(design, options)
+    shown = spec["data"]["values"]
+    assert len(shown) == 2000
+    expected = charts.scatter_indices([charts.DESIGN_ROLE] * 3000, 15)
+    assert [r["d0"] for r in shown] == design.points[expected, 0].tolist()
+    marker = _cells(spec)[1][0]["mark"]
+    assert marker["size"] == charts.marker_style(2000)["size"]
+    # The histograms still count every point.
+    for k, row in enumerate(_cells(spec)):
+        assert sum(r["count"] for r in _histogram(row[k])) == 3000
+    # Two dimensions: one scatter cell, every point fits in the budget.
+    pair = charts.matrix_summary(design, charts.MatrixOptions((0, 1)))
+    assert pair.shown_points == 3000
 
 
 def test_unit_cube_matrix_uses_unit_domains_and_bins() -> None:
@@ -166,11 +323,9 @@ def test_unit_cube_matrix_uses_unit_domains_and_bins() -> None:
     rows = _cells(spec)
     assert rows[1][0]["encoding"]["x"]["scale"]["domain"] == [0.0, 1.0]
     assert rows[1][0]["encoding"]["y"]["scale"]["domain"] == [0.0, 1.0]
-    assert rows[1][1]["encoding"]["x"]["bin"] == {
-        "extent": [0.0, 1.0],
-        "step": 0.2,
-        "nice": False,
-    }
+    assert [r["start"] for r in _histogram(rows[1][1])] == pytest.approx(
+        [0.0, 0.2, 0.4, 0.6, 0.8]
+    )
     values = [record["d1"] for record in spec["data"]["values"]]
     assert values == design.space.to_unit_cube(design.points)[:, 1].tolist()
 
@@ -181,19 +336,25 @@ def test_single_dimension_matrix_is_one_histogram() -> None:
     rows = _cells(spec)
     assert len(rows) == 1 and len(rows[0]) == 1
     cell = rows[0][0]
-    assert cell["mark"]["type"] == "bar"
+    assert cell["mark"]["type"] == "rect"
     assert cell["encoding"]["x"]["axis"]["title"] == "only"
     assert cell["width"] == 320
+    assert spec["data"]["values"] == []  # no scatter cell, no point records
+    assert [r["count"] for r in _histogram(cell)] == [1, 1, 1, 1]
 
 
 def test_scatter_matrix_rejects_bad_options() -> None:
     design = _design()
     with pytest.raises(ValueError, match="at least one dimension"):
         charts.scatter_matrix_spec(design, charts.MatrixOptions(()))
-    with pytest.raises(ValueError, match="positive cell size, got -3"):
-        charts.scatter_matrix_spec(design, charts.MatrixOptions((0,), cell_size=-3))
     with pytest.raises(ValueError, match="distinct"):
         charts.scatter_matrix_spec(design, charts.MatrixOptions((1, 1)))
+
+
+def test_point_records_subset() -> None:
+    design = _design()
+    records = charts.point_records(design, [1], indices=[5, 2])
+    assert [r["d1"] for r in records] == design.points[[5, 2], 1].tolist()
 
 
 def test_marker_style_applied_to_scatter_cells() -> None:
@@ -213,6 +374,8 @@ def test_colour_by_role_only_with_several_roles() -> None:
         for cell in row:
             assert cell["encoding"]["color"]["field"] == "role"
     assert [r["role"] for r in spec["data"]["values"]] == roles
+    histogram = _histogram(_cells(spec)[0][0])
+    assert sorted(r["role"] for r in histogram) == sorted(roles)
 
     nn = charts.nearest_neighbor_spec(design, roles=roles)
     assert nn is not None
@@ -241,28 +404,23 @@ def test_nearest_neighbor_distances_match_brute_force(n_dim: int) -> None:
     )
 
 
-def test_nearest_neighbor_distances_in_chunks(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    points = np.random.default_rng(4).random((23, 3))
-    expected = _brute_force_nn(points)
-    # 23 * 2 entries per chunk -> chunks of two rows, the last of one row.
-    monkeypatch.setattr(charts, "_CHUNK_ELEMENTS", 46)
-    np.testing.assert_allclose(
-        charts.nearest_neighbor_distances(points), expected, rtol=1e-9
-    )
-    # Fewer entries than one row still processes one row at a time.
-    monkeypatch.setattr(charts, "_CHUNK_ELEMENTS", 1)
-    np.testing.assert_allclose(
-        charts.nearest_neighbor_distances(points), expected, rtol=1e-9
-    )
+def test_nearest_neighbor_distances_keep_tiny_separations() -> None:
+    distances = charts.nearest_neighbor_distances(np.array([[0.9], [0.900000001]]))
+    np.testing.assert_allclose(distances, [1e-9, 1e-9], rtol=1e-6)
+    assert np.all(distances > 0.0)
 
 
-def test_nearest_neighbor_distances_of_duplicates_are_zero() -> None:
+def test_nearest_neighbor_distances_of_duplicates_are_exactly_zero() -> None:
+    rng = np.random.default_rng(5)
+    points = rng.random((40, 3))
+    points[[7, 21]] = points[3]
+    distances = charts.nearest_neighbor_distances(points)
+    assert distances[3] == distances[7] == distances[21] == 0.0
+    assert np.count_nonzero(distances == 0.0) == 3
     distances = charts.nearest_neighbor_distances(
         np.array([[0.5, 0.5], [0.5, 0.5], [1.0, 1.0]])
     )
-    assert distances[0] == distances[1] == 0.0
+    assert distances.tolist() == [0.0, 0.0, math.sqrt(0.5)]
 
 
 @pytest.mark.parametrize("points", [[[0.0, 1.0]], [0.0, 1.0], np.zeros((0, 2))])
@@ -292,15 +450,18 @@ def test_nearest_neighbor_spec_skipped_for_one_point() -> None:
 
 
 def test_specs_validate_against_vega_lite_schema() -> None:
-    altair = pytest.importorskip("altair")
     design = _design(6)
+    roles = ["existing"] + ["design"] * 5
     for unit_cube in (False, True):
         for dimensions in [(0,), (0, 1, 2)]:
-            spec = charts.scatter_matrix_spec(
-                design, charts.MatrixOptions(dimensions, unit_cube=unit_cube)
-            )
-            altair.VConcatChart.from_dict(spec)  # raises on an invalid spec
-    roles = ["existing"] + ["design"] * 5
+            for cell_size in (None, 4):
+                spec = charts.scatter_matrix_spec(
+                    design,
+                    charts.MatrixOptions(
+                        dimensions, unit_cube=unit_cube, cell_size=cell_size
+                    ),
+                )
+                altair.VConcatChart.from_dict(spec)  # raises on an invalid spec
     altair.VConcatChart.from_dict(
         charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1)), roles=roles)
     )

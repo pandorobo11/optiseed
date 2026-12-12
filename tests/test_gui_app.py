@@ -16,7 +16,7 @@ pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest
 
 from optiseed import api
-from optiseed.gui import APP_PATH
+from optiseed.gui import APP_PATH, charts
 
 # Generous: the first run imports Streamlit and SciPy, and CI runners on
 # Windows and macOS can be slow.
@@ -174,15 +174,14 @@ def test_page_shows_report_plot_and_downloads() -> None:
     assert len(_chart_specs(app)) == 2
     assert [len(row) for row in _matrix_rows(app)] == [1, 2, 3]
     assert len(app.multiselect) == 0  # at most six dimensions: all shown
-    histogram = _matrix_rows(app)[1][1]["encoding"]["x"]
-    assert histogram["bin"]["extent"] == [100.0, 200.0]
-    assert histogram["bin"]["step"] == 100.0 / 8
+    starts = [bar["start"] for bar in _matrix_rows(app)[1][1]["data"]["values"]]
+    assert starts == pytest.approx([100.0 + 12.5 * k for k in range(8)])
+    assert len(app.get("dataframe")) == 2  # no strata table: one bin per point
 
     app.radio(key="plot_coordinates").set_value("Unit cube").run()
     assert not app.exception
-    histogram = _matrix_rows(app)[1][1]["encoding"]["x"]
-    assert histogram["bin"]["extent"] == [0.0, 1.0]
-    assert histogram["bin"]["step"] == 1.0 / 8
+    starts = [bar["start"] for bar in _matrix_rows(app)[1][1]["data"]["values"]]
+    assert starts == pytest.approx([k / 8 for k in range(8)])
     # Changing other widgets keeps the last design on screen.
     assert app.session_state["design"] == design
 
@@ -206,7 +205,7 @@ def test_one_dimensional_design_shows_only_histograms() -> None:
     _generate(app)
     rows = _matrix_rows(app)
     assert len(rows) == 1 and len(rows[0]) == 1
-    assert rows[0][0]["mark"]["type"] == "bar"
+    assert rows[0][0]["mark"]["type"] == "rect"
     assert len(_chart_specs(app)) == 2  # plus the nearest-neighbour histogram
 
 
@@ -225,6 +224,7 @@ def test_many_dimensions_let_the_user_pick_plotted_dimensions() -> None:
 
     picker = app.multiselect(key="plot_dimensions")
     assert picker.value == list(range(6))
+    assert picker.proto.max_selections == 6
     assert len(_matrix_rows(app)) == 6
 
     picker.set_value([6, 2]).run()
@@ -242,6 +242,29 @@ def test_many_dimensions_let_the_user_pick_plotted_dimensions() -> None:
         "Choose at least one dimension to plot."
     ]
     assert len(_chart_specs(app)) == 1  # nearest-neighbour histogram only
+
+
+def test_many_points_show_strata_table_and_scatter_subset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(charts, "SCATTER_MARK_BUDGET", 300)
+    app = _app()
+    _fill(app, method="lhs", seed="2", n_samples=120, config=CONFIG_WIDGETS["lhs"])
+    design = _generate(app)
+
+    # Three dimensions: 202-pixel cells show 101 bins of two pixels each.
+    bars = _matrix_rows(app)[0][0]["data"]["values"]
+    assert sum(bar["count"] for bar in bars) == 120
+    assert bars[0]["end"] - bars[0]["start"] == pytest.approx(10.0 / 101)
+    captions = [caption.value for caption in app.caption]
+    assert any("101 equal-width bins" in text for text in captions)
+    assert "Scatter plots: showing 100 of 120 points" in " ".join(captions)
+    # Points, strata occupancy, quality report (dataframes have no test key).
+    assert len(app.dataframe) == 3
+    strata = app.dataframe[1].value
+    assert list(strata["dimension"]) == list(design.space.names)
+    assert list(strata["one point"]) == [120, 120, 120]
+    assert list(strata["empty"]) == [0, 0, 0]
 
 
 def test_app_path_points_to_bundled_page() -> None:

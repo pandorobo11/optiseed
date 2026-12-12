@@ -1,13 +1,19 @@
 """Vega-Lite chart specifications of a design, for the GUI results area.
 
 Every function here is pure: it builds a Vega-Lite specification as a plain
-``dict`` (the data inlined as ``{"values": [...]}``) that the Streamlit page
-renders with ``st.vega_lite_chart``. Neither Streamlit nor Altair is imported,
-and the library is used only through :mod:`optiseed.api`.
+``dict`` (the data inlined as ``{"values": [...]}``) or a small summary that
+the Streamlit page renders. Neither Streamlit nor Altair is imported, and the
+library is used only through :mod:`optiseed.api`.
 
 Dimension names may contain characters that Vega-Lite parses in field names
 (``.``, ``:``, ``[``, spaces), so the data uses fixed field names ``d0``,
 ``d1``, ... (by dimension index) and shows the names only as axis titles.
+
+Histograms are binned here, in Python, from unit-cube coordinates: Vega's own
+bin transform can put a value that lies just inside a bin into the previous
+one through floating-point rounding of the bin edges, which would hide the
+one-point-per-stratum structure of a Latin hypercube. The specifications
+therefore carry pre-aggregated bars with explicit edges and counts.
 
 Every record carries a ``role`` field. All points of a generated design have
 the role :data:`DESIGN_ROLE`; the charts colour points by role only when more
@@ -20,6 +26,8 @@ Examples
 >>> spec = scatter_matrix_spec(design, MatrixOptions(dimensions=(0, 1)))
 >>> [len(row["hconcat"]) for row in spec["vconcat"]]
 [1, 2]
+>>> [record["count"] for record in spec["vconcat"][0]["hconcat"][0]["data"]["values"]]
+[1, 1, 1, 1]
 >>> nearest_neighbor_spec(design)["mark"]["type"]
 'bar'
 """
@@ -32,23 +40,36 @@ from typing import Any, Final
 
 import numpy as np
 import numpy.typing as npt
+from scipy.spatial import KDTree
 
 from optiseed import api
 
 DESIGN_ROLE: Final[str] = "design"
 """Role of the points of a generated design."""
 
-MAX_DEFAULT_DIMENSIONS: Final[int] = 6
-"""Number of dimensions shown in the scatter-plot matrix by default."""
+MAX_DIMENSIONS: Final[int] = 6
+"""Maximum number of dimensions shown in the scatter-plot matrix at once."""
 
 NN_MAX_BINS: Final[int] = 30
 """Maximum number of bins of the nearest-neighbour distance histogram."""
 
-_CHUNK_ELEMENTS: Final[int] = 4_000_000
-"""Distance-matrix entries per chunk (32 MB of ``float64``)."""
+SCATTER_MARK_BUDGET: Final[int] = 30_000
+"""Approximate maximum number of points drawn over all scatter cells."""
+
+_TARGET_WIDTH: Final[int] = 720
+"""Approximate total width of the scatter-plot matrix in pixels."""
+
+_AXIS_EXTENT: Final[int] = 40
+"""Pixels reserved for the ticks and labels of every shown y axis."""
+
+_TITLE_EXTENT: Final[int] = 16
+"""Pixels taken by a rotated y axis title."""
 
 _SPACING: Final[int] = 8
 """Spacing between matrix cells in pixels."""
+
+_MIN_CELL: Final[int] = 80
+_MAX_CELL: Final[int] = 320
 
 Spec = dict[str, Any]
 """A Vega-Lite specification."""
@@ -67,18 +88,82 @@ class MatrixOptions:
         Show unit-cube coordinates (``Space.to_unit_cube``) instead of the
         real coordinates.
     cell_size : int or None, default None
-        Width and height of one cell in pixels; ``None`` chooses
+        Width and height of one cell in pixels (at least 1); ``None`` chooses
         :func:`default_cell_size` for the number of dimensions.
+
+    Raises
+    ------
+    ValueError
+        If ``cell_size`` is not ``None`` and not positive.
 
     Examples
     --------
     >>> MatrixOptions(dimensions=(0, 2), unit_cube=True).dimensions
     (0, 2)
+    >>> MatrixOptions(dimensions=(0, 1, 2)).effective_cell_size
+    202
     """
 
     dimensions: tuple[int, ...]
     unit_cube: bool = False
     cell_size: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.cell_size is not None and self.cell_size < 1:
+            raise ValueError(f"expected a positive cell size, got {self.cell_size}")
+
+    @property
+    def effective_cell_size(self) -> int:
+        """Return ``cell_size``, or :func:`default_cell_size` when it is ``None``.
+
+        Returns
+        -------
+        int
+            Width and height of one cell in pixels.
+        """
+        if self.cell_size is None:
+            return default_cell_size(len(self.dimensions))
+        return self.cell_size
+
+
+@dataclass(frozen=True)
+class MatrixSummary:
+    """What the scatter-plot matrix of a design shows.
+
+    Parameters
+    ----------
+    n_points : int
+        Number of points of the design.
+    shown_points : int
+        Number of points drawn in each scatter cell (all points unless the
+        display budget :data:`SCATTER_MARK_BUDGET` is exceeded).
+    histogram_bins : int
+        Number of equal-width bins of each diagonal histogram.
+    cell_size : int
+        Width and height of one cell in pixels.
+
+    Examples
+    --------
+    >>> design = api.sample(4, api.Space([[0.0, 1.0]]), "lhs", seed=0)
+    >>> matrix_summary(design, MatrixOptions((0,)))
+    MatrixSummary(n_points=4, shown_points=4, histogram_bins=4, cell_size=320)
+    """
+
+    n_points: int
+    shown_points: int
+    histogram_bins: int
+    cell_size: int
+
+    @property
+    def one_bin_per_point(self) -> bool:
+        """Return whether the histograms show one bin per point (strata).
+
+        Returns
+        -------
+        bool
+            ``histogram_bins == n_points``.
+        """
+        return self.histogram_bins == self.n_points
 
 
 def default_dimensions(n_dim: int) -> tuple[int, ...]:
@@ -92,7 +177,7 @@ def default_dimensions(n_dim: int) -> tuple[int, ...]:
     Returns
     -------
     tuple of int
-        ``(0, 1, ..., min(n_dim, MAX_DEFAULT_DIMENSIONS) - 1)``.
+        ``(0, 1, ..., min(n_dim, MAX_DIMENSIONS) - 1)``.
 
     Examples
     --------
@@ -101,14 +186,14 @@ def default_dimensions(n_dim: int) -> tuple[int, ...]:
     >>> default_dimensions(9)
     (0, 1, 2, 3, 4, 5)
     """
-    return tuple(range(min(n_dim, MAX_DEFAULT_DIMENSIONS)))
+    return tuple(range(min(n_dim, MAX_DIMENSIONS)))
 
 
 def default_cell_size(n_shown: int) -> int:
     """Return the cell size in pixels for a matrix of ``n_shown`` dimensions.
 
-    The whole matrix stays about 720 pixels wide, with cells between 120 and
-    320 pixels.
+    The whole matrix, axes included, stays about 720 pixels wide, with cells
+    between 80 and 320 pixels.
 
     Parameters
     ----------
@@ -122,10 +207,41 @@ def default_cell_size(n_shown: int) -> int:
 
     Examples
     --------
-    >>> default_cell_size(1), default_cell_size(3), default_cell_size(12)
-    (320, 240, 120)
+    >>> default_cell_size(1), default_cell_size(3), default_cell_size(6)
+    (320, 202, 97)
     """
-    return max(120, min(320, 720 // max(n_shown, 1)))
+    n = max(n_shown, 1)
+    available = _TARGET_WIDTH - 2 * _AXIS_EXTENT - _TITLE_EXTENT - (n - 1) * _SPACING
+    return max(_MIN_CELL, min(_MAX_CELL, available // n))
+
+
+def histogram_bin_count(n_samples: int, cell_size: int) -> int:
+    """Return the number of bins of a diagonal histogram.
+
+    The histogram shows the ``n_samples`` equal strata of the dimension (one
+    point per bin for a Latin hypercube) while every bin is at least two
+    pixels wide; otherwise it shows ``cell_size // 2`` bins.
+
+    Parameters
+    ----------
+    n_samples : int
+        Number of points.
+    cell_size : int
+        Width of the histogram in pixels.
+
+    Returns
+    -------
+    int
+        ``n_samples`` if ``n_samples <= cell_size // 2``, else
+        ``max(cell_size // 2, 1)``.
+
+    Examples
+    --------
+    >>> histogram_bin_count(40, 120), histogram_bin_count(500, 120)
+    (40, 60)
+    """
+    coarse = max(cell_size // 2, 1)
+    return n_samples if n_samples <= coarse else coarse
 
 
 def marker_style(n_samples: int) -> dict[str, float]:
@@ -177,12 +293,112 @@ def field_name(dimension: int) -> str:
     return f"d{dimension}"
 
 
+def scatter_indices(
+    roles: Sequence[str],
+    n_cells: int,
+    *,
+    budget: int | None = None,
+) -> npt.NDArray[np.intp]:
+    """Return the indices of the points drawn in the scatter cells.
+
+    When ``len(roles) * n_cells`` exceeds ``budget``, about
+    ``budget // n_cells`` points are kept: evenly spaced indices within each
+    role, in proportion to the role's size and at least one per role, so that
+    every role stays visible. The choice is deterministic.
+
+    Parameters
+    ----------
+    roles : sequence of str
+        Role of each point.
+    n_cells : int
+        Number of scatter cells; with none, no point is drawn.
+    budget : int or None, default None
+        Approximate maximum number of marks over all cells; ``None`` uses
+        :data:`SCATTER_MARK_BUDGET`.
+
+    Returns
+    -------
+    numpy.ndarray
+        Sorted point indices.
+
+    Examples
+    --------
+    >>> scatter_indices(["design"] * 10, n_cells=1, budget=4).tolist()
+    [0, 3, 6, 9]
+    >>> scatter_indices(["a"] * 3, n_cells=0).tolist()
+    []
+    """
+    n = len(roles)
+    if n_cells < 1:
+        return np.empty(0, dtype=np.intp)
+    if budget is None:
+        budget = SCATTER_MARK_BUDGET
+    limit = max(budget // n_cells, 1)
+    if n <= limit:
+        return np.arange(n, dtype=np.intp)
+    role_array = np.asarray(roles, dtype=object)
+    selected: list[npt.NDArray[np.intp]] = []
+    for role in dict.fromkeys(roles):
+        members = np.flatnonzero(role_array == role)
+        quota = max(limit * members.size // n, 1)
+        # Spacing >= 1, so the rounded positions are distinct.
+        positions = np.rint(np.linspace(0, members.size - 1, quota)).astype(np.intp)
+        selected.append(members[positions])
+    return np.sort(np.concatenate(selected))
+
+
+def matrix_summary(
+    design: api.Design,
+    options: MatrixOptions,
+    *,
+    roles: Sequence[str] | None = None,
+) -> MatrixSummary:
+    """Return what :func:`scatter_matrix_spec` shows for these options.
+
+    Parameters
+    ----------
+    design : Design
+        Generated design.
+    options : MatrixOptions
+        Dimensions to show, coordinates, and cell size.
+    roles : sequence of str or None, default None
+        Role of each point.
+
+    Returns
+    -------
+    MatrixSummary
+        Numbers of points and shown points, histogram bins, and cell size.
+
+    Raises
+    ------
+    ValueError
+        If ``roles`` does not have one entry per point.
+
+    Examples
+    --------
+    >>> design = api.sample(3000, api.Space([[0.0, 1.0]] * 6), "lhs", seed=0)
+    >>> summary = matrix_summary(design, MatrixOptions(tuple(range(6))))
+    >>> summary.shown_points, summary.histogram_bins
+    (2000, 48)
+    """
+    cell = options.effective_cell_size
+    k = len(options.dimensions)
+    indices = scatter_indices(_roles(design, roles), max(k * (k - 1) // 2, 1))
+    return MatrixSummary(
+        n_points=design.n_samples,
+        shown_points=int(indices.size),
+        histogram_bins=histogram_bin_count(design.n_samples, cell),
+        cell_size=cell,
+    )
+
+
 def point_records(
     design: api.Design,
     dimensions: Sequence[int],
     *,
     unit_cube: bool = False,
     roles: Sequence[str] | None = None,
+    indices: Sequence[int] | npt.NDArray[np.intp] | None = None,
 ) -> list[dict[str, float | str]]:
     """Return one Vega-Lite data record per point.
 
@@ -196,6 +412,8 @@ def point_records(
         Use unit-cube coordinates instead of real ones.
     roles : sequence of str or None, default None
         Role of each point; ``None`` gives every point :data:`DESIGN_ROLE`.
+    indices : sequence of int or None, default None
+        Points to include, in this order; ``None`` includes all points.
 
     Returns
     -------
@@ -216,13 +434,147 @@ def point_records(
     [0.25, 0.75]
     """
     _check_dimensions(dimensions, design.space.n_dim)
-    roles = _roles(design, roles)
-    points = _coordinates(design, unit_cube)
+    all_roles = _roles(design, roles)
+    rows = (
+        np.arange(design.n_samples)
+        if indices is None
+        else np.asarray(indices, dtype=np.intp)
+    )
+    points = _coordinates(design, unit_cube)[rows]
     columns = {field_name(d): points[:, d].tolist() for d in dimensions}
     return [
-        {**{name: values[row] for name, values in columns.items()}, "role": role}
-        for row, role in enumerate(roles)
+        {
+            **{name: values[i] for name, values in columns.items()},
+            "role": all_roles[row],
+        }
+        for i, row in enumerate(rows.tolist())
     ]
+
+
+def histogram_records(
+    design: api.Design,
+    dimension: int,
+    n_bins: int,
+    *,
+    unit_cube: bool = False,
+    roles: Sequence[str] | None = None,
+) -> list[dict[str, float | int | str]]:
+    """Return the bars of a histogram of one dimension, binned in Python.
+
+    The bounds are split into ``n_bins`` equal bins. A point with unit-cube
+    coordinate ``u`` falls into bin ``min(floor(u * n_bins), n_bins - 1)``,
+    so the last bin is closed. Each non-empty (bin, role) pair gives one bar;
+    bars of the same bin are stacked in order of first appearance of the role.
+
+    Parameters
+    ----------
+    design : Design
+        Generated design.
+    dimension : int
+        Dimension index.
+    n_bins : int
+        Number of bins (at least 1).
+    unit_cube : bool, default False
+        Give the bin edges in unit-cube coordinates instead of real ones.
+    roles : sequence of str or None, default None
+        Role of each point; ``None`` gives every point :data:`DESIGN_ROLE`.
+
+    Returns
+    -------
+    list of dict
+        ``{"start", "end", "base", "top", "count", "role"}`` per bar: the bin
+        edges, the stacked extent ``[base, top]`` and the number of points.
+
+    Raises
+    ------
+    ValueError
+        If the dimension is out of range, ``n_bins`` is not positive, or
+        ``roles`` does not have one entry per point.
+
+    Examples
+    --------
+    >>> design = api.sample(2, api.Space([[0.0, 10.0]]), "lhs", seed=0)
+    >>> [(r["start"], r["end"], r["count"]) for r in histogram_records(design, 0, 2)]
+    [(0.0, 5.0, 1), (5.0, 10.0, 1)]
+    """
+    _check_dimensions([dimension], design.space.n_dim)
+    if n_bins < 1:
+        raise ValueError(f"expected a positive number of bins, got {n_bins}")
+    all_roles = _roles(design, roles)
+    lo, hi = _domains(design, unit_cube)[dimension]
+    bins = _bin_indices(design, dimension, n_bins)
+    edges = [lo + (hi - lo) * b / n_bins for b in range(n_bins)] + [hi]
+    role_array = np.asarray(all_roles, dtype=object)
+    base = np.zeros(n_bins, dtype=np.int64)
+    records: list[dict[str, float | int | str]] = []
+    for role in dict.fromkeys(all_roles):
+        counts = np.bincount(bins[role_array == role], minlength=n_bins)
+        for b in np.flatnonzero(counts).tolist():
+            count = int(counts[b])
+            records.append(
+                {
+                    "start": edges[b],
+                    "end": edges[b + 1],
+                    "base": int(base[b]),
+                    "top": int(base[b]) + count,
+                    "count": count,
+                    "role": role,
+                }
+            )
+        base += counts
+    return records
+
+
+def strata_table(
+    design: api.Design, dimensions: Sequence[int]
+) -> dict[str, list[str | int]]:
+    """Return how the points occupy the ``n_samples`` equal strata of dimensions.
+
+    Each dimension is split into ``n_samples`` equal strata over its bounds; a
+    Latin hypercube has exactly one point in every stratum.
+
+    Parameters
+    ----------
+    design : Design
+        Generated design.
+    dimensions : sequence of int
+        Dimension indices, in display order.
+
+    Returns
+    -------
+    dict
+        Columns ``"dimension"`` (names), ``"strata"``, ``"one point"``,
+        ``"empty"`` and ``"several points"`` (numbers of strata).
+
+    Raises
+    ------
+    ValueError
+        If a dimension index is out of range or repeated.
+
+    Examples
+    --------
+    >>> design = api.sample(4, api.Space([[0.0, 1.0]], ("a",)), "lhs", seed=0)
+    >>> table = strata_table(design, [0])
+    >>> table["one point"], table["empty"], table["several points"]
+    ([4], [0], [0])
+    """
+    _check_dimensions(dimensions, design.space.n_dim)
+    n = design.n_samples
+    table: dict[str, list[str | int]] = {
+        "dimension": [],
+        "strata": [],
+        "one point": [],
+        "empty": [],
+        "several points": [],
+    }
+    for dimension in dimensions:
+        counts = np.bincount(_bin_indices(design, dimension, n), minlength=n)
+        table["dimension"].append(design.space.names[dimension])
+        table["strata"].append(n)
+        table["one point"].append(int(np.count_nonzero(counts == 1)))
+        table["empty"].append(int(np.count_nonzero(counts == 0)))
+        table["several points"].append(int(np.count_nonzero(counts > 1)))
+    return table
 
 
 def scatter_matrix_spec(
@@ -235,14 +587,19 @@ def scatter_matrix_spec(
 
     Row ``i`` of the matrix holds scatter plots of dimension ``j`` (x) against
     dimension ``i`` (y) for every ``j < i`` and, on the diagonal, a histogram
-    of dimension ``i`` with exactly ``n_samples`` equal-width bins over its
-    bounds. A Latin hypercube design therefore shows one point per bin. With
-    one dimension the matrix is just that histogram.
+    of dimension ``i`` with :func:`histogram_bin_count` equal-width bins over
+    its bounds, binned in Python (:func:`histogram_records`). While there is
+    one bin per point, a Latin hypercube shows one point per bin. With one
+    dimension the matrix is just that histogram.
+
+    The scatter cells draw the points of :func:`scatter_indices`: all points
+    unless the display budget :data:`SCATTER_MARK_BUDGET` is exceeded. The
+    histograms always count all points.
 
     Every axis spans the bounds (or ``[0, 1]`` in unit-cube coordinates). X
-    axis titles are shown on the bottom row and y axis titles on the first
-    column, where each column shares the x dimension and each row the y
-    dimension.
+    axes are labelled on the bottom row and y axes on the first column only,
+    with fixed extents so that the columns align; the histogram counts are on
+    a right-hand axis of each diagonal cell (left on the first column).
 
     Parameters
     ----------
@@ -251,8 +608,8 @@ def scatter_matrix_spec(
     options : MatrixOptions
         Dimensions to show, coordinates, and cell size.
     roles : sequence of str or None, default None
-        Role of each point; points are coloured by role when more than one
-        role is present.
+        Role of each point; points and bars are coloured by role when more
+        than one role is present.
 
     Returns
     -------
@@ -263,44 +620,61 @@ def scatter_matrix_spec(
     ------
     ValueError
         If ``options.dimensions`` is empty, repeats an index or is out of
-        range, ``options.cell_size`` is not positive, or ``roles`` does not
-        have one entry per point.
+        range, or ``roles`` does not have one entry per point.
 
     Examples
     --------
     >>> design = api.sample(4, api.Space([[0.0, 8.0]], ("a",)), "lhs", seed=1)
     >>> spec = scatter_matrix_spec(design, MatrixOptions(dimensions=(0,)))
-    >>> spec["vconcat"][0]["hconcat"][0]["encoding"]["x"]["bin"]
-    {'extent': [0.0, 8.0], 'step': 2.0, 'nice': False}
+    >>> cell = spec["vconcat"][0]["hconcat"][0]
+    >>> [(r["start"], r["end"]) for r in cell["data"]["values"]]
+    [(0.0, 2.0), (2.0, 4.0), (4.0, 6.0), (6.0, 8.0)]
     """
     dimensions = options.dimensions
     _check_dimensions(dimensions, design.space.n_dim)
     if not dimensions:
         raise ValueError("expected at least one dimension to plot, got none")
-    cell = options.cell_size or default_cell_size(len(dimensions))
-    if cell < 1:
-        raise ValueError(f"expected a positive cell size, got {cell}")
-    records = point_records(
-        design, dimensions, unit_cube=options.unit_cube, roles=roles
+    all_roles = _roles(design, roles)
+    summary = matrix_summary(design, options, roles=all_roles)
+    cell = summary.cell_size
+    k = len(dimensions)
+    indices = scatter_indices(all_roles, max(k * (k - 1) // 2, 1))
+    records = (
+        point_records(
+            design,
+            dimensions,
+            unit_cube=options.unit_cube,
+            roles=all_roles,
+            indices=indices,
+        )
+        if k > 1
+        else []
     )
-    color = _color_encoding(records)
-    marker = marker_style(design.n_samples)
+    color = _color_encoding(all_roles)
+    marker = marker_style(summary.shown_points)
     names = design.space.names
     domains = _domains(design, options.unit_cube)
-    last = len(dimensions) - 1
+    last = k - 1
 
     rows: list[Spec] = []
     for i, row_dim in enumerate(dimensions):
         cells: list[Spec] = []
         for j, column_dim in enumerate(dimensions[: i + 1]):
-            x_title = names[column_dim] if i == last else None
+            x_axis = _x_axis(names[column_dim] if i == last else None)
             if i == j:
                 cells.append(
                     _histogram_cell(
-                        column_dim,
+                        histogram_records(
+                            design,
+                            column_dim,
+                            summary.histogram_bins,
+                            unit_cube=options.unit_cube,
+                            roles=all_roles,
+                        ),
                         domains[column_dim],
-                        design.n_samples,
-                        x_title=x_title,
+                        summary.histogram_bins,
+                        x_axis=x_axis,
+                        first_column=j == 0,
                         size=cell,
                         color=color,
                     )
@@ -312,8 +686,8 @@ def scatter_matrix_spec(
                         row_dim,
                         domains,
                         names,
-                        x_title=x_title,
-                        y_title=names[row_dim] if j == 0 else None,
+                        x_axis=x_axis,
+                        y_axis=_y_axis(names[row_dim] if j == 0 else None, j == 0),
                         size=cell,
                         marker=marker,
                         color=color,
@@ -332,8 +706,11 @@ def nearest_neighbor_distances(
 ) -> npt.NDArray[np.float64]:
     """Return the Euclidean distance from each point to its nearest other point.
 
-    The distances are computed in chunks of rows so that memory stays bounded
-    (about 32 MB) for any number of points.
+    The distances come from a k-d tree (``scipy.spatial.KDTree``), which
+    computes them from coordinate differences: they are exact up to rounding
+    of each difference (a separation of ``1e-9`` is preserved and duplicate
+    points give exactly ``0``), and memory grows linearly with the number of
+    points.
 
     Parameters
     ----------
@@ -361,20 +738,10 @@ def nearest_neighbor_distances(
             "expected points of shape (n_samples, n_dim) with n_samples >= 2, "
             f"got {array.shape}"
         )
-    n = array.shape[0]
-    squared_norms = np.einsum("ij,ij->i", array, array)
-    chunk = max(1, _CHUNK_ELEMENTS // n)
-    result = np.empty(n, dtype=np.float64)
-    for start in range(0, n, chunk):
-        stop = min(start + chunk, n)
-        block = array[start:stop]
-        # |a - b|^2 = |a|^2 + |b|^2 - 2 a.b, clipped at 0 against rounding.
-        squared = (squared_norms[start:stop, None] + squared_norms[None, :]) - 2.0 * (
-            block @ array.T
-        )
-        np.maximum(squared, 0.0, out=squared)
-        squared[np.arange(stop - start), np.arange(start, stop)] = np.inf
-        result[start:stop] = np.sqrt(squared.min(axis=1))
+    # The nearest of k=2 neighbours is the point itself (or a duplicate of
+    # it, at distance 0 too); the second is its nearest other point.
+    distances, _ = KDTree(array).query(array, k=2)
+    result: npt.NDArray[np.float64] = np.asarray(distances[:, 1], dtype=np.float64)
     return result
 
 
@@ -387,7 +754,10 @@ def nearest_neighbor_spec(
 
     For every point, the Euclidean distance to its nearest other point is
     computed in unit-cube coordinates. A narrow distribution means the points
-    are evenly spread; a long tail towards zero shows clustered points.
+    have similar local spacing; a long tail towards zero shows clustered
+    points. A narrow distribution does not imply full coverage (evenly
+    spaced clusters can leave large holes): the covering radius of the
+    quality report measures that.
 
     Parameters
     ----------
@@ -413,13 +783,13 @@ def nearest_neighbor_spec(
     >>> nearest_neighbor_spec(design) is None
     True
     """
-    roles = _roles(design, roles)
+    all_roles = _roles(design, roles)
     if design.n_samples < 2:
         return None
     distances = nearest_neighbor_distances(_coordinates(design, unit_cube=True))
     records = [
         {"distance": distance, "role": role}
-        for distance, role in zip(distances.tolist(), roles, strict=True)
+        for distance, role in zip(distances.tolist(), all_roles, strict=True)
     ]
     encoding: Spec = {
         "x": {
@@ -430,7 +800,7 @@ def nearest_neighbor_spec(
         },
         "y": {"aggregate": "count", "type": "quantitative", "title": "points"},
     }
-    color = _color_encoding(records)
+    color = _color_encoding(all_roles)
     if color is not None:
         encoding["color"] = color
     return {
@@ -468,47 +838,97 @@ def _coordinates(design: api.Design, unit_cube: bool) -> npt.NDArray[np.float64]
     return np.asarray(design.points, dtype=np.float64)
 
 
+def _bin_indices(
+    design: api.Design, dimension: int, n_bins: int
+) -> npt.NDArray[np.intp]:
+    unit = design.space.to_unit_cube(design.points)[:, dimension]
+    bins = np.floor(unit * n_bins).astype(np.intp)
+    return np.clip(bins, 0, n_bins - 1)
+
+
 def _domains(design: api.Design, unit_cube: bool) -> list[tuple[float, float]]:
     if unit_cube:
         return [(0.0, 1.0)] * design.space.n_dim
     return [(float(lo), float(hi)) for lo, hi in design.space.bounds]
 
 
-def _color_encoding(records: Sequence[dict[str, Any]]) -> Spec | None:
-    if len({record["role"] for record in records}) < 2:
+def _color_encoding(roles: Sequence[str]) -> Spec | None:
+    if len(set(roles)) < 2:
         return None
     return {"field": "role", "type": "nominal", "title": "role"}
 
 
+def _x_axis(title: str | None) -> Spec:
+    if title is None:
+        return {"title": None, "labels": False, "ticks": False}
+    return {"title": title, "labelOverlap": True}
+
+
+def _y_axis(title: str | None, labelled: bool, *, orient: str = "left") -> Spec:
+    if not labelled:
+        return {
+            "title": None,
+            "labels": False,
+            "ticks": False,
+            "minExtent": 0,
+            "maxExtent": 0,
+        }
+    return {
+        "title": title,
+        "orient": orient,
+        "minExtent": _AXIS_EXTENT,
+        "maxExtent": _AXIS_EXTENT,
+        "labelLimit": _AXIS_EXTENT - 8,
+        "labelOverlap": True,
+    }
+
+
 def _histogram_cell(
-    dimension: int,
+    records: list[dict[str, float | int | str]],
     domain: tuple[float, float],
     n_bins: int,
     *,
-    x_title: str | None,
+    x_axis: Spec,
+    first_column: bool,
     size: int,
     color: Spec | None,
 ) -> Spec:
     lo, hi = domain
+    scale = {"domain": [lo, hi], "nice": False, "zero": False}
+    y_axis = _y_axis(
+        "count" if first_column else None,
+        True,
+        orient="left" if first_column else "right",
+    )
+    # Integer counts: never more ticks than the largest count.
+    top = max((int(record["top"]) for record in records), default=1)
+    y_axis.update({"tickMinStep": 1, "tickCount": min(top, 5), "format": "d"})
     encoding: Spec = {
-        "x": {
-            "field": field_name(dimension),
-            "type": "quantitative",
-            # nice=False keeps the bin edges at lo + k * step exactly.
-            "bin": {"extent": [lo, hi], "step": (hi - lo) / n_bins, "nice": False},
-            "scale": {"domain": [lo, hi], "nice": False, "zero": False},
-            "axis": {"title": x_title},
-        },
+        "x": {"field": "start", "type": "quantitative", "scale": scale, "axis": x_axis},
+        "x2": {"field": "end"},
         "y": {
-            "aggregate": "count",
+            "field": "base",
             "type": "quantitative",
-            "axis": {"title": "count", "tickMinStep": 1},
+            "scale": {"domainMin": 0},
+            "axis": y_axis,
         },
+        "y2": {"field": "top"},
+        "tooltip": [
+            {"field": "start", "type": "quantitative", "title": "from"},
+            {"field": "end", "type": "quantitative", "title": "to"},
+            {"field": "count", "type": "quantitative", "title": "points"},
+            {"field": "role", "type": "nominal", "title": "role"},
+        ],
     }
     if color is not None:
         encoding["color"] = color
+    mark: Spec = {"type": "rect"}
+    if size >= 4 * n_bins:
+        # Thin separators only where a bin is wide enough to keep its fill.
+        mark.update({"stroke": "white", "strokeWidth": 0.5})
     return {
-        "mark": {"type": "bar"},
+        "data": {"values": records},
+        "mark": mark,
         "encoding": encoding,
         "width": size,
         "height": size,
@@ -521,20 +941,20 @@ def _scatter_cell(
     domains: Sequence[tuple[float, float]],
     names: Sequence[str],
     *,
-    x_title: str | None,
-    y_title: str | None,
+    x_axis: Spec,
+    y_axis: Spec,
     size: int,
     marker: dict[str, float],
     color: Spec | None,
 ) -> Spec:
     encoding: Spec = {}
-    for channel, dimension, title in (("x", x_dim, x_title), ("y", y_dim, y_title)):
+    for channel, dimension, axis in (("x", x_dim, x_axis), ("y", y_dim, y_axis)):
         lo, hi = domains[dimension]
         encoding[channel] = {
             "field": field_name(dimension),
             "type": "quantitative",
             "scale": {"domain": [lo, hi], "nice": False, "zero": False},
-            "axis": {"title": title},
+            "axis": axis,
         }
     encoding["tooltip"] = [
         {"field": field_name(d), "type": "quantitative", "title": title}

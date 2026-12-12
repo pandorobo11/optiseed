@@ -151,12 +151,13 @@ def _show_charts(design: api.Design) -> None:
         horizontal=True,
         key="plot_coordinates",
     )
-    if len(all_dimensions) > charts.MAX_DEFAULT_DIMENSIONS:
+    if len(all_dimensions) > charts.MAX_DIMENSIONS:
         selected = controls[1].multiselect(
             "Dimensions",
             all_dimensions,
             default=list(charts.default_dimensions(len(all_dimensions))),
             format_func=lambda index: names[index],
+            max_selections=charts.MAX_DIMENSIONS,
             key="plot_dimensions",
         )
         dimensions = tuple(sorted(selected))
@@ -167,16 +168,39 @@ def _show_charts(design: api.Design) -> None:
         options = charts.MatrixOptions(
             dimensions=dimensions, unit_cube=coordinates == "Unit cube"
         )
+        summary = charts.matrix_summary(design, options)
+        if summary.one_bin_per_point:
+            bins = (
+                f"{summary.histogram_bins} equal-width bins over the bounds, one "
+                "per point (a Latin hypercube has one point per bin)"
+            )
+        else:
+            bins = (
+                f"{summary.histogram_bins} equal-width bins over the bounds; the "
+                f"table below counts the {design.n_samples} equal strata exactly"
+            )
         st.caption(
             "Lower triangle: scatter plots of each pair of dimensions. "
-            f"Diagonal: histograms with {design.n_samples} equal-width bins "
-            "over the bounds (a Latin hypercube has one point per bin)."
+            f"Diagonal: histograms with {bins}."
         )
+        if summary.shown_points < summary.n_points:
+            st.caption(
+                f"Scatter plots: showing {summary.shown_points} of "
+                f"{summary.n_points} points (evenly spaced subset). Histograms "
+                "and statistics use all points."
+            )
         st.vega_lite_chart(
             charts.scatter_matrix_spec(design, options),
             width="content",
             key="plot_matrix",
         )
+        if not summary.one_bin_per_point:
+            st.markdown(f"**Occupancy of the {design.n_samples} strata**")
+            st.dataframe(
+                charts.strata_table(design, dimensions),
+                hide_index=True,
+                key="plot_strata",
+            )
     else:
         st.info("Choose at least one dimension to plot.")
 
@@ -185,8 +209,10 @@ def _show_charts(design: api.Design) -> None:
         st.markdown("**Nearest-neighbour distances**")
         st.caption(
             "Distance in the unit cube from each point to its nearest other "
-            "point. A narrow distribution means the points are evenly spread; "
-            "a tail towards zero shows clustered points."
+            "point. A narrow distribution means similar local spacing, not full "
+            "coverage: evenly spaced clusters can leave large holes, which "
+            "`covering_radius` in the quality report measures. A tail towards "
+            "zero shows clustered points."
         )
         st.vega_lite_chart(spec, width="content", key="plot_nn")
 

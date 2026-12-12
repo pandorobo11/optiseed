@@ -623,3 +623,76 @@ def test_comparison_specs_validate_against_vega_lite_schema() -> None:
     for dimensions in ((0, 1), (1,)):
         spec = charts.comparison_spec(designs, dimensions)
         altair.ConcatChart.from_dict(spec)  # raises on an invalid spec
+
+
+def _augmented(n_existing: int = 3, n_new: int = 5) -> api.Design:
+    existing = SPACE.from_unit_cube(
+        np.linspace(0.1, 0.3, n_existing * 3).reshape(-1, 3)
+    )
+    return api.augment(existing, n_new, SPACE, "gfp", seed=2)
+
+
+def test_design_roles() -> None:
+    design = _augmented()
+    assert charts.design_roles(design) == ["existing"] * 3 + ["new"] * 5
+    assert charts.design_roles(_design(2)) == [charts.DESIGN_ROLE] * 2
+
+
+def test_role_colours_and_legend_of_augmented_design() -> None:
+    design = _augmented()
+    roles = charts.design_roles(design)
+    spec = charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1)), roles=roles)
+    altair.VConcatChart.from_dict(spec)  # raises on an invalid spec
+    color = _cells(spec)[1][0]["encoding"]["color"]
+    assert color["scale"] == {
+        "domain": ["existing", "new"],
+        "range": [charts.ROLE_COLORS["existing"], charts.ROLE_COLORS["new"]],
+    }
+    assert color["title"] == "points"
+    # Histogram bars of the two roles stack: the second starts on the first.
+    bars = _histogram(_cells(spec)[0][0])
+    tops: dict[tuple[float, float], int] = {}
+    for bar in bars:
+        key = (bar["start"], bar["end"])
+        assert bar["base"] == tops.get(key, 0)
+        tops[key] = bar["top"]
+    assert sum(bar["count"] for bar in bars) == design.n_samples
+    nn = charts.nearest_neighbor_spec(design, roles=roles)
+    assert nn is not None
+    altair.Chart.from_dict(nn)
+    assert nn["encoding"]["color"]["scale"]["domain"] == ["existing", "new"]
+
+
+def test_unknown_roles_get_fallback_colours() -> None:
+    design = _design(3)
+    roles = ["first", "second", "existing"]
+    spec = charts.nearest_neighbor_spec(design, roles=roles)
+    assert spec is not None
+    scale = spec["encoding"]["color"]["scale"]
+    assert scale["domain"] == roles
+    assert scale["range"][2] == charts.ROLE_COLORS["existing"]
+    assert len(set(scale["range"])) == 3
+
+
+def test_strata_table_counts_strata_per_role() -> None:
+    design = _augmented(n_existing=2, n_new=6)
+    roles = charts.design_roles(design)
+    table = charts.strata_table(design, [0, 2], roles=roles)
+    assert list(table) == [
+        "dimension",
+        "strata",
+        "one point",
+        "empty",
+        "several points",
+        "with existing",
+        "with new",
+    ]
+    unit = design.space.to_unit_cube(design.points)
+    for row, dimension in enumerate([0, 2]):
+        bins = np.clip(np.floor(unit[:, dimension] * 8).astype(int), 0, 7)
+        assert table["with existing"][row] == len(set(bins[:2]))
+        assert table["with new"][row] == len(set(bins[2:]))
+    # One role: no role columns.
+    assert "with design" not in charts.strata_table(design, [0])
+    with pytest.raises(ValueError, match="one role per point"):
+        charts.strata_table(design, [0], roles=["new"])

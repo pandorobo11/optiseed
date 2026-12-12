@@ -7,6 +7,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- GUI **Augment** tab: adds new points to existing ones with `api.augment`
+  (`gfp`, `best-candidate` or `maxpro`), using the sidebar's bounds and seed
+  and its own number of new points. Existing points are typed into a table
+  or loaded from a points CSV or a design JSON (a design with another space
+  offers to load its space into the sidebar). Shows the combined design with
+  existing and new points coloured by role (stacked histograms, per-role
+  strata counts), the effective seed and the quality report, and downloads
+  the design JSON, all points, or the new points only. Results are hidden
+  when the inputs change or **Augment** fails. Sampled points for a fixed
+  seed do not change.
 - GUI **Compare methods** tab: samples the selected methods (each with its own
   config) with the sidebar's number of points, space and one shared seed (a
   blank seed is drawn once by the library and reused), and shows a table of

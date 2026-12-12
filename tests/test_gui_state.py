@@ -597,3 +597,43 @@ def test_space_from_file_reports_json_nested_too_deep(
     with pytest.raises(ValueError, match=r"^invalid JSON in 'deep\.json': ") as info:
         state.space_from_file("deep.json", b"[[]]")
     assert "nesting too deep" in str(info.value)
+
+
+def test_points_csv_from_start_writes_new_points_only(tmp_path: Path) -> None:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    design = api.augment([[0.5, 1.0], [0.1, 0.2]], 3, space, "gfp", seed=0)
+    path = tmp_path / "new.csv"
+    api.save_points(design.points[2:], path, space=space)
+    assert state.points_csv(design, start=design.n_existing) == path.read_bytes()
+    for start in (-1, design.n_samples, True):
+        with pytest.raises(ValueError, match="expected start in"):
+            state.points_csv(design, start=start)
+
+
+def test_apply_column_edits() -> None:
+    table: dict[str, list[object]] = {
+        "d0": [1.0, 2.0],
+        "d1": [3.0, 4.0],
+        "extra": ["x", "y"],
+    }
+    edits = {
+        "edited_rows": {"1": {"d0": 5.0, "index": 9}},
+        "added_rows": [{"d1": 6.0}],
+        "deleted_rows": [0],
+    }
+    assert state.apply_column_edits(table, edits, ["d0", "d1"]) == {
+        "d0": [5.0, None],
+        "d1": [4.0, 6.0],
+    }
+    assert state.apply_column_edits(table, None, ["d1"]) == {"d1": [3.0, 4.0]}
+    assert state.apply_column_edits({}, None, []) == {}
+    with pytest.raises(ValueError, match="row position"):
+        state.apply_column_edits(table, {"deleted_rows": [2]}, ["d0"])
+
+
+def test_cell_helpers() -> None:
+    assert state.is_empty_cell(np.float64("nan"))
+    assert not state.is_empty_cell("0")
+    assert state.cell_number(np.int64(3), 1, "a") == 3.0
+    with pytest.raises(ValueError, match="row 2: expected a finite number for a"):
+        state.cell_number("inf", 2, "a")

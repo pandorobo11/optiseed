@@ -282,17 +282,17 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
     for index in range(n_rows):
         number = index + 1
         name, lower, upper = (columns[column][index] for column in BOUNDS_COLUMNS)
-        if _is_empty(name) and _is_empty(lower) and _is_empty(upper):
+        if is_empty_cell(name) and is_empty_cell(lower) and is_empty_cell(upper):
             continue
-        low = _cell_number(lower, number, "lower")
-        high = _cell_number(upper, number, "upper")
+        low = cell_number(lower, number, "lower")
+        high = cell_number(upper, number, "upper")
         if not low < high:
             raise ValueError(
                 f"row {number}: expected lower < upper, got lower={low!r} >= "
                 f"upper={high!r}"
             )
         bounds.append((low, high))
-        if _is_empty(name):
+        if is_empty_cell(name):
             unnamed.append(number)
         elif isinstance(name, str):
             names.append(name)
@@ -325,7 +325,26 @@ def _check_unique_names(names: Sequence[str], numbers: Sequence[int]) -> None:
         raise ValueError("expected unique names, got " + "; ".join(duplicates))
 
 
-def _is_empty(cell: object) -> bool:
+def is_empty_cell(cell: object) -> bool:
+    """Return whether a table-editor cell is empty.
+
+    Parameters
+    ----------
+    cell : object
+        Cell value returned by the table editor.
+
+    Returns
+    -------
+    bool
+        ``True`` for ``None``, a blank string or a NaN float.
+
+    Examples
+    --------
+    >>> is_empty_cell(None), is_empty_cell(" "), is_empty_cell(float("nan"))
+    (True, True, True)
+    >>> is_empty_cell(0.0)
+    False
+    """
     if cell is None:
         return True
     if isinstance(cell, str):
@@ -333,8 +352,38 @@ def _is_empty(cell: object) -> bool:
     return isinstance(cell, float | np.floating) and math.isnan(cell)
 
 
-def _cell_number(cell: object, row: int, column: str) -> float:
-    if _is_empty(cell):
+def cell_number(cell: object, row: int, column: str) -> float:
+    """Return a numeric table-editor cell as a finite ``float``.
+
+    Parameters
+    ----------
+    cell : object
+        Cell value: a real number or a numeric string.
+    row : int
+        Row number shown in error messages, counting from 1.
+    column : str
+        Column name shown in error messages.
+
+    Returns
+    -------
+    float
+        The value of the cell.
+
+    Raises
+    ------
+    ValueError
+        If the cell is empty, not a number, or not finite.
+
+    Examples
+    --------
+    >>> cell_number("2.5", 1, "lower")
+    2.5
+    >>> cell_number(None, 3, "upper")
+    Traceback (most recent call last):
+    ...
+    ValueError: row 3: expected a finite number for upper, got an empty cell
+    """
+    if is_empty_cell(cell):
         raise ValueError(
             f"row {row}: expected a finite number for {column}, got an empty cell"
         )
@@ -515,14 +564,58 @@ def apply_table_edits(
     ... )
     {'name': ['a', 'c'], 'lower': [0.0, 5.0], 'upper': [2.0, None]}
     """
-    table = editor_rows(rows)
+    return apply_column_edits(editor_rows(rows), edits, BOUNDS_COLUMNS)
+
+
+def apply_column_edits(
+    table: Mapping[str, Sequence[object]],
+    edits: object,
+    columns: Sequence[str],
+) -> dict[str, list[object]]:
+    """Apply the pending edits of a table editor to a table of ``columns``.
+
+    The generic part of :func:`apply_table_edits`, for any editor whose base
+    rows are a dict of column lists: cell edits, then row deletions, then
+    added rows, in the order Streamlit uses.
+
+    Parameters
+    ----------
+    table : Mapping of str to sequence
+        Base rows of the editor, with every column of ``columns`` and columns
+        of equal length.
+    edits : object
+        The editor's session-state value (see :func:`apply_table_edits`), or
+        ``None`` for no edits.
+    columns : sequence of str
+        Columns of the result; cells of other columns are ignored, and an
+        added row leaves a missing column empty (``None``).
+
+    Returns
+    -------
+    dict of str to list
+        The edited table with exactly ``columns``.
+
+    Raises
+    ------
+    ValueError
+        If ``edits`` is malformed or refers to a row that does not exist.
+
+    Examples
+    --------
+    >>> apply_column_edits({"d0": [1.0, 2.0]},
+    ...                    {"deleted_rows": [0], "added_rows": [{}]}, ["d0"])
+    {'d0': [2.0, None]}
+    """
+    n_rows = len(table[columns[0]]) if columns else 0
+    result: dict[str, list[object]] = {
+        column: list(table[column]) for column in columns
+    }
     if edits is None:
-        return table
+        return result
     if not isinstance(edits, Mapping):
         raise ValueError(
             f"expected the table edits as a mapping, got {type(edits).__name__}"
         )
-    n_rows = len(table["name"])
     edited = edits.get("edited_rows") or {}
     added = edits.get("added_rows") or []
     deleted = edits.get("deleted_rows") or []
@@ -538,16 +631,16 @@ def apply_table_edits(
                 f"got {type(changes).__name__}"
             )
         for column, cell in changes.items():
-            if column in table:
-                table[column][index] = cell
+            if column in result:
+                result[column][index] = cell
     if not isinstance(deleted, Sequence) or isinstance(deleted, str):
         raise ValueError(
             f"expected 'deleted_rows' as a list, got {type(deleted).__name__}"
         )
     removed = {_row_position(position, n_rows) for position in deleted}
-    table = {
+    result = {
         column: [cell for index, cell in enumerate(cells) if index not in removed]
-        for column, cells in table.items()
+        for column, cells in result.items()
     }
     if not isinstance(added, Sequence) or isinstance(added, str):
         raise ValueError(f"expected 'added_rows' as a list, got {type(added).__name__}")
@@ -556,9 +649,9 @@ def apply_table_edits(
             raise ValueError(
                 f"expected every added row as a mapping, got {type(row).__name__}"
             )
-        for column in BOUNDS_COLUMNS:
-            table[column].append(row.get(column))
-    return table
+        for column in columns:
+            result[column].append(row.get(column))
+    return result
 
 
 def _row_position(position: object, n_rows: int) -> int:
@@ -1081,18 +1174,26 @@ def design_json(design: api.Design) -> bytes:
     return _via_file(lambda path: api.save_design(design, path), "design.json")
 
 
-def points_csv(design: api.Design) -> bytes:
+def points_csv(design: api.Design, *, start: int = 0) -> bytes:
     """Serialize the points exactly as :func:`optiseed.api.save_points` writes them.
 
     Parameters
     ----------
     design : Design
         Design whose points to serialize.
+    start : int, default 0
+        Index of the first point to write; ``design.n_existing`` writes only
+        the points added by :func:`optiseed.api.augment`.
 
     Returns
     -------
     bytes
         UTF-8 CSV with a header row of dimension names, for a download button.
+
+    Raises
+    ------
+    ValueError
+        If ``start`` is not in ``[0, n_samples)``.
 
     Examples
     --------
@@ -1100,9 +1201,15 @@ def points_csv(design: api.Design) -> bytes:
     ...                     config=api.LHSConfig(scramble=False), seed=0)
     >>> points_csv(design)
     b'a\\n0.5\\n'
+    >>> design = api.augment([[0.0]], 1, api.Space([[0.0, 1.0]], ("a",)), "gfp",
+    ...                      seed=0)
+    >>> points_csv(design, start=design.n_existing).count(b"\\n")
+    2
     """
+    if isinstance(start, bool) or not 0 <= start < design.n_samples:
+        raise ValueError(f"expected start in [0, {design.n_samples}), got {start!r}")
     return _via_file(
-        lambda path: api.save_points(design.points, path, space=design.space),
+        lambda path: api.save_points(design.points[start:], path, space=design.space),
         "points.csv",
     )
 

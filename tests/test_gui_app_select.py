@@ -19,7 +19,7 @@ from streamlit.testing.v1 import AppTest, app_test
 
 from optiseed import api
 from optiseed.cli import main
-from optiseed.gui import APP_PATH, charts, selection, state
+from optiseed.gui import APP_PATH, candidates, charts, selection, state
 from optiseed.gui.launcher import DOCS_URL_ENV
 
 TIMEOUT = 120.0
@@ -44,13 +44,15 @@ def _csv(points: np.ndarray, space: api.Space = SPACE) -> bytes:
     return state.array_csv(points, space)
 
 
-def _app(bounds: str = BOUNDS_TEXT) -> AppTest:
+def _app(bounds: str = BOUNDS_TEXT, source: str | None = candidates.UPLOAD) -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
     app.segmented_control(key="space:mode").set_value("Text").run()
     app.text_area(key="space:text").input(bounds)
     app.text_input(key="seed").input("7")
     app.number_input(key="select:n").set_value(N_SELECT).run()
+    if source is not None:
+        app.radio(key="select:source").set_value(source).run()
     assert not app.exception
     return app
 

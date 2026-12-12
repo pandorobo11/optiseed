@@ -1,13 +1,15 @@
 """Selecting points from a candidate set, for the GUI's **Select** tab.
 
-The tab reads candidates from an uploaded points CSV or design JSON, takes
-optional existing points (the input of the **Augment** tab), and calls
-:func:`optiseed.api.select`. Everything that can be decided without
-Streamlit lives here as plain functions: building the validated request,
-running it with its quality report, the tables and downloads of the result,
-and deciding whether a stored result still belongs to the inputs. The
-library is used only through :mod:`optiseed.api`, and Streamlit is not
-imported.
+The tab generates a candidate pool in the space of the sidebar (optionally
+inside a constrained region, see :mod:`optiseed.gui.candidates`) or reads
+candidates from an uploaded points CSV or design JSON (optionally filtered by
+the constraint), takes optional existing points (the input of the
+**Augment** tab), and calls :func:`optiseed.api.select`. Everything that
+can be decided without Streamlit lives here as plain functions: building
+the validated request, running it with its quality report, the tables and
+downloads of the result, and deciding whether a stored result still belongs
+to the inputs. The library is used only through :mod:`optiseed.api`, and
+Streamlit is not imported.
 
 Examples
 --------
@@ -26,6 +28,7 @@ b'index\\n4\\n0\\n2\\n'
 
 from __future__ import annotations
 
+import dataclasses
 import typing
 from dataclasses import dataclass
 from typing import Final
@@ -34,6 +37,7 @@ import numpy as np
 import numpy.typing as npt
 
 from optiseed import api
+from optiseed.gui import candidates as candidate_sources
 from optiseed.gui import charts, state
 
 CRITERIA: Final[tuple[api.SelectCriterion, ...]] = typing.get_args(api.SelectCriterion)
@@ -56,6 +60,17 @@ CANDIDATES_HINT: Final[str] = (
     "space into the sidebar or edit the bounds there."
 )
 """Last sentence of the space-mismatch message of uploaded candidates."""
+
+
+def _same_filter(
+    first: candidate_sources.FilteredCandidates | None,
+    second: candidate_sources.FilteredCandidates | None,
+) -> bool:
+    if first is None or second is None:
+        return first is second
+    return first.n_uploaded == second.n_uploaded and np.array_equal(
+        first.rows, second.rows
+    )
 
 
 def _frozen(points: npt.ArrayLike) -> npt.NDArray[np.float64]:
@@ -82,9 +97,9 @@ class SelectRequest:
 
     Parameters
     ----------
-    candidates : numpy.ndarray
-        Candidates of shape ``(n_candidates, space.n_dim)``; a read-only copy
-        is kept.
+    candidates : numpy.ndarray or None
+        Selectable candidates of shape ``(n_candidates, space.n_dim)`` (a
+        read-only copy is kept), or ``None`` when ``pool`` generates them.
     n_samples : int
         Number of points to select.
     space : Space
@@ -94,6 +109,14 @@ class SelectRequest:
     existing : numpy.ndarray or None, default None
         Existing points of shape ``(n_existing, space.n_dim)`` with
         ``n_existing >= 1`` (a read-only copy is kept), or ``None``.
+    pool : PoolRequest or None, default None
+        Request of the generated candidate pool, or ``None`` for uploaded
+        candidates.
+    constraint : ConstraintExpression or None, default None
+        Constraint that filtered the uploaded candidates, or ``None``.
+    filtered : FilteredCandidates or None, default None
+        Outcome of that filter: ``candidates`` are its points, and the
+        selected indices are mapped back to its file row numbers.
 
     Examples
     --------
@@ -107,27 +130,42 @@ class SelectRequest:
     [1, 0]
     """
 
-    candidates: npt.NDArray[np.float64]
+    candidates: npt.NDArray[np.float64] | None
     n_samples: int
     space: api.Space
     config: api.SelectConfig
     existing: npt.NDArray[np.float64] | None = None
+    pool: candidate_sources.PoolRequest | None = None
+    constraint: api.ConstraintExpression | None = None
+    filtered: candidate_sources.FilteredCandidates | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "candidates", _frozen(self.candidates))
+        if (self.candidates is None) == (self.pool is None):
+            raise ValueError("expected either candidates or a pool request, not both")
+        if self.candidates is not None:
+            object.__setattr__(self, "candidates", _frozen(self.candidates))
         if self.existing is not None:
             object.__setattr__(self, "existing", _frozen(self.existing))
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, SelectRequest):
             return NotImplemented
-        if (self.existing is None) != (other.existing is None):
+        if (self.existing is None) != (other.existing is None) or (
+            self.candidates is None
+        ) != (other.candidates is None):
             return False
         return (
             self.n_samples == other.n_samples
             and self.space == other.space
             and self.config == other.config
-            and _bitwise_equal(self.candidates, other.candidates)
+            and self.pool == other.pool
+            and self.constraint == other.constraint
+            and _same_filter(self.filtered, other.filtered)
+            and (
+                self.candidates is None
+                or other.candidates is None
+                or _bitwise_equal(self.candidates, other.candidates)
+            )
             and (
                 self.existing is None
                 or other.existing is None
@@ -140,24 +178,23 @@ class SelectRequest:
     def run(self) -> api.Selection:
         """Select the points with :func:`optiseed.api.select`.
 
+        A generated pool is generated afresh; :func:`run_select` can reuse a
+        cached one.
+
         Returns
         -------
         Selection
-            The selected candidate indices and points.
+            The selected candidate indices (rows of the uploaded file or of
+            the generated pool) and points.
 
         Raises
         ------
         ValueError
             If :func:`optiseed.api.select` rejects the arguments, for example
-            fewer selectable candidates than ``n_samples``.
+            fewer selectable candidates than ``n_samples``, or too few
+            generated candidates satisfy the constraint.
         """
-        return api.select(
-            self.candidates,
-            self.n_samples,
-            space=self.space,
-            existing=self.existing,
-            config=self.config,
-        )
+        return _file_rows(self, _select(self, None)[0])
 
 
 @dataclass(frozen=True, eq=False)
@@ -227,9 +264,15 @@ class SelectResult:
     unselected : numpy.ndarray
         Candidates that were not selected, in candidate order.
     n_candidates : int
-        Number of candidates.
+        Number of selectable candidates (generated, or uploaded and passing
+        the constraint).
     report : QualityReport
         Report of :func:`optiseed.api.evaluate_points` for ``combined``.
+    pool : FeasibleCandidates or None, default None
+        The generated candidate pool, or ``None`` for uploaded candidates.
+    n_uploaded : int or None, default None
+        Number of uploaded candidates before the constraint filtered them,
+        or ``None`` without a filter.
 
     Examples
     --------
@@ -245,22 +288,27 @@ class SelectResult:
     unselected: npt.NDArray[np.float64]
     n_candidates: int
     report: api.QualityReport
+    pool: api.FeasibleCandidates | None = None
+    n_uploaded: int | None = None
 
 
 def build_select_request(
     *,
-    candidates: npt.ArrayLike,
+    candidates: npt.ArrayLike | None,
     n_samples: int,
     space: api.Space,
     criterion: str,
     existing: npt.ArrayLike | None = None,
+    pool: candidate_sources.PoolRequest | None = None,
+    constraint: api.ConstraintExpression | None = None,
 ) -> SelectRequest:
     """Convert the Select tab's inputs into a :class:`SelectRequest`.
 
     Parameters
     ----------
-    candidates : array_like
-        Candidates read from the uploaded file.
+    candidates : array_like or None
+        Candidates read from the uploaded file, or ``None`` when ``pool``
+        generates them.
     n_samples : int
         Value of the number-to-select widget.
     space : Space
@@ -269,6 +317,12 @@ def build_select_request(
         Selected criterion; one of :data:`CRITERIA`.
     existing : array_like or None, default None
         Existing points; ``None`` or no rows means none.
+    pool : PoolRequest or None, default None
+        Request of the generated pool (see
+        :func:`optiseed.gui.candidates.build_pool_request`), or ``None``.
+    constraint : ConstraintExpression or None, default None
+        Constraint the uploaded candidates must satisfy, or ``None``. It is
+        applied here, so that the request knows the passing candidates.
 
     Returns
     -------
@@ -278,9 +332,10 @@ def build_select_request(
     Raises
     ------
     ValueError
-        If there are no candidates, the candidates or existing points do not
-        have one column per dimension, ``n_samples`` is not a positive int, or
-        the criterion is unknown.
+        If there are no candidates (or none passes the constraint), the
+        candidates or existing points do not have one column per dimension,
+        ``n_samples`` is not a positive int, the criterion is unknown, or
+        the pool or constraint belongs to another space.
 
     Examples
     --------
@@ -289,20 +344,57 @@ def build_select_request(
     Traceback (most recent call last):
     ...
     ValueError: expected at least one candidate (upload a points CSV or design JSON), got none
+
+    Uploaded candidates filtered by a constraint keep their file rows:
+
+    >>> space = api.Space([[0.0, 1.0]], ("a",))
+    >>> request = build_select_request(
+    ...     candidates=[[0.9], [0.1], [0.3]], n_samples=1, space=space,
+    ...     criterion="maximin", constraint=api.parse_constraint("a < 0.5", space))
+    >>> request.candidates.tolist(), request.run().indices.tolist()
+    ([[0.1], [0.3]], [2])
     """  # noqa: E501
     if not isinstance(space, api.Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
-    points = np.asarray(candidates, dtype=np.float64)
-    if points.ndim != 2 or points.shape[1] != space.n_dim:
-        raise ValueError(
-            f"expected candidates of shape (n_candidates, {space.n_dim}), "
-            f"got {points.shape}"
-        )
-    if points.shape[0] == 0:
-        raise ValueError(
-            "expected at least one candidate (upload a points CSV or design "
-            "JSON), got none"
-        )
+    points: npt.NDArray[np.float64] | None = None
+    filtered: candidate_sources.FilteredCandidates | None = None
+    if pool is not None:
+        if candidates is not None or constraint is not None:
+            raise ValueError(
+                "expected either uploaded candidates or a pool request, got both"
+            )
+        if pool.space != space:
+            raise ValueError(
+                "expected a pool request for the space of the sidebar, got another"
+            )
+    else:
+        if candidates is None:
+            raise ValueError(
+                "expected candidates (upload a points CSV or design JSON), got none"
+            )
+        points = np.asarray(candidates, dtype=np.float64)
+        if points.ndim != 2 or points.shape[1] != space.n_dim:
+            raise ValueError(
+                f"expected candidates of shape (n_candidates, {space.n_dim}), "
+                f"got {points.shape}"
+            )
+        if points.shape[0] == 0:
+            raise ValueError(
+                "expected at least one candidate (upload a points CSV or design "
+                "JSON), got none"
+            )
+        if constraint is not None:
+            if constraint.space != space:
+                raise ValueError(
+                    "expected a constraint for the space of the sidebar, got another"
+                )
+            filtered = candidate_sources.filter_candidates(points, constraint)
+            if filtered.points.shape[0] == 0:
+                raise ValueError(
+                    "expected at least one candidate satisfying the constraints, "
+                    f"got none of {filtered.n_uploaded}"
+                )
+            points = filtered.points
     previous: npt.NDArray[np.float64] | None = None
     if existing is not None:
         previous = np.asarray(existing, dtype=np.float64)
@@ -327,27 +419,68 @@ def build_select_request(
         space=space,
         config=api.SelectConfig(criterion=criterion),  # type: ignore[arg-type]
         existing=previous,
+        pool=pool,
+        constraint=constraint,
+        filtered=filtered,
     )
 
 
-def run_select(request: SelectRequest) -> SelectResult:
+def _select(
+    request: SelectRequest, cached_pool: object
+) -> tuple[api.Selection, npt.NDArray[np.float64], api.FeasibleCandidates | None]:
+    """Select, returning the selection, the selectable points and the pool."""
+    pool: api.FeasibleCandidates | None = None
+    if request.pool is not None:
+        pool = candidate_sources.reuse_pool(request.pool, cached_pool)
+        if pool is None:
+            pool = request.pool.run()
+        points = pool.points
+    else:
+        # Set whenever there is no pool (checked on init).
+        points = typing.cast(npt.NDArray[np.float64], request.candidates)
+    selection = api.select(
+        points,
+        request.n_samples,
+        space=request.space,
+        existing=request.existing,
+        config=request.config,
+    )
+    return selection, points, pool
+
+
+def _file_rows(request: SelectRequest, selection: api.Selection) -> api.Selection:
+    """Map the indices of a selection from filtered candidates to file rows."""
+    if request.filtered is None:
+        return selection
+    return dataclasses.replace(
+        selection, indices=request.filtered.rows[selection.indices]
+    )
+
+
+def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectResult:
     """Run a request and evaluate the existing and selected points together.
 
     Parameters
     ----------
     request : SelectRequest
         Validated request.
+    cached_pool : object, default None
+        The pool cache entry, a ``(PoolRequest, FeasibleCandidates)`` tuple;
+        its pool is used instead of generating one when
+        :func:`optiseed.gui.candidates.reuse_pool` allows it.
 
     Returns
     -------
     SelectResult
-        The selection, the combined points, the unselected candidates and
-        the quality report.
+        The selection (indices into the uploaded file or the generated pool),
+        the combined points, the unselected candidates, the quality report
+        and the generated pool.
 
     Raises
     ------
     ValueError
-        If :func:`optiseed.api.select` rejects the arguments.
+        If :func:`optiseed.api.select` rejects the arguments, or too few
+        generated candidates satisfy the constraint.
 
     Examples
     --------
@@ -358,7 +491,10 @@ def run_select(request: SelectRequest) -> SelectResult:
     >>> result.selection.points.tolist(), result.combined.roles()
     ([[1.0]], ['existing', 'selected'])
     """
-    selection = request.run()
+    selection, points, pool = _select(request, cached_pool)
+    unselected = np.ones(points.shape[0], dtype=bool)
+    unselected[selection.indices] = False
+    selection = _file_rows(request, selection)
     existing = (
         np.empty((0, request.space.n_dim))
         if request.existing is None
@@ -369,14 +505,14 @@ def run_select(request: SelectRequest) -> SelectResult:
         request.space,
         selection.n_existing,
     )
-    unselected = np.ones(request.candidates.shape[0], dtype=bool)
-    unselected[selection.indices] = False
     return SelectResult(
         selection=selection,
         combined=combined,
-        unselected=_frozen(request.candidates[unselected]),
-        n_candidates=int(request.candidates.shape[0]),
+        unselected=_frozen(points[unselected]),
+        n_candidates=int(points.shape[0]),
         report=api.evaluate_points(combined.points, space=request.space),
+        pool=pool,
+        n_uploaded=None if request.filtered is None else request.filtered.n_uploaded,
     )
 
 
@@ -489,8 +625,9 @@ def is_current(stored: SelectRequest | None, current: SelectRequest | None) -> b
     """Return whether a stored result still belongs to the current inputs.
 
     A result is shown only for the inputs it was computed from: the
-    candidates, the existing points, the number of points, the space and the
-    criterion.
+    candidates (or the generated pool's inputs: constraint, size, seed and
+    budget), the constraint, the existing points, the number of points, the
+    space and the criterion.
 
     Parameters
     ----------

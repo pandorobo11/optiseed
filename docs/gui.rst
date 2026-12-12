@@ -28,8 +28,8 @@ methods** (several methods side by side), **Augment** (new points around
 existing ones) and **Select** (points chosen from a candidate set). The
 sidebar holds the inputs that the tabs share: the number of points, the
 bounds and the seed (the **Augment** tab uses the bounds and the seed, and
-asks for its own number of new points; the **Select** tab uses only the
-bounds). Each tab has its own inputs; nothing is sampled or selected until
+asks for its own number of new points; the **Select** tab uses the bounds,
+and the seed when it generates its candidates). Each tab has its own inputs; nothing is sampled or selected until
 its button (**Generate**, **Compare**, **Augment** or **Select**) is
 pressed.
 
@@ -346,13 +346,44 @@ Select
 ------
 
 The **Select** tab chooses space-filling points from a finite set of
-candidates that you supply, with :func:`~optiseed.api.select` (see
-:doc:`select`): for example the feasible points of a constrained domain, the
-nodes of a grid, or a pool of experiments that can be run. It uses the
-sidebar's bounds only: selection is deterministic and uses no seed, and the
-number of points to select is entered in the tab.
+candidates with :func:`~optiseed.api.select` (see :doc:`select`). The
+candidates are either generated in the sidebar space, optionally inside a
+region given by constraints, or uploaded: for example the nodes of a grid,
+or a pool of experiments that can be run. This is also how the GUI builds an
+initial design inside a constrained region, or adds points to existing ones
+there: **Generate in the space** with constraints, without or with existing
+points. The selection itself is deterministic; generation uses the sidebar's
+seed, and the number of points to select is entered in the tab.
 
 Candidates
+   **Generate in the space** (the default) or **Upload CSV**.
+Constraints (optional)
+   Conditions on the dimensions of the sidebar, in their original units, one
+   per line; every line must hold. The syntax is that of
+   :func:`~optiseed.api.parse_constraint` (see :ref:`select-constraints`):
+   dimension names (in backticks when they contain spaces or punctuation),
+   ``x[i]`` for the column ``i`` counted from 0, numbers, ``pi`` and ``e``,
+   ``+ - * / **``, comparisons (also chained, such as ``0 <= a - b <= 3``),
+   ``and``, ``or``, ``not``, ``abs``, ``sqrt``, ``exp``, ``log``, ``sin``,
+   ``cos``, ``tan``, ``min`` and ``max``; ``#`` starts a comment. The
+   placeholder shows an example in the sidebar's names. The text is parsed
+   as you type: an invalid expression is reported under the box with its
+   line and column, and **Select** is disabled until it is fixed. Leave the
+   box empty (or with comments only) for no constraint.
+Candidates per selected point (Generate)
+   The pool holds this many candidates (default 10) per point to select. It
+   is generated with :func:`~optiseed.api.feasible_candidates`: the first
+   points of one scrambled Sobol' sequence, seeded with the sidebar's seed,
+   that satisfy the constraints (without constraints, the first points of the
+   sequence). About ten per point works well; larger pools push maximin
+   selections towards the boundary of the region. **Generation budget**
+   sets ``max_candidates`` of :class:`~optiseed.api.FeasibleConfig` (default
+   ``2**20``), the number of points evaluated before generation gives up;
+   raise it for a small feasible region. With a blank seed, every
+   **Select** draws a fresh pool and shows its seed; with a seed, the pool
+   of the previous **Select** is reused as long as the space, the
+   constraints, the pool size, the seed and the budget are unchanged.
+Upload CSV
    **Load candidates CSV or design JSON** reads the candidates from a points
    CSV whose header row equals the dimension names of the sidebar space
    (read with :func:`~optiseed.api.load_points`, as the command line's
@@ -363,12 +394,15 @@ Candidates
    new bounds are reported at once. A design JSON with another space is
    reported with both spaces and a button that loads the design's space into
    the sidebar. Removing the file from the uploader drops the candidates.
+   With constraints, only the candidates that satisfy them are selectable,
+   and the tab says how many passed; the selected indices still refer to
+   rows of the uploaded file.
 Existing points (optional)
    Points already chosen, such as experiments that were run before. The
    input is the one of the **Augment** tab (a table, or a points CSV or
    design JSON to load into it), with its own points. The selection keeps
-   away from them, but does not return them; they need not be candidates.
-   Leave the table empty to select without existing points.
+   away from them, but does not return them; they need not be candidates
+   and are not checked against the constraints. Leave the table empty to select without existing points.
 Number of points to select
    A positive integer, at most the number of distinct candidates that differ
    from every existing point.
@@ -379,15 +413,38 @@ Criterion
    below the selection.
 
 .. figure:: _static/gui/select.png
-   :alt: The Select tab: 400 candidates loaded from a CSV file, 15 points selected by maximin, and the scatter-plot matrix with the selected points in red over the unselected candidates in faint blue.
+   :alt: The Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by maximin, and the scatter-plot matrix with the selected points in red over the unselected candidates in faint blue.
    :width: 100%
 
-   Fifteen points selected by maximin from 400 candidates of a constrained region (temperature + 10 × pressure ≤ 100); the unselected candidates are drawn faintly behind the selected points.
+   Fifteen points selected by maximin from 150 candidates generated inside the region temperature + 10 × pressure ≤ 100 (seed 42); the unselected candidates are drawn faintly behind the selected points.
+
+For example, with the space ``temperature`` 20–80, ``pressure`` 1–5 and
+``time`` 10–60 in the sidebar and seed 42, choose **Generate in the space**,
+enter
+
+.. code-block:: text
+
+   temperature + 10 * pressure <= 100
+
+in **Constraints**, set **Number of points to select** to 15 and press
+**Select**. The tab generates 150 candidates inside the region and selects
+15 of them, the same points as
+
+.. code-block:: python
+
+   pool = api.feasible_candidates(space, "temperature + 10 * pressure <= 100", 150, seed=42)
+   initial = api.select(pool.points, 15, space=space)
+
+To add points to experiments already run inside the region, enter them as
+existing points and press **Select** again.
 
 **Select** shows
 
+- with a generated pool, its size and, with constraints, how many of the
+  evaluated points satisfied them (the feasible fraction), and its seed;
 - the selected points in selection order, with an ``index`` column holding
-  each point's 0-based row number among the candidates;
+  each point's 0-based row number among the candidates (the rows of the
+  uploaded file, or of the candidate pool download);
 - the scatter-plot matrix, strata table and nearest-neighbour histogram of
   the **Generate** tab for the existing and selected points (existing grey
   and selected red when there are existing points or candidates are drawn;
@@ -412,15 +469,17 @@ Criterion
   :func:`~optiseed.api.save_points`, the same file as ``--out`` of
   ``optiseed select``), the selected indices as CSV (the single column
   ``index`` in selection order, the same file as ``--indices-out``), and,
-  with existing points, the existing followed by the selected points as CSV.
+  with existing points, the existing followed by the selected points as CSV,
+  and, with a generated pool, the pool as CSV (**Download candidate pool**).
   There is no design JSON: a selection has no seed or method to record, and
   is reproduced by selecting again from the same inputs.
 
 The selection equals that of :func:`~optiseed.api.select` for the same
 inputs. As in the other tabs, the result belongs to the inputs it was
-computed from: when the candidates, the existing points, the number of
-points to select, the space or the criterion changes (or the inputs become
-invalid), the result and its downloads are hidden and the tab asks to press
+computed from: when the candidate source, the candidates, the constraints,
+the pool size, the seed or the budget of a generated pool, the existing
+points, the number of points to select, the space or the criterion changes
+(or the inputs become invalid), the result and its downloads are hidden and the tab asks to press
 **Select** again; a failed **Select** clears the previous result. Errors,
 such as more points requested than selectable candidates, are shown in the
 tab.

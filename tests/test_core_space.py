@@ -113,7 +113,10 @@ def test_unit_cube_round_trip_non_unit_bounds() -> None:
     points = np.array([[-5.0, 100.0], [0.3, 150.5], [5.0, 200.0], [-4.9, 199.9]])
     unit = space.to_unit_cube(points)
     np.testing.assert_allclose(
-        unit, [[0.0, 0.0], [0.53, 0.505], [1.0, 1.0], [0.01, 0.999]]
+        unit,
+        [[0.0, 0.0], [0.53, 0.505], [1.0, 1.0], [0.01, 0.999]],
+        rtol=0,
+        atol=1e-12,
     )
     np.testing.assert_allclose(space.from_unit_cube(unit), points, rtol=0, atol=1e-12)
 
@@ -140,3 +143,9 @@ def test_from_unit_cube_validates_points() -> None:
         space.from_unit_cube([[1.5]])
     with pytest.raises(ValueError, match="shape"):
         space.from_unit_cube([[0.5, 0.5]])
+
+
+def test_from_unit_cube_keeps_exact_endpoints() -> None:
+    space = _space([[-1e16, 1.0]])
+    assert space.from_unit_cube([[1.0]]).tolist() == [[1.0]]
+    assert space.from_unit_cube([[0.0]]).tolist() == [[-1e16]]

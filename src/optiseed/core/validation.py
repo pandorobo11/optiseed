@@ -145,7 +145,7 @@ def as_float_array(value: object, name: str) -> npt.NDArray[np.float64]:
     _reject_non_numeric(value, name)
     try:
         return np.array(value, dtype=np.float64)
-    except (TypeError, ValueError) as error:
+    except (TypeError, ValueError, OverflowError) as error:
         raise ValueError(
             f"expected {name} to be a rectangular array of numbers: {error}"
         ) from error
@@ -262,7 +262,12 @@ def validate_unit_points(points: npt.ArrayLike) -> npt.NDArray[np.float64]:
 
 
 def _as_int(value: object, name: str) -> int:
-    if isinstance(value, bool | np.bool_) or not isinstance(value, int | np.integer):
+    # np.timedelta64 subclasses np.signedinteger, so check the dtype kind too.
+    if (
+        isinstance(value, bool | np.bool_)
+        or not isinstance(value, int | np.integer)
+        or (isinstance(value, np.integer) and value.dtype.kind not in "iu")
+    ):
         raise ValueError(
             f"expected {name} to be an integer, got {type(value).__name__}"
         )
@@ -270,7 +275,13 @@ def _as_int(value: object, name: str) -> int:
 
 
 def _reject_non_numeric(value: object, name: str) -> None:
-    if isinstance(value, bool | np.bool_ | str | bytes):
+    if isinstance(value, np.ndarray | np.generic):
+        if value.dtype.kind not in "iuf":
+            raise ValueError(
+                f"expected {name} to contain real numbers, got dtype {value.dtype}"
+            )
+        return
+    if isinstance(value, bool | str | bytes | complex):
         raise ValueError(
             f"expected {name} to contain only numbers, got {type(value).__name__}"
         )

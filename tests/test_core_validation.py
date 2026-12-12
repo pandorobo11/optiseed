@@ -75,6 +75,11 @@ def test_as_float_array_copies_and_converts() -> None:
         np.array([True, False]),
         np.array(["a"]),
         np.array([1.0], dtype=object),
+        [1j],
+        [np.complex128(1.0)],
+        [np.array([True, False])],
+        [np.array([1 + 2j])],
+        [np.timedelta64(1, "ns")],
     ],
 )
 def test_as_float_array_rejects_non_numeric(value: object) -> None:
@@ -82,7 +87,7 @@ def test_as_float_array_rejects_non_numeric(value: object) -> None:
         as_float_array(value, "x")
 
 
-@pytest.mark.parametrize("value", [[[1.0, 2.0], [3.0]], [1j], {"a": 1}])
+@pytest.mark.parametrize("value", [[[1.0, 2.0], [3.0]], [[10**400]], {"a": 1}])
 def test_as_float_array_rejects_unconvertible(value: object) -> None:
     with pytest.raises(ValueError, match="rectangular array of numbers"):
         as_float_array(value, "x")
@@ -128,3 +133,16 @@ def test_validate_unit_points_rejects_wrong_shape(points: object) -> None:
 def test_validate_unit_points_rejects_outside_unit_cube() -> None:
     with pytest.raises(ValueError, match="outside"):
         validate_unit_points([[-0.1]])
+
+
+@pytest.mark.parametrize("value", [np.timedelta64(1, "ns"), np.timedelta64(1, "D")])
+def test_integers_reject_timedelta(value: object) -> None:
+    with pytest.raises(ValueError, match="integer"):
+        validate_seed(value)
+    with pytest.raises(ValueError, match="integer"):
+        validate_positive_int(value, "n")
+
+
+def test_as_float_array_accepts_nested_real_arrays() -> None:
+    result = as_float_array([np.array([1, 2]), np.array([3.0, 4.0])], "x")
+    assert result.tolist() == [[1.0, 2.0], [3.0, 4.0]]

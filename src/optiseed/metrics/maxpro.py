@@ -86,10 +86,11 @@ def log_maxpro_criterion(points: npt.NDArray[np.float64]) -> float:
     """
     n_samples, n_dim = points.shape
     first, second = np.triu_indices(n_samples, k=1)
-    squared = (points[first] - points[second]) ** 2
-    if np.any(squared == 0.0):
+    differences = np.abs(points[first] - points[second])
+    if np.any(differences == 0.0):
         return math.inf
-    log_products = np.sum(np.log(squared), axis=1)
+    # 2 * log|d| rather than log(d**2): squaring underflows for tiny gaps.
+    log_products = 2.0 * np.sum(np.log(differences), axis=1)
     return float((logsumexp(-log_products) - math.log(log_products.size)) / n_dim)
 
 
@@ -134,7 +135,7 @@ def log_maxpro_value_and_gradient(
     if np.any(differences[off_diagonal] == 0.0):
         return math.inf, np.zeros_like(points)
     differences[~off_diagonal] = 1.0
-    terms = -np.sum(np.log(differences**2), axis=2)
+    terms = -2.0 * np.sum(np.log(np.abs(differences)), axis=2)
     first, second = np.triu_indices(n_samples, k=1)
     log_sum = float(logsumexp(terms[first, second]))
     weights = np.exp(terms - log_sum)

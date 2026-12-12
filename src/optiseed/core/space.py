@@ -149,7 +149,10 @@ class Space:
         array = validate_points(points, unit_bounds(self.n_dim))
         lower = self.bounds[:, 0]
         upper = self.bounds[:, 1]
-        return np.clip(lower + array * (upper - lower), lower, upper)
+        scaled = np.clip(lower + array * (upper - lower), lower, upper)
+        # lower + 1 * (upper - lower) can lose the upper endpoint to
+        # cancellation (e.g. bounds [-1e16, 1]); map 1 to upper exactly.
+        return np.where(array == 1.0, upper, scaled)
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Space):

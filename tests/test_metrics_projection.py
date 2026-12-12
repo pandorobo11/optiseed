@@ -20,14 +20,14 @@ def test_known_example() -> None:
     points = [[0.0, 0.0, 0.0], [0.3, 0.4, 0.1], [0.3, 1.0, 0.3]]
     value = projection_2d_min_distance(points)
     assert value is not None
-    np.testing.assert_allclose(value, 0.2)
+    np.testing.assert_allclose(value, 0.2, rtol=1e-12)
 
 
 def test_two_dimensions_equals_full_distance() -> None:
     points = [[0.0, 0.0], [0.6, 0.8], [1.0, 1.0]]
     value = projection_2d_min_distance(points)
     assert value is not None
-    np.testing.assert_allclose(value, np.hypot(0.4, 0.2))
+    np.testing.assert_allclose(value, np.hypot(0.4, 0.2), rtol=1e-12)
 
 
 def test_rejects_invalid_points() -> None:

@@ -32,12 +32,12 @@ def _direct_psi(points: np.ndarray) -> float:
 
 def test_hand_computed_two_points() -> None:
     # One pair, product of squared differences 0.25 * 0.25 -> 1 / 0.0625 = 16.
-    np.testing.assert_allclose(_psi([[0.0, 0.0], [0.5, 0.5]]), 4.0)
+    np.testing.assert_allclose(_psi([[0.0, 0.0], [0.5, 0.5]]), 4.0, rtol=1e-12)
 
 
 def test_hand_computed_three_points_one_dimension() -> None:
     # (4 + 1 + 4) / 3 = 3.
-    np.testing.assert_allclose(_psi([[0.0], [0.5], [1.0]]), 3.0)
+    np.testing.assert_allclose(_psi([[0.0], [0.5], [1.0]]), 3.0, rtol=1e-12)
 
 
 def test_matches_literal_formula() -> None:
@@ -71,6 +71,16 @@ def test_log_domain_handles_tiny_differences() -> None:
     value = log_maxpro_criterion(points)
     expected = (400 * math.log(10) - math.log(3)) / 2
     np.testing.assert_allclose(value, expected, rtol=1e-12)
+
+
+def test_log_domain_avoids_squared_underflow() -> None:
+    # (1e-200)**2 underflows to 0, but psi = (1 / (1e-200**2 * 1))**(1/2) = 1e200.
+    points = np.array([[0.0, 0.0], [1e-200, 1.0]])
+    value = log_maxpro_criterion(points)
+    np.testing.assert_allclose(value, 200 * math.log(10), rtol=1e-12)
+    gradient_value, gradient = log_maxpro_value_and_gradient(points)
+    np.testing.assert_allclose(gradient_value, value, rtol=1e-12)
+    assert np.all(np.isfinite(gradient))
 
 
 def test_value_and_gradient() -> None:

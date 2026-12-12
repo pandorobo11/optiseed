@@ -117,11 +117,12 @@ def anneal_swaps(
     """
     design = points.copy()
     n_samples, n_dim = design.shape
-    # log_products[i, j] = sum_k log((x_ik - x_jk)^2); the diagonal is +inf so
-    # that it contributes exp(-inf) = 0 to the log-sum-exp over all entries.
+    # log_products[i, j] = sum_k 2 log|x_ik - x_jk| (not log of the square,
+    # which underflows for tiny gaps); the diagonal is +inf so that it
+    # contributes exp(-inf) = 0 to the log-sum-exp over all entries.
     differences = design[:, np.newaxis, :] - design[np.newaxis, :, :]
     with np.errstate(divide="ignore"):
-        log_products = np.sum(np.log(differences**2), axis=2)
+        log_products = 2.0 * np.sum(np.log(np.abs(differences)), axis=2)
     np.fill_diagonal(log_products, np.inf)
     # Every pair appears twice in the full matrix.
     normalizer = math.log(n_samples * (n_samples - 1))
@@ -139,8 +140,9 @@ def anneal_swaps(
         row_a, row_b = (int(row) for row in rng.choice(n_samples, 2, replace=False))
         column = design[:, column_index]
         with np.errstate(divide="ignore"):
-            delta = np.log((column[row_b] - column) ** 2) - np.log(
-                (column[row_a] - column) ** 2
+            delta = 2.0 * (
+                np.log(np.abs(column[row_b] - column))
+                - np.log(np.abs(column[row_a] - column))
             )
         delta[[row_a, row_b]] = 0.0
         saved_a = log_products[row_a].copy()

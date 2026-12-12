@@ -78,7 +78,9 @@ class LHSConfig:
     scramble: bool = True
 
     def __post_init__(self) -> None:
-        if self.optimization is not None and self.optimization != "random-cd":
+        if self.optimization is not None and not (
+            isinstance(self.optimization, str) and self.optimization == "random-cd"
+        ):
             raise ValueError(
                 "expected optimization to be 'random-cd' or None, "
                 f"got {self.optimization!r}"

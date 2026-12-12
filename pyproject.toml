@@ -32,6 +32,9 @@ gui = [
   "streamlit",
 ]
 
+[project.scripts]
+optiseed = "optiseed.cli:main"
+
 [project.urls]
 Issues = "https://github.com/pandorobo11/optiseed/issues"
 Repository = "https://github.com/pandorobo11/optiseed"

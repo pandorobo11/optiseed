@@ -1,0 +1,348 @@
+"""Tests of the ``optiseed`` command line (run in-process through ``main``)."""
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+from optiseed import api
+from optiseed.cli import main
+
+BOUNDS = [[-5.0, 5.0], [100.0, 200.0], [0.0, 0.001]]
+SPACE = api.Space(np.array(BOUNDS))
+
+# CLI --config JSON and the equivalent config object of every method.
+EXPLICIT_CONFIGS: dict[str, tuple[str, api.Config]] = {
+    "sobol": ('{"scramble": false}', api.SobolConfig(scramble=False)),
+    "lhs": (
+        '{"optimization": null, "scramble": false}',
+        api.LHSConfig(optimization=None, scramble=False),
+    ),
+    "gfp": ('{"candidate_ratio": 3}', api.GFPConfig(candidate_ratio=3)),
+    "best-candidate": (
+        '{"candidates_per_point": 4}',
+        api.BestCandidateConfig(candidates_per_point=4),
+    ),
+    "maxpro": (
+        '{"swap_iterations": 50, "max_iterations": 20}',
+        api.MaxProConfig(swap_iterations=50, max_iterations=20),
+    ),
+}
+
+
+def _write_space(tmp_path: Path, data: Any, name: str = "space.json") -> Path:
+    path = tmp_path / name
+    path.write_text(data if isinstance(data, str) else json.dumps(data), "utf-8")
+    return path
+
+
+def _error(capsys: pytest.CaptureFixture[str], argv: list[str]) -> str:
+    assert main(argv) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("optiseed: error: ")
+    return captured.err
+
+
+def _usage_error(capsys: pytest.CaptureFixture[str], argv: list[str]) -> str:
+    with pytest.raises(SystemExit) as info:
+        main(argv)
+    assert info.value.code == 2
+    return capsys.readouterr().err
+
+
+# --- sample -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("method", api.list_methods())
+@pytest.mark.parametrize("seed", [0, 12345, 2**63 - 1])
+@pytest.mark.parametrize("explicit", [False, True], ids=["default", "explicit"])
+def test_sample_json_matches_api(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    method: Any,
+    seed: int,
+    explicit: bool,
+) -> None:
+    out = tmp_path / "design.json"
+    argv = ["sample", "--method", method, "--n", "6", "--bounds", json.dumps(BOUNDS)]
+    argv += ["--seed", str(seed), "--out", str(out)]
+    config: api.Config | None = None
+    if explicit:
+        config_json, config = EXPLICIT_CONFIGS[method]
+        argv += ["--config", config_json]
+    assert main(argv) == 0
+
+    expected = api.sample(6, SPACE, method, config=config, seed=seed)
+    design = api.load_design(out)
+    assert np.array_equal(design.points, expected.points)
+    assert design == expected
+    assert capsys.readouterr().out == (
+        f"wrote 6 points ({method}, n_dim=3, seed={seed}) to {out}\n"
+    )
+
+
+@pytest.mark.parametrize("method", api.list_methods())
+def test_sample_csv_with_space_file_matches_api(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], method: Any
+) -> None:
+    names = ["width", "height", "gap"]
+    space_path = _write_space(tmp_path, {"bounds": BOUNDS, "names": names})
+    out = tmp_path / "points.CSV"
+    argv = ["sample", "--method", method, "--n", "5", "--space", str(space_path)]
+    assert main([*argv, "--seed", "0", "--out", str(out)]) == 0
+
+    space = api.Space(np.array(BOUNDS), tuple(names))
+    expected = api.sample(5, space, method, seed=0)
+    assert out.read_text("utf-8").splitlines()[0] == "width,height,gap"
+    assert np.array_equal(api.load_points(out, space=space), expected.points)
+    assert "seed=0" in capsys.readouterr().out
+
+
+def test_sample_without_seed_reports_effective_seed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "design.json"
+    assert main(["sample", "--method", "lhs", "--n", "4", "--bounds", "[[0, 1]]",
+                 "--out", str(out)]) == 0  # fmt: skip
+    design = api.load_design(out)
+    assert f"seed={design.seed})" in capsys.readouterr().out
+    again = api.sample(4, design.space, "lhs", seed=design.seed)
+    assert np.array_equal(again.points, design.points)
+
+
+def test_space_file_names_are_optional(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    space_path = _write_space(tmp_path, {"bounds": [[0, 1], [2, 3]]})
+    out = tmp_path / "design.json"
+    argv = ["sample", "--method", "sobol", "--n", "2", "--space", str(space_path)]
+    assert main([*argv, "--seed", "1", "--out", str(out)]) == 0
+    assert api.load_design(out).space.names == ("x0", "x1")
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["--bounds", "[[1, 0]]"], "lower < upper"),
+        (["--bounds", "[0, 1]"], "shape"),
+        (["--bounds", '[["a", 1]]'], "only numbers"),
+        (["--bounds", "[[0, 1]"], "invalid JSON in --bounds"),
+        (["--bounds", "[[0, 1]]", "--config", "{bad"], "invalid JSON in --config"),
+        (["--bounds", "[[0, 1]]", "--config", "[1]"], "JSON object"),
+        (["--bounds", "[[0, 1]]", "--config", '{"ratio": 2}'], "unknown \\['ratio'\\]"),
+        (
+            ["--bounds", "[[0, 1]]", "--config", '{"candidate_ratio": 0}'],
+            "candidate_ratio",
+        ),
+        (["--bounds", "[[0, 1]]", "--seed", "-1"], "0 <= seed < 2\\*\\*63"),
+        (["--bounds", "[[0, 1]]", "--seed", str(2**63)], "0 <= seed < 2\\*\\*63"),
+    ],
+)
+def test_sample_invalid_values_exit_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], extra: list[str], message: str
+) -> None:
+    out = tmp_path / "design.json"
+    argv = ["sample", "--method", "gfp", "--n", "3", "--out", str(out), *extra]
+    err = _error(capsys, argv)
+    assert re.search(message, err), err
+    assert not out.exists()
+
+
+def test_sample_invalid_n_exits_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    argv = ["sample", "--method", "lhs", "--n", "0", "--bounds", "[[0, 1]]"]
+    err = _error(capsys, [*argv, "--out", str(tmp_path / "d.json")])
+    assert "n_samples" in err
+
+
+@pytest.mark.parametrize("out", ["design.txt", "design", "design.json.gz"])
+def test_sample_unknown_output_suffix_exits_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], out: str
+) -> None:
+    argv = ["sample", "--method", "lhs", "--n", "2", "--bounds", "[[0, 1]]"]
+    err = _error(capsys, [*argv, "--out", str(tmp_path / out)])
+    assert "expected --out to end with .json or .csv" in err
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (None, "No such file"),
+        ("{", "invalid JSON in --space file"),
+        ("[[0, 1]]", "to hold a JSON object, got list"),
+        ('{"names": ["a"]}', "to have key 'bounds'"),
+        ('{"bounds": [[0, 1]], "extra": 1}', "to have key 'bounds'"),
+        ('{"bounds": [[0, 1]], "names": "a"}', "'names' .* to be a list, got str"),
+        ('{"bounds": [[0, 1]], "names": ["a", "b"]}', "expected 1 names"),
+        ('{"bounds": [[0, 1], [0, 1]], "names": ["a", "a"]}', "unique names"),
+    ],
+)
+def test_sample_invalid_space_file_exits_1(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    content: str | None,
+    message: str,
+) -> None:
+    space_path = tmp_path / "space.json"
+    if content is not None:
+        space_path.write_text(content, "utf-8")
+    argv = ["sample", "--method", "lhs", "--n", "2", "--space", str(space_path)]
+    err = _error(capsys, [*argv, "--out", str(tmp_path / "d.json")])
+    assert re.search(message, err), err
+
+
+def test_sample_unwritable_output_exits_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "missing-directory" / "design.json"
+    argv = ["sample", "--method", "lhs", "--n", "2", "--bounds", "[[0, 1]]"]
+    assert "No such file" in _error(capsys, [*argv, "--out", str(out)])
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["sample", "--method", "nope", "--n", "2", "--bounds", "[[0,1]]",
+          "--out", "d.json"], "invalid choice: 'nope'"),
+        (["sample", "--method", "lhs", "--n", "two", "--bounds", "[[0,1]]",
+          "--out", "d.json"], "invalid int value: 'two'"),
+        (["sample", "--method", "lhs", "--n", "2", "--out", "d.json"],
+         "one of the arguments --bounds --space is required"),
+        (["sample", "--method", "lhs", "--n", "2", "--bounds", "[[0,1]]",
+          "--space", "s.json", "--out", "d.json"], "not allowed with argument"),
+        (["sample", "--method", "lhs", "--n", "2", "--bounds", "[[0,1]]"],
+         "the following arguments are required: --out"),
+        (["sample", "--method", "lhs", "--n", "2", "--bounds", "[[0,1]]",
+          "--seed", "1.5", "--out", "d.json"], "invalid int value: '1.5'"),
+        ([], "the following arguments are required: COMMAND"),
+        (["frobnicate"], "invalid choice: 'frobnicate'"),
+        (["evaluate"], "the following arguments are required: PATH"),
+    ],
+)  # fmt: skip
+def test_usage_errors_exit_2(
+    capsys: pytest.CaptureFixture[str], argv: list[str], message: str
+) -> None:
+    assert message in _usage_error(capsys, argv)
+
+
+# --- evaluate ---------------------------------------------------------------
+
+
+def _report_lines(report: api.QualityReport) -> list[str]:
+    return [
+        f"n_samples: {report.n_samples}",
+        f"n_dim: {report.n_dim}",
+        f"centered_discrepancy: {report.centered_discrepancy!r}",
+        f"min_distance: {report.min_distance!r}",
+        f"projection_2d_min_distance: {report.projection_2d_min_distance!r}",
+        f"maxpro_criterion: {report.maxpro_criterion!r}",
+    ]
+
+
+def _parse_report(output: str) -> dict[str, float | None]:
+    values: dict[str, float | None] = {}
+    for line in output.splitlines():
+        name, text = line.split(": ")
+        values[name] = None if text == "None" else float(text)
+    return values
+
+
+@pytest.mark.parametrize("method", api.list_methods())
+def test_evaluate_design_matches_api(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], method: Any
+) -> None:
+    design = api.sample(7, SPACE, method, seed=3)
+    path = tmp_path / "design.json"
+    api.save_design(design, path)
+    assert main(["evaluate", str(path)]) == 0
+    output = capsys.readouterr().out
+    report = api.evaluate(design)
+    assert output.splitlines() == _report_lines(report)
+    values = _parse_report(output)
+    assert values["centered_discrepancy"] == report.centered_discrepancy
+    assert values["min_distance"] == report.min_distance
+    assert values["maxpro_criterion"] == report.maxpro_criterion
+
+
+def test_evaluate_csv_with_space_matches_api(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    space = api.Space(np.array(BOUNDS), ("a", "b", "c"))
+    design = api.sample(5, space, "best-candidate", seed=0)
+    points_path = tmp_path / "points.csv"
+    api.save_points(design.points, points_path, space=space)
+    space_path = _write_space(tmp_path, {"bounds": BOUNDS, "names": ["a", "b", "c"]})
+    assert main(["evaluate", str(points_path), "--space", str(space_path)]) == 0
+    expected = api.evaluate_points(design.points, space=space)
+    assert capsys.readouterr().out.splitlines() == _report_lines(expected)
+
+
+def test_evaluate_prints_none_for_undefined_metrics(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "design.json"
+    api.save_design(
+        api.sample(1, api.Space(np.array([[0.0, 1.0]])), "lhs", seed=0), path
+    )
+    assert main(["evaluate", str(path)]) == 0
+    values = _parse_report(capsys.readouterr().out)
+    assert values["min_distance"] is None
+    assert values["projection_2d_min_distance"] is None
+    assert values["maxpro_criterion"] is None
+
+
+def test_evaluate_errors_exit_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    space_path = _write_space(tmp_path, {"bounds": [[0, 1]]})
+    design_path = tmp_path / "design.json"
+    api.save_design(
+        api.sample(2, api.Space(np.array([[0.0, 1.0]])), "lhs", seed=0), design_path
+    )
+    bad_csv = tmp_path / "points.csv"
+    bad_csv.write_text("x0\n0.5\n2.0\n", "utf-8")
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text('{"schema_version": 9}', "utf-8")
+
+    cases = [
+        (["evaluate", str(tmp_path / "missing.json")], "No such file"),
+        (["evaluate", str(tmp_path / "missing.csv"), "--space", str(space_path)],
+         "No such file"),
+        (["evaluate", str(tmp_path / "points.txt")], "expected a .json or .csv"),
+        (["evaluate", str(bad_csv)], "--space is required"),
+        (["evaluate", str(design_path), "--space", str(space_path)],
+         "--space is only used with CSV input"),
+        (["evaluate", str(bad_csv), "--space", str(space_path)], "line 3"),
+        (["evaluate", str(bad_json)], "invalid design in"),
+    ]  # fmt: skip
+    for argv, message in cases:
+        assert message in _error(capsys, argv)
+
+
+# --- methods ----------------------------------------------------------------
+
+
+def test_methods_lists_api_methods(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["methods"]) == 0
+    assert capsys.readouterr().out.splitlines() == api.list_methods()
+
+
+def test_main_defaults_to_sys_argv(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("sys.argv", ["optiseed", "methods"])
+    assert main() == 0
+    assert capsys.readouterr().out.splitlines() == api.list_methods()
+
+
+def test_help_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as info:
+        main(["sample", "--help"])
+    assert info.value.code == 0
+    assert "--bounds JSON" in capsys.readouterr().out

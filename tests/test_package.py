@@ -135,6 +135,11 @@ def _install_artifact(
     )
 
 
+def _venv_script(python: Path, name: str) -> Path:
+    suffix = ".exe" if sys.platform == "win32" else ""
+    return python.parent / f"{name}{suffix}"
+
+
 def _check_installed(python: Path, *, cwd: Path) -> None:
     installed_check = dedent(
         f"""
@@ -149,6 +154,7 @@ def _check_installed(python: Path, *, cwd: Path) -> None:
         assert optiseed.__version__ == {__version__!r}
         assert version("optiseed") == {__version__!r}
         assert (package_path.parent / "py.typed").is_file()
+        assert "streamlit" not in sys.modules, "import optiseed imported streamlit"
         """
     )
     _run(
@@ -156,6 +162,13 @@ def _check_installed(python: Path, *, cwd: Path) -> None:
         cwd=cwd,
         environment=_clean_environment(),
     )
+    # The console script works without the gui extra.
+    methods = _run(
+        [str(_venv_script(python, "optiseed")), "methods"],
+        cwd=cwd,
+        environment=_clean_environment(),
+    )
+    assert methods.stdout.split() == optiseed.list_methods()
 
 
 @pytest.mark.package_artifact

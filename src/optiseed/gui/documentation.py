@@ -29,8 +29,11 @@ DOCUMENTATION_TOPICS: dict[str, str] = {
 }
 """Topic label -> page path relative to the manual's root."""
 
-BUILD_COMMAND = "uv run sphinx-build -W -b html docs docs/_build/html"
+BUILD_COMMAND = "uv run --group docs sphinx-build -W -b html docs docs/_build/html"
 """Command that renders the manual in a source checkout."""
+
+MAX_PORT = 65535
+"""Largest TCP port number."""
 
 IFRAME_HEIGHT = 900
 """Height in pixels of the embedded manual."""
@@ -48,7 +51,8 @@ def documentation_base_url(environ: Mapping[str, str] | None = None) -> str | No
     -------
     str or None
         The URL with a trailing ``/``, or None when the variable is unset or
-        is not an ``http`` or ``https`` URL with a host.
+        is not a well-formed ``http`` or ``https`` URL with a host name and,
+        if it has a port, a port from 1 to 65535.
 
     Examples
     --------
@@ -56,11 +60,19 @@ def documentation_base_url(environ: Mapping[str, str] | None = None) -> str | No
     'http://127.0.0.1:8000/'
     >>> documentation_base_url({"OPTISEED_DOCS_URL": "file:///tmp/docs"}) is None
     True
+    >>> documentation_base_url({"OPTISEED_DOCS_URL": "http://:8000"}) is None
+    True
     """
     environ = os.environ if environ is None else environ
     value = environ.get(DOCS_URL_ENV, "").strip()
-    parsed = urlsplit(value)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port  # Raises ValueError for a non-numeric port.
+    except ValueError:  # Malformed, for example an unclosed IPv6 bracket.
+        return None
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return None
+    if port is not None and not 1 <= port <= MAX_PORT:
         return None
     return value.rstrip("/") + "/"
 

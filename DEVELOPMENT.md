@@ -66,7 +66,7 @@ OPTISEED_TEST_ARTIFACT_DIRECTORY=dist uv run pytest -m package_artifact --no-cov
 Build the Sphinx manual locally from the repository root:
 
 ```console
-uv run sphinx-build -W -b html docs docs/_build/html
+uv run --group docs sphinx-build -W -b html docs docs/_build/html
 ```
 
 `optiseed-gui` serves `docs/_build/html` of the source checkout, so an
@@ -83,6 +83,13 @@ in `pyproject.toml`; keep them in line with the runtime dependencies and the
 `docs` group. A documentation warning therefore also fails the wheel build.
 Editable installs (`uv sync`) skip the hook. `hatchling` is in the `dev`
 group so that mypy can type-check the hook.
+
+`optiseed-gui` serves the manual from the file system on `127.0.0.1` only. It
+does not list directories and does not follow symbolic links out of the
+served directory. When optiseed is imported from a zip archive (a zipapp or
+a zipped `sys.path` entry), the bundled `optiseed/_docs` is not a directory
+on the file system, so the GUI treats the manual as unavailable; set
+`OPTISEED_DOCS_DIR` to a rendered manual in that case.
 
 ## Dependency audit
 

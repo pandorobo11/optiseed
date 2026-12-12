@@ -47,6 +47,17 @@ def test_topics_are_unique_and_include_every_method() -> None:
         ("http://", None),
         ("http:/relative", None),
         ("127.0.0.1:8000", None),
+        ("http://[::1]:8000", "http://[::1]:8000/"),
+        ("http://localhost:65535", "http://localhost:65535/"),
+        ("https://[", None),
+        ("http://[::1", None),
+        ("http://:8000", None),
+        ("http://:8000/docs", None),
+        ("http://127.0.0.1:0", None),
+        ("http://127.0.0.1:65536", None),
+        ("http://127.0.0.1:99999999", None),
+        ("http://127.0.0.1:port", None),
+        ("http://127.0.0.1:-1", None),
     ],
 )
 def test_documentation_base_url_validates(value: str, expected: str | None) -> None:
@@ -93,3 +104,5 @@ def test_method_page() -> None:
 
 def test_build_command_renders_into_checkout_directory() -> None:
     assert documentation.BUILD_COMMAND.endswith("docs docs/_build/html")
+    # Sphinx is in the optional docs dependency group.
+    assert documentation.BUILD_COMMAND.startswith("uv run --group docs ")

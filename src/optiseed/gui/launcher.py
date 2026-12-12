@@ -13,10 +13,12 @@ import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import partial
+from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
+from typing import BinaryIO
 
 DOCS_DIR_ENV = "OPTISEED_DOCS_DIR"
 """Environment variable naming a rendered HTML manual directory to serve."""
@@ -31,11 +33,38 @@ CHECKOUT_DOCS_DIR = Path(__file__).resolve().parents[3] / "docs" / "_build" / "h
 """``docs/_build/html`` of the source checkout (used by editable installs)."""
 
 
-class _QuietHandler(SimpleHTTPRequestHandler):
-    """Serve files without writing a log line per request to stderr."""
+class _DocumentationHandler(SimpleHTTPRequestHandler):
+    """Serve the manual's files, and nothing else.
+
+    Unlike :class:`http.server.SimpleHTTPRequestHandler`, directories without
+    an ``index.html`` are not listed, and a path whose real path (after
+    following symbolic links) is outside the served directory is not served:
+    both are answered with 404. No log line is written per request.
+    """
+
+    def send_head(self) -> BinaryIO | None:
+        root = os.path.realpath(self.directory)
+        target = os.path.realpath(self.translate_path(self.path))
+        if os.path.isdir(target):
+            # Serve only the index page; never generate a directory listing.
+            target = os.path.realpath(os.path.join(target, "index.html"))
+            allowed = os.path.isfile(target)
+        else:
+            allowed = True
+        if not (allowed and _is_within(target, root)):
+            self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+            return None
+        return super().send_head()
 
     def log_message(self, format: str, *args: object) -> None:
         pass
+
+
+def _is_within(path: str, root: str) -> bool:
+    try:
+        return os.path.commonpath([path, root]) == root
+    except ValueError:  # On Windows, paths on different drives.
+        return False
 
 
 @dataclass
@@ -96,7 +125,9 @@ def find_documentation_directory(
     Returns
     -------
     pathlib.Path or None
-        The resolved directory, or None when no manual is available.
+        The resolved directory, or None when no manual is available. A
+        bundled manual that is not on the file system (optiseed imported
+        from a zip archive) counts as unavailable.
     """
     environ = os.environ if environ is None else environ
     candidates: list[Path] = []
@@ -111,8 +142,12 @@ def find_documentation_directory(
     if bundled is None:
         bundled = resources.files("optiseed").joinpath("_docs")
     if _has_index(bundled):
-        # A wheel installs into a directory, so the resource is a real path.
-        return Path(str(bundled)).resolve()
+        # A wheel installs into a directory, so the resource is normally a
+        # real path. When optiseed is imported from a zip archive, it is not
+        # on the file system and cannot be served: treat it as unavailable.
+        directory = Path(str(bundled))
+        if _has_index(directory):
+            return directory.resolve()
     return None
 
 
@@ -132,7 +167,7 @@ def start_documentation_server(directory: Path) -> DocumentationServer:
     DocumentationServer
         The running server; its ``url`` is the base URL of ``directory``.
     """
-    handler = partial(_QuietHandler, directory=str(directory))
+    handler = partial(_DocumentationHandler, directory=str(directory))
     server = ThreadingHTTPServer((LOOPBACK_ADDRESS, 0), handler)
     thread = threading.Thread(
         target=server.serve_forever, name="optiseed-docs", daemon=True

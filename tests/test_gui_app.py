@@ -635,6 +635,48 @@ def test_documentation_view_keeps_generated_design(
     assert len(app.dataframe) == 2
 
 
+def test_documentation_view_with_table_bounds_and_charts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DOCS_URL_ENV, DOCS_URL)
+    app = _app()
+    # Edit the sidebar bounds table, then show the manual before generating.
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"name": "width", "lower": -5.0, "upper": 5.0}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.text_input(key="seed").input("4").run()
+    app.toggle(key="show_docs").set_value(True).run()
+    assert not app.exception
+    assert len(app.data_editor) == 1  # the bounds editor stays in the sidebar
+    assert _iframes(app) == [DOCS_URL + "index.html"]
+
+    # Generating while the manual is shown stores the design but keeps the
+    # manual in place of the results and charts.
+    design = _generate(app)
+    assert design.space.names == ("width", "x1")
+    assert design.space.bounds.tolist() == [[-5.0, 5.0], [0.0, 1.0]]
+    assert _iframes(app) == [DOCS_URL + "index.html"]
+    assert _chart_specs(app) == []
+    assert len(app.get("download_button")) == 0
+    assert len(app.data_editor) == 1
+
+    app.toggle(key="show_docs").set_value(False).run()
+    assert not app.exception
+    assert _iframes(app) == []
+    assert app.session_state["design"] == design
+    assert len(_chart_specs(app)) == 2  # scatter matrix and nearest neighbours
+    assert len(app.get("download_button")) == 2
+    rows = _matrix_rows(app)
+    assert rows[1][0]["encoding"]["x"]["axis"]["title"] == "width"
+    # The documentation links stay next to the inputs.
+    assert _link_buttons(app) == {
+        "docs:home": DOCS_URL + "index.html",
+        "docs:method": DOCS_URL + "methods/sobol.html",
+    }
+
+
 @pytest.mark.parametrize("value", [None, "file:///tmp/docs"])
 def test_without_documentation_url_shows_build_instructions(
     monkeypatch: pytest.MonkeyPatch, value: str | None

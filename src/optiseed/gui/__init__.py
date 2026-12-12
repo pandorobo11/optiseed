@@ -29,7 +29,8 @@ def main() -> None:
     When a rendered HTML manual is available (``OPTISEED_DOCS_DIR``, the
     source checkout's ``docs/_build/html``, or the manual bundled in the
     wheel), it is served on ``127.0.0.1`` on a free port while the app runs,
-    and its URL is passed to the page in ``OPTISEED_DOCS_URL``.
+    and its URL is passed to the page in ``OPTISEED_DOCS_URL``. The server is
+    stopped and the variable's previous value restored when Streamlit exits.
 
     Raises
     ------
@@ -53,6 +54,7 @@ def main() -> None:
     server = (
         None if directory is None else launcher.start_documentation_server(directory)
     )
+    previous_url = os.environ.get(launcher.DOCS_URL_ENV)
     if server is not None:
         os.environ[launcher.DOCS_URL_ENV] = server.url
     sys.argv = ["streamlit", "run", str(APP_PATH), *sys.argv[1:]]
@@ -61,3 +63,8 @@ def main() -> None:
     finally:
         if server is not None:
             server.stop()
+            # Do not leave the stopped server's URL behind.
+            if previous_url is None:
+                os.environ.pop(launcher.DOCS_URL_ENV, None)
+            else:
+                os.environ[launcher.DOCS_URL_ENV] = previous_url

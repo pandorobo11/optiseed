@@ -139,7 +139,7 @@ build it from the repository root:
 
 .. code-block:: console
 
-   uv run sphinx-build -W -b html docs docs/_build/html
+   uv run --group docs sphinx-build -W -b html docs docs/_build/html
 
 The page reads the manual's base URL from the ``OPTISEED_DOCS_URL``
 environment variable, which ``optiseed-gui`` sets; only ``http`` and

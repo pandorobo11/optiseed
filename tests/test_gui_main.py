@@ -78,9 +78,34 @@ def test_main_serves_documentation_while_streamlit_runs(
         main()
     assert pages == [b"manual"]
     assert len(servers) == 1
-    assert os.environ[launcher.DOCS_URL_ENV] == servers[0].url
-    # The server is stopped even when Streamlit exits with an exception.
+    # The server is stopped, and its URL removed, even when Streamlit exits
+    # with an exception.
     assert not servers[0].thread.is_alive()
+    assert launcher.DOCS_URL_ENV not in os.environ
+
+
+def test_main_restores_previous_documentation_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("streamlit")
+    from streamlit.web import cli
+
+    (tmp_path / "index.html").write_text("manual", encoding="utf-8")
+    monkeypatch.setattr(launcher, "find_documentation_directory", lambda: tmp_path)
+    monkeypatch.setenv(launcher.DOCS_URL_ENV, "https://docs.example.org/")
+    seen: list[str] = []
+
+    def fake_main() -> int:
+        seen.append(os.environ[launcher.DOCS_URL_ENV])
+        return 0
+
+    monkeypatch.setattr(cli, "main", fake_main)
+    monkeypatch.setattr(sys, "argv", ["optiseed-gui"])
+    with pytest.raises(SystemExit):
+        main()
+    # The local manual takes precedence while it is served.
+    assert seen[0].startswith(f"http://{launcher.LOOPBACK_ADDRESS}:")
+    assert os.environ[launcher.DOCS_URL_ENV] == "https://docs.example.org/"
 
 
 def test_importing_optiseed_does_not_import_streamlit() -> None:

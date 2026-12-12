@@ -203,7 +203,10 @@ def augment(
     ValueError
         If the method is unknown or cannot augment, the config does not
         belong to the method, or ``existing``, ``n_new``, ``space`` or
-        ``seed`` is invalid.
+        ``seed`` is invalid; also if, after ten additional candidate draws,
+        not enough candidates remain that do not coincide with an existing
+        or already added point (for example, when the bounds are so narrow
+        that few distinct coordinates are representable).
     RuntimeError
         If the installed optiseed version cannot be determined.
 

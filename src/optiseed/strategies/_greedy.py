@@ -30,10 +30,12 @@ MAX_REDRAWS: Final[int] = 10
 """Additional candidate draws before augmentation gives up on coincidences.
 
 Candidates that coincide with an existing or already selected point (for
-MaxPro: that share a coordinate with one) are never selected. With uniform
-candidates such coincidences need a reused seed, and one redraw from the same
-generator resolves them; the bound only stops a degenerate candidate sampler
-from looping forever.
+MaxPro: that share a coordinate with one) are never selected. Coincidences
+arise when the seed is reused so that candidates repeat existing points, or
+when the bounds are so narrow that rounding maps distinct unit-cube
+candidates onto the few representable coordinates already in use. Redraws
+from the same generator usually resolve them; after ``MAX_REDRAWS`` redraws
+augmentation raises ``ValueError`` instead of looping forever.
 """
 
 Draw = Callable[[int], npt.NDArray[np.float64]]

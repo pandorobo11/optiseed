@@ -81,7 +81,10 @@ drawn from the same generator; the new points never coincide with an existing
 point or with each other (``maxpro``: never share a coordinate with one). This
 is checked in the coordinates of the space, as returned, so the rounding of
 the mapping to and from the unit cube cannot turn a distinct candidate into a
-copy of an existing point.
+copy of an existing point. If enough distinct candidates cannot be found
+after ten additional draws (for example, when the bounds are so narrow that
+few distinct coordinates are representable, or when the same seed is reused
+over and over), ``augment`` raises :class:`ValueError`.
 
 Why not Sobol' or Latin hypercube?
 ----------------------------------

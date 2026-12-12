@@ -16,6 +16,7 @@ distance. *Theoretical Computer Science*, 38, 293-306.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Final
 
 import numpy as np
@@ -37,6 +38,134 @@ from looping forever.
 
 Draw = Callable[[int], npt.NDArray[np.float64]]
 """Callable ``draw(count)`` returning candidates of shape ``(count, n_dim)``."""
+
+Decode = Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]]
+"""Callable mapping unit-cube points to the coordinates returned to the caller."""
+
+
+@dataclass(frozen=True)
+class OutputCoordinates:
+    """The coordinate system in which new points must be distinct.
+
+    Candidates are scored in the unit cube, but the caller receives them in
+    the coordinates of a search space. Rounding in the mapping between the
+    two can make points that are distinct in the unit cube equal (or share
+    a coordinate) after mapping, so coincidences are checked here.
+
+    Parameters
+    ----------
+    existing : numpy.ndarray
+        The existing points in the returned coordinates, shape
+        ``(n_existing, n_dim)``.
+    decode : callable
+        Elementwise map from unit-cube points of shape ``(n, n_dim)`` to the
+        returned coordinates, for example
+        :meth:`optiseed.core.space.Space.from_unit_cube`.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> output = OutputCoordinates(np.array([[2.0]]), lambda unit: 2.0 * unit)
+    >>> output.decode(np.array([[0.25]])).tolist()
+    [[0.5]]
+    """
+
+    existing: npt.NDArray[np.float64]
+    decode: Decode
+
+
+def identity_output(existing: npt.NDArray[np.float64]) -> OutputCoordinates:
+    """Return :class:`OutputCoordinates` for points returned in the unit cube.
+
+    Parameters
+    ----------
+    existing : numpy.ndarray
+        Existing points in the unit cube, shape ``(n_existing, n_dim)``.
+
+    Returns
+    -------
+    OutputCoordinates
+        ``existing`` with the identity map.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> identity_output(np.array([[0.5]])).decode(np.array([[0.25]])).tolist()
+    [[0.25]]
+    """
+    return OutputCoordinates(existing, _identity)
+
+
+def shares_coordinate(
+    points: npt.NDArray[np.float64], others: npt.NDArray[np.float64]
+) -> bool:
+    """Return whether ``points`` share a coordinate with ``others`` or each other.
+
+    Parameters
+    ----------
+    points : numpy.ndarray
+        Array of shape ``(n_points, n_dim)``.
+    others : numpy.ndarray
+        Array of shape ``(n_others, n_dim)``.
+
+    Returns
+    -------
+    bool
+        ``True`` if, in some dimension, two rows of ``points`` or a row of
+        ``points`` and a row of ``others`` have the same value.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> shares_coordinate(np.array([[0.1, 0.2]]), np.array([[0.3, 0.2]]))
+    True
+    >>> shares_coordinate(np.array([[0.1, 0.2], [0.4, 0.5]]), np.array([[0.3, 0.9]]))
+    False
+    """
+    for column in range(points.shape[1]):
+        values = points[:, column]
+        if np.unique(values).size < values.size:
+            return True
+        if np.any(np.isin(values, others[:, column])):
+            return True
+    return False
+
+
+class Chosen:
+    """Fixed and selected points in the returned coordinates.
+
+    ``conflicts`` tells whether a unit-cube candidate, once mapped, coincides
+    with one of them (``by_coordinate=False``) or shares a coordinate with
+    one of them (``by_coordinate=True``).
+    """
+
+    def __init__(
+        self, output: OutputCoordinates, n_select: int, *, by_coordinate: bool
+    ) -> None:
+        n_fixed, n_dim = output.existing.shape
+        self._decode = output.decode
+        self._by_coordinate = by_coordinate
+        self._points = np.empty((n_fixed + n_select, n_dim))
+        self._points[:n_fixed] = output.existing
+        self._count = n_fixed
+
+    def conflicts(self, candidate: npt.NDArray[np.float64]) -> bool:
+        """Return whether the unit-cube ``candidate`` conflicts once mapped."""
+        row = self._decode(candidate[np.newaxis, :])[0]
+        chosen = self._points[: self._count]
+        if self._by_coordinate:
+            return bool(np.any(chosen == row))
+        return bool(np.any(np.all(chosen == row, axis=1)))
+
+    def add(self, candidate: npt.NDArray[np.float64]) -> None:
+        """Record the unit-cube ``candidate`` as chosen."""
+        self._points[self._count] = self._decode(candidate[np.newaxis, :])[0]
+        self._count += 1
+
+
+def _identity(points: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """Return ``points`` unchanged."""
+    return points
 
 
 def nearest_squared_distances(
@@ -122,15 +251,19 @@ def farthest_first_augment(
     n_select: int,
     draw: Draw,
     batch: int,
+    *,
+    output: OutputCoordinates | None = None,
 ) -> npt.NDArray[np.float64]:
     """Select new points by farthest-first traversal around fixed points.
 
     ``batch * n_select`` candidates are drawn. The nearest distances start
     from the fixed points, so the first selected candidate is the one
     farthest from them; no random first point is used. A candidate at
-    distance zero from a fixed or already selected point is never selected.
-    When no selectable candidate is left, ``batch`` times the number of
-    missing points is drawn again (at most :data:`MAX_REDRAWS` times).
+    distance zero from a fixed or already selected point is never selected,
+    and neither is one that coincides with such a point after mapping to the
+    returned coordinates of ``output``. When no selectable candidate is left,
+    ``batch`` times the number of missing points is drawn again (at most
+    :data:`MAX_REDRAWS` times).
     Without such coincidences, this is :func:`farthest_first_continue`
     started from the nearest distances to ``fixed``.
 
@@ -145,6 +278,10 @@ def farthest_first_augment(
         ``(count, n_dim)``.
     batch : int
         Candidates drawn per missing point.
+    output : OutputCoordinates, optional
+        The coordinates in which the selected points must be distinct from
+        the fixed points and from each other; by default the unit cube
+        (:func:`identity_output` of ``fixed``).
 
     Returns
     -------
@@ -166,22 +303,32 @@ def farthest_first_augment(
     array([[1.   ],
            [0.375]])
     """
+    chosen = Chosen(
+        identity_output(fixed) if output is None else output,
+        n_select,
+        by_coordinate=False,
+    )
     candidates = draw(batch * n_select)
     nearest = nearest_squared_distances(candidates, fixed)
     order: list[int] = []
     redraws = 0
     while len(order) < n_select:
         index = int(np.argmax(nearest))
+        if nearest[index] > 0.0 and chosen.conflicts(candidates[index]):
+            # Chosen points only accumulate, so the conflict is permanent.
+            nearest[index] = -np.inf
+            continue
         if not nearest[index] > 0.0:
             redraws = _check_redraws(redraws, len(order), n_select)
             extra = draw(batch * (n_select - len(order)))
-            chosen = np.concatenate((fixed, candidates[order]))
+            selected = np.concatenate((fixed, candidates[order]))
             candidates = np.concatenate((candidates, extra))
             nearest = np.concatenate(
-                (nearest, nearest_squared_distances(extra, chosen))
+                (nearest, nearest_squared_distances(extra, selected))
             )
             continue
         order.append(index)
+        chosen.add(candidates[index])
         nearest[index] = -np.inf
         squared = np.sum((candidates - candidates[index]) ** 2, axis=1)
         np.minimum(nearest, squared, out=nearest)
@@ -220,6 +367,8 @@ def maxpro_greedy_augment(
     n_select: int,
     draw: Draw,
     batch: int,
+    *,
+    output: OutputCoordinates | None = None,
 ) -> npt.NDArray[np.float64]:
     r"""Select new points one by one, each minimizing the MaxPro criterion.
 
@@ -237,7 +386,9 @@ def maxpro_greedy_augment(
     :func:`numpy.logaddexp` after each selection; ties go to the smallest
     candidate index. A candidate that shares a coordinate with a fixed or
     selected point scores ``inf`` and is never selected (this includes
-    coinciding with it). When every remaining candidate scores ``inf``,
+    coinciding with it); neither is one that shares a coordinate with such a
+    point after mapping to the returned coordinates of ``output``. When
+    every remaining candidate is excluded,
     ``batch`` times the number of missing points is drawn again (at most
     :data:`MAX_REDRAWS` times). The memory is ``O(n_candidates * n_dim)``.
 
@@ -252,13 +403,18 @@ def maxpro_greedy_augment(
         ``(count, n_dim)``.
     batch : int
         Candidates drawn per missing point.
+    output : OutputCoordinates, optional
+        The coordinates in which the selected points must share no
+        coordinate with the fixed points or with each other; by default the
+        unit cube (:func:`identity_output` of ``fixed``).
 
     Returns
     -------
     numpy.ndarray
         The selected points, shape ``(n_select, n_dim)``, in selection order.
         No selected point shares a coordinate with a fixed point or with
-        another selected point.
+        another selected point, in the unit cube or in the returned
+        coordinates.
 
     Raises
     ------
@@ -279,6 +435,11 @@ def maxpro_greedy_augment(
     array([[0.9, 0.2],
            [0.5, 0.6]])
     """
+    chosen = Chosen(
+        identity_output(fixed) if output is None else output,
+        n_select,
+        by_coordinate=True,
+    )
     candidates = draw(batch * n_select)
     log_scores = _log_scores(candidates, fixed)
     available = np.ones(candidates.shape[0], dtype=bool)
@@ -289,14 +450,20 @@ def maxpro_greedy_augment(
         if indices.size == 0:
             redraws = _check_redraws(redraws, len(order), n_select)
             extra = draw(batch * (n_select - len(order)))
-            chosen = np.concatenate((fixed, candidates[order]))
+            selected_points = np.concatenate((fixed, candidates[order]))
             candidates = np.concatenate((candidates, extra))
-            log_scores = np.concatenate((log_scores, _log_scores(extra, chosen)))
+            log_scores = np.concatenate(
+                (log_scores, _log_scores(extra, selected_points))
+            )
             available = np.concatenate((available, np.ones(extra.shape[0], dtype=bool)))
             continue
         selected = int(indices[np.argmin(log_scores[indices])])
-        order.append(selected)
         available[selected] = False
+        if chosen.conflicts(candidates[selected]):
+            # Chosen points only accumulate, so the conflict is permanent.
+            continue
+        order.append(selected)
+        chosen.add(candidates[selected])
         np.logaddexp(
             log_scores,
             _log_inverse_products(candidates, candidates[selected]),

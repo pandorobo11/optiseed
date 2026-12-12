@@ -22,10 +22,12 @@ from optiseed.metrics.maxpro import (
 from optiseed.strategies import _greedy, best_candidate, gfp, maxpro, registry
 from optiseed.strategies._greedy import (
     MAX_REDRAWS,
+    OutputCoordinates,
     farthest_first_augment,
     farthest_first_continue,
     maxpro_greedy_augment,
     nearest_squared_distances,
+    shares_coordinate,
 )
 
 
@@ -249,6 +251,86 @@ def test_maxpro_greedy_augment_gives_up_after_bounded_redraws() -> None:
 
     with pytest.raises(ValueError, match="sharing no coordinate"):
         maxpro_greedy_augment(np.array([[0.5, 0.5]]), 1, draw, 3)
+
+
+# --- coincidences in the returned coordinates -------------------------------------
+
+
+def _halves(unit: np.ndarray) -> np.ndarray:
+    """Map ``[0, 0.5)`` to 0, ``[0.5, 1)`` to 0.5 and 1 to 1 (coarse rounding)."""
+    return np.floor(unit * 2.0) / 2.0
+
+
+def _halves_output(fixed: np.ndarray) -> OutputCoordinates:
+    return OutputCoordinates(_halves(fixed), _halves)
+
+
+def test_farthest_first_augment_skips_coincidences_in_returned_coordinates() -> None:
+    fixed = np.array([[0.0]])
+    # 0.9 is taken; 0.4 and 0.2 map onto the fixed point and 0.8 onto 0.9, so
+    # a redraw is needed, where 0.95 maps onto 0.9 and 1.0 is new.
+    pool = np.array([[0.4], [0.9], [0.8], [0.2], [0.95], [1.0]])
+    new = farthest_first_augment(fixed, 2, _pool(pool), 2, output=_halves_output(fixed))
+    assert new.tolist() == [[0.9], [1.0]]
+    assert farthest_first_augment(fixed, 2, _pool(pool), 2).tolist() == [
+        [0.9],
+        [0.4],
+    ]
+
+
+def test_maxpro_greedy_augment_skips_shared_coordinates_in_returned_coordinates() -> (
+    None
+):
+    fixed = np.array([[0.0]])
+    # Every first candidate maps onto the fixed coordinate 0; after a redraw
+    # 0.7 is the only candidate with a new mapped coordinate.
+    pool = np.array([[0.45], [0.05], [0.1], [0.7], [0.2], [0.3]])
+    new = maxpro_greedy_augment(fixed, 1, _pool(pool), 3, output=_halves_output(fixed))
+    assert new.tolist() == [[0.7]]
+    assert maxpro_greedy_augment(fixed, 1, _pool(pool), 3).tolist() == [[0.45]]
+
+
+def test_best_candidate_augment_takes_next_best_on_coincidence() -> None:
+    existing = np.array([[0.0], [1.0]])
+    candidates = np.array([[0.45], [0.6]])
+
+    def sampler(count: int, n_dim: int, rng: np.random.Generator) -> np.ndarray:
+        return candidates
+
+    config = BestCandidateConfig(candidates_per_point=1)
+    rng = np.random.default_rng(0)
+    new = best_candidate.augment_unit(
+        existing, 1, config, rng, _halves_output(existing), candidate_sampler=sampler
+    )
+    assert new.tolist() == [[0.6]]
+    plain = best_candidate.augment_unit(
+        existing, 1, config, rng, candidate_sampler=sampler
+    )
+    assert plain.tolist() == [[0.45]]
+
+
+def test_maxpro_augment_discards_refinement_that_shares_a_returned_coordinate() -> None:
+    existing = np.array([[0.0, 0.0]])
+
+    def wrap(unit: np.ndarray) -> np.ndarray:
+        # Values above 0.95 map onto the existing coordinate 0.
+        return np.where(unit > 0.95, 0.0, unit)
+
+    output = OutputCoordinates(existing, wrap)
+    refined = maxpro.augment_unit(existing, 1, MaxProConfig(), np.random.default_rng(0))
+    assert shares_coordinate(wrap(refined), existing)
+    start = maxpro.augment_unit(
+        existing, 1, MaxProConfig(continuous=False), np.random.default_rng(0), output
+    )
+    new = maxpro.augment_unit(
+        existing, 1, MaxProConfig(), np.random.default_rng(0), output
+    )
+    assert np.array_equal(new, start)
+    assert not shares_coordinate(wrap(new), existing)
+
+
+def test_shares_coordinate_detects_duplicates_among_points() -> None:
+    assert shares_coordinate(np.array([[0.1, 0.2], [0.3, 0.2]]), np.empty((0, 2)))
 
 
 # --- GFP ----------------------------------------------------------------------

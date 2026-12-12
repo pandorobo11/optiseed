@@ -20,6 +20,9 @@ from optiseed.strategies._candidates import (
 )
 from optiseed.strategies._greedy import (
     MAX_REDRAWS,
+    Chosen,
+    OutputCoordinates,
+    identity_output,
     nearest_squared_distances,
 )
 
@@ -75,6 +78,7 @@ def augment_unit(
     n_new: int,
     config: BestCandidateConfig,
     rng: np.random.Generator,
+    output: OutputCoordinates | None = None,
     *,
     candidate_sampler: CandidateSampler = uniform_candidates,
 ) -> npt.NDArray[np.float64]:
@@ -87,10 +91,13 @@ def augment_unit(
     the existing points and the ``k - 1`` points added before it (the
     candidate farthest from its nearest such point; ties go to the smallest
     index). This is the rule of :func:`sample_unit` with the existing points
-    in place of the first points. When every candidate coincides with an
-    existing or added point (only possible when the seed is reused so that
-    candidates repeat existing points), the candidates are drawn again from
-    ``rng``, at most :data:`~optiseed.strategies._greedy.MAX_REDRAWS` times.
+    in place of the first points. A candidate that coincides with an existing
+    or added point (in the unit cube or in the coordinates of ``output``) is
+    never selected; the next best candidate is taken instead. When every
+    candidate coincides with an existing or added point (only possible when
+    the seed is reused so that candidates repeat existing points, or through
+    rounding in ``output``), the candidates are drawn again from ``rng``,
+    at most :data:`~optiseed.strategies._greedy.MAX_REDRAWS` times.
 
     Parameters
     ----------
@@ -103,6 +110,10 @@ def augment_unit(
         Method config.
     rng : numpy.random.Generator
         Source of randomness.
+    output : OutputCoordinates, optional
+        The coordinates in which the new points are returned; the new points
+        are distinct from each other and from ``output.existing`` there (and
+        so in the unit cube). By default the unit cube.
     candidate_sampler : CandidateSampler, optional
         Replaces the uniform candidate generator (useful for testing).
 
@@ -126,6 +137,11 @@ def augment_unit(
     (3, 2)
     """
     n_existing, n_dim = existing.shape
+    chosen = Chosen(
+        identity_output(existing) if output is None else output,
+        n_new,
+        by_coordinate=False,
+    )
     points = np.empty((n_existing + n_new, n_dim))
     points[:n_existing] = existing
     for index in range(n_existing, n_existing + n_new):
@@ -133,8 +149,8 @@ def augment_unit(
         for _ in range(MAX_REDRAWS + 1):
             candidates = draw_candidates(candidate_sampler, count, n_dim, rng)
             nearest = nearest_squared_distances(candidates, points[:index])
-            best = int(np.argmax(nearest))
-            if nearest[best] > 0.0:
+            best = _best_selectable(candidates, nearest, chosen)
+            if best is not None:
                 break
         else:
             raise ValueError(
@@ -143,7 +159,23 @@ def augment_unit(
                 "candidate draws"
             )
         points[index] = candidates[best]
+        chosen.add(candidates[best])
     return points[n_existing:]
+
+
+def _best_selectable(
+    candidates: npt.NDArray[np.float64],
+    nearest: npt.NDArray[np.float64],
+    chosen: Chosen,
+) -> int | None:
+    """Return the farthest candidate that coincides with no chosen point, if any."""
+    while True:
+        best = int(np.argmax(nearest))
+        if not nearest[best] > 0.0:
+            return None
+        if not chosen.conflicts(candidates[best]):
+            return best
+        nearest[best] = -np.inf
 
 
 def generate(

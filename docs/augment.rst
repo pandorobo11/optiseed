@@ -78,7 +78,10 @@ existing points normalized by :meth:`~optiseed.api.Space.to_unit_cube`.
 When the seed is reused so that the uniform candidates repeat existing points
 (for example, existing points drawn from the same seed), more candidates are
 drawn from the same generator; the new points never coincide with an existing
-point or with each other.
+point or with each other (``maxpro``: never share a coordinate with one). This
+is checked in the coordinates of the space, as returned, so the rounding of
+the mapping to and from the unit cube cannot turn a distinct candidate into a
+copy of an existing point.
 
 Why not Sobol' or Latin hypercube?
 ----------------------------------

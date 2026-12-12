@@ -33,6 +33,7 @@ from optiseed.core.config import (
 from optiseed.core.space import Space
 from optiseed.core.validation import validate_points, validate_positive_int
 from optiseed.strategies import best_candidate, gfp, lhs, maxpro, sobol
+from optiseed.strategies._greedy import OutputCoordinates
 
 
 @dataclass(frozen=True)
@@ -51,9 +52,12 @@ class MethodSpec[
         ``generate(n_samples, space, config, rng)`` returning points of shape
         ``(n_samples, space.n_dim)`` within the bounds.
     augment : callable or None
-        ``augment(existing, n_new, config, rng)`` returning ``n_new`` new
-        points in the unit cube that extend the unit-cube points
-        ``existing``; ``None`` when the method cannot augment.
+        ``augment(existing, n_new, config, rng, output)`` returning
+        ``n_new`` new points in the unit cube that extend the unit-cube
+        points ``existing`` and that, mapped with ``output.decode``, are
+        distinct from ``output.existing`` and from each other (for MaxPro:
+        share no coordinate with them); ``None`` when the method cannot
+        augment.
     augment_unsupported : str
         Why the method cannot augment (empty when it can).
 
@@ -70,7 +74,13 @@ class MethodSpec[
     ]
     augment: (
         Callable[
-            [npt.NDArray[np.float64], int, ConfigT, np.random.Generator],
+            [
+                npt.NDArray[np.float64],
+                int,
+                ConfigT,
+                np.random.Generator,
+                OutputCoordinates,
+            ],
             npt.NDArray[np.float64],
         ]
         | None
@@ -296,7 +306,9 @@ def augment_points(
     existing : numpy.ndarray
         The validated existing points as a new ``float64`` array.
     new : numpy.ndarray
-        The new points, shape ``(n_new, space.n_dim)`` within the bounds.
+        The new points, shape ``(n_new, space.n_dim)`` within the bounds,
+        distinct from the existing points and from each other (for
+        ``"maxpro"``: sharing no coordinate with them).
 
     Raises
     ------
@@ -330,5 +342,8 @@ def augment_points(
     # strategies (and so the new points) must not depend on whether
     # ``existing`` was Fortran-ordered, a strided view, or loaded from JSON.
     unit = np.ascontiguousarray(space.to_unit_cube(points), dtype=np.float64)
-    new_unit = spec.augment(unit, count, resolved, rng)
+    # Coincidences are checked in the returned coordinates: rounding in the
+    # mapping can make points that are distinct in the unit cube equal there.
+    output = OutputCoordinates(points, space.from_unit_cube)
+    new_unit = spec.augment(unit, count, resolved, rng, output)
     return points, space.from_unit_cube(new_unit)

@@ -284,6 +284,73 @@ def test_repeated_single_point_augment_with_one_seed_stays_distinct(
     assert np.unique(points, axis=0).shape[0] == 16
 
 
+# --- rounding in the unit cube mapping ----------------------------------------------
+
+AUGMENT_CASES: list[tuple[Any, api.Config | None]] = [
+    ("gfp", None),
+    ("best-candidate", api.BestCandidateConfig(candidates_per_point=1)),
+    ("maxpro", None),
+]
+
+
+def test_maxpro_new_point_is_not_an_existing_point_after_scaling() -> None:
+    # Reproduction of a review finding: a candidate distinct from x[4] in the
+    # unit cube mapped back to exactly x[4].
+    space = api.Space(np.array([[1.0, 2.0]] * 2))
+    existing = space.from_unit_cube(np.random.default_rng(0).random((100, 2)))
+    design = api.augment(existing, 1, space, "maxpro", seed=0)
+    assert not np.array_equal(design.points[-1], existing[4])
+    _assert_new_points_are_new(design, maxpro=True)
+
+
+@pytest.mark.parametrize("bounds", [[[1, 2]] * 2, [[-3.7, 11.1]] * 3])
+@pytest.mark.parametrize("seed", [0, 1, 2])
+@pytest.mark.parametrize("n_existing", [10, 100])
+@pytest.mark.parametrize(("method", "config"), AUGMENT_CASES)
+def test_new_points_are_new_in_space_coordinates_with_reused_seed(
+    bounds: list[list[float]],
+    seed: int,
+    n_existing: int,
+    method: Any,
+    config: api.Config | None,
+) -> None:
+    # The candidates of the seed are the unit-cube draws behind the existing
+    # points, which differ from them only by the rounding of the mapping.
+    space = api.Space(np.array(bounds, dtype=np.float64))
+    unit = np.random.default_rng(seed).random((n_existing, space.n_dim))
+    existing = space.from_unit_cube(unit)
+    n_new = 1 if method == "maxpro" else 3
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        design = api.augment(existing, n_new, space, method, config=config, seed=seed)
+    _assert_new_points_are_new(design, maxpro=method == "maxpro")
+
+
+@pytest.mark.parametrize("bounds", [[[1, 2]] * 2, [[-3.7, 11.1]] * 3])
+@pytest.mark.parametrize(("method", "config"), AUGMENT_CASES)
+def test_repeated_single_point_augment_stays_distinct_in_space_coordinates(
+    bounds: list[list[float]], method: Any, config: api.Config | None
+) -> None:
+    space = api.Space(np.array(bounds, dtype=np.float64))
+    points = space.from_unit_cube(np.random.default_rng(5).random((1, space.n_dim)))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for _ in range(15):
+            design = api.augment(points, 1, space, method, config=config, seed=1)
+            _assert_new_points_are_new(design, maxpro=method == "maxpro")
+            points = design.points
+    assert np.unique(points, axis=0).shape[0] == 16
+
+
+def test_maxpro_refinement_near_a_subnormal_coordinate_does_not_warn() -> None:
+    # Reproduction of a review finding: the gradient overflowed next to 1e-310.
+    space = api.Space(np.array([[0.0, 1.0]]))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        design = api.augment([[1e-310], [0.49], [1.0]], 1, space, "maxpro", seed=0)
+    _assert_new_points_are_new(design, maxpro=True)
+
+
 # --- memory ------------------------------------------------------------------------
 
 

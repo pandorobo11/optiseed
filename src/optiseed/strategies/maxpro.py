@@ -46,7 +46,12 @@ from optiseed.strategies._candidates import (
     draw_candidates,
     uniform_candidates,
 )
-from optiseed.strategies._greedy import maxpro_greedy_augment
+from optiseed.strategies._greedy import (
+    OutputCoordinates,
+    identity_output,
+    maxpro_greedy_augment,
+    shares_coordinate,
+)
 
 INITIAL_TEMPERATURE: Final[float] = 5e-2
 """Annealing temperature of the first swap, in units of ``log(psi)``."""
@@ -337,11 +342,14 @@ def _refine_augment(
     def objective(
         flat: npt.NDArray[np.float64],
     ) -> tuple[float, npt.NDArray[np.float64]]:
-        value, gradient = log_maxpro_augment_value_and_gradient(
-            fixed, flat.reshape(free_start.shape)
-        )
-        if math.isinf(value):
-            return _INFEASIBLE_LOG_PSI, gradient.ravel()
+        # A free coordinate within a subnormal distance of another point can
+        # overflow the gradient; such trials count as infeasible.
+        with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
+            value, gradient = log_maxpro_augment_value_and_gradient(
+                fixed, flat.reshape(free_start.shape)
+            )
+        if not (math.isfinite(value) and np.all(np.isfinite(gradient))):
+            return _INFEASIBLE_LOG_PSI, np.zeros(free_start.size)
         return value, gradient.ravel()
 
     result = minimize(
@@ -405,6 +413,7 @@ def augment_unit(
     n_new: int,
     config: MaxProConfig,
     rng: np.random.Generator,
+    output: OutputCoordinates | None = None,
     *,
     candidate_sampler: CandidateSampler = uniform_candidates,
 ) -> npt.NDArray[np.float64]:
@@ -417,7 +426,7 @@ def augment_unit(
 
     0. Greedy start: :data:`AUGMENT_CANDIDATE_RATIO` ``* n_new`` uniform
        candidates are drawn and selected one by one with
-       :func:`~optiseed.strategies._greedy.maxpro_greedy_select`, the
+       :func:`~optiseed.strategies._greedy.maxpro_greedy_augment`, the
        sequential rule of ``MaxProAugment`` in the R package ``MaxPro``.
     1. Stage 1 (when ``n_new >= 2``): :func:`anneal_swaps` with
        ``config.swap_iterations`` swaps between new points only.
@@ -425,7 +434,12 @@ def augment_unit(
        ``config.max_iterations`` on the new points only.
 
     As in :func:`sample_unit`, stage 1 never returns a worse design and the
-    stage 2 result is used only when it improves the objective.
+    stage 2 result is used only when it improves the objective. No new point
+    shares a coordinate with an existing point or another new point, in the
+    unit cube or in the coordinates of ``output``: the greedy start excludes
+    such candidates, the swaps of stage 1 only permute the values of each
+    column among the new points, and a stage 2 result that would share a
+    coordinate after mapping to ``output`` is discarded.
 
     Parameters
     ----------
@@ -439,6 +453,9 @@ def augment_unit(
         :func:`sample_unit`.
     rng : numpy.random.Generator
         Source of randomness for the candidates and the annealing.
+    output : OutputCoordinates, optional
+        The coordinates in which the new points are returned. By default the
+        unit cube.
     candidate_sampler : CandidateSampler, optional
         Replaces the uniform candidate generator (useful for testing).
 
@@ -460,12 +477,19 @@ def augment_unit(
     def draw(count: int) -> npt.NDArray[np.float64]:
         return draw_candidates(candidate_sampler, count, n_dim, rng)
 
-    start = maxpro_greedy_augment(existing, n_new, draw, AUGMENT_CANDIDATE_RATIO)
+    mapping = identity_output(existing) if output is None else output
+    start = maxpro_greedy_augment(
+        existing, n_new, draw, AUGMENT_CANDIDATE_RATIO, output=mapping
+    )
     design = np.concatenate((existing, start))
     if n_new >= 2:
         design = anneal_swaps(design, config.swap_iterations, rng, n_fixed=n_existing)
     if config.continuous:
-        design = refine_continuous(design, config.max_iterations, n_fixed=n_existing)
+        refined = refine_continuous(design, config.max_iterations, n_fixed=n_existing)
+        if not shares_coordinate(
+            mapping.decode(refined[n_existing:]), mapping.existing
+        ):
+            design = refined
     return design[n_existing:]
 
 

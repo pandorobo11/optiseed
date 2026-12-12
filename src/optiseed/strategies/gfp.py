@@ -19,6 +19,7 @@ from optiseed.strategies._candidates import (
     uniform_candidates,
 )
 from optiseed.strategies._greedy import (
+    OutputCoordinates,
     farthest_first_augment,
     farthest_first_continue,
 )
@@ -112,6 +113,7 @@ def augment_unit(
     n_new: int,
     config: GFPConfig,
     rng: np.random.Generator,
+    output: OutputCoordinates | None = None,
     *,
     candidate_sampler: CandidateSampler = uniform_candidates,
 ) -> npt.NDArray[np.float64]:
@@ -123,9 +125,10 @@ def augment_unit(
     distances of the traversal start from the existing points, so the first
     new point is the candidate farthest from them; no random first point is
     drawn. A candidate that coincides with an existing or already added point
-    is never selected; if too few remain (only possible when the seed is
-    reused so that candidates repeat existing points), more candidates are
-    drawn from ``rng``.
+    (in the unit cube or in the coordinates of ``output``) is never selected;
+    if too few remain (only possible when the seed is reused so that
+    candidates repeat existing points, or through rounding in ``output``),
+    more candidates are drawn from ``rng``.
 
     Parameters
     ----------
@@ -138,6 +141,10 @@ def augment_unit(
         Method config.
     rng : numpy.random.Generator
         Source of randomness.
+    output : OutputCoordinates, optional
+        The coordinates in which the new points are returned; the new points
+        are distinct from each other and from ``output.existing`` there (and
+        so in the unit cube). By default the unit cube.
     candidate_sampler : CandidateSampler, optional
         Replaces the uniform candidate generator (useful for testing).
 
@@ -164,7 +171,9 @@ def augment_unit(
     def draw(count: int) -> npt.NDArray[np.float64]:
         return draw_candidates(candidate_sampler, count, n_dim, rng)
 
-    return farthest_first_augment(existing, n_new, draw, config.candidate_ratio)
+    return farthest_first_augment(
+        existing, n_new, draw, config.candidate_ratio, output=output
+    )
 
 
 def generate(

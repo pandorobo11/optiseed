@@ -190,7 +190,7 @@ def _sample(args: argparse.Namespace) -> None:
         api.save_points(design.points, out, space=space)
     print(
         f"wrote {design.n_samples} points ({design.method}, n_dim="
-        f"{space.n_dim}, seed={design.seed}) to {out}"
+        f"{space.n_dim}, seed={design.seed}) to {_printable(str(out))}"
     )
 
 
@@ -227,9 +227,24 @@ def _methods() -> None:
         print(method)
 
 
+def _printable(text: str) -> str:
+    """Escape characters that stdout cannot encode (e.g. a cp1252 console)."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    return text.encode(encoding, "backslashreplace").decode(encoding)
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
 def _parse_json(text: str, option: str) -> Any:
     try:
-        return json.loads(text)
+        return json.loads(text, object_pairs_hook=_reject_duplicate_keys)
     except ValueError as error:
         raise ValueError(f"invalid JSON in {option}: {error}") from error
 

@@ -93,8 +93,15 @@ class _Line:
                 del chars[start:]
                 break
             if token in {"'", '"', "`"}:
+                hint = (
+                    "; a name containing a line break cannot be quoted, use x[i]"
+                    if token == "`"
+                    and any("\n" in name or "\r" in name for name in names)
+                    else ""
+                )
                 self.error(
-                    start, f"unexpected {token!r}, expected a complete name or number"
+                    start,
+                    f"unexpected {token!r}, expected a complete name or number{hint}",
                 )
             if token.startswith("`"):
                 if start and ("_" + chars[start - 1]).isidentifier():

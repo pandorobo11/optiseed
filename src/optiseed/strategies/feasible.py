@@ -81,6 +81,12 @@ def feasible_candidates(
             f"expected constraint text or callable, got {type(constraint).__name__}"
         )
 
+    if target > config.max_candidates:
+        raise ValueError(
+            f"expected n_feasible <= max_candidates ({config.max_candidates}), "
+            f"got {target}"
+        )
+
     effective = resolve_seed(seed)
     engine = qmc.Sobol(space.n_dim, scramble=True, rng=make_generator(effective))
     evaluated = accepted = 0
@@ -92,7 +98,9 @@ def feasible_candidates(
         batch = space.from_unit_cube(engine.random(size))
         batch.setflags(write=False)
         mask = constraint(batch)
-        if not isinstance(mask, np.ndarray):
+        # A masked array would pass as an ndarray, but its masked entries
+        # (such as the square root of a negative number) are not decisions.
+        if not isinstance(mask, np.ndarray) or isinstance(mask, np.ma.MaskedArray):
             raise ValueError(
                 f"expected boolean array of shape ({size},), got {type(mask).__name__}"
             )

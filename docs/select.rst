@@ -239,6 +239,8 @@ comments starting with ``#`` are ignored. Expressions use Python precedence.
 Use Python identifiers directly. Quote keywords, function names, constants
 and names containing spaces or punctuation in backticks. Double an embedded
 backtick. For example, ``pi`` is the constant and :code:`\`pi\`` is a column.
+A name that contains a line break cannot be quoted, because every line is a
+separate condition; select that column with ``x[i]``.
 Bare ``x`` names a dimension called ``x``. Positional ``x[i]`` always selects
 column ``i``, regardless of names. Use an integer literal for the index.
 Input is limited to 4,096 characters and 48 levels of nesting.

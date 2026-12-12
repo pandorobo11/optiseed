@@ -184,7 +184,17 @@ def test_exact_budget() -> None:
         api.feasible_candidates(SPACE, "a > 5", 1, config=api.FeasibleConfig(7))
 
 
-@pytest.mark.parametrize("bad", [True, [True], np.ones(1024), np.ones((1024, 1), bool)])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        [True],
+        np.ones(1024),
+        np.ones((1024, 1), bool),
+        # Masked entries are not decisions, even with a boolean dtype.
+        np.ma.array(np.ones(1024, bool), mask=np.arange(1024) % 2 == 0),
+    ],
+)
 def test_callable_output(bad: Any) -> None:
     with pytest.raises(ValueError, match="boolean array"):
         api.feasible_candidates(SPACE, lambda _: bad, 2)
@@ -216,3 +226,25 @@ def test_invalid_parameters() -> None:
         replace(pool, constraint_text=bad)
     with pytest.raises(ValueError, match="Space"):
         replace(pool, space=bad)
+
+
+def test_unreachable_request_fails_before_sampling() -> None:
+    calls = []
+
+    def accept(points: npt.NDArray[np.float64]) -> npt.NDArray[np.bool_]:
+        calls.append(len(points))
+        return np.ones(len(points), bool)
+
+    with pytest.raises(ValueError, match=r"n_feasible <= max_candidates \(8\), got 9"):
+        api.feasible_candidates(SPACE, accept, 9, config=api.FeasibleConfig(8))
+    assert calls == []
+
+
+def test_name_with_line_break_needs_positional_index() -> None:
+    space = api.Space(np.array([[-1.0, 1.0]]), ("a\nb",))
+    with pytest.raises(ValueError, match=r"line break cannot be quoted, use x\[i\]"):
+        api.parse_constraint("`a\nb` < 0", space)
+    assert api.parse_constraint("x[0] < 0", space)([[-0.5], [0.5]]).tolist() == [
+        True,
+        False,
+    ]

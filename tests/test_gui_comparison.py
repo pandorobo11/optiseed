@@ -1,15 +1,19 @@
 """Tests of the method comparison logic in :mod:`optiseed.gui.comparison`."""
 
+import csv
 import dataclasses
 import doctest
+import io
 import math
+import zipfile
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 
 from optiseed import api
-from optiseed.gui import comparison
+from optiseed.gui import comparison, state
 
 SPACE = api.Space(np.array([[-5.0, 5.0], [100.0, 200.0]]), ("width", "height"))
 
@@ -330,3 +334,96 @@ def test_is_current_compares_requests_by_value() -> None:
     assert not comparison.is_current(None, stored)
     blank = request(seed_text="")
     assert comparison.is_current(blank, request(seed_text="  "))
+
+
+def _comparison_with_reports(*reports: api.QualityReport) -> comparison.Comparison:
+    design = api.sample(4, SPACE, "sobol", seed=3)
+    other = api.sample(4, SPACE, "lhs", seed=3)
+    designs = (design, other)
+    return comparison.Comparison(
+        3,
+        False,
+        tuple(
+            comparison.MethodResult(designs[index], report, 0.1 * (index + 1))
+            for index, report in enumerate(reports)
+        ),
+    )
+
+
+def test_metrics_csv_writes_raw_values_and_empty_cells() -> None:
+    result = _comparison_with_reports(
+        _report(centered_discrepancy=1 / 3, projection_2d_min_distance=None),
+        _report(min_distance=0.1 + 0.2),
+    )
+    rows = list(csv.reader(io.StringIO(comparison.metrics_csv(result).decode())))
+    assert rows[0] == [
+        "method",
+        "n_samples",
+        "seed",
+        *comparison.metric_names(),
+        "time_s",
+    ]
+    assert [row[0] for row in rows[1:]] == ["sobol", "lhs"]
+    assert [row[1:3] for row in rows[1:]] == [["4", "3"], ["4", "3"]]
+    first = dict(zip(rows[0], rows[1], strict=True))
+    second = dict(zip(rows[0], rows[2], strict=True))
+    # Round-trippable floats, not the six-digit display strings.
+    assert float(first["centered_discrepancy"]) == 1 / 3
+    assert float(second["min_distance"]) == 0.1 + 0.2
+    assert float(second["time_s"]) == 0.2
+    assert first["projection_2d_min_distance"] == ""
+    assert second["projection_2d_min_distance"] == "0.2"
+    # No arrows or best marks anywhere.
+    text = comparison.metrics_csv(result).decode()
+    assert comparison.BEST_MARK not in text
+    assert not set(comparison.DIRECTION_ARROWS.values()) & set(text)
+    assert text.endswith("\n") and "\r" not in text
+
+
+def test_metrics_csv_of_run_comparison_matches_reports() -> None:
+    result = comparison.run_comparison(_request(), {})
+    rows = list(csv.DictReader(io.StringIO(comparison.metrics_csv(result).decode())))
+    assert len(rows) == len(result.results)
+    for row, method_result in zip(rows, result.results, strict=True):
+        assert row["method"] == method_result.method
+        assert int(row["seed"]) == result.seed == 11
+        assert int(row["n_samples"]) == 6
+        for metric in comparison.metric_names():
+            value = getattr(method_result.report, metric)
+            if value is None:
+                assert row[metric] == ""
+            else:
+                assert float(row[metric]) == value
+
+
+def test_comparison_zip_holds_every_file_and_is_deterministic(
+    tmp_path: Path,
+) -> None:
+    result = comparison.run_comparison(_request(), {})
+    data = comparison.comparison_zip(result)
+    assert comparison.comparison_zip(result) == data
+    archive = zipfile.ZipFile(io.BytesIO(data))
+    assert archive.testzip() is None
+    assert archive.namelist() == [
+        "metrics.csv",
+        "design-sobol.json",
+        "points-sobol.csv",
+        "design-lhs.json",
+        "points-lhs.csv",
+        "design-gfp.json",
+        "points-gfp.csv",
+    ]
+    assert {info.date_time for info in archive.infolist()} == {comparison.ZIP_TIMESTAMP}
+    assert archive.read("metrics.csv") == comparison.metrics_csv(result)
+    for method_result in result.results:
+        design = method_result.design
+        method = design.method
+        assert archive.read(f"design-{method}.json") == state.design_json(design)
+        assert archive.read(f"points-{method}.csv") == state.points_csv(design)
+        # The points CSV round-trips through the library reader.
+        path = tmp_path / f"points-{method}.csv"
+        path.write_bytes(archive.read(f"points-{method}.csv"))
+        assert np.array_equal(api.load_points(path, space=SPACE), design.points)
+        json_path = tmp_path / f"design-{method}.json"
+        json_path.write_bytes(archive.read(f"design-{method}.json"))
+        assert api.load_design(json_path) == design

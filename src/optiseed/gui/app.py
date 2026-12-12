@@ -1548,14 +1548,37 @@ def _show_comparison(result: comparison.Comparison) -> None:
     )
 
     st.subheader("Downloads")
+    summary = st.columns(2)
+    summary[0].download_button(
+        "Metrics (CSV)",
+        comparison.metrics_csv(result),
+        file_name="metrics.csv",
+        mime="text/csv",
+        key="compare_download_metrics",
+    )
+    summary[1].download_button(
+        "All (ZIP)",
+        comparison.comparison_zip(result),
+        file_name="comparison.zip",
+        mime="application/zip",
+        key="compare_download_zip",
+    )
     columns = st.columns(min(len(designs), charts.COMPARISON_COLUMNS))
     for position, design in enumerate(designs):
-        columns[position % len(columns)].download_button(
+        column = columns[position % len(columns)]
+        column.download_button(
             f"{design.method} design (JSON)",
             state.design_json(design),
             file_name=f"design-{design.method}.json",
             mime="application/json",
             key=f"compare_download:{design.method}",
+        )
+        column.download_button(
+            f"{design.method} points (CSV)",
+            state.points_csv(design),
+            file_name=f"points-{design.method}.csv",
+            mime="text/csv",
+            key=f"compare_download_csv:{design.method}",
         )
 
 

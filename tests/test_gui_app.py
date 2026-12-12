@@ -4,7 +4,9 @@ The points generated through the widgets must equal :func:`optiseed.api.sample`
 with the same inputs exactly (``np.array_equal``).
 """
 
+import io
 import json
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +15,8 @@ import pytest
 
 pytest.importorskip("streamlit")
 
-from streamlit.testing.v1 import AppTest
+from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
+from streamlit.testing.v1 import AppTest, app_test
 
 from optiseed import api
 from optiseed.gui import APP_PATH, charts, comparison, state
@@ -823,7 +826,13 @@ def test_comparison_matches_api_for_each_method() -> None:
     ]
     assert len(marked) >= 1
     assert [button.proto.label for button in tab.get("download_button")] == [
-        f"{method} design (JSON)" for method in COMPARED
+        "Metrics (CSV)",
+        "All (ZIP)",
+        *(
+            label
+            for method in COMPARED
+            for label in (f"{method} design (JSON)", f"{method} points (CSV)")
+        ),
     ]
 
     # Small multiples: one scatter panel per method, dimensions 0 and 1.
@@ -832,6 +841,72 @@ def test_comparison_matches_api_for_each_method() -> None:
     assert _panels(spec)[0]["encoding"]["y"]["axis"]["title"] == "height"
     # The Generate tab is unaffected.
     assert "design" not in app.session_state
+
+
+@pytest.fixture
+def media(monkeypatch: pytest.MonkeyPatch) -> list[MemoryMediaFileStorage]:
+    """Record the in-memory media storage of each run, to read downloads."""
+    storages: list[MemoryMediaFileStorage] = []
+
+    class Recording(MemoryMediaFileStorage):
+        def __init__(self, media_endpoint: str) -> None:
+            super().__init__(media_endpoint)
+            storages.append(self)
+
+    monkeypatch.setattr(app_test, "MemoryMediaFileStorage", Recording)
+    return storages
+
+
+def _download_bytes(media: list[MemoryMediaFileStorage], button: Any) -> bytes:
+    """Return the content of a download button rendered by the last run."""
+    name = button.proto.url.rsplit("/", 1)[-1]
+    return bytes(media[-1].get_file(name).content)
+
+
+def test_comparison_downloads_match_library_writers(
+    tmp_path: Path, media: list[MemoryMediaFileStorage]
+) -> None:
+    app = _app()
+    methods = ["sobol", "lhs"]
+    _fill_comparison(app, seed="5", methods=methods)
+    result = _compare(app)
+    downloads = {
+        button.proto.label: button
+        for button in _compare_tab(app).get("download_button")
+    }
+    keys = {button.key for button in downloads.values()}
+    assert keys == {
+        "compare_download_metrics",
+        "compare_download_zip",
+        "compare_download:sobol",
+        "compare_download:lhs",
+        "compare_download_csv:sobol",
+        "compare_download_csv:lhs",
+    }
+
+    archive = zipfile.ZipFile(
+        io.BytesIO(_download_bytes(media, downloads["All (ZIP)"]))
+    )
+    assert archive.namelist() == [
+        "metrics.csv",
+        "design-sobol.json",
+        "points-sobol.csv",
+        "design-lhs.json",
+        "points-lhs.csv",
+    ]
+    metrics = _download_bytes(media, downloads["Metrics (CSV)"])
+    assert metrics == comparison.metrics_csv(result)
+    assert archive.read("metrics.csv") == metrics
+    for method_result in result.results:
+        design = method_result.design
+        method = design.method
+        points = _download_bytes(media, downloads[f"{method} points (CSV)"])
+        path = tmp_path / f"points-{method}.csv"
+        api.save_points(design.points, path, space=design.space)
+        assert points == path.read_bytes() == state.points_csv(design)
+        assert archive.read(f"points-{method}.csv") == points
+        design_bytes = _download_bytes(media, downloads[f"{method} design (JSON)"])
+        assert archive.read(f"design-{method}.json") == design_bytes
 
 
 def test_blank_seed_draws_one_shared_seed() -> None:
@@ -966,7 +1041,7 @@ def test_changed_bounds_hide_previous_comparison() -> None:
     app = _app()
     _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
     _compare(app)
-    assert _compare_outputs(app) == (1, 1, 2)
+    assert _compare_outputs(app) == (1, 1, 6)
     assert _stale_message(app) == []
 
     app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
@@ -976,12 +1051,12 @@ def test_changed_bounds_hide_previous_comparison() -> None:
 
     # Changing the bounds back shows the stored comparison again.
     app.text_area(key="space:text").input(BOUNDS_TEXT).run()
-    assert _compare_outputs(app) == (1, 1, 2)
+    assert _compare_outputs(app) == (1, 1, 6)
 
     app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
     result = _compare(app)
     assert result.results[0].design.space.n_dim == 2
-    assert _compare_outputs(app) == (1, 1, 2)
+    assert _compare_outputs(app) == (1, 1, 6)
     assert _stale_message(app) == []
 
 
@@ -994,7 +1069,7 @@ def test_changed_config_or_seed_hides_previous_comparison() -> None:
     assert _compare_outputs(app) == (0, 0, 0)
     assert len(_stale_message(app)) == 1
     app.checkbox(key="compare:config:sobol:scramble").set_value(False).run()
-    assert _compare_outputs(app) == (1, 1, 2)
+    assert _compare_outputs(app) == (1, 1, 6)
 
     for change in ("seed", "n_samples", "methods"):
         if change == "seed":
@@ -1007,7 +1082,7 @@ def test_changed_config_or_seed_hides_previous_comparison() -> None:
         assert _compare_outputs(app) == (0, 0, 0)
         assert len(_stale_message(app)) == 1
         _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
-        assert _compare_outputs(app) == (1, 1, 2)
+        assert _compare_outputs(app) == (1, 1, 6)
 
 
 def test_blank_seed_comparison_stays_current() -> None:
@@ -1015,7 +1090,7 @@ def test_blank_seed_comparison_stays_current() -> None:
     _fill_comparison(app, seed="", methods=["sobol", "lhs"])
     _compare(app)
     app.radio(key="compare:coordinates").set_value("Unit cube").run()
-    assert _compare_outputs(app) == (1, 1, 2)
+    assert _compare_outputs(app) == (1, 1, 6)
     assert _stale_message(app) == []
 
 

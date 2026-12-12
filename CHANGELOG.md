@@ -7,6 +7,14 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- GUI **Compare methods** tab: CSV and ZIP downloads. Each method also has a
+  points CSV (`points-<method>.csv`, the same format as the **Generate** tab
+  and `api.save_points`); **Metrics (CSV)** downloads the comparison table
+  with raw, round-trippable numbers (columns `method`, `n_samples`, `seed`,
+  every quality metric under its plain name, and `time_s`; undefined metrics
+  are empty cells); **All (ZIP)** bundles `metrics.csv` with the design JSON
+  and points CSV of every method, with fixed timestamps so the archive is
+  byte-for-byte deterministic. Sampled points do not change.
 - GUI **Select** tab: chooses points from an uploaded candidate set (points
   CSV or design JSON) with `api.select`, using the sidebar's bounds, its own
   number of points to select and criterion (`maximin` or `maxpro`), and

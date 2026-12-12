@@ -282,7 +282,7 @@ class QualityReport:
     covering_radius : float
         Lower-bound estimate of the covering radius (fill distance), the
         largest distance from a point of the unit cube to its nearest design
-        point. Lower is better; the estimate degrades in high dimensions.
+        point. Lower is better; the estimate can degrade in high dimensions.
     projection_2d_min_distance : float or None
         Smallest pairwise distance over all two-dimensional projections;
         ``None`` when ``n_dim < 2`` or ``n_samples < 2``.

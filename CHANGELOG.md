@@ -23,7 +23,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   Ylvisaker, 1990) in `QualityReport`, the `optiseed evaluate` output and the
   GUI report: a deterministic lower-bound estimate of the largest distance
   from a point of the unit cube to its nearest design point, computed on a
-  fixed Sobol' and cube-corner probe set.
+  fixed probe set (a scrambled Sobol' sequence with a fixed scrambling seed
+  that no optiseed seed reproduces, plus cube corners up to ten dimensions).
 
 ### Changed
 

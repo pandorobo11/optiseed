@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from optiseed import api
+from optiseed.metrics import covering
 from optiseed.metrics.covering import covering_radius
 from optiseed.metrics.discrepancy import centered_discrepancy
 from optiseed.metrics.distance import min_distance
@@ -80,3 +81,19 @@ def test_invalid_arguments_are_rejected() -> None:
         api.evaluate("design.json")  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="expected space to be a Space"):
         api.evaluate_points([[0.5]], space=[[0.0, 1.0]])  # type: ignore[arg-type]
+
+
+def test_covering_radius_above_sobol_dimension_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Regression: SciPy's Sobol' engine supports at most 21201 dimensions;
+    # above that the covering radius falls back to uniform probes. A small
+    # probe count keeps the test fast.
+    monkeypatch.setattr(covering, "PROBE_COUNT", 16)
+    n_dim = covering.SOBOL_MAX_DIM + 1
+    space = api.Space(np.array([[0.0, 1.0]] * n_dim))
+    report = api.evaluate_points(np.full((1, n_dim), 0.5), space=space)
+    assert report.n_dim == n_dim
+    # Every probe lies in the cube, so its distance to the centre is at most
+    # half the cube diagonal.
+    assert 0.0 < report.covering_radius <= math.sqrt(n_dim) / 2.0

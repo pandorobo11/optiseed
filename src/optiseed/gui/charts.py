@@ -17,14 +17,16 @@ therefore carry pre-aggregated bars with explicit edges and counts.
 
 Every record carries a ``role`` field. All points of a generated design have
 the role :data:`DESIGN_ROLE`; the points of an augmented design have the roles
-of :func:`design_roles`. The charts colour points by role, with the colours of
-:data:`ROLE_COLORS` and a legend, only when more than one role is present.
+of :func:`design_roles`. Only when more than one role is present, the charts
+colour points and bars by role (:data:`ROLE_COLORS`) and the scatter cells
+also set the marker shape (:data:`ROLE_SHAPES`) and size
+(:data:`ROLE_SIZE_FACTORS`) by role, with one legend for colour and shape.
 
 The charts accept any :class:`PointSet` (points in a space), such as a
 :class:`optiseed.api.Design`. The scatter-plot matrix can also draw
 *background* points (for example the unselected candidates of a selection)
-faintly behind the point set, with the role :data:`CANDIDATE_ROLE`; they are
-not counted in the histograms, the strata or the nearest-neighbour distances.
+faintly and small behind the point set, with the role :data:`CANDIDATE_ROLE`;
+they are not counted in the histograms, the strata or the nearest-neighbour distances.
 
 Examples
 --------
@@ -71,19 +73,33 @@ PRIORITY_ROLES: Final[frozenset[str]] = frozenset({NEW_ROLE, SELECTED_ROLE})
 
 ROLE_COLORS: Final[dict[str, str]] = {
     DESIGN_ROLE: "#4c78a8",
-    EXISTING_ROLE: "#9a9a9a",
+    EXISTING_ROLE: "#1f6fd1",
     NEW_ROLE: "#e45756",
     SELECTED_ROLE: "#e45756",
-    CANDIDATE_ROLE: "#4c78a8",
+    CANDIDATE_ROLE: "#9a9a9a",
 }
-"""Colour of each known role: existing points grey, new and selected points
-red, candidates blue (drawn faintly)."""
+"""Colour of each known role: existing points blue, new and selected points
+red, candidates grey (drawn faintly and small)."""
 
-CANDIDATE_OPACITY: Final[float] = 0.3
+ROLE_SHAPES: Final[dict[str, str]] = {EXISTING_ROLE: "square"}
+"""Marker shape of the roles that are not drawn as circles in the scatter
+cells: existing points are squares."""
+
+ROLE_SIZE_FACTORS: Final[dict[str, float]] = {
+    EXISTING_ROLE: 1.3,
+    CANDIDATE_ROLE: 0.5,
+}
+"""Marker area of a role relative to :func:`marker_style` (1 when absent):
+existing squares slightly larger, candidates about half the area."""
+
+CANDIDATE_OPACITY: Final[float] = 0.35
 """Maximum opacity of the background points of the scatter cells."""
 
 FOREGROUND_OPACITY: Final[float] = 0.9
 """Opacity of the point set's own points when background points are drawn."""
+
+_EMPHASIS_FIELD: Final[str] = "emphasis"
+"""Copy of ``role`` computed in the scatter cells for the size and opacity."""
 
 _FALLBACK_COLORS: Final[tuple[str, ...]] = (
     "#f58518",
@@ -892,12 +908,14 @@ def scatter_matrix_spec(
     options : MatrixOptions
         Dimensions to show, coordinates, and cell size.
     roles : sequence of str or None, default None
-        Role of each point; points and bars are coloured by role when more
-        than one role is present.
+        Role of each point. With more than one role present, points and bars
+        are coloured by role, and the points also take the shape and size of
+        their role (existing points are larger squares, candidates smaller
+        circles).
     background : array_like or None, default None
         Points of shape ``(n_background, n_dim)`` in real coordinates, drawn
-        faintly (opacity at most :data:`CANDIDATE_OPACITY`) behind the point
-        set in the scatter cells, with the role :data:`CANDIDATE_ROLE`. They
+        faintly (opacity at most :data:`CANDIDATE_OPACITY`) and small behind
+        the point set in the scatter cells, with the role :data:`CANDIDATE_ROLE`. They
         use the display budget left by the point set's own points
         (:func:`background_indices`) and do not enter the histograms.
 
@@ -960,7 +978,7 @@ def scatter_matrix_spec(
     if summary.shown_background:
         present = list(dict.fromkeys(color_roles))
         opacity = {
-            "field": "role",
+            "field": _EMPHASIS_FIELD,
             "type": "nominal",
             "scale": {
                 "domain": present,
@@ -1477,12 +1495,46 @@ def _scatter_cell(
         {"field": field_name(d), "type": "quantitative", "title": title}
         for d, title in ((x_dim, names[x_dim]), (y_dim, names[y_dim]))
     ]
+    mark: Spec = {"type": "circle", **marker}
     if color is not None:
         encoding["color"] = color
+        # Filled point marks take a shape and a size per role; the shape
+        # legend has the colour legend's field, title and domain, so
+        # Vega-Lite merges the two into one.
+        domain = color["scale"]["domain"]
+        encoding["shape"] = {
+            "field": "role",
+            "type": "nominal",
+            "title": color["title"],
+            "scale": {
+                "domain": domain,
+                "range": [ROLE_SHAPES.get(role, "circle") for role in domain],
+            },
+            "legend": color["legend"],
+        }
+        encoding["size"] = {
+            "field": _EMPHASIS_FIELD,
+            "type": "nominal",
+            "scale": {
+                "domain": domain,
+                "range": [
+                    marker["size"] * ROLE_SIZE_FACTORS.get(role, 1.0) for role in domain
+                ],
+            },
+            "legend": None,
+        }
+        mark = {"type": "point", "filled": True, "opacity": marker["opacity"]}
     if opacity is not None:
         encoding["opacity"] = opacity
+    cell: Spec = {}
+    if color is not None or opacity is not None:
+        # Size and opacity use a copy of the role: Vega-Lite would otherwise
+        # draw the legend symbols with the size and opacity of each role, and
+        # the faint, small candidate symbol all but disappears.
+        cell["transform"] = [{"calculate": "datum.role", "as": _EMPHASIS_FIELD}]
     return {
-        "mark": {"type": "circle", **marker},
+        **cell,
+        "mark": mark,
         "encoding": encoding,
         "width": size,
         "height": size,

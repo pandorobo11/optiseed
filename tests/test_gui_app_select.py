@@ -176,7 +176,8 @@ def test_upload_and_select_matches_api() -> None:
     cell = specs[0]["vconcat"][1]["hconcat"][0]
     assert cell["encoding"]["color"]["scale"]["domain"] == ["candidate", "selected"]
     assert "opacity" in cell["encoding"]
-    assert any("unselected candidates faint blue" in c for c in _captions(app))
+    assert cell["encoding"]["color"]["scale"]["range"] == ["#9a9a9a", "#e45756"]
+    assert any("unselected candidates small faint grey" in c for c in _captions(app))
     # The seed is not used: changing it keeps the result.
     app.text_input(key="seed").input("8").run()
     assert _outputs(app) == (2, 2)
@@ -262,6 +263,11 @@ def test_existing_points_and_maxpro(media: list[MemoryMediaFileStorage]) -> None
         "candidate",
         "existing",
         "selected",
+    ]
+    assert cell["encoding"]["shape"]["scale"]["range"] == [
+        "circle",
+        "square",
+        "circle",
     ]
     # The nearest-neighbour chart covers the existing and selected points.
     assert specs[1]["encoding"]["color"]["scale"]["domain"] == [
@@ -709,7 +715,7 @@ def test_one_dimension_captions_mention_only_what_is_drawn() -> None:
     _upload(app, "pool.csv", _csv(pool, space))
     _select(app)
     captions = _captions(app)
-    assert not any("Colours" in c or "faint blue" in c for c in captions)
+    assert not any("Colours" in c or "faint grey" in c for c in captions)
     app.session_state[_existing_table_key(app)] = {
         "edited_rows": {0: {"d0": 0.5}},
         "added_rows": [],
@@ -718,7 +724,10 @@ def test_one_dimension_captions_mention_only_what_is_drawn() -> None:
     app.run()
     _select(app)
     colours = [c for c in _captions(app) if "Colours" in c]
-    assert colours == ["Colours: existing points grey, selected points red."]
+    assert colours == [
+        "Colours: existing points blue (squares in the scatter plots), "
+        "selected points red."
+    ]
 
 
 @pytest.mark.parametrize("outcome", [None, np.zeros((1, 2)), (np.zeros((1, 2)), "")])

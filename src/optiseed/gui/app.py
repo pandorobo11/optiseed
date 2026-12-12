@@ -1410,8 +1410,8 @@ def _show_augmented(result: augmentation.AugmentResult) -> None:
         prefix=AUGMENT_PLOT_PREFIX,
         roles=charts.design_roles(design),
         colours=(
-            "Colours: existing points grey, new points red; histogram bars "
-            "are stacked by role."
+            "Colours: existing points blue (squares in the scatter plots), new "
+            "points red; histogram bars are stacked by role."
         ),
     )
 
@@ -1488,7 +1488,8 @@ def _show_selection(result: selection.SelectResult) -> None:
 
     combined = result.combined
     colours = (
-        "Colours: existing points grey, selected points red"
+        "Colours: existing points blue (squares in the scatter plots), "
+        "selected points red"
         if chosen.n_existing
         else "Colours: selected points red"
     )
@@ -1499,8 +1500,8 @@ def _show_selection(result: selection.SelectResult) -> None:
         background=result.unselected,
         colours=f"{colours}.",
         background_colours=(
-            f"{colours}, unselected candidates faint blue (scatter plots "
-            "only). Histograms, strata and distances count the "
+            f"{colours}, unselected candidates small faint grey dots (scatter "
+            "plots only). Histograms, strata and distances count the "
             + (
                 "existing and selected points."
                 if chosen.n_existing

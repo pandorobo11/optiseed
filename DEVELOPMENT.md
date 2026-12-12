@@ -1,0 +1,90 @@
+# Development
+
+This document is the contributor workflow for `optiseed`. The design and the
+phased roadmap are in [`devdocs/plan.md`](devdocs/plan.md). User-facing
+documentation belongs in the Sphinx manual under `docs/`.
+
+## Contribution workflow
+
+1. Start a short-lived branch from the latest `main`, using a descriptive name
+   such as `feature/...`, `fix/...`, `refactor/...`, or `chore/...`.
+2. Before opening a pull request, run the relevant tests, Ruff lint and format
+   checks, and mypy. Run the complete local gate (`scripts/check.sh`) before
+   handing off the change.
+3. Open a pull request to `main` and wait for `CI gate` to pass. An authorized
+   maintainer then squash merges it.
+
+`main` only accepts squash merges, requires a linear history and an up-to-date
+branch, and has `CI gate` as its single required check. Auto-merge does not
+update a stale branch; use `gh pr update-branch` when `main` has moved.
+
+Whenever a required CI job is added, removed, renamed, or changed in
+`.github/workflows/ci.yml`, update the `ci-gate` job's `needs` dependencies and
+result checks in the same pull request.
+
+## Environment
+
+The project requires Python 3.12 or newer. `.python-version` pins 3.12 for
+local work. Synchronize every locked dependency group and extra from the
+repository root:
+
+```console
+uv sync --all-groups --all-extras --locked
+```
+
+Do not update the lock file as part of an ordinary environment sync. Update it
+deliberately with `uv lock` when dependencies change.
+
+## Local validation
+
+```console
+scripts/check.sh               # formats, then runs every check
+scripts/check.sh --check-only  # never modifies source files
+scripts/check-coverage.sh      # tests and per-layer coverage thresholds only
+```
+
+Coverage thresholds: at least 95% branch coverage for the library outside
+`gui/`, and at least 90% for `gui/` once it exists. `gui/app.py` (the Streamlit
+page itself) is excluded from measurement; its logic lives in `gui/state.py`.
+
+The clean-install checks build the wheel and sdist and install each into a new
+virtual environment without extras:
+
+```console
+uv run python -m build
+OPTISEED_TEST_ARTIFACT_DIRECTORY=dist uv run pytest -m package_artifact --no-cov
+```
+
+## Dependency audit
+
+```console
+scripts/check-dependencies.sh
+```
+
+This exports every locked dependency group and extra and audits them with
+`pip-audit`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests and on pushes to `main`:
+
+- `test`: Ubuntu with Python 3.12, 3.13 and 3.14, and macOS and Windows with
+  Python 3.13. Coverage thresholds are enforced on Ubuntu / Python 3.14 only.
+  `UV_PYTHON` forces the matrix Python over `.python-version`, and the job
+  fails if the interpreter in use does not match.
+- `lint`, `format`, `typecheck`, `docs` (HTML with `-W` and doctest).
+- `package-wheel` and `package-sdist`: build one distribution each and verify a
+  clean installation without extras.
+- `CI gate`: succeeds only when every job above succeeded.
+
+## Releases
+
+1. Update the version in `pyproject.toml` and `src/optiseed/__init__.py`, and
+   move the `CHANGELOG.md` Unreleased entries under the new version.
+2. Merge that change to `main` through a pull request.
+3. Tag the merge commit on `main` as `v<version>` and push the tag.
+
+`release.yml` refuses tags whose commit is not on `main` or has no successful
+`CI gate`, checks that the tag, `pyproject.toml`, and `optiseed.__version__`
+agree, reruns the gates, builds the distributions, verifies clean installs,
+and publishes a GitHub Release.

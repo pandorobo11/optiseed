@@ -1,0 +1,402 @@
+# Optiseed リブート計画
+
+旧実装（`src/`、`examples/`、`uv.lock`）を破棄し、numpy / scipy だけに依存する小さなシード点生成ライブラリとして作り直す。
+リポジトリ設定は `/Users/satoshi/work/code/aerophysics`、公開 API の層構成は `/Users/satoshi/work/code/cadmetrics/src/cadmetrics/api.py` を手本にする。
+
+## 1. モジュール構成
+
+```
+src/optiseed/
+  __init__.py          # __version__ と api の再エクスポートのみ
+  py.typed
+  api.py               # 公開窓口。データ型を core から再エクスポートし、公開関数を定義する
+  cli.py               # console script `optiseed`（argparse）。optiseed.api だけを import
+  core/
+    space.py           # Space: bounds・names の検証、単位立方体との相互変換
+    config.py          # Method と5手法の Config dataclass
+    design.py          # Design と QualityReport
+    rng.py             # seed の検証・解決（None → 実効 seed）、Generator の生成
+    validation.py      # 点群・正整数・seed などの共通検証
+  strategies/
+    registry.py        # 手法名 → (Config 型, 既定 Config, 生成関数) の一元管理
+    sobol.py  lhs.py  gfp.py  best_candidate.py  maxpro.py
+  metrics/
+    discrepancy.py     # 中心化食い違い量（scipy.stats.qmc.discrepancy, method="CD"）
+    distance.py        # 最小点間距離
+    projection.py      # 低次元（2次元）射影の最小点間距離
+    maxpro.py          # MaxPro 基準（原論文の正規化式）
+  io/
+    json_io.py         # Design の JSON 読み書き
+    csv_io.py          # 点群の CSV 読み書き
+  gui/
+    __init__.py        # console script `optiseed-gui` の main。streamlit は関数内で import
+    app.py             # Streamlit 画面（カバレッジ計測から除外）
+    state.py           # ウィジェット値 → api 呼び出し引数への変換（テスト対象）
+```
+
+すべてのサブパッケージ（`core/`、`strategies/`、`metrics/`、`io/`、`gui/`）に `__init__.py` を置く（namespace package にはしない）。上の図では `gui/` 以外の `__init__.py` を省略している。
+
+### 層の依存規則
+
+公開データ型（`Space`、`Method`、各 Config、`Design`、`QualityReport`）は `core/` に定義し、`api.py` はそれを再エクスポートする（cadmetrics の `api.py` が下位モジュールの型を import して公開しているのと同じ形）。これにより、下位の層が `api.py` を import する必要がなくなり、循環 import も起きない。
+
+| 層 | パッケージ内で import してよいもの |
+|---|---|
+| `core/` | `core/` のみ |
+| `metrics/` | `core/` |
+| `strategies/` | `core/`、`metrics/`（MaxPro が `metrics/maxpro.py` の基準計算を再利用するため） |
+| `io/` | `core/` |
+| `api.py` | `core/`、`metrics/`、`strategies/`、`io/` |
+| `cli.py` | `optiseed.api` のみ |
+| `gui/` | `optiseed.api` と `optiseed.gui.*`（GUI 内部どうしの依存は許可する） |
+
+- CLI と GUI がライブラリ本体を使うときは、必ず `optiseed.api` を通す。GUI 内部で `app.py` が `state.py` を使うことは、ライブラリ本体への依存ではないので許可する。
+- 検査方法: `tests/test_architecture.py` で標準ライブラリの `ast` を使って `src/optiseed` 配下を走査し、各モジュールの絶対 import と相対 import（相対 import は絶対名に解決してから判定）が上の表に従うことをテストする。Ruff の `banned-api`（`TID251`）は、指定された `select`（`TID` を含まない）を変えずに済ませるため使わない。
+- 同じテストで、`src/optiseed` 配下に `pandas` の import がないことも検査する（Streamlit の推移依存として pandas が環境に入ることは許容し、環境に pandas が存在しないことはテストしない）。
+
+## 2. 公開 API
+
+`api.py` は cadmetrics の `api.py` と同じく、`core/` の公開データ型を再エクスポートし、公開関数で入力を整えてから内部モジュールに委譲する。以下のデータ型の定義場所は、`Method` と各 Config が `core/config.py`、`Space` が `core/space.py`、`Design` と `QualityReport` が `core/design.py`。
+引数は位置引数の後をキーワード専用（`*`）とする。
+
+### 手法名と設定
+
+```python
+from dataclasses import dataclass, field
+from typing import Literal
+
+Method = Literal["sobol", "lhs", "gfp", "best-candidate", "maxpro"]
+
+@dataclass(frozen=True)
+class SobolConfig:
+    scramble: bool = True
+
+@dataclass(frozen=True)
+class LHSConfig:
+    # scipy.stats.qmc.LatinHypercube にそのまま渡す。None は最適化なし。
+    optimization: Literal["random-cd"] | None = "random-cd"
+    scramble: bool = True          # False なら各区間の中心に点を置く
+
+@dataclass(frozen=True)
+class GFPConfig:
+    candidate_ratio: int = 10      # 候補数 = candidate_ratio * n_samples（ちょうど）
+
+@dataclass(frozen=True)
+class BestCandidateConfig:
+    candidates_per_point: int = 10  # k 点目を選ぶときの候補数 = candidates_per_point * (k - 1)
+
+@dataclass(frozen=True)
+class MaxProConfig:
+    swap_iterations: int = 1000     # 第1段階（LHS 上の要素交換による焼きなまし）の反復回数
+    continuous: bool = True         # 第2段階（連続最適化）を行うか
+    max_iterations: int = 200       # 第2段階の L-BFGS-B の最大反復回数
+
+Config = SobolConfig | LHSConfig | GFPConfig | BestCandidateConfig | MaxProConfig
+```
+
+- 手法名・Config 型・既定 Config・生成関数の対応は `strategies/registry.py` に一元化し、`sample`、`Design.from_dict`、`list_methods`、CLI、GUI がすべてこれを使う。
+- `Literal` は実行時に検証されないため、手法名と各 Config の値は registry と `core/validation.py` で検証する。整数の設定値は正の `int`（`bool` は拒否）でなければ `ValueError`。
+
+### Space
+
+```python
+@dataclass(frozen=True, eq=False)
+class Space:
+    bounds: npt.NDArray[np.float64]      # shape (n_dim, 2)、各行は (lower, upper)
+    names: tuple[str, ...] = ()          # 空なら ("x0", "x1", ...) を自動生成
+
+    @property
+    def n_dim(self) -> int: ...
+    def to_unit_cube(self, points: ArrayLike) -> npt.NDArray[np.float64]: ...
+    def from_unit_cube(self, points: ArrayLike) -> npt.NDArray[np.float64]: ...
+    def __eq__(self, other: object) -> bool: ...  # np.array_equal と names で比較
+```
+
+`__post_init__` で次をまとめて検証し、違反は `ValueError`（例: `"expected bounds of shape (n_dim, 2), got (3,)"`）。
+
+- `bounds` が2次元で shape が `(n_dim, 2)`、`n_dim >= 1`
+- すべての値が有限（`inf` と `nan` を拒否）
+- すべての次元で `lower < upper`
+- `names` の個数が `n_dim` と一致し、重複・空文字がない
+
+点群を受け取る関数（`to_unit_cube`、`evaluate_points` など）は、shape が `(n_samples, n_dim)`、値が有限、bounds の範囲内であることを `core/validation.py` で一度だけ検証する。各戦略で重複して検証しない。
+
+### Design と QualityReport
+
+```python
+@dataclass(frozen=True, eq=False)
+class Design:
+    points: npt.NDArray[np.float64]   # shape (n_samples, n_dim)、実空間の座標
+    space: Space
+    method: Method
+    config: Config
+    seed: int                         # 実効 seed（0 <= seed < 2**63）
+    versions: Mapping[str, str]       # {"optiseed": ..., "numpy": ..., "scipy": ...}。__post_init__ でコピーし MappingProxyType にする
+
+    def to_dict(self) -> dict[str, Any]: ...
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "Design": ...
+
+@dataclass(frozen=True)
+class QualityReport:
+    n_samples: int
+    n_dim: int
+    centered_discrepancy: float               # SciPy の "CD"（平方の定義）。次元に依存する
+    min_distance: float | None                # n_samples < 2 なら None
+    projection_2d_min_distance: float | None  # 全2次元射影での最小点間距離の最小値。n_dim < 2 または n_samples < 2 なら None
+    maxpro_criterion: float | None            # n_samples < 2 なら None。座標が一致する点対があれば inf
+```
+
+- 配列の扱い: `Space` と `Design` は `__post_init__` で配列を `np.array(..., dtype=np.float64)` で自分用にコピーし、`setflags(write=False)` で読み取り専用にする。`frozen=True` だけでは要素の書き換えや、呼び出し側が持つ元の配列からの変更を防げないため。自動生成の `__eq__` は配列で例外になり得るので `eq=False` とし、`np.array_equal` を使う `__eq__` を明示的に定義する（ハッシュ不可のまま）。
+- 指標はすべて、`Space.to_unit_cube` で単位立方体に正規化した点で計算する。
+
+### 公開関数
+
+```python
+def sample(
+    n_samples: int,
+    space: Space,
+    method: Method,
+    *,
+    config: Config | None = None,
+    seed: int | None = None,
+) -> Design: ...
+
+def evaluate(design: Design) -> QualityReport: ...            # evaluate_points(design.points, space=design.space)
+def evaluate_points(points: ArrayLike, *, space: Space) -> QualityReport: ...
+def list_methods() -> list[Method]: ...
+
+def save_design(design: Design, path: str | PathLike[str]) -> None: ...   # JSON
+def load_design(path: str | PathLike[str]) -> Design: ...
+def save_points(points: ArrayLike, path: str | PathLike[str], *, space: Space) -> None: ...  # CSV
+def load_points(path: str | PathLike[str], *, space: Space) -> npt.NDArray[np.float64]: ...
+```
+
+- `config=None` なら、registry の既定 Config を使う。`config` の型が `method` と対応しなければ `ValueError`。
+- `n_samples` は正の `int`（`bool` は拒否）。違反は `ValueError`。
+- seed: `int`（`bool` は拒否）で `0 <= seed < 2**63`。範囲外は `ValueError`。`None` のときは `np.random.SeedSequence()` から 63 ビットの整数を1回だけ引いて実効 seed とし、以後のすべての乱数処理（scramble、候補生成、焼きなまし）をこの実効 seed から作った1つの `np.random.Generator`（PCG64）から導出する。`Design.seed` には実効 seed を記録する。
+- 例外の方針: 不正な入力は `ValueError`。`gui` extra が入っていないなど実行環境の問題は `RuntimeError`（インストール方法を含むメッセージ）。MaxPro の連続最適化が収束しなくても例外にはせず、第1段階より基準値が改善した場合だけ結果を採用する。
+- 外部の CSV を評価するときは `load_points` と `evaluate_points` を使う。CSV から、存在しない `method` や `seed` を持つ `Design` を作ることはしない。
+
+### JSON（Design）
+
+```json
+{
+  "schema_version": 1,
+  "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
+  "method": "lhs",
+  "config": {"optimization": "random-cd", "scramble": true},
+  "seed": 42,
+  "rng": "PCG64",
+  "space": {"bounds": [[0.0, 1.0], [-5.0, 5.0]], "names": ["x0", "x1"]},
+  "points": [[0.2, -3.1], [0.5, 1.7]]
+}
+```
+
+- `from_dict` は、`sample` が受け付けない値を持つ `Design` を作らない。次のどれかに当てはまれば `ValueError`:
+  - `schema_version` が未知、未知のキーがある、必須のキーがない
+  - `rng` が `"PCG64"` 以外（schema v1 では `"PCG64"` に固定）
+  - `versions` に `optiseed`・`numpy`・`scipy` のいずれかがない
+  - `space` が `Space` の検証に通らない、`method` が未知、`config` が `method` と対応しない、または Config の値が不正
+  - `seed` が範囲外
+  - `points` の shape が `(n_samples, n_dim)` でない、有限でない値や bounds の範囲外の値がある
+- 再生成に使う `n_samples` は `points.shape[0]` から取る（JSON には別に持たない）。
+- 保証の範囲:
+  - **保存した座標の復元**: JSON から読み込んだ `points` は保存前とビット単位で一致する（Python の `json` は float を往復可能な形で書き出す）。これは常に保証する。
+  - **設定からの再生成**: 記録した `method`・`config`・`seed`・`n_samples` で `sample` を再実行すると同じ点になることは、optiseed・numpy・scipy のバージョンと実行環境が同じ場合に限って保証する。numpy の乱数列の互換性方針と、SciPy の最適化結果の環境依存のため、異なる環境での完全一致は保証しない。`versions` はこの判断のために記録する。
+
+### CSV（点群）
+
+- 1行目はヘッダーで `Space.names` をそのまま並べる。区切りはカンマ、インデックス列なし、値は `repr(float)` で書き出す。
+- 読み込み時は、ヘッダーが `space.names` と一致すること、全行の列数が一致すること、すべての値が有限の数値であること、bounds の範囲内であることを検証し、違反は `ValueError`（行番号を含める）。
+
+## 3. フェーズとタスク、完了条件
+
+**全フェーズ共通の完了条件:** そのフェーズのタスクがすべて終わり、`scripts/check.sh` が通り、PR の CI（`CI gate`）が成功していること。フェーズ 1 以降は `scripts/check-coverage.sh` のコア層 95% 以上も満たすこと（GUI 層 90% 以上はフェーズ 5 から）。
+
+### フェーズ 0: リポジトリ基盤
+
+**タスク:**
+- [ ] 旧実装の `src/`、`examples/`、`uv.lock` を削除する。
+- [ ] `README.md`、`pyproject.toml`、`.python-version` を残して書き直す（`.python-version` は `3.12`）。
+- [ ] `pyproject.toml` を作る:
+  - `requires-python = ">=3.12"`、ビルドは hatchling、src レイアウト
+  - 通常の依存は `numpy>=2.0` と `scipy>=1.15` のみ（`qmc.Sobol` と `qmc.LatinHypercube` の `rng=` 引数は SciPy 1.15 から。aerophysics の `scipy>=1.14` をそのまま写さない）。`[project.optional-dependencies] gui = ["streamlit"]`
+  - `[dependency-groups]`: `dev`（build、mypy、pytest、pytest-cov、pytest-xdist、ruff、`scipy-stubs>=1.15`）、`docs`（sphinx、numpydoc、テーマ）、`security`（pip-audit）
+  - Ruff: `target-version = "py312"`、`line-length = 88`、`select = ["B", "E", "F", "I", "N", "NPY", "RUF", "UP"]`
+  - mypy: `strict = true`、`python_version = "3.12"`
+  - pytest: `--strict-config --strict-markers`、`--cov=optiseed --cov-branch`、マーカー `package_artifact`（配布物のクリーンインストール検査）と `package_sdist`（そのうち sdist を対象にするもの。aerophysics と同じ）
+  - coverage: `[tool.coverage.run] source = ["optiseed"]`、`omit = ["src/optiseed/gui/app.py"]`、`[tool.coverage.report] precision = 2`、`exclude_also`（aerophysics と同じ3項目）
+  - console script はこの時点では登録しない（`optiseed` はフェーズ 4、`optiseed-gui` はフェーズ 5 で登録する）
+- [ ] インストール可能な最小のパッケージを作る: `src/optiseed/__init__.py`（`__version__` のみ）と `py.typed`。
+- [ ] 新しい `uv.lock` を `uv lock` で作る。
+- [ ] Sphinx の土台を作る: `docs/conf.py`（numpydoc、doctest 拡張）と `docs/index.rst`。
+- [ ] テストを用意する: `tests/test_package.py`（import できること、`__version__` が `pyproject.toml` の version と一致すること）、`package_artifact` マーカー付きの配布物テスト（wheel と sdist をクリーンな仮想環境に extras なしでインストールし、`import optiseed` が成功すること）。
+- [ ] scripts を作る（aerophysics から写し、generated-assets・solver-verification 関連を除く）:
+  - `scripts/check.sh`: `--check-only`（format を `--check` で実行）、ruff check、ruff format、mypy、check-coverage、docs ビルド（`-W`）と doctest、`uv lock --check`
+  - `scripts/check-coverage.sh`: `coverage erase` → `pytest -m "not package_artifact" -n auto` → `coverage report --fail-under=` を層ごとに実行
+    - コア層（95% 以上）: `--include="src/optiseed/**/*.py" --omit="src/optiseed/gui/**"`。aerophysics はパッケージ直下にファイルが並ぶ構成なので `src/aerophysics/*.py` で足りるが、optiseed はサブパッケージを持ち、coverage 7 の `*` はディレクトリ区切りをまたがないため `**` を使う。
+    - GUI 層（90% 以上）: `--include="src/optiseed/gui/**/*.py"`。計測対象のファイルがない間は判定できないので、この行はフェーズ 5 で追加する。
+  - `scripts/check-dependencies.sh`: `security` グループの `pip-audit` で、ロックされた依存を監査する
+- [ ] `.github/workflows/ci.yml` を作る:
+  - トリガーは `pull_request` と main への `push`。`permissions: contents: read`、ref ごとの `concurrency`
+  - uv は `0.9.13` に固定し、`uv sync --all-groups --all-extras --locked` でインストールする
+  - `test`: Ubuntu の 3.12 / 3.13 / 3.14、macOS と Windows の 3.13。カバレッジ判定（`scripts/check-coverage.sh`）は Ubuntu 3.14 だけで行い、他は `pytest -m "not package_artifact"`
+    - optiseed は aerophysics と違い `.python-version`（`3.12`）を持つため、uv がそれを優先してマトリクスの Python を使わないおそれがある。test ジョブに `env: UV_PYTHON: ${{ matrix.python }}` を設定し、最初のステップで `uv run python --version` を出力して、マトリクスの値と一致しなければ失敗させる。
+  - `lint`（`ruff check`）、`format`（`ruff format --check`）、`typecheck`（mypy）
+  - `docs`: `sphinx-build -W` と doctest
+  - `package-wheel`: `pytest -m "package_artifact and not package_sdist"`、`package-sdist`: `pytest -m "package_artifact and package_sdist"`（aerophysics と同じ振り分けで、各ジョブは自分の配布物だけを検査する）
+  - `ci-gate`: 表示名 `name: CI gate`、`if: always()`、`needs` は上の7ジョブ（test、lint、format、typecheck、docs、package-wheel、package-sdist）。aerophysics と同じく、各ジョブの `result` がすべて `success` でなければ `exit 1` する（skipped や cancelled も失敗扱い）
+- [ ] `.github/workflows/release.yml` を作る: `v*` タグの push で起動 → タグの指すコミットが main に含まれていること（`git merge-base --is-ancestor`）と、そのコミットで `CI gate` が成功していること（`gh api` で check run を確認）を検証し、満たさなければ失敗（checkout は `fetch-depth: 0`、権限は `contents: write` と `checks: read`） → タグ・`pyproject.toml`・`optiseed.__version__` のバージョン一致を確認 → check-coverage、lint、format check、mypy、docs と doctest → `python -m build` → `package_artifact` テスト → `gh release create`。
+- [ ] その他のファイルを作る:
+  - `AGENTS.md`: aerophysics と同じ `Git workflow`、`Completion gate`、`Release readiness` の3節。aerophysics の `Completion gate` 内にある `Generated-asset failure procedure` 小節は含めない
+  - `DEVELOPMENT.md`、`CHANGELOG.md`（`Unreleased` 欄つき）、`LICENSE`（MIT）、`.gitignore`
+  - `.github/pull_request_template.md`: `Summary`、`Why`、`Numerical impact`（aerophysics の `Physical / numerical impact` を optiseed 向けに変更。数値的な影響・seed での再現性・公開 API の変更の欄を含む）、`Verification`、`Tests`
+- **持ち込まないもの:** `solver_verification`、`generated-assets`、`needs-verification.sh`、`hatch_build.py`、`scripts/check-generated.sh`、`solver-verification-paths.txt`、`ci.yml` の `generated-assets` ジョブと `solver-verification` ジョブ。
+
+**完了条件:**
+- `scripts/check.sh` と `scripts/check.sh --check-only` が通る。
+- `scripts/check-coverage.sh` のコア層レポートに `src/optiseed/__init__.py` が含まれていることを出力で確認する（以降のフェーズでも、サブパッケージのファイルが含まれていることを初回に確認する）。
+- `scripts/check-dependencies.sh` が通る。
+- PR 上で7ジョブと `CI gate` が成功する。わざと1ジョブを失敗させたときに `CI gate` も失敗することを一度確認する。
+- test ジョブの各行で、出力された Python のバージョンがマトリクスの値と一致している。
+
+### フェーズ 1: core + metrics
+
+**タスク:**
+- [ ] `core/config.py`: `Method` と5手法の Config dataclass（値の検証を含む）。フェーズ 2 の registry が使うので、ここで定義する。
+- [ ] `core/design.py`: `Design`（`to_dict` / `from_dict` と復元時の検証を含む）と `QualityReport`。
+- [ ] `core/space.py`: `Space` の検証、`names` の自動生成、単位立方体との相互変換、配列のコピーと読み取り専用化、`__eq__`。
+- [ ] `core/rng.py`: seed の検証、`None` の実効 seed への解決、`Generator` の生成。
+- [ ] `core/validation.py`: 点群・正整数・seed の検証。
+- [ ] `metrics/`: 中心化食い違い量、最小点間距離、2次元射影の最小点間距離、MaxPro 基準（対数領域で計算）。
+
+**テスト:**
+- `Space`: bounds の shape が `(3,)` や `(2, 3)`、`lower >= upper`、`inf` / `nan` を含む、`names` の個数違い・重複・空文字で `ValueError`。`names` 省略時に `("x0", ...)` になる。
+- `Space` の不変性: 元の配列を書き換えても `Space.bounds` が変わらない。`Space.bounds` の要素への代入が失敗する。同じ値の `Space` 同士が等しい。
+- 単位立方体の往復: 非単位 bounds（例: `[[-5, 5], [100, 200]]`）で `from_unit_cube(to_unit_cube(x))` が `assert_allclose` で元に戻る。
+- seed: `bool`、負の値、`2**63` 以上で `ValueError`。`seed=0` を有効な seed として扱う。`None` の解決結果が範囲内の `int` になる。
+- 中心化食い違い量: 既知の点群で `scipy.stats.qmc.discrepancy(method="CD")` と一致する。非単位 bounds の点群でも、正規化した点で計算した値と一致する。
+- 最小点間距離: 重複点があれば 0。手計算できる3点で既知値。1点なら `None`。
+- 2次元射影: `n_dim = 1` なら `None`。手計算できる例で既知値。
+- MaxPro 基準: 手計算できる小さな点群で原論文の式 (5) の値と一致する。いずれかの座標が一致する点対があれば `inf`。点の並べ替えに不変（`assert_allclose` で比較）。
+
+### フェーズ 2: strategies
+
+**タスク:**
+- [ ] `strategies/registry.py` と、5手法の生成関数（すべて単位立方体上で点を生成し、`Space.from_unit_cube` で実空間に移す）。
+- [ ] Sobol: `scipy.stats.qmc.Sobol(d, scramble=..., rng=Generator)` の `random(n)` で列の先頭 n 点を取る。n が2のべき乗でないと均衡性が失われることを docstring に明記し、SciPy の警告は抑制して docstring の説明に置き換える。
+- [ ] LHS: `scipy.stats.qmc.LatinHypercube(d, optimization=..., scramble=..., rng=Generator)` に委譲する。
+- [ ] GFP: 一様乱数で候補をちょうど `candidate_ratio * n_samples` 個生成し、貪欲に選ぶ（第4節）。旧実装の「2のべき乗個の Sobol 点を作って切り詰める」方式は使わない。
+- [ ] Best Candidate、MaxPro（第4節）。
+
+**テスト（5手法すべてにパラメータ化して適用）:**
+- 同じ seed で同じ点が出る（`np.array_equal`）。異なる seed では異なる点が出る（決定的な手法を除く）。
+- shape が `(n_samples, n_dim)` で、すべての点が bounds 内。`n_samples = 1` と `n_dim = 1` でも動く。
+- LHS: 各次元で、n 個の区間それぞれにちょうど1点ある。`scramble=False` では各点が区間の中心にある。
+- GFP: 候補生成関数に要求した個数が `candidate_ratio * n_samples` ちょうどであること（生成関数を差し替えて要求数を記録する）。出力に重複がない。固定した候補集合で、選ばれる順序が期待どおり（同点時は小さい添字を選ぶ）。
+- Best Candidate: 固定した候補集合で、最近傍距離が最大の候補が選ばれる。k 点目の候補数が `candidates_per_point * (k - 1)` である。
+- MaxPro: 第1段階・第2段階のそれぞれで、初期設計より基準値が悪化しない。`continuous=False` で第2段階を飛ばす。`n_samples = 1` で最適化を行わず初期 LHS の1点を返す。
+
+### フェーズ 3: api + io
+
+**タスク:**
+- [ ] `api.py`: `core/` のデータ型の再エクスポートと第2節の公開関数。registry を使った method と config の対応、seed の解決、`versions` の記録。
+- [ ] `io/json_io.py` と `io/csv_io.py`（`core/` の型だけを使う）、および `save_design` / `load_design` / `save_points` / `load_points`。
+- [ ] `__init__.py` から公開 API を再エクスポートし、`__all__` を定義する。
+
+**テスト:**
+- `sample`: 未知の手法名、method と対応しない config、`n_samples` が 0・負・`bool`・float で `ValueError`。`config=None` で既定 Config が使われ `Design.config` に記録される。
+- 再現性: `seed=None` で生成した `Design` について、記録された `seed` で `sample` を再実行すると同じ点になる（同一環境）。明示 seed（`0` を含む）でも同様。
+- JSON: `save_design` → `load_design` で、`points` がビット単位で一致し、`Design` 同士が等しい。未知の `schema_version`、未知のキー、必須キーの欠落、`rng` が `"PCG64"` 以外、範囲外の seed、method と対応しない config、shape の壊れた `points`、bounds 外の点で `ValueError`。復元した `Design.versions` を書き換えられない。
+- CSV: 書き出して読み込むと同じ点になる。ヘッダー不一致、列数の不揃い、非数値、`nan` / `inf`、bounds 外の値で `ValueError`（行番号を含む）。
+- `evaluate(design)` が `evaluate_points(design.points, space=design.space)` と一致し、`metrics` を直接呼んだ結果とも一致する。
+- `list_methods()` が registry の5手法を返す。
+
+### フェーズ 4: CLI
+
+**タスク:**
+- [ ] `cli.py`: `sample`（`--method`、`--n`、`--bounds` または `--space` JSON、`--seed`、`--config` JSON、`--out` で `.json` なら Design、`.csv` なら点群）、`evaluate`（Design JSON、または CSV と `--space`）、`methods` の3コマンド。出力は短い要約だけ。
+- [ ] `pyproject.toml` に `optiseed = "optiseed.cli:main"` を登録する。
+
+**テスト:**
+- 5手法すべてで、非単位 bounds、既定 Config と明示 Config、`seed=0` を含む固定 seed について、CLI が書き出した JSON の点が `api.sample` の結果と `np.array_equal` で一致する。
+- `evaluate` の出力値が `api.evaluate` と一致する。`methods` が `list_methods()` と同じ一覧を出す。
+- 各コマンドの正常系で終了コード 0。存在しないファイル、未知の手法、不正な bounds、不正な config JSON で、原因を示すエラーメッセージを stderr に出して終了コード 2（argparse の誤用）または 1（入力値の誤り）を返す。
+
+### フェーズ 5: GUI
+
+**タスク:**
+- [ ] `gui/state.py`: ウィジェットの値を `api.sample` の引数に変換する純粋関数。
+  - seed は `st.text_input` で10進整数の文字列として受け取り、空欄は `None` に変換する。`st.number_input` は JavaScript との受け渡しで `2**53 - 1` を超える整数を正確に扱えず、API の上限 `2**63 - 1` までの実効 seed を再入力できないため使わない。
+- [ ] `gui/app.py`: Streamlit 画面。表示は `st.dataframe` に numpy 配列か dict を渡し、pandas は直接使わない。
+- [ ] `gui/__init__.py` の `main()`: `streamlit` を関数内で import し、入っていなければ `RuntimeError`（`pip install "optiseed[gui]"` を案内）。`pyproject.toml` に `optiseed-gui = "optiseed.gui:main"` を登録する。
+- [ ] `scripts/check-coverage.sh` に GUI 層の判定（90% 以上）を追加する。
+
+**テスト:**
+- `streamlit.testing.v1.AppTest` で画面を動かし、ウィジェットに値を入力して生成した点が、同じ入力での `api.sample` と `np.array_equal` で一致する（5手法、非単位 bounds、seed は `0`・`2**53 + 1`・`2**63 - 1` を含む）。
+- `gui/state.py` の変換関数の単体テスト（既定値、不正な入力で `ValueError`）。
+- `streamlit` がないときの `main()` が `RuntimeError` を出す（`sys.modules` を差し替えて検証）。
+- GUI なしの動作: `package-wheel` / `package-sdist` ジョブで、extras なしのクリーンな環境に配布物をインストールし、`optiseed methods` が成功し、`import optiseed` で `streamlit` が import されないことを確認する（`--all-extras` で作った開発環境とは別に確認するため）。
+
+**完了条件（共通に加えて）:** GUI 層のカバレッジ 90% 以上。
+
+### フェーズ 6: docs
+
+**タスク:**
+- [ ] Sphinx + numpydoc で、使い方、API リファレンス、各手法の説明（第4節）、CLI と GUI の使い方を書く。
+- [ ] 公開関数とクラスの docstring に、実行できる例（doctest）を入れる。
+- [ ] `README.md` を最終的な API に合わせて更新し、`CHANGELOG.md` の `Unreleased` に記録する。
+
+**完了条件（共通に加えて）:** `sphinx-build -W` と doctest が通る。README の例が実行できる。
+
+### テストの共通方針
+
+- 生成経路の比較（同じ seed、API と CLI と GUI）は `np.array_equal` で完全一致を求める。
+- 数学的な性質（並べ替えへの不変性、スケーリングの往復）は、浮動小数点の計算順序で値が揺れるため `np.testing.assert_allclose` に明示的な許容誤差を付けて比較する。
+
+## 4. 各手法のアルゴリズム概要と参考文献
+
+すべての手法は単位立方体 `[0, 1]^d` 上で点を作り、最後に `Space.from_unit_cube` で実空間へ移す。距離はユークリッド距離。
+
+- **Sobol**
+  - 2進の生成行列で作る低食い違い量列。`scramble=True` では、SciPy の実装どおり線形行列スクランブル（LMS）とデジタルシフトを乱数で行う。列の先頭 n 点を使い、n が2のべき乗のときに均衡性が最もよい。
+  - 参考文献: Sobol', I. M. (1967). On the distribution of points in a cube and the approximate evaluation of integrals. *USSR Computational Mathematics and Mathematical Physics*, 7(4), 86–112.
+- **LHS（random-cd 最適化つき）**
+  - 各次元を n 個の等確率区間に分け、各区間に1点ずつ置く。`random-cd` は、同じ列の中で2要素を入れ替えて中心化食い違い量が下がれば採用する操作を、改善が一定回数続かなくなるまで繰り返す（SciPy の実装。反復の上限は SciPy 内部で決まり、公開引数はない）。
+  - 参考文献: McKay, M. D., Beckman, R. J., & Conover, W. J. (1979). Comparison of three methods for selecting values of input variables in the analysis of output from a computer code. *Technometrics*, 21(2), 239–245. / Damblin, G., Couplet, M., & Iooss, B. (2013). Numerical studies of space-filling designs: optimization of Latin Hypercube Samples and subprojection properties. *Journal of Simulation*, 7(4), 276–289.
+- **Greedy Farthest Point（GFP）**
+  - 一様乱数で候補を `candidate_ratio * n` 個作る。1点目は候補の中から乱数で1つ選ぶ。以降は、選択済みの点への最近傍距離が最大の候補を1点ずつ選ぶ（同点なら添字の小さい候補）。最近傍距離は候補ごとに保持し、1点選ぶたびに更新する（計算量 O(候補数 × n × d)）。
+  - 参考文献: Gonzalez, T. F. (1985). Clustering to minimize the maximum intercluster distance. *Theoretical Computer Science*, 38, 293–306.
+- **Best Candidate**
+  - 1点目は一様乱数で選ぶ。k 点目（k ≥ 2）は、一様乱数で `candidates_per_point * (k - 1)` 個の候補を作り、既存の点への最近傍距離が最大の候補を採用する（同点なら添字の小さい候補）。GFP と違い、候補を毎回作り直す。
+  - 参考文献: Mitchell, D. P. (1991). Spectrally optimal sampling for distribution ray tracing. *ACM SIGGRAPH Computer Graphics*, 25(4), 157–164.
+- **MaxPro**
+  - 基準（原論文の式 (5)）:
+    $$\psi(D) = \left[ \frac{1}{\binom{n}{2}} \sum_{i<j} \frac{1}{\prod_{k=1}^{p} (x_{ik} - x_{jk})^2} \right]^{1/p}$$
+    これを最小化すると、すべての部分空間への射影で点が離れる。ある点対で1つでも座標が一致すると ψ は無限大になる。数値的には対数領域（log-sum-exp）で計算する。
+  - `n_samples = 1` では ψ が定義できず（分母の組み合わせ数が 0）、入れ替える2行もないので、初期 LHS の1点をそのまま返し、両段階とも行わない。
+  - 最適化は原論文第3節に従う2段階で行う。第1段階: LHS から始め、同じ列の2要素を入れ替える焼きなましで、ψ を最小にする Latin hypercube を探す（`swap_iterations` 回）。焼きなましは悪化する交換も確率的に受け入れるので、初期設計を含む探索中の最良解を保持し、それを第1段階の結果として第2段階に渡す。第2段階（`continuous=True` のとき）: 第1段階の結果を初期値にして、log ψ を `scipy.optimize.minimize(method="L-BFGS-B", bounds=[(0, 1)] * (n * p))` で連続最適化する（`max_iterations` 回まで）。第2段階で ψ が改善しなければ第1段階の結果を返す。
+  - 参考文献: Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380.
+- **中心化食い違い量（評価指標）**
+  - 点群が一様分布からどれだけずれているかを、すべての部分空間を考慮して測る指標。SciPy の `method="CD"` は平方根を取らない定義で、値は次元に依存するため、次元の異なる点群どうしの比較には使わない。
+  - 参考文献: Hickernell, F. J. (1998). A generalized discrepancy and quadrature error bound. *Mathematics of Computation*, 67(221), 299–322. / Fang, K. T., Lin, D. K. J., Winker, P., & Zhang, Y. (2000). Uniform design: Theory and application. *Technometrics*, 42(3), 237–248.
+
+## 5. GitHub 設定のレビュー
+
+対象は optiseed リポジトリ（個人アカウント所有）に適用済みの設定。設定画面と CI の実行結果は確認しておらず、依頼に書かれた設定内容を前提に評価した。
+
+### 結論
+
+現状のまま運用してよい。変更は必須ではない。運用上の注意として、admin 権限による迂回は緊急時に限ること、main の最新への追従は手動で行うことを AGENTS.md の `Git workflow` に書く。
+
+### 項目ごとの評価
+
+1. **squash のみ・linear history 必須:** 整合している。squash マージは main に1コミットだけを足すので linear history の要件を常に満たす。main の各コミットが PR 単位になり、`git bisect` や `CHANGELOG.md` との対応が取りやすい。
+2. **ブランチの自動削除:** 妥当。squash 後の PR ブランチは main の履歴に残らないので、残しておく意味がない。
+3. **削除と force push の禁止:** 妥当。main の履歴を書き換えられないことは、seed での再現性を履歴から追うためにも必要。
+4. **PR 必須（承認 0）とレビュースレッドの解決必須:** 単独開発では妥当。承認者がいなくても PR と CI を必ず通り、エージェントや自分が残した指摘を解決するまでマージできない。共同開発者が増えたら承認数 1 以上を検討する。
+5. **必須チェックは `CI gate` のみ:** 妥当。ci.yml のジョブ ID は `ci-gate`、表示名は `name: CI gate` で、必須チェックは表示名で照合されるので一致する。`if: always()` と全 `needs` の `result` 判定により、1ジョブでも失敗・スキップすれば `CI gate` も失敗する（フェーズ 0 の完了条件で実際に確認する）。CI のジョブを増減しても Ruleset を変えずに済む。
+6. **main の最新に追いついていることの必須化と auto-merge:** 妥当だが手間がある。auto-merge は PR ブランチを自動では更新しないので、main が進むと PR は「Update branch」（または `gh pr update-branch`）待ちで止まり、更新後に CI が再実行される。競合があれば手動で解決する必要がある。GitHub の merge queue は Organization 所有のリポジトリでしか使えないため、ここでは選択肢にならない。並行 PR が少ないうちはこのままでよい。追従の手間が目立ってきたら追従の必須を外す選択肢もあるが、その場合はマージ前の統合状態での検証が弱まり、main への push で走る CI の失敗を即座に直す運用で補う必要がある。
+7. **admin / maintain ロールの迂回:** 個人アカウント所有のリポジトリでは、権限は owner と collaborator の2区分で、maintain ロールは存在しない（Organization の権限区分）。実際に迂回できるのは owner のみと考えてよい。迂回は CI 自体の障害など緊急時に限る運用とする。迂回を設定で禁止しても owner は Ruleset 自体を変更できるため、完全な防止にはならない。
+8. **タグ起動のリリース:** 問題ない。Ruleset の対象は main ブランチで、`v*` タグの push は対象外なので、`release.yml` の起動を妨げない。ただし、タグは main 以外のコミットにも付けられ、`release.yml` のチェックは通常の CI の全 OS・Python マトリクスを含まない。そこで、リリースの対象は main 上で `CI gate` が成功したコミットに限り、それを `release.yml` の最初のステップで検証する（フェーズ 0 のタスク）。GitHub 設定の変更は不要。

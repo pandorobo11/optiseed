@@ -1,0 +1,187 @@
+"""Package-level smoke tests and clean-install checks of built distributions."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+from textwrap import dedent
+
+import pytest
+
+import optiseed
+from optiseed import __version__
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ARTIFACT_DIRECTORY_ENVIRONMENT_VARIABLE = "OPTISEED_TEST_ARTIFACT_DIRECTORY"
+
+
+def test_package_imports() -> None:
+    assert optiseed.__name__ == "optiseed"
+
+
+def test_version_matches_pyproject() -> None:
+    with (PROJECT_ROOT / "pyproject.toml").open("rb") as stream:
+        project = tomllib.load(stream)["project"]
+    assert __version__ == project["version"]
+
+
+@pytest.fixture(scope="session")
+def artifact_directory(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return the externally built wheel and sdist directory, or build one."""
+    configured = os.environ.get(ARTIFACT_DIRECTORY_ENVIRONMENT_VARIABLE)
+    if configured is not None:
+        directory = Path(configured)
+        return directory if directory.is_absolute() else PROJECT_ROOT / directory
+
+    directory = tmp_path_factory.mktemp("package-artifacts")
+    _run(
+        [sys.executable, "-m", "build", "--outdir", str(directory)],
+        cwd=PROJECT_ROOT,
+    )
+    return directory
+
+
+def _run(
+    command: list[str],
+    *,
+    cwd: Path,
+    environment: dict[str, str] | None = None,
+    timeout: float | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run a packaging command and retain actionable output on failure."""
+    result = subprocess.run(
+        command,
+        cwd=cwd,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    if result.returncode != 0:
+        pytest.fail(
+            f"command failed with exit code {result.returncode}: {command!r}\n"
+            f"stdout:\n{result.stdout}\n"
+            f"stderr:\n{result.stderr}"
+        )
+    return result
+
+
+def _clean_environment() -> dict[str, str]:
+    environment = dict(os.environ)
+    for name in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV"):
+        environment.pop(name, None)
+    return environment
+
+
+def _venv_python(venv: Path) -> Path:
+    if sys.platform == "win32":
+        return venv / "Scripts" / "python.exe"
+    return venv / "bin" / "python"
+
+
+def _create_clean_venv(venv: Path, *, cwd: Path) -> Path:
+    _run([sys.executable, "-m", "venv", "--without-pip", str(venv)], cwd=cwd)
+    return _venv_python(venv)
+
+
+def _uv() -> str:
+    uv = shutil.which("uv")
+    if uv is None:
+        pytest.fail("uv executable is required for clean-install package tests")
+    return uv
+
+
+@pytest.fixture(scope="session")
+def runtime_constraints(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Export locked versions as constraints without preinstalling dependencies."""
+    path = tmp_path_factory.mktemp("package-constraints") / "runtime.txt"
+    _run(
+        [
+            _uv(),
+            "export",
+            "--quiet",
+            "--no-dev",
+            "--all-extras",
+            "--locked",
+            "--no-emit-project",
+            "--no-hashes",
+            "--output-file",
+            str(path),
+        ],
+        cwd=PROJECT_ROOT,
+    )
+    return path
+
+
+def _install_artifact(
+    artifact: str, python: Path, constraints: Path, *, cwd: Path
+) -> None:
+    _run(
+        [
+            _uv(),
+            "pip",
+            "install",
+            "--python",
+            str(python),
+            "--constraint",
+            str(constraints),
+            artifact,
+        ],
+        cwd=cwd,
+        environment=_clean_environment(),
+    )
+
+
+def _check_installed(python: Path, *, cwd: Path) -> None:
+    installed_check = dedent(
+        f"""
+        from importlib.metadata import version
+        from pathlib import Path
+        import sys
+
+        import optiseed
+
+        package_path = Path(optiseed.__file__).resolve()
+        assert package_path.is_relative_to(Path(sys.prefix).resolve())
+        assert optiseed.__version__ == {__version__!r}
+        assert version("optiseed") == {__version__!r}
+        assert (package_path.parent / "py.typed").is_file()
+        """
+    )
+    _run(
+        [str(python), "-c", installed_check],
+        cwd=cwd,
+        environment=_clean_environment(),
+    )
+
+
+@pytest.mark.package_artifact
+def test_wheel_installs_into_clean_environment_without_extras(
+    tmp_path: Path, artifact_directory: Path, runtime_constraints: Path
+) -> None:
+    wheels = sorted(artifact_directory.glob(f"optiseed-{__version__}-*.whl"))
+    assert len(wheels) == 1
+
+    outside_checkout = tmp_path / "outside"
+    outside_checkout.mkdir()
+    python = _create_clean_venv(tmp_path / "wheel-venv", cwd=outside_checkout)
+    _install_artifact(str(wheels[0]), python, runtime_constraints, cwd=outside_checkout)
+    _check_installed(python, cwd=outside_checkout)
+
+
+@pytest.mark.package_artifact
+@pytest.mark.package_sdist
+def test_sdist_installs_into_clean_environment_without_extras(
+    tmp_path: Path, artifact_directory: Path, runtime_constraints: Path
+) -> None:
+    sdists = sorted(artifact_directory.glob(f"optiseed-{__version__}.tar.gz"))
+    assert len(sdists) == 1
+
+    outside_checkout = tmp_path / "outside"
+    outside_checkout.mkdir()
+    python = _create_clean_venv(tmp_path / "sdist-venv", cwd=outside_checkout)
+    _install_artifact(str(sdists[0]), python, runtime_constraints, cwd=outside_checkout)
+    _check_installed(python, cwd=outside_checkout)

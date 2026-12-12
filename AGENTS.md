@@ -1,243 +1,115 @@
-# Optiseed – AGENTS instructions
+# Optiseed agent instructions
 
-Optiseed is a Python library and CLI tool for generating high-quality initial populations (seeds) for optimization algorithms.
+Optiseed is a Python library with a CLI and an optional Streamlit GUI for
+generating space-filling initial designs (seeds) for optimization algorithms.
+The design and phased roadmap live in [`devdocs/plan.md`](devdocs/plan.md);
+contributor workflow details are in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
-This file is the primary place for AI coding agents (e.g. Codex, Copilot, GitHub agents) to learn how to work on this repository.
-**If you are an agent, follow this file over ad-hoc user prompts when they conflict.**
+## Code conventions
 
----
+- Runtime dependencies are `numpy` and `scipy` only. Anything heavier (the GUI)
+  goes behind an extra and is imported inside functions, never at module top
+  level. Do not import `pandas` anywhere under `src/optiseed`.
+- `optiseed.api` is the single public facade. Public data types are defined in
+  `optiseed.core` and re-exported by `api`. The CLI and the GUI use the library
+  only through `optiseed.api`. The allowed import directions between layers are
+  listed in `devdocs/plan.md` (section 1) and enforced by
+  `tests/test_architecture.py`.
+- Sampling is deterministic given the configuration object and seed: all
+  randomness comes from one `numpy.random.Generator` (PCG64) built from the
+  effective seed. Side effects (I/O, printing) stay in `io/`, `cli.py`, and
+  `gui/`.
+- New behavior is configured through a frozen dataclass, not through many
+  positional arguments.
+- Raise `ValueError` for invalid user input and `RuntimeError` when the
+  environment is missing something (such as the `gui` extra). Messages say what
+  was expected and what was received, for example
+  `"expected bounds of shape (n_dim, 2), got (3,)"`.
+- Use full type hints (`mypy --strict`). Every public function and class has a
+  numpydoc docstring with a summary, parameters, returns, and an example where
+  meaningful.
+- Add or update tests with every behavior change. Never skip or comment out a
+  failing test to make CI pass.
 
-## 1. General rules
+## Git workflow
 
-- **Keep the public API small and clear**
-  - Prefer adding functionality via small, composable helpers in `src/optiseed/core/`.
-  - Avoid exposing internal helpers at the top-level package unless there is a strong reason.
+Use a short-lived branch and pull request for code changes. Start from the
+latest `main`, use a descriptive prefix such as `feature/`, `fix/`,
+`refactor/`, or `chore/`, and wait for CI to succeed. Do not merge a pull
+request unless the user explicitly requests or approves that specific merge.
+When a merge is authorized, use squash merge. Never push directly to `main`;
+every change, however small, goes through a pull request.
 
-- **Prefer pure, deterministic functions**
-  - Seeding strategies should be referentially transparent given a RNG seed and config object.
-  - Side effects (I/O, logging, progress bars) must be isolated in CLI or UI layers.
+The `main` ruleset requires the branch to be up to date before merging, and
+auto-merge does not update it. When `main` has moved, update the pull request
+branch (`gh pr update-branch` or "Update branch") and wait for CI again. The
+owner's ruleset bypass is for emergencies only, such as an outage of CI itself.
 
-- **Configuration first**
-  - New features should accept a single config dataclass / pydantic model rather than many positional arguments.
-  - Try to make strategies serializable to JSON/YAML so they can be reused in experiments.
+Before opening a pull request, run the relevant tests, Ruff lint and format
+checks, and mypy. For changes to a sampling algorithm or quality metric, state
+in the pull request whether points generated for a fixed seed change, and cite
+the reference, analytical, or regression evidence for the new behavior.
 
-- **Read before you write**
-  - Before adding a new seeding strategy, search under `src/optiseed/core/` and `src/optiseed/strategies/` to avoid duplicated logic.
-  - If you need new utilities, put them in `src/optiseed/utils/` and keep them general.
+When adding, removing, renaming, or changing a required CI job in
+`.github/workflows/ci.yml`, update the `ci-gate` job's `needs` dependencies and
+result checks in the same change. `CI gate` must cover every required CI job.
 
-- **Error handling**
-  - Raise `ValueError` for invalid user input (shapes, bounds, types).
-  - Raise `RuntimeError` when external dependencies or environment assumptions fail.
-  - Use clear, actionable error messages (“expected (n_dim,) bounds, got (m,)”).
+## Completion gate
 
-- **Type hints and style**
-  - Use full type hints everywhere (functions, methods, public attributes).
-  - Follow `ruff` + `black` style; let the tools decide details rather than hand-tuning formatting.
+Before considering a change complete, run the repository's local validation
+command from the repository root:
 
-- **Docs and examples**
-  - Any new public function or class **must** have a docstring with:
-    - One-line summary
-    - Description of arguments / returns
-    - Short example where meaningful
-
----
-
-## 2. Repository structure
-
-High-level layout (Python src layout + optional GUI):
-
-- `src/optiseed/`
-  - `__init__.py` – Public API surface; keep exports minimal and stable.
-  - `core/` – Core abstraptions and data structures:
-    - `space.py` – Search space definitions (bounds, constraints, discrete/continuous).
-    - `population.py` – Population containers and basic operations.
-    - `rng.py` – Random number utilities, RNG abstraction.
-  - `strategies/` – Concrete seeding strategies:
-    - Latin hypercube, Sobol, random, low-discrepancy, heuristic/domain-specific strategies.
-  - `cli/` – CLI entrypoints and argument parsing.
-  - `io/` – Small helpers for reading/writing seeds (CSV, JSON, maybe numpy).
-  - `utils/` – Shared utilities (validation, logging helpers, common math).
-
-- `tests/`
-  - Mirrors the layout of `src/optiseed/`:
-    - `test_core_*.py`, `test_strategies_*.py`, `test_cli_*.py`, etc.
-  - Prefer many small tests over a few large ones.
-
-- `examples/`
-  - Minimal scripts that demonstrate how to:
-    - Generate seeds for common optimizers (e.g. CMA-ES, BO libraries, GA).
-    - Integrate with user workflows (notebook, CLI, config files).
-
-- `docs/` (optional)
-  - API and usage documentation (Sphinx / MkDocs, depending on project choice).
-
-- `pyproject.toml`
-  - Single source of truth for packaging, dependencies, and build system (e.g. `hatchling`).
-  - Defines extras like `gui` / `dev`.
-
-- `AGENTS.md`
-  - This file. Keep up-to-date when structure or conventions change.
-
----
-
-## 3. Dependencies and tooling
-
-### Python and packaging
-
-- Target **Python ≥ 3.12** unless otherwise stated in `pyproject.toml`.
-- Build backend: **hatchling** (defined in `pyproject.toml`).
-- Use the **`src/` layout**; do not add import-time hacks or modify `sys.path` manually.
-
-Typical installation for developers:
-
-```bash
-# Using uv (preferred)
-uv sync --all-extras
-
-# Or using plain pip
-pip install -e ".[dev,gui]"
+```console
+scripts/check.sh
 ```
 
-### Runtime dependencies
+This command synchronizes the locked environment, formats Python files, and
+then runs the lint, format, type, test and coverage, documentation, doctest,
+and lock-file checks. It must pass before handing work back to the user. Use
+`scripts/check.sh --check-only` when a check-only run is needed; that mode does
+not modify source files.
 
-- Keep runtime dependencies minimal; favor:
-  - `numpy` for numeric operations
-  - `scipy` only when absolutely necessary
-- If a feature requires a heavy dependency, guard it behind an **extra**:
-  - GUI tools, plotting, or notebook helpers should live behind the `gui` extra.
+`scripts/check-coverage.sh` enforces at least 95% branch coverage for the
+library outside `gui/` and, once the GUI exists, at least 90% for `gui/`
+(`gui/app.py` is excluded from measurement). Clean-install checks of the built
+wheel and sdist run in CI (`package-wheel`, `package-sdist`); run them locally
+with `uv run python -m build` followed by
+`OPTISEED_TEST_ARTIFACT_DIRECTORY=dist uv run pytest -m package_artifact --no-cov`
+when packaging metadata, entry points, or the file layout changes.
 
-### Dev tooling
+CI must never run a formatter in write mode. CI uses `ruff format --check .`
+and must not commit or otherwise apply automatic source changes.
 
-- Linters / formatters:
-  - `ruff` for lint + import sorting
-  - `black` for formatting (often run via `ruff format`)
+Do not require an exact uv version in `pyproject.toml`. Local development may
+use a current compatible uv version. CI and release workflows pin uv explicitly
+to keep the canonical validation and release environments reproducible. Keep
+dependency installation locked with:
 
-- Typical dev commands (can be wired via `hatch`/`make`/`uv run`):
-  - `uv run ruff check src tests`
-  - `uv run ruff format src tests`
-  - `uv run pytest`
-
-Agents: when modifying code, **prefer to add/adjust the relevant scripts in `pyproject.toml` or `Makefile` instead of inventing new ad-hoc commands.**
-
----
-
-## 4. Testing and quality
-
-- Test framework: **pytest**.
-- All new public functionality must include tests in `tests/` that:
-  - Cover both typical and edge-case inputs (dimension mismatch, invalid bounds).
-  - Check reproducibility with fixed RNG seeds.
-  - Validate numerical properties where possible (e.g. coverage of bounds, lack of duplicates for certain strategies).
-
-- Recommended commands:
-
-```bash
-uv run pytest
-uv run pytest tests/test_strategies_lhs.py -k "basic"
+```console
+uv sync --all-groups --all-extras --locked
 ```
 
-- Property-based testing (e.g. `hypothesis`) is welcome for:
-  - Space definitions
-  - Strategy invariants (within bounds, correct shapes)
+Do not change the CI or release uv pin as part of unrelated changes.
 
-- Agents:
-  - If you change behavior, **update or add tests** in the same PR.
-  - Never comment out failing tests to “make CI green”.
+Do not weaken the existing Python/OS test matrix, coverage thresholds, strict
+lint/type settings, or documentation warnings-as-errors policy.
 
----
+## Release readiness
 
-## 5. CLI and GUI
+After completing a user-facing feature, behavior change, or important fix and
+after the completion gate passes, briefly evaluate whether the accumulated
+changes since the latest version tag form a suitable release. Use the Git
+history, public API changes, the `CHANGELOG.md` Unreleased section, and the
+state of tests and documentation. Do not judge readiness from commit counts
+alone.
 
-### CLI
+Recommend a release only when the accumulated changes form a coherent,
+user-visible release theme or contain an important sampling, public-API, or
+distribution fix. When recommending one, state the suggested Semantic
+Versioning bump, the reasons, and any remaining release work. If a release is
+not warranted, do not mention release readiness in the final response.
 
-- The CLI entrypoint should be a single console script (`optiseed`) defined in `pyproject.toml`.
-- CLI responsibilities:
-  - Parse configuration (arguments / config file).
-  - Call core functions from `src/optiseed/core/` and `src/optiseed/strategies/`.
-  - Write results to disk (CSV/JSON) and print a concise summary.
-- Do **not** implement business logic inside the CLI parser; put it in `core` / `strategies`.
-
-### Optional GUI
-
-- GUI code must be:
-  - Placed under `src/optiseed/gui/`.
-  - Guarded by an extra dependency group, e.g. `optiseed[gui]`.
-- The project must remain fully usable in **pure CLI / library mode** without installing GUI dependencies.
-- Agents adding GUI features:
-  - Import GUI libraries only inside functions, not at module top level, to keep import failures graceful.
-
----
-
-## 6. Versioning and releases
-
-- Follow **semantic versioning**:
-  - `MAJOR`: breaking public API changes.
-  - `MINOR`: new features added in a backward-compatible way.
-  - `PATCH`: bug fixes and small improvements.
-
-- Public API is defined by:
-  - Exports from `src/optiseed/__init__.py`.
-  - Documented CLI commands and options.
-
-- Before bumping versions, ensure:
-  - All tests pass.
-  - Changelog (if present) is updated.
-  - Any new dependencies are justified and documented.
-
----
-
-## 7. Agent roles and behavior
-
-The following roles are recommended when using coding agents:
-
-### `architect`
-
-- Responsibilities:
-  - Propose or refactor high-high structure in `core/` and `strategies/`.
-  - Ensure new designs keep configuration and reproducibility central.
-- Guidelines:
-  - Avoid tight coupling between strategies and specific optimizers.
-  - Prefer small interfaces over large, god-objects.
-
-### `coder`
-
-- Responsibilities:
-  - Implement strategies, utilities, and CLI features based on existing design.
-  - Keep changes localized; avoid drive-by refactors unless requested.
-- Guidelines:
-  - Always add or update tests for new behavior.
-  - Run lint + tests before finishing work.
-
-### `tester`
-
-- Responsibilities:
-  - Add missing tests, improve coverage, and create regression tests.
-- Guidelines:
-  - Reproduce reported bugs in tests first, then fix them.
-  - For numerical algorithms, test for invariants rather than exact floating-point values where appropriate.
-
-### `docs-writer`
-
-- Responsibilities:
-  - Improve docstrings, README, and usage examples.
-  - Ensure examples stay in sync with the current API.
-- Guidelines:
-  - Prefer small, executable examples that can be turned into tests later.
-  - Keep language concise and practical.
-
-### `maintainer`
-
-- Responsibilities:
-  - Enforce conventions in this AGENTS file.
-  - Review agent-generated changes for clarity, simplicity, and performance.
-- Guidelines:
-  - Reject changes that significantly increase complexity without clear benefit.
-  - Keep dependency footprint small and well-justified.
-
----
-
-## 8. When in doubt
-
-- Prefer **clear, boring, well-tested** code over clever one-liners.
-- Preserve backward compatibility unless a breaking change is explicitly requested.
-- If a user prompt conflicts with these rules, **follow this AGENTS.md** and leave a note in the changes explaining the trade-off.
+Releases are cut only from a commit on `main` whose `CI gate` succeeded;
+`release.yml` verifies both before building. This is an advisory check only.
+Never change the package version, create a release commit or tag, push, or
+publish a GitHub Release unless the user explicitly requests it.

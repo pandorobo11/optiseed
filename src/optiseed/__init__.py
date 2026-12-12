@@ -1,8 +1,5 @@
-"""Public API surface for optiseed.
+"""Space-filling initial designs (seeds) for optimization algorithms."""
 
-Keep exports minimal and stable; prefer importing from submodules internally.
-"""
+__version__ = "0.1.0"
 
-from .strategies import greedy_farthest_sample, lhs_sample, sobol_sample
-
-__all__ = ["sobol_sample", "lhs_sample", "greedy_farthest_sample"]
+__all__ = ["__version__"]

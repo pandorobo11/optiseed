@@ -222,3 +222,30 @@ def test_non_utf8_file_is_rejected_with_path(tmp_path: Path, reader: Any) -> Non
 def test_missing_space_file_raises_os_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         read_space(tmp_path / "missing.json")
+
+
+@pytest.mark.parametrize(
+    "write",
+    [
+        lambda path: write_design(_design(), path),
+        lambda path: write_space(Space(np.array([[0.0, 1.0]])), path),
+    ],
+    ids=["design", "space"],
+)
+def test_writers_use_unix_line_endings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, write: Callable[[Path], None]
+) -> None:
+    # Text mode would write the platform's line ending (CRLF on Windows)
+    # unless newline="\n" is given; record the argument to check it anywhere.
+    newlines: list[object] = []
+    real_open = open
+
+    def recording_open(*args: Any, **kwargs: Any) -> Any:
+        newlines.append(kwargs.get("newline"))
+        return real_open(*args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", recording_open)
+    path = tmp_path / "file.json"
+    write(path)
+    assert newlines == ["\n"]
+    assert b"\r" not in path.read_bytes()

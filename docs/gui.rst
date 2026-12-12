@@ -175,7 +175,18 @@ The results are:
   histograms share one count axis, from zero to the largest bin count of any
   method. The scatter plots share the display budget of the scatter-plot matrix (about
   30,000 points in total) and say so when they show a subset;
-- a design JSON download for each method.
+- downloads: **Metrics (CSV)**, the metric table with raw numbers
+  (``metrics.csv``: one row per method with the columns ``method``,
+  ``n_samples``, ``seed``, each metric under its plain name and ``time_s``;
+  values are written at full precision, so they read back exactly, and an
+  undefined metric is an empty cell); **All (ZIP)**, an archive
+  (``comparison.zip``) with ``metrics.csv`` and the design JSON and points CSV
+  of every method; and for each method its design JSON
+  (``design-<method>.json``) and points CSV (``points-<method>.csv``, the same
+  format as the **Generate** tab's points CSV and
+  :func:`~optiseed.api.save_points`). The archive's members have a fixed time,
+  permissions and "made by" system, so the same comparison gives the same ZIP
+  bytes on every platform (with the same zlib).
 
 Results are kept in the session, keyed by all their inputs (space, number of
 points, method, config and effective seed): changing the plotted dimensions or

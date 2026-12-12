@@ -12,7 +12,8 @@ the wheel from the GitHub Releases page of the repository and install it:
 
    pip install optiseed-0.1.0-py3-none-any.whl
 
-The optional GUI needs Streamlit, installed with the ``gui`` extra:
+The optional GUI needs Streamlit 1.56 or later (below 2), installed with the
+``gui`` extra:
 
 .. code-block:: console
 

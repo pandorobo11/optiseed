@@ -16,7 +16,7 @@ pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest
 
 from optiseed import api
-from optiseed.gui import APP_PATH, charts
+from optiseed.gui import APP_PATH, charts, state
 
 # Generous: the first run imports Streamlit and SciPy, and CI runners on
 # Windows and macOS can be slow.
@@ -64,7 +64,8 @@ def _fill(
 ) -> None:
     app.selectbox(key="method").set_value(method).run()
     app.number_input(key="n_samples").set_value(n_samples)
-    app.text_area(key="bounds").input(bounds)
+    _text_mode(app)
+    app.text_area(key="space:text").input(bounds)
     app.text_input(key="seed").input(seed)
     for name, value in (config or {}).items():
         key = f"config:{method}:{name}"
@@ -85,6 +86,23 @@ def _chart_specs(app: AppTest) -> list[dict[str, Any]]:
 def _matrix_rows(app: AppTest) -> list[list[dict[str, Any]]]:
     matrix = _chart_specs(app)[0]
     return [row["hconcat"] for row in matrix["vconcat"]]
+
+
+def _text_mode(app: AppTest) -> None:
+    app.segmented_control(key="space:mode").set_value("Text").run()
+    assert not app.exception
+
+
+def _table_key(app: AppTest) -> str:
+    return f"space:table:{app.session_state['space:version']}"
+
+
+def _table(app: AppTest) -> dict[str, list[Any]]:
+    """Return the base rows of the visible bounds table editor."""
+    assert len(app.data_editor) == 1
+    rows = app.session_state["space:rows"]
+    assert isinstance(rows, dict)
+    return rows
 
 
 def _generate(app: AppTest) -> api.Design:
@@ -265,6 +283,278 @@ def test_many_points_show_strata_table_and_scatter_subset(
     assert list(strata["dimension"]) == list(design.space.names)
     assert list(strata["one point"]) == [120, 120, 120]
     assert list(strata["empty"]) == [0, 0, 0]
+
+
+# --- bounds input ------------------------------------------------------------
+
+
+def test_table_mode_is_default_and_generates_default_space() -> None:
+    app = _app()
+    assert app.segmented_control(key="space:mode").value == "Table"
+    assert _table(app) == {
+        "name": ["x0", "x1"],
+        "lower": [0.0, 0.0],
+        "upper": [1.0, 1.0],
+    }
+    assert len(app.text_area) == 0
+    app.text_input(key="seed").input("7").run()
+    design = _generate(app)
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]))
+    assert design == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=7)
+
+
+def test_table_edits_are_used() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"name": "width", "lower": -5.0, "upper": 5.0}},
+        "added_rows": [{"name": "angle", "lower": 0.0, "upper": 0.001}, {}],
+        "deleted_rows": [1],
+    }
+    app.number_input(key="n_samples").set_value(N_SAMPLES)
+    app.text_input(key="seed").input("3").run()
+    design = _generate(app)
+    space = api.Space(np.array([[-5.0, 5.0], [0.0, 0.001]]), ("width", "angle"))
+    assert design == api.sample(N_SAMPLES, space, "sobol", seed=3)
+
+
+def test_table_errors_name_the_row() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {1: {"upper": None}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    app.button(key="generate").click().run()
+    assert not app.exception
+    assert [error.value for error in app.error] == [
+        "row 2: expected a finite number for upper, got an empty cell"
+    ]
+    assert "design" not in app.session_state
+
+
+def test_text_mode_ignores_table_and_table_mode_ignores_text() -> None:
+    app = _app()
+    _fill(app, method="sobol", seed="0", bounds="a, 0, 2", n_samples=4)
+    assert len(app.data_editor) == 0
+    design = _generate(app)
+    assert design.space == api.Space(np.array([[0.0, 2.0]]), ("a",))
+
+    app.segmented_control(key="space:mode").set_value("Table").run()
+    assert len(app.text_area) == 0
+    design = _generate(app)
+    assert design.space.names == ("x0", "x1")
+
+
+def test_switching_modes_keeps_text_and_table_edits() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"name": "w"}, 1: {"name": "h", "upper": 9.0}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    _text_mode(app)
+    app.text_area(key="space:text").input("a, 0, 2").run()
+    app.segmented_control(key="space:mode").set_value("Table").run()
+    assert _table(app) == {
+        "name": ["w", "h"],
+        "lower": [0.0, 0.0],
+        "upper": [1.0, 9.0],
+    }
+    _text_mode(app)
+    assert app.text_area(key="space:text").value == "a, 0, 2"
+
+
+def test_quick_fill_resets_table() -> None:
+    app = _app()
+    _text_mode(app)
+    app.number_input(key="space:fill_n_dim").set_value(3)
+    app.number_input(key="space:fill_lower").set_value(-2.5)
+    app.number_input(key="space:fill_upper").set_value(4.0)
+    app.button(key="space:fill").click().run()
+    assert not app.exception
+    assert app.segmented_control(key="space:mode").value == "Table"
+    assert _table(app) == {
+        "name": ["x0", "x1", "x2"],
+        "lower": [-2.5, -2.5, -2.5],
+        "upper": [4.0, 4.0, 4.0],
+    }
+    app.text_input(key="seed").input("1").run()
+    design = _generate(app)
+    assert design.space == api.Space(np.full((3, 2), [-2.5, 4.0]))
+
+
+def test_quick_fill_discards_previous_edits() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"lower": 0.5}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    app.button(key="space:fill").click().run()
+    app.text_input(key="seed").input("1").run()
+    design = _generate(app)
+    assert design.space == api.Space(np.full((2, 2), [0.0, 1.0]))
+
+
+@pytest.mark.parametrize("kind", ["space", "design"])
+def test_file_load_replaces_table(tmp_path: Path, kind: str) -> None:
+    path = tmp_path / f"{kind}.json"
+    if kind == "space":
+        api.save_space(SPACE, path)
+    else:
+        api.save_design(api.sample(3, SPACE, "lhs", seed=0), path)
+    app = _app()
+    _text_mode(app)
+    app.file_uploader(key="space:upload").upload(
+        path.name, path.read_bytes(), "application/json"
+    ).run()
+    assert not app.exception
+    assert app.segmented_control(key="space:mode").value == "Table"
+    assert _table(app) == {
+        "name": ["width", "height", "angle"],
+        "lower": [-5.0, 100.0, 0.0],
+        "upper": [5.0, 200.0, 0.001],
+    }
+    assert [success.value for success in app.success] == [
+        f"Loaded 3 dimension(s) from {path.name}."
+    ]
+    _fill(app, method="sobol", seed="2", bounds="0, 1")
+    app.segmented_control(key="space:mode").set_value("Table").run()
+    design = _generate(app)
+    assert design == api.sample(N_SAMPLES, SPACE, "sobol", seed=2)
+
+
+def test_invalid_file_shows_error_and_keeps_table() -> None:
+    app = _app()
+    before = _table(app)
+    app.file_uploader(key="space:upload").upload(
+        "bad.json", b'{"bounds": [[1, 0]]}', "application/json"
+    ).run()
+    assert not app.exception
+    errors = [error.value for error in app.error]
+    assert len(errors) == 1
+    assert "invalid space in 'bad.json'" in errors[0]
+    assert "lower < upper" in errors[0]
+    assert _table(app) == before
+
+
+def test_deleting_every_row_then_switching_modes_keeps_table_usable() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {},
+        "added_rows": [],
+        "deleted_rows": [0, 1],
+    }
+    app.run()
+    _text_mode(app)
+    app.segmented_control(key="space:mode").set_value("Table").run()
+    assert not app.exception
+    assert _table(app) == {"name": [""], "lower": [None], "upper": [None]}
+    app.button(key="generate").click().run()
+    assert [error.value for error in app.error] == [
+        "expected at least one row of bounds, got none"
+    ]
+
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"name": "w", "lower": -1.0, "upper": 1.0}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.text_input(key="seed").input("4").run()
+    assert not app.exception
+    design = _generate(app)
+    space = api.Space(np.array([[-1.0, 1.0]]), ("w",))
+    assert design == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=4)
+
+
+def test_table_edit_sent_with_mode_change_is_kept() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {1: {"name": "h", "upper": 9.0}},
+        "added_rows": [{"name": "z", "lower": 2.0, "upper": 3.0}],
+        "deleted_rows": [0],
+    }
+    app.segmented_control(key="space:mode").set_value("Text").run()
+    assert not app.exception
+    assert len(app.data_editor) == 0
+    app.segmented_control(key="space:mode").set_value("Table").run()
+    assert not app.exception
+    expected = {"name": ["h", "z"], "lower": [0.0, 2.0], "upper": [9.0, 3.0]}
+    assert _table(app) == expected
+    app.text_input(key="seed").input("5").run()
+    design = _generate(app)
+    space = api.Space(np.array([[0.0, 9.0], [2.0, 3.0]]), ("h", "z"))
+    assert design == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=5)
+
+
+def test_uploaded_names_round_trip_to_generated_design(tmp_path: Path) -> None:
+    space = api.Space(
+        np.array([[0.0, 1.0], [-2.0, 2.0], [5.0, 6.0]]), (" x ", "a", " a")
+    )
+    path = tmp_path / "space.json"
+    api.save_space(space, path)
+    app = _app()
+    app.file_uploader(key="space:upload").upload(
+        path.name, path.read_bytes(), "application/json"
+    ).run()
+    assert not app.exception
+    app.text_input(key="seed").input("6").run()
+    design = _generate(app)
+    assert design.space == space
+    assert design == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=6)
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (
+            b'{"bounds": [[0, 1]], "names": ["\\ud800"]}',
+            "invalid space in 'odd.json': expected every name to be encodable as "
+            "UTF-8, got '\\ud800'",
+        ),
+        (b"\xff", "expected UTF-8 text in 'odd.json', got 'utf-8' codec"),
+    ],
+)
+def test_unreadable_upload_shows_error_and_keeps_table(
+    data: bytes, message: str
+) -> None:
+    app = _app()
+    before = _table(app)
+    app.file_uploader(key="space:upload").upload(
+        "odd.json", data, "application/json"
+    ).run()
+    assert not app.exception
+    errors = [error.value for error in app.error]
+    assert len(errors) == 1
+    assert errors[0].startswith(message)
+    assert "optiseed-gui-" not in errors[0]
+    assert _table(app) == before
+    app.text_input(key="seed").input("0").run()
+    _generate(app)
+
+
+def test_fractional_edit_after_integer_edits_and_mode_switch_is_kept() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"upper": 2}, 1: {"upper": 3}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.segmented_control(key="space:mode").set_value("Text").run()
+    app.segmented_control(key="space:mode").set_value("Table").run()
+    assert not app.exception
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"upper": 2.75}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.text_input(key="seed").input("7").run()
+    assert not app.exception
+    design = _generate(app)
+    assert design.space.bounds[:, 1].tolist() == [2.75, 3.0]
 
 
 def test_app_path_points_to_bundled_page() -> None:

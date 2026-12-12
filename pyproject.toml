@@ -29,7 +29,7 @@ dependencies = [
 
 [project.optional-dependencies]
 gui = [
-  "streamlit",
+  "streamlit>=1.56,<2",
 ]
 
 [project.scripts]

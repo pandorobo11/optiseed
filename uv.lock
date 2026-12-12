@@ -1168,7 +1168,7 @@ security = [
 requires-dist = [
     { name = "numpy", specifier = ">=2.0" },
     { name = "scipy", specifier = ">=1.15" },
-    { name = "streamlit", marker = "extra == 'gui'" },
+    { name = "streamlit", marker = "extra == 'gui'", specifier = ">=1.56,<2" },
 ]
 provides-extras = ["gui"]
 

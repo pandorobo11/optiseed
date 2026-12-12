@@ -1,5 +1,6 @@
 """Unit tests of the GUI widget-value conversion (``optiseed.gui.state``)."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -582,3 +583,17 @@ def test_editor_rows_give_numeric_bounds_as_float() -> None:
     table = state.editor_rows(rows)
     assert table == {"name": ["a", "b"], "lower": [0.0, None], "upper": [2.0, 3.5]}
     assert all(type(cell) is float for cell in (*table["upper"], table["lower"][0]))
+
+
+def test_space_from_file_reports_json_nested_too_deep(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Whether a given nesting depth exhausts the recursion limit depends on
+    # the Python version, so the RecursionError is simulated.
+    def too_deep(*args: object, **kwargs: object) -> object:
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr(json, "loads", too_deep)
+    with pytest.raises(ValueError, match=r"^invalid JSON in 'deep\.json': ") as info:
+        state.space_from_file("deep.json", b"[[]]")
+    assert "nesting too deep" in str(info.value)

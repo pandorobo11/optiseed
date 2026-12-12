@@ -122,13 +122,28 @@ def test_invalid_designs_are_rejected(
         ('{"points": [[NaN, 0.0]]}', "non-finite number NaN"),
         ('{"points": [[Infinity, 0.0]]}', "non-finite number Infinity"),
         ("[1, 2]", "expected a mapping for a design"),
-        ("[" * 100_000 + "]" * 100_000, "nesting too deep"),
     ],
 )
 def test_malformed_json_is_rejected(tmp_path: Path, text: str, message: str) -> None:
     path = tmp_path / "design.json"
     path.write_text(text, encoding="utf-8")
     with pytest.raises(ValueError, match=message):
+        read_design(path)
+
+
+def _too_deep(*args: object, **kwargs: object) -> object:
+    raise RecursionError("maximum recursion depth exceeded")
+
+
+def test_json_nesting_too_deep_is_invalid_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Whether a given nesting depth exhausts the recursion limit depends on
+    # the Python version, so the RecursionError is simulated.
+    path = tmp_path / "design.json"
+    path.write_text("[[]]", encoding="utf-8")
+    monkeypatch.setattr(json, "loads", _too_deep)
+    with pytest.raises(ValueError, match=r"invalid JSON in .*nesting too deep"):
         read_design(path)
 
 

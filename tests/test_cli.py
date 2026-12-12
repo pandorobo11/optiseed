@@ -87,6 +87,33 @@ def test_sample_json_matches_api(
     )
 
 
+def test_sample_config_json_accepts_maxpro_auto(tmp_path: Path) -> None:
+    out = tmp_path / "design.json"
+    assert (
+        main(
+            [
+                "sample",
+                "--method",
+                "maxpro",
+                "--n",
+                "34",
+                "--bounds",
+                json.dumps(BOUNDS),
+                "--seed",
+                "0",
+                "--config",
+                '{"swap_iterations": null, "continuous": false}',
+                "--out",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    assert api.load_design(out).config == api.MaxProConfig(
+        swap_iterations=1020, continuous=False
+    )
+
+
 @pytest.mark.parametrize("method", api.list_methods())
 def test_sample_csv_with_space_file_matches_api(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], method: Any

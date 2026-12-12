@@ -37,10 +37,48 @@ def test_list_methods_matches_registry() -> None:
 @pytest.mark.parametrize("method", METHODS)
 def test_default_config_is_used_and_recorded(method: Method) -> None:
     design = api.sample(5, SPACE, method, seed=0)
-    assert design.config == CONFIG_TYPES[method]()
+    expected = (
+        api.MaxProConfig(swap_iterations=1000)
+        if method == "maxpro"
+        else CONFIG_TYPES[method]()
+    )
+    assert design.config == expected
     assert design.method == method
     assert design.space == SPACE
     assert design.points.shape == (5, 2)
+
+
+def test_maxpro_records_automatic_budget_for_sampling() -> None:
+    config = api.MaxProConfig(continuous=False)
+    design = api.sample(51, SPACE, "maxpro", config=config, seed=0)
+    assert design.config == api.MaxProConfig(swap_iterations=1020, continuous=False)
+    assert design.to_dict()["config"]["swap_iterations"] == 1020
+    assert design == api.sample(
+        51, SPACE, design.method, config=design.config, seed=design.seed
+    )
+
+
+def test_maxpro_explicit_1000_matches_previous_default_annealing() -> None:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]))
+    # Captured from origin/main at 22020f8 with the old default swap budget
+    # and continuous refinement disabled to isolate the annealing stage.
+    previous = np.array(
+        [
+            [0.23583068949234953, 0.8379904756031793],
+            [0.31941435283754366, 0.21859922864182668],
+            [0.8942559093712574, 0.4209157119036255],
+            [0.5142656117792801, 0.5452707408987052],
+        ]
+    )
+    for swaps in (1000, None):
+        design = api.sample(
+            4,
+            space,
+            "maxpro",
+            config=api.MaxProConfig(swap_iterations=swaps, continuous=False),
+            seed=0,
+        )
+        np.testing.assert_array_equal(design.points, previous)
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -150,6 +188,7 @@ def test_make_config_overrides_defaults() -> None:
     assert api.make_config("lhs", optimization=None) == api.LHSConfig(
         optimization=None, scramble=True
     )
+    assert api.make_config("maxpro", swap_iterations=None) == api.MaxProConfig()
 
 
 def test_make_config_rejects_unknown_fields_and_values() -> None:

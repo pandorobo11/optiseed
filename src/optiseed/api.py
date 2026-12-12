@@ -147,7 +147,9 @@ def sample(
     count = validate_positive_int(n_samples, "n_samples")
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
-    resolved = registry.resolve_config(spec.name, config)
+    resolved = registry.resolve_config(
+        spec.name, config, n_free=count, n_dim=space.n_dim
+    )
     versions = _versions()
     effective_seed = resolve_seed(seed)
     points = registry.generate_points(
@@ -242,11 +244,14 @@ def augment(
     spec = registry.get_method(method)
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
-    resolved = registry.resolve_config(spec.name, config)
+    count = validate_positive_int(n_new, "n_new")
+    resolved = registry.resolve_config(
+        spec.name, config, n_free=count, n_dim=space.n_dim
+    )
     versions = _versions()
     effective_seed = resolve_seed(seed)
     old, new = registry.augment_points(
-        spec.name, existing, n_new, space, resolved, make_generator(effective_seed)
+        spec.name, existing, count, space, resolved, make_generator(effective_seed)
     )
     return Design(
         points=np.concatenate((old, new)),
@@ -416,7 +421,7 @@ def make_config(method: Method, /, **values: object) -> Config:
     >>> make_config("gfp", candidate_ratio=20)
     GFPConfig(candidate_ratio=20)
     >>> make_config("maxpro", continuous=False)
-    MaxProConfig(swap_iterations=1000, continuous=False, max_iterations=200)
+    MaxProConfig(swap_iterations=None, continuous=False, max_iterations=200)
     """
     spec = registry.get_method(method)
     return config_from_dict(

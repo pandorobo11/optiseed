@@ -27,6 +27,7 @@ from optiseed.core.config import (
     MaxProConfig,
     Method,
     SobolConfig,
+    resolve_config_for_size,
     validate_config,
     validate_method,
 )
@@ -178,20 +179,26 @@ def get_method(method: object) -> MethodSpec[Any]:
     return _REGISTRY[validate_method(method)]
 
 
-def resolve_config(method: object, config: object | None) -> Config:
-    """Return ``config``, or the default config of ``method`` if it is ``None``.
+def resolve_config(
+    method: object, config: object | None, *, n_free: int, n_dim: int
+) -> Config:
+    """Return the effective config of ``method`` for the design size.
 
     Parameters
     ----------
     method : object
         Method name.
     config : Config or None
-        Candidate config.
+        Candidate config. When ``None``, use the method's default config.
+    n_free : int
+        Number of points to generate or add.
+    n_dim : int
+        Number of dimensions.
 
     Returns
     -------
     Config
-        The config to use.
+        The config to use, with any automatic swap budget resolved.
 
     Raises
     ------
@@ -200,14 +207,14 @@ def resolve_config(method: object, config: object | None) -> Config:
 
     Examples
     --------
-    >>> resolve_config("gfp", None)
+    >>> resolve_config("gfp", None, n_free=20, n_dim=2)
     GFPConfig(candidate_ratio=10)
     """
     spec = get_method(method)
-    if config is None:
-        default: Config = spec.default_config
-        return default
-    return validate_config(spec.name, config)
+    resolved: Config = (
+        spec.default_config if config is None else validate_config(spec.name, config)
+    )
+    return resolve_config_for_size(resolved, n_free=n_free, n_dim=n_dim)
 
 
 def generate_points(
@@ -254,7 +261,7 @@ def generate_points(
     count = validate_positive_int(n_samples, "n_samples")
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
-    resolved = resolve_config(spec.name, config)
+    resolved = resolve_config(spec.name, config, n_free=count, n_dim=space.n_dim)
     points: npt.NDArray[np.float64] = spec.generate(count, space, resolved, rng)
     return points
 
@@ -337,7 +344,7 @@ def augment_points(
         points = validate_points(existing, space.bounds)
     except ValueError as error:
         raise ValueError(f"invalid existing points: {error}") from error
-    resolved = resolve_config(spec.name, config)
+    resolved = resolve_config(spec.name, config, n_free=count, n_dim=space.n_dim)
     # One memory layout for every caller: the floating-point reductions of the
     # strategies (and so the new points) must not depend on whether
     # ``existing`` was Fortran-ordered, a strided view, or loaded from JSON.

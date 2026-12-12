@@ -322,17 +322,18 @@ Method and config
    whole.
 
 .. figure:: _static/gui/augment.png
-   :alt: The Augment tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points in grey and new points in red.
+   :alt: The Augment tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points as blue squares and new points as red circles.
    :width: 100%
 
-   Fourteen MaxPro points added to six existing points (grey) that cluster at low temperature and pressure; the new points (red) fill the rest of the space.
+   Fourteen MaxPro points added to six existing points (blue squares) that cluster at low temperature and pressure; the new points (red circles) fill the rest of the space.
 
 **Augment** shows the combined design, the existing points first:
 
 - the points table with a ``role`` column (``existing`` or ``new``);
 - the scatter-plot matrix, strata table and nearest-neighbour histogram of
-  the **Generate** tab, with existing points in grey and new points in red
-  (with a legend); histogram bars are stacked by role, and the strata table
+  the **Generate** tab, with existing points in blue and new points in red
+  (with one legend for colour and shape); in the scatter plots the existing
+  points are slightly larger squares and the new points circles; histogram bars are stacked by role, and the strata table
   adds, for each role, the number of strata that hold a point of that role;
 - the effective seed (drawn when the seed is blank);
 - the quality report of the combined design;
@@ -426,10 +427,10 @@ Criterion
    below the selection.
 
 .. figure:: _static/gui/select.png
-   :alt: The Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by maximin, and the scatter-plot matrix with the selected points in red over the unselected candidates in faint blue.
+   :alt: The Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by maximin, and the scatter-plot matrix with the selected points as red circles over the unselected candidates as small faint grey dots.
    :width: 100%
 
-   Fifteen points selected by maximin from 150 candidates generated inside the region temperature + 10 × pressure ≤ 100 (seed 42); the unselected candidates are drawn faintly behind the selected points.
+   Fifteen points selected by maximin from 150 candidates generated inside the region temperature + 10 × pressure ≤ 100 (seed 42); the unselected candidates are drawn as small faint grey dots behind the selected points.
 
 For example, with the space ``temperature`` 20–80, ``pressure`` 1–5 and
 ``time`` 10–60 in the sidebar and seed 42, choose **Generate in the space**,
@@ -460,11 +461,13 @@ existing points and press **Select** again.
   each point's 0-based row number among the candidates (the rows of the
   uploaded file, or of the candidate pool download);
 - the scatter-plot matrix, strata table and nearest-neighbour histogram of
-  the **Generate** tab for the existing and selected points (existing grey
-  and selected red when there are existing points or candidates are drawn;
-  otherwise the selected points have the single colour of the **Generate**
-  tab); the scatter plots also draw the unselected candidates
-  faintly in blue behind them (with a single dimension there is no scatter
+  the **Generate** tab for the existing and selected points (existing blue
+  and selected red when there are existing points or candidates are drawn,
+  with one legend for colour and shape; otherwise the selected points have
+  the single colour of the **Generate** tab); in the scatter plots the
+  existing points are slightly larger squares and the selected points
+  circles, and the unselected candidates are drawn behind them as small,
+  faint grey dots (with a single dimension there is no scatter
   plot, and the candidates are not drawn). Each scatter cell draws at most
   30,000 divided by the number of scatter cells (2,000 with six dimensions)
   existing and selected points. The selected points come first and are all

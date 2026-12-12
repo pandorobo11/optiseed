@@ -888,3 +888,175 @@ def test_one_dimension_shows_no_background() -> None:
         design, charts.MatrixOptions((0,)), background=[[0.5], [0.25]]
     )
     assert (summary.n_background, summary.shown_background) == (2, 0)
+
+
+# --- role markers (colour, shape, size) -------------------------------------
+
+
+def test_existing_points_are_larger_blue_squares() -> None:
+    design = _augmented()
+    roles = charts.design_roles(design)
+    spec = charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1)), roles=roles)
+    altair.VConcatChart.from_dict(spec)  # raises on an invalid spec
+    cell = _cells(spec)[1][0]
+    marker = charts.marker_style(design.n_samples)
+    assert cell["mark"] == {
+        "type": "point",
+        "filled": True,
+        "opacity": marker["opacity"],
+    }
+    encoding = cell["encoding"]
+    assert encoding["color"]["scale"]["range"] == ["#1f6fd1", "#e45756"]
+    assert encoding["shape"]["scale"] == {
+        "domain": ["existing", "new"],
+        "range": ["square", "circle"],
+    }
+    existing_size, new_size = encoding["size"]["scale"]["range"]
+    assert new_size == marker["size"]
+    assert existing_size > new_size
+    # One merged legend: shape shares the colour legend's field and title.
+    assert encoding["shape"]["field"] == encoding["color"]["field"] == "role"
+    assert encoding["shape"]["title"] == encoding["color"]["title"]
+    assert encoding["shape"]["legend"] == encoding["color"]["legend"]
+    assert encoding["size"]["legend"] is None
+    # Size uses a prefixed copy of the role, so the legend symbols keep a
+    # fixed size.
+    assert cell["transform"] == [
+        {"calculate": "'emphasis:' + datum.role", "as": "emphasis"}
+    ]
+    assert encoding["size"]["field"] == "emphasis"
+    assert encoding["color"]["legend"] == {
+        "orient": "top",
+        "symbolSize": 80.0,
+        "symbolOpacity": 1,
+    }
+    # The histogram bars keep the role colours but take no shape.
+    histogram = _cells(spec)[0][0]["encoding"]
+    assert histogram["color"]["scale"]["range"] == ["#1f6fd1", "#e45756"]
+    assert "shape" not in histogram
+    # Existing points are drawn first, below the new ones.
+    assert [r["role"] for r in spec["data"]["values"]] == roles
+
+
+def test_candidates_are_small_faint_grey_circles() -> None:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]), ("a", "b"))
+    combined = api.sample(5, space, "sobol", seed=0)
+    roles = ["existing"] * 2 + ["selected"] * 3
+    background = api.sample(20, space, "sobol", seed=1).points
+    spec = charts.scatter_matrix_spec(
+        combined, charts.MatrixOptions((0, 1)), roles=roles, background=background
+    )
+    altair.VConcatChart.from_dict(spec)
+    encoding = _cells(spec)[1][0]["encoding"]
+    domain = ["candidate", "existing", "selected"]
+    assert encoding["color"]["scale"] == {
+        "domain": domain,
+        "range": ["#9a9a9a", "#1f6fd1", "#e45756"],
+    }
+    assert encoding["shape"]["scale"]["range"] == ["circle", "square", "circle"]
+    candidate_size, existing_size, selected_size = encoding["size"]["scale"]["range"]
+    assert candidate_size <= 0.5 * selected_size < existing_size
+    assert encoding["opacity"]["field"] == "emphasis"
+    candidate_opacity, *foreground = encoding["opacity"]["scale"]["range"]
+    assert candidate_opacity <= charts.CANDIDATE_OPACITY <= 0.35
+    assert foreground == [charts.FOREGROUND_OPACITY] * 2
+    # Draw order: candidates, then existing, then selected on top.
+    drawn = [r["role"] for r in spec["data"]["values"]]
+    assert drawn == ["candidate"] * 20 + roles
+
+
+def test_single_role_chart_has_no_role_legend() -> None:
+    spec = charts.scatter_matrix_spec(_design(6), charts.MatrixOptions((0, 1)))
+    for row in _cells(spec):
+        for cell in row:
+            for channel in ("color", "shape", "size", "opacity"):
+                assert channel not in cell["encoding"]
+    scatter = _cells(spec)[1][0]
+    assert scatter["mark"]["type"] == "circle"
+    assert scatter["mark"]["size"] == charts.marker_style(6)["size"]
+
+
+def _scatter_role_cell(
+    n_existing: int, n_new: int, n_background: int, new_role: str = "selected"
+) -> tuple[dict[str, Any], dict[str, float]]:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]), ("a", "b"))
+    combined = api.sample(n_existing + n_new, space, "sobol", seed=0)
+    roles = ["existing"] * n_existing + [new_role] * n_new
+    background = (
+        api.sample(n_background, space, "sobol", seed=1).points
+        if n_background
+        else None
+    )
+    spec = charts.scatter_matrix_spec(
+        combined, charts.MatrixOptions((0, 1)), roles=roles, background=background
+    )
+    altair.VConcatChart.from_dict(spec)  # raises on an invalid spec
+    marker = charts.marker_style(n_existing + n_new + n_background)
+    return _cells(spec)[1][0], marker
+
+
+def _emphasis(encoding: dict[str, Any], channel: str) -> dict[str, float]:
+    """Map role to value of a size or opacity scale, checking its form."""
+    definition = encoding[channel]
+    scale = definition["scale"]
+    # Ordinal, not Vega-Lite's default point scale, which interpolates the
+    # range instead of mapping it one to one.
+    assert scale["type"] == "ordinal"
+    assert definition["field"] == "emphasis"
+    assert definition["legend"] is None
+    assert len(scale["domain"]) == len(scale["range"])
+    roles = [value.removeprefix("emphasis:") for value in scale["domain"]]
+    assert scale["domain"] == [f"emphasis:{role}" for role in roles]
+    return dict(zip(roles, scale["range"], strict=True))
+
+
+def test_three_roles_map_size_and_opacity_one_to_one() -> None:
+    cell, marker = _scatter_role_cell(n_existing=2, n_new=8, n_background=20)
+    encoding = cell["encoding"]
+    size = _emphasis(encoding, "size")
+    opacity = _emphasis(encoding, "opacity")
+    assert size == {
+        "candidate": 0.5 * marker["size"],
+        "existing": 1.3 * marker["size"],
+        "selected": marker["size"],
+    }
+    assert size["existing"] > size["selected"] > size["candidate"]
+    assert opacity == {
+        "candidate": min(marker["opacity"], charts.CANDIDATE_OPACITY),
+        "existing": charts.FOREGROUND_OPACITY,
+        "selected": charts.FOREGROUND_OPACITY,
+    }
+
+
+def test_emphasis_domain_is_separate_from_the_legend_domain() -> None:
+    cell, _ = _scatter_role_cell(n_existing=2, n_new=8, n_background=990)
+    encoding = cell["encoding"]
+    legend_domain = encoding["color"]["scale"]["domain"]
+    assert encoding["shape"]["scale"]["domain"] == legend_domain
+    for channel in ("size", "opacity"):
+        assert not set(encoding[channel]["scale"]["domain"]) & set(legend_domain)
+    # The one legend (colour and shape) draws fixed, opaque symbols.
+    for channel in ("color", "shape"):
+        legend = encoding[channel]["legend"]
+        assert legend["symbolSize"] == 80.0
+        assert legend["symbolOpacity"] == 1
+    assert cell["transform"] == [
+        {"calculate": "'emphasis:' + datum.role", "as": "emphasis"}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("n_existing", "n_new", "new_role"),
+    [(100, 300, "new"), (12, 500, "selected")],
+)
+def test_existing_points_stay_opaque_without_background(
+    n_existing: int, n_new: int, new_role: str
+) -> None:
+    cell, marker = _scatter_role_cell(n_existing, n_new, 0, new_role=new_role)
+    assert marker["opacity"] < charts.FOREGROUND_OPACITY
+    opacity = _emphasis(cell["encoding"], "opacity")
+    # New and selected points keep the opacity of marker_style.
+    assert opacity == {
+        "existing": charts.FOREGROUND_OPACITY,
+        new_role: marker["opacity"],
+    }

@@ -12,6 +12,11 @@ It is computed in the log domain with log-sum-exp, which avoids overflow when
 points are close in some coordinate. ``psi`` is infinite when a pair of
 points shares any coordinate.
 
+For a full design, pair terms are reduced in bounded blocks. The criterion
+uses constant working space beyond the validated input. The gradient adds
+only its (n, p) output. If the differences do not fit in one block,
+the gradient recomputes pair terms after finding the log normalizer.
+
 For augmentation, :func:`log_maxpro_augment_criterion` and
 :func:`log_maxpro_augment_value_and_gradient` evaluate the criterion over the
 pairs that involve at least one free (new) point, leaving out the pairs of
@@ -29,6 +34,7 @@ computer experiments. *Biometrika*, 102(2), 371-380.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from typing import Final
 
 import numpy as np
@@ -97,13 +103,83 @@ def log_maxpro_criterion(points: npt.NDArray[np.float64]) -> float:
     3.0
     """
     n_samples, n_dim = points.shape
-    first, second = np.triu_indices(n_samples, k=1)
-    differences = np.abs(points[first] - points[second])
-    if np.any(differences == 0.0):
-        return math.inf
-    # 2 * log|d| rather than log(d**2): squaring underflows for tiny gaps.
-    log_products = 2.0 * np.sum(np.log(differences), axis=1)
-    return float((logsumexp(-log_products) - math.log(log_products.size)) / n_dim)
+    return float((_pair_log_sum(points) - math.log(math.comb(n_samples, 2))) / n_dim)
+
+
+def _triangle_terms(
+    points: npt.NDArray[np.float64],
+    first: npt.NDArray[np.intp],
+    second: npt.NDArray[np.intp],
+) -> npt.NDArray[np.float64]:
+    """Evaluate one bounded upper triangle in the original pair order."""
+    gaps = points[first] - points[second]
+    np.abs(gaps, out=gaps)
+    if gaps.min() == 0.0:
+        return np.array([math.inf])
+    np.log(gaps, out=gaps)
+    return -2.0 * gaps.sum(axis=1)
+
+
+def _differences(
+    points: npt.NDArray[np.float64], rows: slice, cols: slice
+) -> Iterator[tuple[slice, npt.NDArray[np.float64]]]:
+    """Split coordinates too if even one pair exceeds the block budget."""
+    for k in range(0, points.shape[1], _BLOCK_ELEMENTS):
+        dims = slice(k, k + _BLOCK_ELEMENTS)
+        gaps = points[rows, None, dims] - points[None, cols, dims]
+        if rows == cols:
+            diagonal = np.arange(len(gaps))
+            gaps[diagonal, diagonal] = 1.0
+        yield dims, gaps
+
+
+def _pair_blocks(
+    points: npt.NDArray[np.float64],
+) -> Iterator[tuple[slice, slice, npt.NDArray[np.float64]]]:
+    """Yield upper-triangle tiles of negative log products, excluding self pairs."""
+    n, p = points.shape
+    side = max(1, math.isqrt(_BLOCK_ELEMENTS // p))
+    for i in range(0, n, side):
+        rows = slice(i, i + side)
+        for j in range(i, n, side):
+            cols = slice(j, j + side)
+            if i == j and len(points[rows]) == 1:
+                continue
+            terms = np.zeros((len(points[rows]), len(points[cols])))
+            for _, gaps in _differences(points, rows, cols):
+                np.abs(gaps, out=gaps)
+                if gaps.min() == 0.0:
+                    terms.fill(math.inf)
+                    yield rows, cols, terms
+                    return
+                # Squaring tiny gaps before taking logs can underflow.
+                np.log(gaps, out=gaps)
+                terms -= 2.0 * gaps.sum(axis=2)
+            if i == j:
+                np.fill_diagonal(terms, -math.inf)
+            yield rows, cols, terms
+
+
+def _pair_log_sum(points: npt.NDArray[np.float64]) -> float:
+    """Accumulate the pair sum relative to the largest term seen so far."""
+    if math.comb(len(points), 2) * points.shape[1] <= _BLOCK_ELEMENTS:
+        return float(
+            logsumexp(_triangle_terms(points, *np.triu_indices(len(points), k=1)))
+        )
+
+    maximum = -math.inf
+    total = 0.0
+    for rows, cols, terms in _pair_blocks(points):
+        if rows == cols:
+            terms = terms[np.triu_indices(len(terms), k=1)]
+        peak = float(terms.max())
+        if peak == math.inf:
+            return math.inf
+        if peak > maximum:
+            total *= math.exp(maximum - peak)
+            maximum = peak
+        total += float(np.exp(terms - maximum).sum())
+    return maximum + math.log(total)
 
 
 def log_maxpro_value_and_gradient(
@@ -142,19 +218,38 @@ def log_maxpro_value_and_gradient(
     (2, 1)
     """
     n_samples, n_dim = points.shape
-    differences = points[:, np.newaxis, :] - points[np.newaxis, :, :]
-    off_diagonal = ~np.eye(n_samples, dtype=bool)
-    if np.any(differences[off_diagonal] == 0.0):
-        return math.inf, np.zeros_like(points)
-    differences[~off_diagonal] = 1.0
-    terms = -2.0 * np.sum(np.log(np.abs(differences)), axis=2)
-    first, second = np.triu_indices(n_samples, k=1)
-    log_sum = float(logsumexp(terms[first, second]))
-    weights = np.exp(terms - log_sum)
-    weights[~off_diagonal] = 0.0
-    gradient = (-2.0 / n_dim) * np.sum(weights[:, :, np.newaxis] / differences, axis=1)
-    value = (log_sum - math.log(first.size)) / n_dim
-    return value, gradient
+    count = math.comb(n_samples, 2)
+    gradient = np.zeros_like(points)
+    if count * n_dim <= _BLOCK_ELEMENTS and n_samples * n_dim <= _BLOCK_ELEMENTS:
+        # Preserve both reductions for the optimizer when the triangle fits.
+        first, second = np.triu_indices(n_samples, k=1)
+        terms = _triangle_terms(points, first, second)
+        log_sum = float(logsumexp(terms))
+        if log_sum == math.inf:
+            return math.inf, gradient
+        weights = np.zeros((n_samples, n_samples))
+        weights[first, second] = weights[second, first] = np.exp(terms - log_sum)
+        step = _BLOCK_ELEMENTS // (n_samples * n_dim)
+        for start in range(0, n_samples, step):
+            rows = slice(start, start + step)
+            gaps = points[rows, None, :] - points[None, :, :]
+            diagonal = np.arange(len(gaps))
+            gaps[diagonal, start + diagonal] = 1.0
+            gradient[rows] = (weights[rows, :, None] / gaps).sum(axis=1)
+    else:
+        log_sum = _pair_log_sum(points)
+        if log_sum == math.inf:
+            return math.inf, gradient
+        for rows, cols, terms in _pair_blocks(points):
+            weights = np.exp(terms - log_sum)
+            for dims, gaps in _differences(points, rows, cols):
+                contributions = weights[:, :, None] / gaps
+                gradient[rows, dims] += contributions.sum(axis=1)
+                # Diagonal tiles already include both orientations.
+                if rows != cols:
+                    gradient[cols, dims] -= contributions.sum(axis=0)
+    gradient *= -2.0 / n_dim
+    return (log_sum - math.log(count)) / n_dim, gradient
 
 
 def free_log_products(

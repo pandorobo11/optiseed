@@ -1,12 +1,14 @@
 """Tests for optiseed.metrics.maxpro."""
 
 import math
+import tracemalloc
 
 import numpy as np
 import numpy.typing as npt
 import pytest
 from scipy.optimize import approx_fprime
 
+from optiseed.metrics import maxpro
 from optiseed.metrics.maxpro import (
     log_maxpro_criterion,
     log_maxpro_value_and_gradient,
@@ -105,3 +107,80 @@ def test_value_and_gradient_with_shared_coordinate() -> None:
 def test_rejects_invalid_points() -> None:
     with pytest.raises(ValueError, match="outside"):
         maxpro_criterion([[2.0]])
+
+
+@pytest.mark.parametrize(
+    ("n", "p", "budget"),
+    [
+        (11, 3, 48),  # 4 x 4 tiles with a partial final tile
+        (9, 2, 32),  # singleton final tile
+        (6, 7, 3),  # one pair spans several coordinate blocks
+        (4, 2, 1),
+        (5, 3, 30),  # triangle fits exactly, gradient needs multiple row blocks
+        (2, 3, 3),  # triangle fits, a full row does not
+    ],
+)
+def test_blocked_against_dense_reference(
+    monkeypatch: pytest.MonkeyPatch, n: int, p: int, budget: int
+) -> None:
+    monkeypatch.setattr(maxpro, "_BLOCK_ELEMENTS", budget)
+    points = np.random.default_rng(27).random((n, p))
+    gaps = points[:, None, :] - points[None, :, :]
+    diagonal = np.arange(n)
+    gaps[diagonal, diagonal] = 1.0
+    terms = 1.0 / np.prod(gaps**2, axis=2)
+    terms[diagonal, diagonal] = 0.0
+    total = terms.sum() / 2.0
+    expected = math.log(total / math.comb(n, 2)) / p
+    derivative = (-2.0 / p) * (terms[:, :, None] / total / gaps).sum(axis=1)
+
+    value, gradient = log_maxpro_value_and_gradient(points)
+    np.testing.assert_allclose(
+        [log_maxpro_criterion(points), value], expected, rtol=1e-12
+    )
+    np.testing.assert_allclose(gradient, derivative, rtol=1e-12, atol=1e-14)
+
+
+@pytest.mark.parametrize(("first", "second"), [(0, 1), (1, 9), (8, 9)])
+def test_blocked_shared_coordinate(
+    monkeypatch: pytest.MonkeyPatch, first: int, second: int
+) -> None:
+    monkeypatch.setattr(maxpro, "_BLOCK_ELEMENTS", 48)
+    points = np.random.default_rng(42).random((10, 3))
+    points[first, -1] = points[second, -1]
+    assert log_maxpro_criterion(points) == math.inf
+    value, gradient = log_maxpro_value_and_gradient(points)
+    assert value == math.inf
+    np.testing.assert_array_equal(gradient, np.zeros_like(points))
+
+
+def test_blocked_tiny_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(maxpro, "_BLOCK_ELEMENTS", 1)
+    points = np.array([[1.0], [0.0], [1e-200]])
+    expected = 400 * math.log(10) - math.log(3)
+    value, gradient = log_maxpro_value_and_gradient(points)
+    np.testing.assert_allclose(
+        [log_maxpro_criterion(points), value], expected, rtol=1e-12
+    )
+    np.testing.assert_allclose(gradient[:, 0], [0.0, 2e200, -2e200], rtol=1e-12)
+
+
+def test_bounded_pair_storage(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(maxpro, "_BLOCK_ELEMENTS", 4096)
+    points = np.random.default_rng(50).random((512, 4))
+    # Even one float per unordered pair would require about 1 MiB.
+    # Tracing that is already active (``python -X tracemalloc``) is kept: the
+    # peak is reset and the increment over the current allocation is measured.
+    started = not tracemalloc.is_tracing()
+    if started:
+        tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        before, _ = tracemalloc.get_traced_memory()
+        log_maxpro_criterion(points)
+        log_maxpro_value_and_gradient(points)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        if started:
+            tracemalloc.stop()
+    assert peak - before < 512 * 1024

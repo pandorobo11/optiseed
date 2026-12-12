@@ -121,3 +121,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - Installation instructions in the README and the manual use the wheel
   attached to a GitHub release only; the `pip install ... @ git+https://...`
   examples and the repository link in the manual's header are removed.
+
+### Fixed
+
+- Bound memory use when evaluating the MaxPro criterion and its gradient on
+  large designs. Pairwise coordinate differences are processed in blocks.
+  For large MaxPro designs, changes in floating-point summation order can
+  change the optimized points for a fixed seed.

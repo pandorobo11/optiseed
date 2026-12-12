@@ -51,7 +51,6 @@ AUGMENT_REQUEST_KEY = "augment_request"
 # (see _PointsKeys).
 AUGMENT_POINTS_PREFIX = "augment"
 SELECT_POINTS_PREFIX = "select:existing"
-POINTS_PREFIXES = (AUGMENT_POINTS_PREFIX, SELECT_POINTS_PREFIX)
 
 # Session-state keys of the last selection and of the request it was computed
 # from, of the candidates uploader, of the uploaded candidates (file name and
@@ -77,28 +76,6 @@ AUGMENT_CONFIG_PREFIX = "augment:config"
 AUGMENT_PLOT_PREFIX = "augment:"
 SELECT_PLOT_PREFIX = "select:"
 
-# Input widgets of the tabs: their values are kept while the manual replaces
-# the tabs. Buttons, downloads, file uploaders and table editors must not use
-# these keys (Streamlit does not allow setting their values).
-TAB_INPUT_KEYS = (
-    "method",
-    "plot_coordinates",
-    "plot_dimensions",
-    "augment:method",
-    "augment:n_new",
-    f"{AUGMENT_PLOT_PREFIX}plot_coordinates",
-    f"{AUGMENT_PLOT_PREFIX}plot_dimensions",
-    "select:n",
-    "select:criterion",
-    f"{SELECT_PLOT_PREFIX}plot_coordinates",
-    f"{SELECT_PLOT_PREFIX}plot_dimensions",
-)
-TAB_INPUT_PREFIXES = (
-    f"{GENERATE_CONFIG_PREFIX}:",
-    "compare:",
-    f"{AUGMENT_CONFIG_PREFIX}:",
-)
-
 
 @dataclass(frozen=True)
 class SharedInputs:
@@ -112,7 +89,8 @@ class SharedInputs:
 def render() -> None:
     """Render the page: shared inputs in the sidebar and one tab per workflow.
 
-    With **Show documentation** on, the manual is shown instead of the tabs.
+    The sidebar links the manual, which opens in a new browser tab, or says
+    how to build it when no rendered manual is served.
     """
     import streamlit as st
 
@@ -121,7 +99,6 @@ def render() -> None:
     st.caption("Space-filling initial designs for optimization algorithms.")
 
     with st.sidebar:
-        show_documentation = st.toggle("Show documentation", key="show_docs")
         documentation.render_home_link()
         st.header("Design space")
         n_samples = st.number_input(
@@ -140,33 +117,10 @@ def render() -> None:
         )
     inputs = SharedInputs(int(n_samples), bounds, seed_text)
 
-    if show_documentation:
-        _keep_tab_inputs()
-        for points_prefix in POINTS_PREFIXES:
-            _fold_point_edits(_PointsKeys(points_prefix))
-        documentation.render_documentation()
-        return
-
     tabs = st.tabs([label for label, _ in TABS])
     for tab, (_, render_tab) in zip(tabs, TABS, strict=True):
         with tab:
             render_tab(inputs)
-
-
-def _keep_tab_inputs() -> None:
-    """Keep the values of the tab inputs while the tabs are not rendered.
-
-    Streamlit drops the state of widgets that are not rendered; re-assigning
-    a value stores it as ordinary session state, which the widget picks up
-    when it is rendered again.
-    """
-    import streamlit as st
-
-    for key in list(st.session_state.keys()):
-        if isinstance(key, str) and (
-            key in TAB_INPUT_KEYS or key.startswith(TAB_INPUT_PREFIXES)
-        ):
-            st.session_state[key] = st.session_state[key]
 
 
 def _generate_tab(inputs: SharedInputs) -> None:
@@ -475,14 +429,12 @@ def _candidates_input(
     """Render the candidates uploader and return the candidates or an error.
 
     The uploaded file is kept (name and content) and read with the current
-    sidebar space on every run, so a changed space is checked at once. It
-    stays loaded when the uploader comes back empty after it was not rendered
-    (while the manual is shown); removing it from the uploader, or **Clear
-    candidates**, drops it.
+    sidebar space on every run, so a changed space is checked at once.
+    Removing it from the uploader drops it.
     """
     import streamlit as st
 
-    uploaded = st.file_uploader(
+    st.file_uploader(
         "Load candidates CSV or design JSON",
         type=["csv", "json"],
         help=(
@@ -498,15 +450,6 @@ def _candidates_input(
     if not isinstance(stored, tuple):
         return None, NO_CANDIDATES
     name, data = stored
-    if uploaded is None:
-        # Loaded before the uploader was last rendered empty.
-        columns = st.columns([3, 1])
-        columns[0].caption(f"Candidates loaded from {name}.")
-        columns[1].button(
-            "Clear candidates",
-            on_click=_clear_candidates,
-            key="select:candidates:clear",
-        )
     if space is None:
         st.info(f"Fix the bounds in the sidebar to read the candidates of {name}.")
         return None, "expected valid bounds in the sidebar; fix the bounds first"
@@ -633,7 +576,7 @@ def _existing_points_input(
     """
     import streamlit as st
 
-    uploaded = st.file_uploader(
+    st.file_uploader(
         "Load points CSV or design JSON",
         type=["csv", "json"],
         help=(
@@ -646,11 +589,6 @@ def _existing_points_input(
         on_change=_on_points_upload,
         args=(keys,),
     )
-    if uploaded is None:
-        # The uploader comes back empty after it was not rendered (for
-        # example while the manual is shown); a file it no longer shows must
-        # not be loaded later.
-        _drop_unseen_upload(keys)
     if space is None:
         _fold_point_edits(keys)
         _show_points_message(keys)
@@ -790,23 +728,6 @@ def _on_points_upload(keys: _PointsKeys) -> None:
         st.session_state.pop(keys.pending, None)
         return
     st.session_state[keys.pending] = (uploaded.name, uploaded.getvalue())
-
-
-def _drop_unseen_upload(keys: _PointsKeys) -> None:
-    """Drop an upload that the (empty) uploader no longer shows."""
-    import streamlit as st
-
-    pending = st.session_state.pop(keys.pending, None)
-    mismatch = st.session_state.pop(keys.mismatch, None)
-    failed = st.session_state.pop(keys.failed, None)
-    for dropped in (pending, mismatch, failed):
-        if isinstance(dropped, tuple):
-            _add_points_message(
-                keys,
-                "info",
-                f"{dropped[0]} was not loaded and is no longer selected; upload "
-                "it again to load its points.",
-            )
 
 
 def _read_pending_upload(keys: _PointsKeys, space: api.Space) -> None:

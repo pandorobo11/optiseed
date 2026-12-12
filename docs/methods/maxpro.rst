@@ -45,8 +45,16 @@ The result is therefore never worse than the initial Latin hypercube. With
 swapped, so the single point of the initial Latin hypercube is returned and
 both stages are skipped.
 
-The cost grows with :math:`n^2 p` per evaluation; keep ``swap_iterations``
-and ``max_iterations`` moderate for large designs.
+For thousands of points, try ``continuous=False`` first. Annealing uses
+:math:`O(n p)` memory plus bounded blocks and normally takes :math:`O(n p)`
+time per swap. Initialization, checks for numerical drift and the final
+comparison each take :math:`O(n^2 p)` time, as does each evaluation during
+continuous refinement. Limit ``max_iterations`` if refinement is expensive.
+A swap recomputes the changed pairs over all :math:`p` coordinates, so when
+:math:`p` is comparable to or larger than :math:`n` (for example 100 points
+in 100 dimensions) annealing can be up to about 1.6 times slower than in
+earlier versions, which updated one coordinate but summed all
+:math:`n^2` pairs per swap.
 
 Example
 -------

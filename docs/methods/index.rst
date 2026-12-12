@@ -5,7 +5,8 @@ Every method generates points in the unit cube :math:`[0, 1]^d` and maps them
 to the search space with :meth:`Space.from_unit_cube
 <optiseed.api.Space.from_unit_cube>` at the end. Distances are Euclidean, and
 all randomness comes from one PCG64 generator seeded with the effective seed
-(see :doc:`../reproducibility`).
+(see :doc:`../reproducibility`). :doc:`choosing` has a flowchart and a
+measured comparison to help you pick one.
 
 .. list-table::
    :header-rows: 1
@@ -36,6 +37,7 @@ all randomness comes from one PCG64 generator seeded with the effective seed
 .. toctree::
    :maxdepth: 1
 
+   choosing
    sobol
    lhs
    gfp

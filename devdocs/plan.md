@@ -33,6 +33,9 @@ src/optiseed/
     __init__.py        # console script `optiseed-gui` の main。streamlit は関数内で import
     app.py             # Streamlit 画面（カバレッジ計測から除外）
     state.py           # ウィジェット値 → api 呼び出し引数への変換（テスト対象）
+    launcher.py        # 描画済みマニュアルの探索とローカル HTTP 配信（標準ライブラリのみ）
+    documentation.py   # マニュアルのトピック表・URL 検証・リンク／埋め込み表示
+  _docs/               # wheel にのみ存在: hatch_build.py が生成した Sphinx HTML
 ```
 
 すべてのサブパッケージ（`core/`、`strategies/`、`metrics/`、`io/`、`gui/`）に `__init__.py` を置く（namespace package にはしない）。上の図では `gui/` 以外の `__init__.py` を省略している。

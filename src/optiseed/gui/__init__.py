@@ -7,8 +7,11 @@ is imported only inside :func:`main`, so importing this package, or
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
+
+from optiseed.gui import launcher
 
 __all__ = ["main"]
 
@@ -19,9 +22,15 @@ APP_PATH = Path(__file__).with_name("app.py")
 def main() -> None:
     """Launch the optiseed Streamlit app (``optiseed-gui``).
 
-    Runs ``streamlit run`` on the bundled page. Command-line arguments after
-    ``optiseed-gui`` are passed on to ``streamlit run``, for example
-    ``optiseed-gui --server.port 8502``.
+    Runs ``streamlit run`` on the bundled page in this process. Command-line
+    arguments after ``optiseed-gui`` are passed on to ``streamlit run``, for
+    example ``optiseed-gui --server.port 8502``.
+
+    When a rendered HTML manual is available (``OPTISEED_DOCS_DIR``, the
+    source checkout's ``docs/_build/html``, or the manual bundled in the
+    wheel), it is served on ``127.0.0.1`` on a free port while the app runs,
+    and its URL is passed to the page in ``OPTISEED_DOCS_URL``. The server is
+    stopped and the variable's previous value restored when Streamlit exits.
 
     Raises
     ------
@@ -41,5 +50,21 @@ def main() -> None:
             'git+https://github.com/pandorobo11/optiseed"` '
             '(or `pip install "<optiseed wheel>[gui]"`)'
         ) from error
+    directory = launcher.find_documentation_directory()
+    server = (
+        None if directory is None else launcher.start_documentation_server(directory)
+    )
+    previous_url = os.environ.get(launcher.DOCS_URL_ENV)
+    if server is not None:
+        os.environ[launcher.DOCS_URL_ENV] = server.url
     sys.argv = ["streamlit", "run", str(APP_PATH), *sys.argv[1:]]
-    sys.exit(cli.main())
+    try:
+        sys.exit(cli.main())
+    finally:
+        if server is not None:
+            server.stop()
+            # Do not leave the stopped server's URL behind.
+            if previous_url is None:
+                os.environ.pop(launcher.DOCS_URL_ENV, None)
+            else:
+                os.environ[launcher.DOCS_URL_ENV] = previous_url

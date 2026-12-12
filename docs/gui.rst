@@ -113,6 +113,47 @@ The GUI calls :func:`~optiseed.api.sample` with exactly the values entered, so
 its points equal those of the Python API and the command line for the same
 inputs.
 
+Documentation
+-------------
+
+This manual is available inside the GUI. ``optiseed-gui`` looks for the
+rendered HTML manual, in this order,
+
+1. in the directory named by the ``OPTISEED_DOCS_DIR`` environment variable;
+2. in ``docs/_build/html`` of a source checkout (for editable installs);
+3. in the copy bundled in the installed wheel,
+
+and serves the first one that contains an ``index.html`` on ``127.0.0.1``, on
+a free port, while the app runs. When a manual is served,
+
+- **Manual** at the top of the sidebar opens its home page in a new tab;
+- **About** *method*, below the method selection, opens the page of the
+  selected method;
+- **Show documentation** replaces the result area with the manual: choose a
+  topic to show it in the page, or open it in a new tab. Switching it off
+  shows the last result again.
+
+Without a manual (for example in a source checkout where it has not been
+built), the links are not shown and **Show documentation** explains how to
+build it from the repository root:
+
+.. code-block:: console
+
+   uv run --group docs sphinx-build -W -b html docs docs/_build/html
+
+The page reads the manual's base URL from the ``OPTISEED_DOCS_URL``
+environment variable, which ``optiseed-gui`` sets; only ``http`` and
+``https`` URLs are used. Set it yourself before starting ``optiseed-gui`` to
+point the links at a manual hosted elsewhere when no local manual is found.
+
+.. note::
+
+   The manual is served on the loopback address of the machine running
+   ``optiseed-gui``. When the GUI is opened from another machine (for
+   example with ``--server.address 0.0.0.0``), the documentation links point
+   to that other machine's ``127.0.0.1`` and do not work; read the manual
+   on the server machine or build it locally instead.
+
 Entry point
 -----------
 

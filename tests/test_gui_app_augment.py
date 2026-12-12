@@ -669,3 +669,26 @@ def test_mismatched_design_blocks_augment_with_the_old_table() -> None:
     assert "augment:mismatch" not in app.session_state
     design = _augment(app)
     assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=7)
+
+
+def test_augment_warns_before_a_slow_maxpro_run() -> None:
+    app = _app(bounds="\n".join(f"x{i}, 0, 1" for i in range(6)))
+    app.selectbox(key="augment:method").set_value("maxpro").run()
+
+    def runtime_warnings() -> list[str]:
+        return [w.value for w in _tab(app).warning if "MaxPro may take" in w.value]
+
+    assert runtime_warnings() == []
+
+    app.number_input(key="augment:n_new").set_value(1000).run()
+    warnings = runtime_warnings()
+    assert len(warnings) == 1
+    assert "varies by machine" in warnings[0]
+    assert "turn off continuous" in warnings[0]
+
+    app.checkbox(key="augment:config:maxpro:continuous").set_value(False).run()
+    assert runtime_warnings() == []
+
+    app.checkbox(key="augment:config:maxpro:continuous").set_value(True).run()
+    app.selectbox(key="augment:method").set_value("gfp").run()
+    assert runtime_warnings() == []

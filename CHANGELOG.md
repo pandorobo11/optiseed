@@ -30,6 +30,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
   results, and a failed **Compare** also drops the previous downloads from
   the session. Sampled points do not change: Repeats = 1 reproduces the
   previous results.
+- GUI: a warning above the run button of the **Generate**, **Compare
+  methods** and **Augment** tabs when MaxPro is selected and its rough
+  runtime estimate (`optiseed.gui.runtime`, calibrated on one machine and
+  only accurate within a factor of about two to three; multiplied by
+  **Repeats** in the Compare methods tab) exceeds 5 s. It gives
+  the estimated time and suggests turning off `continuous` or reducing the
+  number of points. Sampled points do not change.
 - Generate feasible candidate pools for initial designs and augmentation
   with `api.feasible_candidates` and `api.select`. Use a vectorized callable
   or parse constraints in real coordinates with `api.parse_constraint` to

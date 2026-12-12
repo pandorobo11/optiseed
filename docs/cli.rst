@@ -1,0 +1,127 @@
+Command line
+============
+
+Installing ``optiseed`` provides the ``optiseed`` command. It needs no extras.
+
+Synopsis
+--------
+
+.. code-block:: text
+
+   optiseed sample --method METHOD --n N (--bounds JSON | --space FILE)
+                   [--seed SEED] [--config JSON] --out PATH
+   optiseed evaluate DESIGN.json
+   optiseed evaluate POINTS.csv --space FILE
+   optiseed methods
+
+``optiseed --help`` and ``optiseed COMMAND --help`` print the full usage.
+
+``sample``
+----------
+
+Generates a design and writes it to ``--out``:
+
+``--method METHOD``
+   One of ``sobol``, ``lhs``, ``gfp``, ``best-candidate``, ``maxpro``.
+``--n N``
+   Number of points.
+``--bounds JSON``
+   A JSON list of ``[lower, upper]`` pairs, one per dimension, for example
+   ``'[[0, 1], [-5, 5]]'``. Dimension names default to ``x0, x1, ...``.
+``--space FILE``
+   Instead of ``--bounds``: a JSON file with ``"bounds"`` (as for
+   ``--bounds``) and optionally ``"names"``, for example
+   ``{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}``.
+``--seed SEED``
+   Seed with ``0 <= SEED < 2**63``. Omitted: a fresh seed is drawn and
+   printed.
+``--config JSON``
+   A JSON object with fields of the method's config, for example
+   ``'{"candidate_ratio": 20}'`` for ``gfp``. Omitted fields keep their
+   defaults; unknown fields are an error. See :doc:`api` for the fields.
+``--out PATH``
+   ``*.json`` writes the full design (points, space, method, config, seed and
+   package versions); ``*.csv`` writes only the points with a header row of
+   dimension names. Any other suffix is an error.
+
+The command prints one summary line with the effective seed, so a CSV output
+can be regenerated with ``--seed``:
+
+.. code-block:: console
+
+   $ optiseed sample --method lhs --n 20 --bounds '[[0, 1], [-5, 5]]' --seed 42 --out design.json
+   wrote 20 points (lhs, n_dim=2, seed=42) to design.json
+
+``evaluate``
+------------
+
+Prints the quality metrics (:doc:`methods/metrics`) of a design JSON file, or
+of a points CSV file together with ``--space``, one ``name: value`` line per
+metric. Floats are printed with ``repr``; metrics that are undefined for the
+input are printed as ``None``.
+
+.. code-block:: console
+
+   $ optiseed evaluate design.json
+   n_samples: 20
+   n_dim: 2
+   centered_discrepancy: ...
+   min_distance: ...
+   projection_2d_min_distance: ...
+   maxpro_criterion: ...
+
+``methods``
+-----------
+
+Lists the sampling methods, one per line.
+
+Exit status
+-----------
+
+``0``
+   Success.
+``1``
+   Invalid input values (for example invalid bounds, an unknown config field,
+   or an out-of-range seed) or unreadable files. A message starting with
+   ``optiseed: error:`` is printed on standard error.
+``2``
+   Command-line usage errors reported by :mod:`argparse`, such as a missing
+   required option or an unknown method name.
+
+Running from Python
+-------------------
+
+The command is implemented by ``optiseed.cli.main``, which takes the argument
+list and returns the exit status. The examples below run the command in
+process:
+
+.. doctest::
+
+   >>> import json, pathlib, tempfile
+   >>> from optiseed.cli import main
+   >>> main(["methods"])
+   sobol
+   lhs
+   gfp
+   best-candidate
+   maxpro
+   0
+   >>> with tempfile.TemporaryDirectory() as directory:
+   ...     out = pathlib.Path(directory) / "design.json"
+   ...     status = main(["sample", "--method", "sobol", "--n", "8",
+   ...                    "--bounds", "[[0, 1], [-5, 5]]", "--seed", "0",
+   ...                    "--out", str(out)])
+   ...     saved = json.loads(out.read_text())
+   ...     _ = main(["evaluate", str(out)])
+   wrote 8 points (sobol, n_dim=2, seed=0) to ...design.json
+   n_samples: 8
+   n_dim: 2
+   centered_discrepancy: ...
+   min_distance: ...
+   projection_2d_min_distance: ...
+   maxpro_criterion: ...
+   >>> status, saved["method"], saved["seed"]
+   (0, 'sobol', 0)
+   >>> main(["sample", "--method", "sobol", "--n", "8", "--bounds", "[[1, 0]]",
+   ...       "--out", "points.csv"])
+   1

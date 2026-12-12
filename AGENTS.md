@@ -70,8 +70,8 @@ and lock-file checks. It must pass before handing work back to the user. Use
 not modify source files.
 
 `scripts/check-coverage.sh` enforces at least 95% branch coverage for the
-library outside `gui/` and, once the GUI exists, at least 90% for `gui/`
-(`gui/app.py` is excluded from measurement). Clean-install checks of the built
+library outside `gui/` and at least 90% for `gui/` (`gui/app.py` is excluded
+from measurement and exercised through Streamlit's `AppTest` instead). Clean-install checks of the built
 wheel and sdist run in CI (`package-wheel`, `package-sdist`); run them locally
 with `uv run python -m build` followed by
 `OPTISEED_TEST_ARTIFACT_DIRECTORY=dist uv run pytest -m package_artifact --no-cov`

@@ -98,7 +98,7 @@ def test_missing_package_metadata_is_a_runtime_error(
         raise metadata.PackageNotFoundError(name)
 
     monkeypatch.setattr("importlib.metadata.version", missing)
-    with pytest.raises(RuntimeError, match="install optiseed"):
+    with pytest.raises(RuntimeError, match="install the optiseed package"):
         api.sample(2, SPACE, "sobol", seed=0)
 
 

@@ -319,7 +319,14 @@ def load_design(path: str | PathLike[str]) -> Design:
 
     Examples
     --------
-    See :func:`save_design`.
+    >>> import pathlib, tempfile
+    >>> design = sample(4, Space([[0.0, 1.0], [-5.0, 5.0]]), "lhs", seed=5)
+    >>> with tempfile.TemporaryDirectory() as directory:
+    ...     path = pathlib.Path(directory) / "design.json"
+    ...     save_design(design, path)
+    ...     loaded = load_design(path)
+    >>> loaded.method, loaded.seed, loaded == design
+    ('lhs', 5, True)
     """
     return json_io.read_design(path)
 
@@ -385,7 +392,16 @@ def load_points(path: str | PathLike[str], *, space: Space) -> npt.NDArray[np.fl
 
     Examples
     --------
-    See :func:`save_points`.
+    >>> import pathlib, tempfile
+    >>> space = Space([[0.0, 10.0], [100.0, 200.0]], ("width", "height"))
+    >>> with tempfile.TemporaryDirectory() as directory:
+    ...     path = pathlib.Path(directory) / "points.csv"
+    ...     _ = path.write_text("width,height\\n2.5,150.0\\n7.5,125.0\\n")
+    ...     points = load_points(path, space=space)
+    >>> points.tolist()
+    [[2.5, 150.0], [7.5, 125.0]]
+    >>> evaluate_points(points, space=space).min_distance
+    0.5590169943749475
     """
     return csv_io.read_points(path, space)
 
@@ -396,8 +412,8 @@ def _versions() -> Mapping[str, str]:
     except metadata.PackageNotFoundError as error:
         raise RuntimeError(
             "cannot determine the optiseed version: the package metadata is "
-            "missing; install optiseed (for example `pip install optiseed` or "
-            "`uv sync` in a checkout)"
+            "missing; install the optiseed package (see the README) or run "
+            "`uv sync` in a checkout"
         ) from error
     return {
         "optiseed": optiseed_version,

@@ -34,6 +34,7 @@ gui = [
 
 [project.scripts]
 optiseed = "optiseed.cli:main"
+optiseed-gui = "optiseed.gui:main"
 
 [project.urls]
 Issues = "https://github.com/pandorobo11/optiseed/issues"

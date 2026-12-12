@@ -724,10 +724,8 @@ def test_one_dimension_captions_mention_only_what_is_drawn() -> None:
     app.run()
     _select(app)
     colours = [c for c in _captions(app) if "Colours" in c]
-    assert colours == [
-        "Colours: existing points blue (squares in the scatter plots), "
-        "selected points red."
-    ]
+    # One dimension: histograms only, so the caption names no marker shape.
+    assert colours == ["Colours: existing points blue, selected points red."]
 
 
 @pytest.mark.parametrize("outcome", [None, np.zeros((1, 2)), (np.zeros((1, 2)), "")])

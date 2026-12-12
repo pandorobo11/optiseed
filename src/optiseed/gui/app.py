@@ -96,6 +96,9 @@ AUGMENT_CONFIG_PREFIX = "augment:config"
 AUGMENT_PLOT_PREFIX = "augment:"
 SELECT_PLOT_PREFIX = "select:"
 
+# Appended to the colour caption when scatter plots are drawn.
+SCATTER_SHAPES_CAPTION = "In the scatter plots, existing points are squares."
+
 
 @dataclass(frozen=True)
 class SharedInputs:
@@ -1410,9 +1413,10 @@ def _show_augmented(result: augmentation.AugmentResult) -> None:
         prefix=AUGMENT_PLOT_PREFIX,
         roles=charts.design_roles(design),
         colours=(
-            "Colours: existing points blue (squares in the scatter plots), new "
-            "points red; histogram bars are stacked by role."
+            "Colours: existing points blue, new points red; histogram bars are "
+            "stacked by role."
         ),
+        scatter_shapes=SCATTER_SHAPES_CAPTION,
     )
 
     st.subheader("Quality")
@@ -1488,8 +1492,7 @@ def _show_selection(result: selection.SelectResult) -> None:
 
     combined = result.combined
     colours = (
-        "Colours: existing points blue (squares in the scatter plots), "
-        "selected points red"
+        "Colours: existing points blue, selected points red"
         if chosen.n_existing
         else "Colours: selected points red"
     )
@@ -1508,6 +1511,7 @@ def _show_selection(result: selection.SelectResult) -> None:
                 else "selected points."
             )
         ),
+        scatter_shapes=SCATTER_SHAPES_CAPTION if chosen.n_existing else "",
     )
 
     st.subheader("Quality")
@@ -1556,12 +1560,15 @@ def _show_charts(
     background: npt.NDArray[np.float64] | None = None,
     colours: str = "",
     background_colours: str = "",
+    scatter_shapes: str = "",
 ) -> None:
     """Show the charts of a point set; widget keys start with ``prefix``.
 
     ``background`` points are drawn faintly in the scatter plots only.
     ``colours`` explains the colours when the charts show several roles, and
     ``background_colours`` replaces it when background points are drawn.
+    ``scatter_shapes`` is appended to that caption only when scatter plots
+    are drawn (at least two dimensions shown).
     """
     import streamlit as st
 
@@ -1624,10 +1631,11 @@ def _show_charts(
                 f"{summary.n_background} unselected candidates (fixed "
                 "pseudorandom subset)."
             )
+        shapes = f" {scatter_shapes}" if scatter_shapes and len(dimensions) > 1 else ""
         if summary.shown_background and background_colours:
-            st.caption(background_colours)
+            st.caption(background_colours + shapes)
         elif colours and roles is not None and len(set(roles)) > 1:
-            st.caption(colours)
+            st.caption(colours + shapes)
         st.vega_lite_chart(
             charts.scatter_matrix_spec(
                 design, options, roles=roles, background=background

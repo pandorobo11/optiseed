@@ -185,7 +185,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 - GUI charts: clearer markers for existing points and candidates. Existing
   points (**Augment**, **Select**) are now blue (`#1f6fd1`) and drawn as
-  slightly larger squares in the scatter plots, instead of grey circles;
+  slightly larger, opaque squares in the scatter plots (also with many
+  points), instead of grey circles;
   the unselected candidates of **Select** are small, faint grey dots instead
   of faint blue circles; new and selected points stay red circles. The
   scatter plots show one legend for colour and shape, still only when more

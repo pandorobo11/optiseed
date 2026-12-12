@@ -123,9 +123,10 @@ def test_csv_upload_then_augment_matches_api() -> None:
     assert cell["encoding"]["color"]["scale"]["domain"] == ["existing", "new"]
     assert specs[1]["encoding"]["color"]["field"] == "role"
     assert cell["encoding"]["shape"]["scale"]["range"] == ["square", "circle"]
-    assert "Colours: existing points blue (squares" in " ".join(
-        c.value for c in tab.caption
-    )
+    assert (
+        "Colours: existing points blue, new points red; histogram bars are "
+        "stacked by role. In the scatter plots, existing points are squares."
+    ) in [c.value for c in tab.caption]
 
 
 def test_downloads_match_library_writers() -> None:

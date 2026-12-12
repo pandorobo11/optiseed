@@ -99,7 +99,12 @@ FOREGROUND_OPACITY: Final[float] = 0.9
 """Opacity of the point set's own points when background points are drawn."""
 
 _EMPHASIS_FIELD: Final[str] = "emphasis"
-"""Copy of ``role`` computed in the scatter cells for the size and opacity."""
+"""Prefixed copy of ``role`` computed in the scatter cells for the size and
+opacity."""
+
+_EMPHASIS_PREFIX: Final[str] = "emphasis:"
+
+_LEGEND_SYMBOL_SIZE: Final[float] = 80.0
 
 _FALLBACK_COLORS: Final[tuple[str, ...]] = (
     "#f58518",
@@ -975,22 +980,12 @@ def scatter_matrix_spec(
     color_roles = [CANDIDATE_ROLE] * summary.shown_background + all_roles
     color = _color_encoding(color_roles if k > 1 else all_roles)
     marker = marker_style(summary.shown_points + summary.shown_background)
-    if summary.shown_background:
-        present = list(dict.fromkeys(color_roles))
-        opacity = {
-            "field": _EMPHASIS_FIELD,
-            "type": "nominal",
-            "scale": {
-                "domain": present,
-                "range": [
-                    min(marker["opacity"], CANDIDATE_OPACITY)
-                    if role == CANDIDATE_ROLE
-                    else FOREGROUND_OPACITY
-                    for role in present
-                ],
-            },
-            "legend": None,
-        }
+    if color is not None and k > 1:
+        opacity = _opacity_encoding(
+            color["scale"]["domain"],
+            marker["opacity"],
+            background=summary.shown_background > 0,
+        )
     names = design.space.names
     domains = _domains(design, options.unit_cube)
     last = k - 1
@@ -1380,7 +1375,44 @@ def _color_encoding(roles: Sequence[str]) -> Spec | None:
         "type": "nominal",
         "title": "points",
         "scale": {"domain": present, "range": colors},
-        "legend": {"orient": "top"},
+        # Fixed symbols: the legend shows colour and shape only.
+        "legend": {
+            "orient": "top",
+            "symbolSize": _LEGEND_SYMBOL_SIZE,
+            "symbolOpacity": 1,
+        },
+    }
+
+
+def _emphasis_domain(roles: Sequence[str]) -> list[str]:
+    return [f"{_EMPHASIS_PREFIX}{role}" for role in roles]
+
+
+def _opacity_encoding(
+    roles: Sequence[str], opacity: float, *, background: bool
+) -> Spec:
+    """Opacity by role: candidates faint, existing points at full emphasis.
+
+    The point set's other roles keep ``opacity`` (from :func:`marker_style`)
+    unless background points are drawn, when they are emphasized too.
+    """
+
+    def role_opacity(role: str) -> float:
+        if role == CANDIDATE_ROLE:
+            return min(opacity, CANDIDATE_OPACITY)
+        if role == EXISTING_ROLE or background:
+            return FOREGROUND_OPACITY
+        return opacity
+
+    return {
+        "field": _EMPHASIS_FIELD,
+        "type": "nominal",
+        "scale": {
+            "type": "ordinal",
+            "domain": _emphasis_domain(roles),
+            "range": [role_opacity(role) for role in roles],
+        },
+        "legend": None,
     }
 
 
@@ -1515,8 +1547,11 @@ def _scatter_cell(
         encoding["size"] = {
             "field": _EMPHASIS_FIELD,
             "type": "nominal",
+            # An explicit ordinal scale maps the domain to the range one to
+            # one; Vega-Lite's default point scale for size interpolates it.
             "scale": {
-                "domain": domain,
+                "type": "ordinal",
+                "domain": _emphasis_domain(domain),
                 "range": [
                     marker["size"] * ROLE_SIZE_FACTORS.get(role, 1.0) for role in domain
                 ],
@@ -1528,10 +1563,14 @@ def _scatter_cell(
         encoding["opacity"] = opacity
     cell: Spec = {}
     if color is not None or opacity is not None:
-        # Size and opacity use a copy of the role: Vega-Lite would otherwise
-        # draw the legend symbols with the size and opacity of each role, and
-        # the faint, small candidate symbol all but disappears.
-        cell["transform"] = [{"calculate": "datum.role", "as": _EMPHASIS_FIELD}]
+        # Size and opacity use a prefixed copy of the role, with a domain
+        # distinct from the colour and shape domain: Vega-Lite merges legends
+        # with equal domains, and would otherwise draw the legend symbols
+        # with the size and opacity of each role (the faint, small candidate
+        # symbol all but disappears).
+        cell["transform"] = [
+            {"calculate": f"'{_EMPHASIS_PREFIX}' + datum.role", "as": _EMPHASIS_FIELD}
+        ]
     return {
         **cell,
         "mark": mark,

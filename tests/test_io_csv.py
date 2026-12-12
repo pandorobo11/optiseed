@@ -14,7 +14,8 @@ SPACE = Space(np.array([[0.0, 1.0], [-5.0, 5.0]]), ("a", "b"))
 
 def _write(tmp_path: Path, text: str) -> Path:
     path = tmp_path / "points.csv"
-    path.write_text(text, encoding="utf-8")
+    # newline="" keeps "\n" as written; Windows would otherwise translate it.
+    path.write_text(text, encoding="utf-8", newline="")
     return path
 
 
@@ -102,3 +103,20 @@ def test_space_must_be_a_space(tmp_path: Path) -> None:
 def test_missing_file_raises_os_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         read_points(tmp_path / "missing.csv", SPACE)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ('a,b\n"0".5,1.0\n', "line 2: malformed CSV"),
+        ('a,b\n0.5,"1.0\n', "line 2: malformed CSV"),
+    ],
+)
+def test_malformed_quoting_is_rejected(tmp_path: Path, text: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        read_points(_write(tmp_path, text), SPACE)
+
+
+def test_header_only_error_names_a_line(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="line 2: expected at least one data row"):
+        read_points(_write(tmp_path, "a,b\n"), SPACE)

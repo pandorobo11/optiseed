@@ -1,7 +1,9 @@
 """Tests of the ``optiseed`` command line (run in-process through ``main``)."""
 
+import io
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -133,6 +135,15 @@ def test_space_file_names_are_optional(
         (["--bounds", "[[0, 1]"], "invalid JSON in --bounds"),
         (["--bounds", "[[0, 1]]", "--config", "{bad"], "invalid JSON in --config"),
         (["--bounds", "[[0, 1]]", "--config", "[1]"], "JSON object"),
+        (
+            [
+                "--bounds",
+                "[[0, 1]]",
+                "--config",
+                '{"candidate_ratio": 2, "candidate_ratio": 3}',
+            ],
+            "duplicate key 'candidate_ratio'",
+        ),
         (["--bounds", "[[0, 1]]", "--config", '{"ratio": 2}'], "unknown \\['ratio'\\]"),
         (
             ["--bounds", "[[0, 1]]", "--config", '{"candidate_ratio": 0}'],
@@ -346,3 +357,27 @@ def test_help_exits_0(capsys: pytest.CaptureFixture[str]) -> None:
         main(["sample", "--help"])
     assert info.value.code == 0
     assert "--bounds JSON" in capsys.readouterr().out
+
+
+def test_sample_summary_escapes_path_unencodable_on_stdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    buffer = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(buffer, encoding="cp1252"))
+    out = tmp_path / "\u70b9.csv"
+    argv = ["sample", "--method", "sobol", "--n", "2", "--bounds", "[[0, 1]]"]
+    assert main([*argv, "--seed", "3", "--out", str(out)]) == 0
+    sys.stdout.flush()
+    summary = buffer.getvalue().decode("cp1252")
+    assert "seed=3)" in summary
+    assert "\\u70b9.csv" in summary
+    assert out.is_file()
+
+
+def test_space_file_rejects_duplicate_keys(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    space = _write_space(tmp_path, '{"bounds": [[0, 1]], "bounds": [[0, 2]]}')
+    argv = ["sample", "--method", "sobol", "--n", "2", "--space", str(space)]
+    err = _error(capsys, [*argv, "--out", str(tmp_path / "d.json")])
+    assert "duplicate key 'bounds'" in err

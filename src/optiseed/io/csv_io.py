@@ -98,20 +98,30 @@ def read_points(path: str | PathLike[str], space: Space) -> npt.NDArray[np.float
     names = list(space.names)
     rows: list[list[float]] = []
     with open(path, encoding="utf-8-sig", newline="") as stream:
-        reader = csv.reader(stream)
-        header = next(reader, None)
-        if header is None:
+        # strict=True rejects malformed quoting such as '"0".5' instead of
+        # silently reading it as 0.5.
+        reader = csv.reader(stream, strict=True)
+        try:
+            header = next(reader, None)
+            if header is None:
+                raise ValueError(
+                    f"line 1: expected a header row {names}, got an empty file"
+                )
+            if header != names:
+                raise ValueError(
+                    f"line {reader.line_num}: expected header {names}, got {header}"
+                )
+            for record in reader:
+                rows.append(_parse_row(record, reader.line_num, space))
+        except csv.Error as error:
             raise ValueError(
-                f"line 1: expected a header row {names}, got an empty file"
-            )
-        if header != names:
+                f"line {reader.line_num}: malformed CSV: {error}"
+            ) from error
+        if not rows:
             raise ValueError(
-                f"line {reader.line_num}: expected header {names}, got {header}"
+                f"line {reader.line_num + 1}: expected at least one data row "
+                "after the header, got none"
             )
-        for record in reader:
-            rows.append(_parse_row(record, reader.line_num, space))
-    if not rows:
-        raise ValueError("expected at least one data row after the header, got none")
     return np.array(rows, dtype=np.float64)
 
 

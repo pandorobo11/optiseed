@@ -170,7 +170,7 @@ def test_literal_choices_supports_plain_literal_and_rejects_others() -> None:
 def test_build_request_matches_api_sample() -> None:
     request = state.build_request(
         n_samples=5,
-        bounds_text="a, -5, 5\nb, 100, 200",
+        space=state.parse_space("a, -5, 5\nb, 100, 200"),
         method="best-candidate",
         config_values={"candidates_per_point": 3},
         seed_text=str(2**63 - 1),
@@ -192,7 +192,7 @@ def test_build_request_matches_api_sample() -> None:
 def test_build_request_with_blank_seed_has_none() -> None:
     request = state.build_request(
         n_samples=state.DEFAULT_N_SAMPLES,
-        bounds_text=state.DEFAULT_BOUNDS_TEXT,
+        space=state.parse_space(state.DEFAULT_BOUNDS_TEXT),
         method="sobol",
         config_values={},
         seed_text="",
@@ -208,7 +208,7 @@ def test_build_request_rejects_invalid_n_samples(n_samples: Any) -> None:
     with pytest.raises(ValueError, match="number of points"):
         state.build_request(
             n_samples=n_samples,
-            bounds_text="0, 1",
+            space=state.parse_space("0, 1"),
             method="sobol",
             config_values={},
             seed_text="0",
@@ -219,11 +219,188 @@ def test_build_request_rejects_unknown_method() -> None:
     with pytest.raises(ValueError, match="unknown method"):
         state.build_request(
             n_samples=2,
-            bounds_text="0, 1",
+            space=state.parse_space("0, 1"),
             method="halton",
             config_values={},
             seed_text="0",
         )
+
+
+def test_build_request_rejects_non_space() -> None:
+    with pytest.raises(ValueError, match="expected a Space, got str"):
+        state.build_request(
+            n_samples=2,
+            space="0, 1",  # type: ignore[arg-type]
+            method="sobol",
+            config_values={},
+            seed_text="0",
+        )
+
+
+# --- bounds table -----------------------------------------------------------
+
+
+def test_bounds_table_round_trips_space() -> None:
+    space = api.Space(np.array([[0.1 + 0.2, 1.0], [-5.0, 5.0]]), ("a", "x:y"))
+    rows = state.space_rows(space)
+    assert rows == {
+        "name": ["a", "x:y"],
+        "lower": [0.1 + 0.2, -5.0],
+        "upper": [1.0, 5.0],
+    }
+    assert state.parse_bounds_rows(rows) == space
+
+
+def test_bounds_table_skips_empty_rows_and_strips_names() -> None:
+    rows: dict[str, list[object]] = {
+        "name": [None, " width ", "", "angle", "  "],
+        "lower": [None, 0, float("nan"), np.float64(-90.0), ""],
+        "upper": [None, 10, None, "90", None],
+    }
+    space = state.parse_bounds_rows(rows)
+    assert space == api.Space(
+        np.array([[0.0, 10.0], [-90.0, 90.0]]), ("width", "angle")
+    )
+
+
+def test_bounds_table_without_names_uses_default_names() -> None:
+    space = state.parse_bounds_rows({"lower": [0.0, 2.0], "upper": [1.0, 3.0]})
+    assert space.names == ("x0", "x1")
+    space = state.parse_bounds_rows(
+        {"name": [None, None], "lower": [0.0, 2.0], "upper": [1.0, 3.0]}
+    )
+    assert space.names == ("x0", "x1")
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ({}, "at least one row"),
+        ({"name": [None], "lower": [None], "upper": [None]}, "at least one row"),
+        ({"lower": [0.0], "upper": [1.0], "step": [1]}, r"unknown columns \['step'\]"),
+        ({"lower": [0.0, 1.0], "upper": [1.0]}, "columns of equal length"),
+        ({"name": ["a"], "lower": [None], "upper": [1.0]},
+         "row 1: expected a finite number for lower, got an empty cell"),
+        ({"lower": [0.0, 0.0], "upper": [1.0, float("inf")]},
+         "row 2: expected a finite number for upper, got inf"),
+        ({"lower": [0.0, "abc"], "upper": [1.0, 2.0]},
+         "row 2: expected a finite number for lower, got 'abc'"),
+        ({"lower": [True], "upper": [2.0]},
+         "row 1: expected a finite number for lower, got True"),
+        ({"lower": [0.0, 3.0], "upper": [1.0, 3.0]},
+         "row 2: expected lower < upper, got lower=3.0 >= upper=3.0"),
+        ({"name": ["a", None, "c"], "lower": [0, 0, 0], "upper": [1, 1, 1]},
+         r"name on every row or on none, got no name on row\(s\) 2"),
+        ({"name": [3], "lower": [0], "upper": [1]}, "row 1: expected the name to be"),
+        ({"name": ["a", "a"], "lower": [0, 0], "upper": [1, 1]}, "unique names"),
+    ],
+)  # fmt: skip
+def test_invalid_bounds_table_is_rejected(
+    rows: dict[str, list[Any]], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        state.parse_bounds_rows(rows)
+
+
+class _FakeFrame:
+    """Stands in for a DataFrame: only ``to_dict("list")`` is used."""
+
+    def __init__(self, columns: dict[str, list[Any]]) -> None:
+        self.columns = columns
+
+    def to_dict(self, orient: str) -> dict[str, list[Any]]:
+        assert orient == "list"
+        return self.columns
+
+
+def test_table_rows_accepts_mappings_and_frame_like_objects() -> None:
+    columns: dict[str, list[Any]] = {"name": ["a"], "lower": [0.0], "upper": [1.0]}
+    assert state.table_rows(columns) == columns
+    assert state.table_rows({"lower": (0.0,)}) == {"lower": [0.0]}
+    assert state.table_rows(_FakeFrame(columns)) == columns
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ([[0.0, 1.0]], "mapping of column name to cells, got list"),
+        (_FakeFrame([1]), "mapping of column name to cells, got list"),  # type: ignore[arg-type]
+        ({"name": "ab"}, "cells of column 'name' as a sequence, got str"),
+        ({"lower": 1.0}, "cells of column 'lower' as a sequence, got float"),
+    ],
+)  # fmt: skip
+def test_table_rows_rejects_other_values(value: object, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        state.table_rows(value)
+
+
+def test_uniform_rows() -> None:
+    rows = state.uniform_rows(3, -2, 2)
+    assert rows == {
+        "name": ["x0", "x1", "x2"],
+        "lower": [-2.0, -2.0, -2.0],
+        "upper": [2.0, 2.0, 2.0],
+    }
+    assert state.parse_bounds_rows(rows).n_dim == 3
+
+
+@pytest.mark.parametrize("n_dim", [0, -1, True, 2.0])
+def test_uniform_rows_rejects_invalid_n_dim(n_dim: Any) -> None:
+    with pytest.raises(ValueError, match="number of dimensions"):
+        state.uniform_rows(n_dim, 0.0, 1.0)
+
+
+def test_bounds_input_uses_selected_mode_only() -> None:
+    rows: dict[str, list[object]] = {"name": ["a"], "lower": [0.0], "upper": [1.0]}
+    text = "b, -1, 1\nc, 2, 3"
+    assert state.BoundsInput("Table", text="not parsed", rows=rows).to_space() == (
+        api.Space(np.array([[0.0, 1.0]]), ("a",))
+    )
+    assert state.BoundsInput("Text", text=text, rows={"x": []}).to_space() == (
+        state.parse_space(text)
+    )
+    with pytest.raises(ValueError, match="at least one row"):
+        state.BoundsInput("Table").to_space()
+
+
+def test_bounds_input_rejects_unknown_mode() -> None:
+    with pytest.raises(ValueError, match="bounds mode to be one of"):
+        state.BoundsInput("Grid")  # type: ignore[arg-type]
+
+
+# --- uploaded files ---------------------------------------------------------
+
+
+def test_space_file_is_loaded(tmp_path: Path) -> None:
+    space = api.Space(np.array([[0.0, 1.0], [-5.0, 5.0]]), ("a", "b"))
+    path = tmp_path / "space.json"
+    api.save_space(space, path)
+    assert state.space_from_file("space.json", path.read_bytes()) == space
+    unnamed = b'{"bounds": [[0, 1]]}'
+    assert state.space_from_file("s.json", unnamed).names == ("x0",)
+
+
+def test_design_file_space_is_loaded() -> None:
+    design = _design()
+    assert state.space_from_file("design.json", state.design_json(design)) == (
+        design.space
+    )
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (b"{", "invalid JSON in 'mine.json'"),
+        (b"\xff\xfe", "codec can't decode"),
+        (b'{"bounds": [[1, 0]]}', "invalid space in 'mine.json'.*lower < upper"),
+        (b'{"bounds": [[0, 1]], "points": []}', "to have key 'bounds'"),
+        (b'{"schema_version": 1}', "invalid design in 'mine.json'"),
+    ],
+)
+def test_invalid_uploaded_file_is_rejected(data: bytes, message: str) -> None:
+    with pytest.raises(ValueError, match=message) as info:
+        state.space_from_file("mine.json", data)
+    assert "optiseed-gui-" not in str(info.value)
 
 
 # --- display and downloads --------------------------------------------------

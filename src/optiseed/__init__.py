@@ -27,10 +27,12 @@ from optiseed.api import (
     list_methods,
     load_design,
     load_points,
+    load_space,
     make_config,
     sample,
     save_design,
     save_points,
+    save_space,
 )
 
 __version__ = "0.1.0"
@@ -52,8 +54,10 @@ __all__ = [
     "list_methods",
     "load_design",
     "load_points",
+    "load_space",
     "make_config",
     "sample",
     "save_design",
     "save_points",
+    "save_space",
 ]

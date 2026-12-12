@@ -11,7 +11,7 @@ import pytest
 from optiseed.core.config import LHSConfig
 from optiseed.core.design import Design
 from optiseed.core.space import Space
-from optiseed.io.json_io import read_design, write_design
+from optiseed.io.json_io import read_design, read_space, write_design, write_space
 
 VERSIONS = {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"}
 
@@ -134,3 +134,65 @@ def test_malformed_json_is_rejected(tmp_path: Path, text: str, message: str) -> 
 def test_missing_file_raises_os_error(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         read_design(tmp_path / "missing.json")
+
+
+# --- space files -------------------------------------------------------------
+
+
+def test_space_round_trips_exactly(tmp_path: Path) -> None:
+    space = Space(np.array([[0.1 + 0.2, 1.0], [-5.0, 1 / 3]]), ("width", "x:y"))
+    path = tmp_path / "space.json"
+    write_space(space, path)
+    assert read_space(path) == space
+    assert json.loads(path.read_text(encoding="utf-8")) == {
+        "bounds": space.bounds.tolist(),
+        "names": ["width", "x:y"],
+    }
+
+
+def test_space_file_matches_design_space_entry(tmp_path: Path) -> None:
+    design = _design()
+    path = tmp_path / "space.json"
+    write_space(design.space, path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data == design.to_dict()["space"]
+
+
+def test_space_names_are_optional(tmp_path: Path) -> None:
+    path = tmp_path / "space.json"
+    path.write_text('{"bounds": [[0, 1], [2, 3]]}', encoding="utf-8")
+    assert read_space(path) == Space(np.array([[0.0, 1.0], [2.0, 3.0]]))
+
+
+def test_write_space_rejects_non_space(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="expected a Space, got list"):
+        write_space([[0.0, 1.0]], tmp_path / "space.json")  # type: ignore[arg-type]
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("{", "invalid JSON in '.*space.json'"),
+        ('{"bounds": [[0, 1]], "bounds": [[0, 2]]}', "duplicate key 'bounds'"),
+        ('{"bounds": [[0, Infinity]]}', "non-finite number Infinity"),
+        ("[[0, 1]]", "to hold a JSON object, got list"),
+        ('{"names": ["a"]}', "to have key 'bounds' and optionally 'names'"),
+        ('{"bounds": [[0, 1]], "points": []}', r"got keys \['bounds', 'points'\]"),
+        ('{"bounds": [[0, 1]], "names": "a"}', "'names' .* to be a list, got str"),
+        ('{"bounds": [[1, 0]]}', "invalid space in .*lower < upper"),
+        ('{"bounds": [[0, 1], [0, 1]], "names": ["a", "a"]}', "unique names"),
+    ],
+)
+def test_invalid_space_files_are_rejected(
+    tmp_path: Path, text: str, message: str
+) -> None:
+    path = tmp_path / "space.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        read_space(path)
+
+
+def test_missing_space_file_raises_os_error(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        read_space(tmp_path / "missing.json")

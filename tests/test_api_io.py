@@ -88,3 +88,30 @@ def test_missing_files_raise_os_error(tmp_path: Path) -> None:
         api.load_design(tmp_path / "missing.json")
     with pytest.raises(FileNotFoundError):
         api.load_points(tmp_path / "missing.csv", space=SPACE)
+
+
+def test_space_round_trips_through_api(tmp_path: Path) -> None:
+    path = tmp_path / "space.json"
+    api.save_space(SPACE, str(path))
+    assert api.load_space(str(path)) == SPACE
+    assert api.load_space(path) == SPACE
+
+
+def test_saved_space_is_accepted_by_cli_space_option(tmp_path: Path) -> None:
+    from optiseed.cli import main
+
+    space_path = tmp_path / "space.json"
+    api.save_space(SPACE, space_path)
+    out = tmp_path / "design.json"
+    argv = ["sample", "--method", "sobol", "--n", "4", "--seed", "0"]
+    assert main([*argv, "--space", str(space_path), "--out", str(out)]) == 0
+    assert api.load_design(out) == api.sample(4, SPACE, "sobol", seed=0)
+
+
+def test_invalid_space_file_raises_value_error(tmp_path: Path) -> None:
+    path = tmp_path / "space.json"
+    path.write_text('{"bounds": [[0, 1]], "names": ["a", "b"]}', encoding="utf-8")
+    with pytest.raises(ValueError, match="expected 1 names"):
+        api.load_space(path)
+    with pytest.raises(FileNotFoundError):
+        api.load_space(tmp_path / "missing.json")

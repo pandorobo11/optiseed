@@ -185,12 +185,16 @@ def test_sample_unknown_output_suffix_exits_1(
     ("content", "message"),
     [
         (None, "No such file"),
-        ("{", "invalid JSON in --space file"),
+        ("{", "invalid JSON in '.*space.json'"),
+        ('{"bounds": [[0, NaN]]}', "non-finite number NaN"),
         ("[[0, 1]]", "to hold a JSON object, got list"),
         ('{"names": ["a"]}', "to have key 'bounds'"),
         ('{"bounds": [[0, 1]], "extra": 1}', "to have key 'bounds'"),
         ('{"bounds": [[0, 1]], "names": "a"}', "'names' .* to be a list, got str"),
-        ('{"bounds": [[0, 1]], "names": ["a", "b"]}', "expected 1 names"),
+        (
+            '{"bounds": [[0, 1]], "names": ["a", "b"]}',
+            "invalid space in .*expected 1 names",
+        ),
         ('{"bounds": [[0, 1], [0, 1]], "names": ["a", "a"]}', "unique names"),
     ],
 )

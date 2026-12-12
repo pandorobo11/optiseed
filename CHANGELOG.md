@@ -14,6 +14,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - Optional Streamlit GUI (`optiseed-gui`, installed with `optiseed[gui]`) to
   generate a design, inspect its points and quality metrics, and download the
   design JSON and points CSV.
+- `api.save_space` and `api.load_space` write and read a space as a JSON
+  object with `"bounds"` and `"names"` (the format of the CLI's `--space`
+  option, which now uses `load_space`).
+- GUI bounds editor: a table of `name`, `lower` and `upper` (the default),
+  with the previous text format as an alternative mode, a quick fill of equal
+  bounds for a given number of dimensions, and loading the space from an
+  uploaded space or design JSON file.
 - Sphinx manual: getting started, one page per method and for the quality
   metrics with references, reproducibility guarantees, CLI and GUI usage, and
   the API reference. Every function and class of `optiseed.api` has a doctest

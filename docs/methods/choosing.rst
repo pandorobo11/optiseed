@@ -86,7 +86,18 @@ Start at the top and follow the first question you answer with *yes*.
      <div class="osf-no" aria-hidden="true"><div></div><div></div><div></div></div>
 
      <div class="osf-row">
-       <div class="osf-q"><strong>1. Do you already have points?</strong>
+       <div class="osf-q"><strong>1. Is part of the box not allowed, or do some factors take only certain values?</strong>
+         <small>A constraint such as x0 + x1 &le; 1, an integer factor, a fixed pool of materials</small></div>
+       <div class="osf-yes"><span>yes</span></div>
+       <div class="osf-r osf-other">Choose from candidates with <a href="../select.html"><code>select</code></a>.
+         <small>Pass the allowed points (for example feasible points from
+         <code>feasible_candidates</code>, or a grid); it picks a well-spread subset.
+         Points you already have go in <code>existing</code>.</small></div>
+     </div>
+     <div class="osf-no"><div><span>no: the whole box is allowed</span></div><div></div><div></div></div>
+
+     <div class="osf-row">
+       <div class="osf-q"><strong>2. Do you already have points?</strong>
          <small>Earlier experiments, hand-picked points, another tool's output</small></div>
        <div class="osf-yes"><span>yes</span></div>
        <div class="osf-r osf-other">Add points with <a href="../augment.html"><code>augment</code></a>; the existing points are kept.
@@ -95,16 +106,6 @@ Start at the top and follow the first question you answer with *yes*.
            <li>Spacing first, up to about 1000 points: <code>best-candidate</code></li>
            <li>Spacing first, many points or speed matters: <code>gfp</code></li>
          </ul></div>
-     </div>
-     <div class="osf-no"><div><span>no</span></div><div></div><div></div></div>
-
-     <div class="osf-row">
-       <div class="osf-q"><strong>2. Is part of the box not allowed, or do some factors take only certain values?</strong>
-         <small>A constraint such as x0 + x1 &le; 1, an integer factor, a fixed pool of materials</small></div>
-       <div class="osf-yes"><span>yes</span></div>
-       <div class="osf-r osf-other">Choose from candidates with <a href="../select.html"><code>select</code></a>.
-         <small>Pass the allowed points (for example feasible points from
-         <code>feasible_candidates</code>, or a grid); it picks a well-spread subset.</small></div>
      </div>
      <div class="osf-no"><div><span>no: generate from scratch</span></div><div></div><div></div></div>
 
@@ -147,19 +148,27 @@ Start at the top and follow the first question you answer with *yes*.
 
 The questions in words:
 
-#. **Existing points.** Points you already have are kept by
-   :func:`~optiseed.api.augment` (:doc:`../augment`), which supports
-   ``"maxpro"``, ``"best-candidate"`` and ``"gfp"``.
 #. **Constraints or discrete values.** :func:`~optiseed.api.select`
    (:doc:`../select`) chooses from candidates you supply, so it works for any
-   region you can list points of; see :ref:`select-constraints`.
+   region you can list points of; see :ref:`select-constraints`. Pass points
+   you already have as ``existing``. Ask this first: the other methods,
+   ``augment`` included, place points anywhere in the box and ignore
+   constraints.
+#. **Existing points.** Points you already have are kept by
+   :func:`~optiseed.api.augment` (:doc:`../augment`). Use ``"maxpro"`` when
+   only some factors may matter, ``"best-candidate"`` when spacing comes
+   first and you add up to about 1000 points, and ``"gfp"`` for more points
+   or when speed matters.
 #. **Only some factors may matter.** Optimization problems often have many
    factors of which a few drive the result. ``"maxpro"`` keeps points apart in
    every projection onto a subset of factors, so the design stays useful
-   whichever factors turn out to matter.
-#. **Spacing first.** ``"best-candidate"`` and ``"gfp"`` give the largest
-   minimum distance and the smallest covering radius, at the cost of
-   uniformity and projections (see below).
+   whichever factors turn out to matter. It is the slowest method: a few
+   seconds for 1000 points (see the times below).
+#. **Spacing first.** ``"best-candidate"`` and ``"gfp"`` gave the largest
+   minimum distance and the smallest covering radius in the benchmark below,
+   at the cost of uniformity and projections. Use ``"best-candidate"`` up to
+   about 1000 points; its cost grows quickly with ``n``, so use ``"gfp"`` for
+   more points or when speed matters.
 #. **Otherwise.** ``"sobol"`` and ``"lhs"`` are both fast and uniform. The
    balance properties of Sobol' points hold when ``n`` is a power of two;
    ``"lhs"`` covers every factor evenly for any ``n``.
@@ -177,7 +186,7 @@ Comparison
      - Time, 1000 points
      - ``augment``
    * - ``"sobol"``
-     - Lowest discrepancy; good projections; practically instant.
+     - Low discrepancy; good projections; practically instant.
      - Best balanced only when ``n`` is a power of two; small minimum distance.
      - < 0.01 s
      - No
@@ -194,13 +203,15 @@ Comparison
      - 0.1 s
      - Yes
    * - ``"best-candidate"``
-     - Largest minimum distance and smallest covering radius.
+     - Largest minimum distance and smallest covering radius in the
+       benchmark below.
      - Same weaknesses as ``"gfp"``, with higher discrepancy; cost grows
        with :math:`n^3`.
      - 4.6 s
      - Yes
    * - ``"maxpro"``
-     - Best MaxPro criterion: spread in projections onto subsets of factors.
+     - Best MaxPro criterion in the benchmark below: spread in projections
+       onto subsets of factors.
      - The slowest method; minimum distance and discrepancy between the
        other two groups.
      - 5.7 s
@@ -229,7 +240,7 @@ bold.
      - MaxPro criterion (lower)
    * - ``"sobol"``
      - 0.305
-     - 0.872
+     - 0.871
      - 0.00534
      - 0.0138
      - 76.0
@@ -254,7 +265,7 @@ bold.
    * - ``"maxpro"``
      - 0.383
      - 0.882
-     - 0.0221
+     - 0.0220
      - **0.0192**
      - **34.4**
 

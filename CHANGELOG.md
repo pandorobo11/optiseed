@@ -247,8 +247,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
 ### Documentation
 
 - New manual page "Choosing a method" (`methods/choosing`): a flowchart
-  that leads from the situation (existing points, constraints or discrete
-  values, factors that may not matter, spacing, the number of points) to
+  that leads from the situation (constraints or discrete values, existing
+  points, factors that may not matter, spacing, the number of points) to
   `augment`, `select` or one of the five methods, and a comparison of the
   methods' strengths, weaknesses and run time with measured quality
   metrics. The GUI's manual links include the page. Sampled points do not

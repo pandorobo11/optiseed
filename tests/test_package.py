@@ -27,6 +27,15 @@ def test_version_matches_pyproject() -> None:
     assert __version__ == project["version"]
 
 
+def test_console_scripts_are_declared() -> None:
+    with (PROJECT_ROOT / "pyproject.toml").open("rb") as stream:
+        project = tomllib.load(stream)["project"]
+    assert project["scripts"] == {
+        "optiseed": "optiseed.cli:main",
+        "optiseed-gui": "optiseed.gui:main",
+    }
+
+
 @pytest.fixture(scope="session")
 def artifact_directory(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Return the externally built wheel and sdist directory, or build one."""
@@ -143,7 +152,7 @@ def _venv_script(python: Path, name: str) -> Path:
 def _check_installed(python: Path, *, cwd: Path) -> None:
     installed_check = dedent(
         f"""
-        from importlib.metadata import version
+        from importlib.metadata import entry_points, version
         from pathlib import Path
         import sys
 
@@ -155,6 +164,16 @@ def _check_installed(python: Path, *, cwd: Path) -> None:
         assert version("optiseed") == {__version__!r}
         assert (package_path.parent / "py.typed").is_file()
         assert "streamlit" not in sys.modules, "import optiseed imported streamlit"
+
+        scripts = {{
+            entry.name: entry.value
+            for entry in entry_points(group="console_scripts")
+            if entry.dist is not None and entry.dist.name == "optiseed"
+        }}
+        assert scripts == {{
+            "optiseed": "optiseed.cli:main",
+            "optiseed-gui": "optiseed.gui:main",
+        }}, scripts
         """
     )
     _run(
@@ -169,6 +188,8 @@ def _check_installed(python: Path, *, cwd: Path) -> None:
         environment=_clean_environment(),
     )
     assert methods.stdout.split() == optiseed.list_methods()
+    # The GUI console script is installed but not launched here.
+    assert _venv_script(python, "optiseed-gui").is_file()
 
 
 @pytest.mark.package_artifact

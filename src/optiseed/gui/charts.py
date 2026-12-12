@@ -1301,8 +1301,9 @@ def comparison_spec(
             }
         panel["title"] = title
         panels.append(panel)
-    # Rows of an explicit vconcat of hconcat: Streamlit's Vega renders the
-    # wrapped ``concat`` operator as an empty chart.
+    # Rows of an explicit vconcat of hconcat: the Vega-Embed bundled with
+    # Streamlit (1.68) does not recognize a wrapped ``concat`` spec without
+    # ``$schema`` as Vega-Lite and draws an empty chart.
     rows = [
         {"hconcat": panels[start : start + COMPARISON_COLUMNS], "spacing": 2 * _SPACING}
         for start in range(0, len(panels), COMPARISON_COLUMNS)

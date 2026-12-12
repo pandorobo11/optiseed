@@ -149,8 +149,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
 ### Fixed
 
 - GUI **Compare methods** tab: the side-by-side plots were drawn as an empty
-  chart in the browser, because Streamlit's Vega renders the wrapped Vega-Lite
-  `concat` operator with zero size. The chart is now a `vconcat` of rows of
+  chart in the browser, because the Vega-Embed bundled with Streamlit does
+  not recognize a wrapped Vega-Lite `concat` spec without `$schema` as
+  Vega-Lite and drew it with zero size. The chart is now a `vconcat` of rows of
   up to three `hconcat` panels, with the same panels, scales and layout.
   Sampled points do not change.
 - Bound memory use when evaluating the MaxPro criterion and its gradient on

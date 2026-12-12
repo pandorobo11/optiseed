@@ -18,8 +18,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
   selected points, and downloads the selected points and indices as the
   same CSV files as `optiseed select --out/--indices-out` (and, with existing
   points, all points). Results are hidden when the inputs change or
-  **Select** fails. The manual's topics in the GUI add the augment and select
-  pages. Sampled and selected points do not change.
+  **Select** fails. An existing-points upload that cannot be read blocks
+  **Select** and **Augment** (and hides their results) until it is replaced,
+  removed, or dismissed with **Keep the current table**. Subsampled scatter
+  plots draw selected or new points first, and the unselected candidates only
+  use what the foreground points leave. The manual's topics in the GUI add the
+  augment and select pages. Sampled and selected points do not change.
 - GUI **Augment** tab: adds new points to existing ones with `api.augment`
   (`gfp`, `best-candidate` or `maxpro`), using the sidebar's bounds and seed
   and its own number of new points. Existing points are typed into a table

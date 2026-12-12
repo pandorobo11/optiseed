@@ -531,7 +531,11 @@ def _candidates_input(
 def _read_candidates(
     name: str, data: bytes, space: api.Space
 ) -> npt.NDArray[np.float64]:
-    """Read uploaded candidates with a space, reusing the last result."""
+    """Read uploaded candidates with a space, reusing the last result.
+
+    A failure (a ``ValueError``, such as a space mismatch) is reused too, so
+    that a large invalid file is not parsed again on every rerun.
+    """
     import streamlit as st
 
     cached = st.session_state.get(CANDIDATES_READ_KEY)
@@ -541,11 +545,17 @@ def _read_candidates(
         and cached[1] is data
         and cached[2] == space
     ):
-        candidates: npt.NDArray[np.float64] = cached[3]
-        return candidates
-    candidates = augmentation.read_points_file(
-        name, data, space, hint=selection.CANDIDATES_HINT
-    )
+        outcome: npt.NDArray[np.float64] | ValueError = cached[3]
+        if isinstance(outcome, ValueError):
+            raise outcome.with_traceback(None)
+        return outcome
+    try:
+        candidates = augmentation.read_points_file(
+            name, data, space, hint=selection.CANDIDATES_HINT
+        )
+    except ValueError as error:
+        st.session_state[CANDIDATES_READ_KEY] = (name, data, space, error)
+        raise
     candidates.setflags(write=False)
     st.session_state[CANDIDATES_READ_KEY] = (name, data, space, candidates)
     return candidates
@@ -576,8 +586,9 @@ class _PointsKeys:
     version discards the editor's edits), the column labels the editor was
     last rendered with, the uploader, an upload waiting to be read with the
     current space, an uploaded design whose space differs from the sidebar
-    space, the messages to show next, and the buttons. All start with
-    ``prefix``, so each tab keeps its own points.
+    space, an upload that could not be read (while it stays selected), the
+    messages to show next, and the buttons. All start with ``prefix``, so
+    each tab keeps its own points.
     """
 
     def __init__(self, prefix: str) -> None:
@@ -587,8 +598,10 @@ class _PointsKeys:
         self.upload = f"{prefix}:upload"
         self.pending = f"{prefix}:pending"
         self.mismatch = f"{prefix}:mismatch"
+        self.failed = f"{prefix}:failed"
         self.message = f"{prefix}:message"
         self.clear = f"{prefix}:clear"
+        self.keep = f"{prefix}:keep"
         self.load_space = f"{prefix}:load_space"
         self._prefix = prefix
 
@@ -604,7 +617,10 @@ def _existing_points_input(
     """Render the existing-points input and return the points or an error.
 
     Returns the parsed points (an array, possibly without rows) and an empty
-    string, or ``None`` and the error that prevents reading them.
+    string, or ``None`` and the error that prevents reading them. An upload
+    that could not be read is such an error for as long as it stays selected
+    in the uploader, so the table it was meant to replace is not used by
+    mistake; **Keep the current table** dismisses it.
     """
     import streamlit as st
 
@@ -629,6 +645,7 @@ def _existing_points_input(
     if space is None:
         _fold_point_edits(keys)
         _show_points_message(keys)
+        _show_failed_upload(keys)
         pending = st.session_state.get(keys.pending)
         if isinstance(pending, tuple):
             # The upload is read with the space once the bounds are valid.
@@ -660,6 +677,7 @@ def _existing_points_input(
             _store_points(keys, rows)
     # After folding, so that problems found while folding show at once.
     _show_points_message(keys)
+    failure = _show_failed_upload(keys)
     if len(rows) != space.n_dim:
         message = (
             f"The existing points have {len(rows)} column(s), but the space in the "
@@ -701,6 +719,8 @@ def _existing_points_input(
         st.error(str(error))
         return None, str(error)
     controls[0].caption(f"{points.shape[0]} existing point(s).")
+    if failure:
+        return None, failure
     return points, ""
 
 
@@ -749,18 +769,18 @@ def _clear_points(keys: _PointsKeys, n_dim: int) -> None:
 def _on_points_upload(keys: _PointsKeys) -> None:
     """Keep a new upload until the page has read the current space.
 
-    Removing the upload drops it, and the design waiting for a matching
-    space, but keeps the points already in the table.
+    Removing the upload drops it, the design waiting for a matching space
+    and the failure to read it, but keeps the points already in the table.
     """
     import streamlit as st
 
     uploaded = st.session_state.get(keys.upload)
+    st.session_state.pop(keys.mismatch, None)
+    st.session_state.pop(keys.failed, None)
     if uploaded is None:
         st.session_state.pop(keys.pending, None)
-        st.session_state.pop(keys.mismatch, None)
         return
     st.session_state[keys.pending] = (uploaded.name, uploaded.getvalue())
-    st.session_state.pop(keys.mismatch, None)
 
 
 def _drop_unseen_upload(keys: _PointsKeys) -> None:
@@ -769,7 +789,8 @@ def _drop_unseen_upload(keys: _PointsKeys) -> None:
 
     pending = st.session_state.pop(keys.pending, None)
     mismatch = st.session_state.pop(keys.mismatch, None)
-    for dropped in (pending, mismatch):
+    failed = st.session_state.pop(keys.failed, None)
+    for dropped in (pending, mismatch, failed):
         if isinstance(dropped, tuple):
             _add_points_message(
                 keys,
@@ -792,9 +813,49 @@ def _read_pending_upload(keys: _PointsKeys, space: api.Space) -> None:
         st.session_state[keys.mismatch] = (name, data)
         return
     except ValueError as error:
-        _add_points_message(keys, "error", str(error))
+        _fail_upload(keys, name, str(error))
         return
     _load_points(keys, name, points, space.n_dim)
+
+
+def _fail_upload(keys: _PointsKeys, name: str, error: str) -> None:
+    """Record that the selected upload ``name`` could not be read."""
+    import streamlit as st
+
+    st.session_state[keys.failed] = (name, error)
+
+
+def _show_failed_upload(keys: _PointsKeys) -> str:
+    """Show the failure to read the selected upload, and return its message.
+
+    Returns an empty string when there is none. The failure stays until the
+    upload is replaced or removed, or **Keep the current table** is pressed.
+    """
+    import streamlit as st
+
+    failed = st.session_state.get(keys.failed)
+    if not isinstance(failed, tuple):
+        return ""
+    name, error = failed
+    st.error(error)
+    columns = st.columns([3, 1])
+    columns[0].caption(
+        f"{name} was not loaded. Upload a corrected file or remove it, or keep "
+        "the current table."
+    )
+    columns[1].button(
+        "Keep the current table",
+        on_click=_keep_points,
+        args=(keys,),
+        key=keys.keep,
+    )
+    return str(error)
+
+
+def _keep_points(keys: _PointsKeys) -> None:
+    import streamlit as st
+
+    st.session_state.pop(keys.failed, None)
 
 
 def _load_points(
@@ -831,7 +892,7 @@ def _resolve_space_mismatch(keys: _PointsKeys, space: api.Space) -> None:
         return
     except ValueError as error:
         st.session_state.pop(keys.mismatch, None)
-        _add_points_message(keys, "error", str(error))
+        _fail_upload(keys, name, str(error))
         return
     st.session_state.pop(keys.mismatch, None)
     _load_points(keys, name, points, space.n_dim)
@@ -852,7 +913,7 @@ def _load_design_space(name: str, data: bytes, points: _PointsKeys | None) -> No
         if points is None:
             st.session_state[keys.message] = ("error", str(error))
         else:
-            _add_points_message(points, "error", str(error))
+            _fail_upload(points, name, str(error))
             st.session_state.pop(points.mismatch, None)
         return
     _set_table(keys, state.space_rows(space))

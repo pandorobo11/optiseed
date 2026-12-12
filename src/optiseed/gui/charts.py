@@ -66,6 +66,9 @@ SELECTED_ROLE: Final[str] = "selected"
 CANDIDATE_ROLE: Final[str] = "candidate"
 """Role of the background points (unselected candidates) of the scatter cells."""
 
+PRIORITY_ROLES: Final[frozenset[str]] = frozenset({NEW_ROLE, SELECTED_ROLE})
+"""Roles drawn first, in full when they fit, by :func:`scatter_indices`."""
+
 ROLE_COLORS: Final[dict[str, str]] = {
     DESIGN_ROLE: "#4c78a8",
     EXISTING_ROLE: "#9a9a9a",
@@ -426,12 +429,17 @@ def scatter_indices(
 ) -> npt.NDArray[np.intp]:
     """Return the indices of the points drawn in the scatter cells.
 
-    When ``len(roles) * n_cells`` exceeds ``budget``, about
-    ``budget // n_cells`` points are kept: a pseudorandom subset without
-    replacement within each role, in proportion to the role's size and at
-    least one per role, so that every role stays visible. The subset is drawn
-    from a generator seeded with :data:`SUBSET_ENTROPY`, so the choice is
-    deterministic and independent of the design's seed.
+    When ``len(roles) * n_cells`` exceeds ``budget``, ``budget // n_cells``
+    points are kept (more only to keep one point of every role): a
+    pseudorandom subset without replacement within each role. The roles of
+    :data:`PRIORITY_ROLES` (the new or selected points) come first and are
+    kept in full when they fit; the other roles share the rest in proportion
+    to their sizes by the largest-remainder method, with at least one point
+    per role so that every role stays visible. When the priority roles do not
+    fit, they share the limit the same way and every other role keeps one
+    point. The subset is drawn from a generator seeded with
+    :data:`SUBSET_ENTROPY`, so the choice is deterministic and independent of
+    the design's seed.
 
     Parameters
     ----------
@@ -464,13 +472,44 @@ def scatter_indices(
     if n <= limit:
         return np.arange(n, dtype=np.intp)
     role_array = np.asarray(roles, dtype=object)
+    members = {
+        role: np.flatnonzero(role_array == role) for role in dict.fromkeys(roles)
+    }
+    first = [role for role in members if role in PRIORITY_ROLES]
+    rest = [role for role in members if role not in PRIORITY_ROLES]
+    sizes = [members[role].size for role in first]
+    if sum(sizes) <= limit:
+        quotas = dict(zip(first, sizes, strict=True))
+        left = limit - sum(sizes)
+        others = [members[role].size for role in rest]
+        quotas |= zip(rest, _shares(others, left), strict=True)
+    else:
+        quotas = dict(zip(first, _shares(sizes, limit), strict=True))
+        quotas |= {role: 1 for role in rest}
     rng = np.random.Generator(np.random.PCG64(np.random.SeedSequence(SUBSET_ENTROPY)))
-    selected: list[npt.NDArray[np.intp]] = []
-    for role in dict.fromkeys(roles):
-        members = np.flatnonzero(role_array == role)
-        quota = max(limit * members.size // n, 1)
-        selected.append(rng.choice(members, size=quota, replace=False))
+    selected = [
+        rng.choice(indices, size=quotas[role], replace=False)
+        for role, indices in members.items()
+    ]
     return np.sort(np.concatenate(selected))
+
+
+def _shares(sizes: Sequence[int], capacity: int) -> list[int]:
+    """Split ``capacity`` in proportion to ``sizes`` (largest remainder).
+
+    Every share is at least one and at most its size; the shares add up to
+    ``capacity`` unless the minimum of one per size exceeds it. ``capacity``
+    must be smaller than ``sum(sizes)``.
+    """
+    total = sum(sizes)
+    exact = [capacity * size / total for size in sizes]
+    shares = [max(int(value), 1) for value in exact]
+    spare = capacity - sum(shares)
+    # Earlier sizes win ties, so the split is deterministic.
+    order = sorted(range(len(sizes)), key=lambda i: (shares[i] - exact[i], i))
+    for i in order[: max(spare, 0)]:
+        shares[i] += 1
+    return shares
 
 
 def matrix_summary(

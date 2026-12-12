@@ -512,3 +512,107 @@ def test_documentation_link(monkeypatch: pytest.MonkeyPatch) -> None:
         button.proto.id: button.proto.url for button in _tab(app).get("link_button")
     }
     assert "http://127.0.0.1:8000/select.html" in links.values()
+
+
+BAD_EXISTING = b"width,height\n0,150\n6,150\n"
+
+
+def _upload_existing(app: AppTest, name: str, data: bytes) -> None:
+    app.file_uploader(key="select:existing:upload").upload(name, data, "text/csv").run()
+    assert not app.exception
+
+
+def test_failed_existing_upload_blocks_select_until_dismissed() -> None:
+    app = _app()
+    _upload(app, "candidates.csv", _csv(CANDIDATES))
+    _select(app)
+    assert _outputs(app) == (2, 2)
+    _upload_existing(app, "bad.csv", BAD_EXISTING)
+    errors = _errors(app)
+    assert len(errors) == 1 and "within" in errors[0]
+    # The previous result and its downloads are hidden at once.
+    assert _outputs(app) == (0, 0)
+    # The error stays while bad.csv is selected, and Select does not run
+    # with the empty table (which would pick (0, 150), already run).
+    app.run()
+    assert _errors(app) == errors
+    app.button(key="select_run").click().run()
+    assert not app.exception
+    assert _errors(app) == errors
+    assert "select_result" not in app.session_state
+    assert _outputs(app) == (0, 0)
+    # Keeping the current table dismisses the error.
+    app.button(key="select:existing:keep").click().run()
+    assert _errors(app) == []
+    result = _select(app)
+    assert result.selection == api.select(CANDIDATES, N_SELECT, space=SPACE)
+
+
+@pytest.mark.parametrize("action", ["replace", "remove"])
+def test_failed_existing_upload_ends_with_the_upload(action: str) -> None:
+    app = _app()
+    _upload(app, "candidates.csv", _csv(CANDIDATES))
+    _upload_existing(app, "bad.csv", BAD_EXISTING)
+    assert len(_errors(app)) == 1
+    if action == "replace":
+        _upload_existing(app, "existing.csv", _csv(EXISTING))
+        expected: np.ndarray | None = EXISTING
+    else:
+        app.file_uploader(key="select:existing:upload").clear().run()
+        expected = None
+    assert _errors(app) == []
+    result = _select(app)
+    assert result.selection == api.select(
+        CANDIDATES, N_SELECT, space=SPACE, existing=expected
+    )
+
+
+def test_existing_points_mismatch_hint_does_not_mention_augment() -> None:
+    other = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    design = api.sample(3, other, "sobol", seed=0)
+    app = _app()
+    app.file_uploader(key="select:existing:upload").upload(
+        "old.json", state.design_json(design), "application/json"
+    ).run()
+    errors = _errors(app)
+    assert len(errors) == 1 and "space" in errors[0]
+    assert "augment" not in errors[0].lower()
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        ("pool.csv", b"width,height\n0,150\n9,150\n"),
+        (
+            "pool.json",
+            state.design_json(
+                api.sample(4, api.Space(np.array([[0.0, 1.0]] * 2)), "sobol", seed=0)
+            ),
+        ),
+    ],
+)
+def test_failed_candidates_are_not_read_again(
+    monkeypatch: pytest.MonkeyPatch, name: str, data: bytes
+) -> None:
+    from optiseed.gui import augmentation
+
+    app = _app()
+    calls: list[str] = []
+    read = augmentation.read_points_file
+
+    def counting(*args: Any, **kwargs: Any) -> Any:
+        calls.append(args[0])
+        return read(*args, **kwargs)
+
+    monkeypatch.setattr(augmentation, "read_points_file", counting)
+    _upload(app, name, data)
+    error = _errors(app)
+    assert len(error) == 1 and calls == [name]
+    # Unrelated reruns reuse the failed read.
+    app.number_input(key="select:n").set_value(N_SELECT + 1).run()
+    app.run()
+    assert _errors(app) == error
+    assert calls == [name]
+    # A changed space reads the file again.
+    app.text_area(key="space:text").input("width, -10, 10\nheight, 100, 200").run()
+    assert len(calls) == 2

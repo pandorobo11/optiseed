@@ -103,8 +103,12 @@ After generation, the tab shows
   bounds to ``[0, 1]``). To keep the page responsive, the scatter plots draw
   about 30,000 points in total: above that they show a fixed pseudorandom
   subset of the points (evenly spaced indices would alias with Sobol'
-  designs), and a caption says "showing m of n points". The histograms,
-  the strata table and the quality report always use all points;
+  designs), and a caption says "showing m of n points". Each scatter cell
+  then draws 30,000 divided by the number of scatter cells (2,000 with six
+  dimensions). New points (**Augment**) and selected points (**Select**)
+  come first and are all drawn when they fit in that limit; the existing
+  points share the rest. The histograms, the strata table and the quality
+  report always use all points;
 - for two or more points, a histogram of nearest-neighbour distances: the
   Euclidean distance, in unit-cube coordinates, from each point to its
   nearest other point. A narrow distribution means similar local spacing; a
@@ -285,9 +289,13 @@ Criterion
 - the scatter-plot matrix, strata table and nearest-neighbour histogram of
   the **Generate** tab for the existing and selected points (existing grey,
   selected red); the scatter plots also draw the unselected candidates
-  faintly in blue behind them. The selected and existing points are always
-  drawn; the candidates use the display budget they leave (about 30,000
-  points in total), as a fixed pseudorandom subset, and a caption says so.
+  faintly in blue behind them. Each scatter cell draws at most 30,000
+  divided by the number of scatter cells (2,000 with six dimensions). The
+  selected points come first and are all drawn when they fit in that limit;
+  the existing points share the rest, as a fixed pseudorandom subset when
+  they do not all fit. The unselected candidates only use what the selected
+  and existing points leave of the limit, again as a fixed pseudorandom
+  subset, and a caption says so.
   The histograms, strata table and nearest-neighbour distances count only
   the existing and selected points;
 - the quality report of :func:`~optiseed.api.evaluate_points` for the

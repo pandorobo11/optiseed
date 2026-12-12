@@ -298,7 +298,7 @@ def parse_point_rows(
 
 
 EXISTING_POINTS_HINT = (
-    "The existing points must belong to the space being augmented; load the "
+    "The existing points must belong to the space in the sidebar; load the "
     "design's space into the sidebar or edit the bounds there."
 )
 """Last sentence of the space-mismatch message of :func:`read_points_file`."""

@@ -11,7 +11,7 @@ import numpy.typing as npt
 import pytest
 
 from optiseed import api
-from optiseed.gui import charts
+from optiseed.gui import charts, selection
 
 SPACE = api.Space(
     np.array([[-5.0, 5.0], [100.0, 200.0], [0.0, 0.001]]),
@@ -763,3 +763,79 @@ def test_background_must_match_the_dimensions() -> None:
         charts.scatter_matrix_spec(
             design, charts.MatrixOptions((0, 1)), background=[[0.5]]
         )
+
+
+# --- foreground priority of the scatter subset ------------------------------
+
+
+def test_selected_points_are_not_dropped_for_the_background() -> None:
+    # Six dimensions: 15 scatter cells and 2,000 marks per cell. Rounding the
+    # quota of each role down used to leave a spare slot that went to an
+    # unselected candidate while a selected point was dropped.
+    space = api.Space(np.array([[0.0, 1.0]] * 6))
+    existing = api.sample(2000, space, "sobol", seed=1).points
+    candidates = api.sample(5, space, "sobol", seed=2).points
+    combined = selection.SelectedPoints(
+        np.vstack([existing, candidates[:2]]), space, 2000
+    )
+    roles = combined.roles()
+    assert roles == [charts.EXISTING_ROLE] * 2000 + [charts.SELECTED_ROLE] * 2
+    spec = charts.scatter_matrix_spec(
+        combined,
+        charts.MatrixOptions(tuple(range(6))),
+        roles=roles,
+        background=candidates[2:],
+    )
+    shown = [record["role"] for record in spec["data"]["values"]]
+    assert shown.count(charts.SELECTED_ROLE) == 2
+    assert shown.count(charts.EXISTING_ROLE) == 1998
+    assert shown.count(charts.CANDIDATE_ROLE) == 0
+
+
+@pytest.mark.parametrize("priority", [charts.SELECTED_ROLE, charts.NEW_ROLE])
+@pytest.mark.parametrize("n_cells", [1, 3, 15])
+@pytest.mark.parametrize("budget", [10, 97, 1000, 30_000])
+def test_priority_roles_come_first_and_fill_the_limit(
+    priority: str, n_cells: int, budget: int
+) -> None:
+    limit = max(budget // n_cells, 1)
+    rng = np.random.default_rng(budget * 31 + n_cells)
+    for _ in range(20):
+        n_priority = int(rng.integers(1, 2 * limit + 2))
+        n_existing = int(rng.integers(0, 3 * limit + 2))
+        roles = [charts.EXISTING_ROLE] * n_existing + [priority] * n_priority
+        rng.shuffle(roles)
+        indices = charts.scatter_indices(roles, n_cells, budget=budget)
+        chosen = [roles[i] for i in indices]
+        n = len(roles)
+        assert indices.tolist() == sorted(set(indices.tolist()))
+        # Selected or new points are drawn in full whenever they fit.
+        if n_priority <= limit:
+            assert chosen.count(priority) == n_priority
+        # Every role stays visible.
+        assert set(chosen) == set(roles)
+        # The foreground uses the whole limit, and more only to keep one
+        # point of every role.
+        n_rest = int(n_existing > 0)
+        if n <= limit:
+            expected = n
+        elif n_priority <= limit:
+            expected = max(limit, n_priority + n_rest)
+        else:
+            expected = limit + n_rest
+        assert len(chosen) == expected
+        # So no mark is left for the background.
+        if n > limit:
+            left = charts.background_indices(1000, n_cells, len(chosen), budget=budget)
+            assert left.size == 0
+        assert np.array_equal(
+            indices, charts.scatter_indices(roles, n_cells, budget=budget)
+        )
+
+
+def test_foreground_quotas_use_the_largest_remainder() -> None:
+    roles = ["a"] * 5 + ["b"] * 5 + ["c"] * 5
+    chosen = [roles[i] for i in charts.scatter_indices(roles, 1, budget=10)]
+    # 10/3 each: the spare slot goes to the first role, not to the background.
+    assert len(chosen) == 10
+    assert sorted(chosen.count(role) for role in "abc") == [3, 3, 4]

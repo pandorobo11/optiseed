@@ -1,3 +1,5 @@
+:html_theme.sidebar_secondary.remove:
+
 Choosing a method
 =================
 
@@ -10,168 +12,217 @@ on your own space with :func:`~optiseed.api.evaluate` or the GUI's
 Flowchart
 ---------
 
-Start at the top and follow the first question you answer with *yes*.
+Two questions decide which function to call; then pick the column for what
+matters most to you.
 
 .. raw:: html
 
    <style>
-     .osf { display: flex; flex-direction: column; margin: 1rem 0 1.5rem; }
-     .osf-start {
-       align-self: flex-start; padding: .35rem 1rem; border-radius: 999px;
-       background: var(--pst-color-surface); border: 1px solid var(--pst-color-border);
-       color: var(--pst-color-text-base); font-weight: 600;
+     .osf-root { container-type: inline-size; margin: 1rem 0 1.5rem; }
+     .osf svg { display: block; width: 100%; max-width: 760px; height: auto; }
+     .osf-mobile { display: none; }
+     @container (max-width: 639px) {
+       .osf { display: none; }
+       .osf-mobile { display: block; }
      }
-     .osf-row, .osf-no, .osf-end {
-       display: grid; grid-template-columns: minmax(0, 1fr) 3.5rem minmax(0, 1fr);
+     .osf .ln { fill: none; stroke: var(--pst-color-text-muted); stroke-width: 1.6; }
+     .osf .ah { fill: var(--pst-color-text-muted); }
+     .osf .lbl { font: 600 12px var(--pst-font-family-base); fill: var(--pst-color-text-muted); }
+     .osf .lbl-yes { fill: var(--pst-color-success); }
+     .osf-b {
+       box-sizing: border-box; height: 100%; overflow: hidden; border-radius: .375rem;
+       padding: .4rem .6rem; font-size: 13px; line-height: 1.4; color: var(--pst-color-text-base);
+       border: 1px solid var(--pst-color-border); background: var(--pst-color-surface);
      }
-     .osf-row { align-items: center; }
-     .osf-q, .osf-r { border-radius: .375rem; padding: .6rem .9rem; line-height: 1.5; }
-     .osf-q {
-       border: 1px solid var(--pst-color-border); border-left: 4px solid var(--pst-color-info);
-       background: var(--pst-color-surface); color: var(--pst-color-text-base);
+     .osf-b strong { display: block; }
+     .osf-b small { display: block; font-size: 12px; color: var(--pst-color-text-muted); }
+     .osf-b code { font-size: 12px; white-space: nowrap; }
+     .osf-start { border-radius: 999px; text-align: center; font-weight: 600; padding: .35rem .6rem; }
+     .osf-q { border-left: 4px solid var(--pst-color-info); }
+     .osf-fn { border-color: var(--pst-color-secondary); background: var(--pst-color-secondary-bg); }
+     .osf-leaf { border-color: var(--pst-color-success); background: var(--pst-color-success-bg); }
+     .osf-leaf .osf-pri {
+       display: block; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+       text-transform: uppercase; color: var(--pst-color-text-muted); margin-bottom: .2rem;
      }
-     .osf-q strong { display: block; }
-     .osf-q small, .osf-r small { display: block; color: var(--pst-color-text-muted); }
-     .osf-r {
-       border: 1px solid var(--pst-color-success);
-       background: var(--pst-color-success-bg); color: var(--pst-color-text-base);
-     }
-     .osf-r.osf-other { border-color: var(--pst-color-secondary); background: var(--pst-color-secondary-bg); }
-     .osf-r.osf-default { border-color: var(--pst-color-primary); background: var(--pst-color-primary-bg); }
-     .osf-r ul { margin: .25rem 0 0; padding-left: 1.2rem; }
-     .osf-r li { margin: .1rem 0; }
-     .osf-yes { position: relative; height: 1.5rem; }
-     .osf-yes::before {
-       content: ""; position: absolute; left: .25rem; right: .6rem; top: 50%;
-       border-top: 2px solid var(--pst-color-success);
-     }
-     .osf-yes::after {
-       content: ""; position: absolute; right: .1rem; top: calc(50% - 6px);
-       border: 6px solid transparent; border-left: 9px solid var(--pst-color-success); border-right: 0;
-     }
-     .osf-yes span, .osf-no span { font-size: .75rem; font-weight: 600; }
-     .osf-yes span {
-       position: absolute; left: 0; right: 0; top: -1rem; text-align: center;
-       color: var(--pst-color-success);
-     }
-     .osf-no { height: 2.2rem; }
-     .osf-no > div { position: relative; }
-     .osf-no > div:first-child::before {
-       content: ""; position: absolute; left: 50%; top: 2px; bottom: 9px;
+     .osf-leaf ul { margin: 0; padding-left: 1rem; }
+     .osf-leaf li { margin: .1rem 0; }
+     .osf-tree, .osf-tree ul { list-style: none; margin: 0; padding: 0; }
+     .osf-tree ul { margin-left: .8rem; }
+     .osf-tree li { position: relative; margin: 0; padding-top: .45rem; }
+     .osf-tree ul > li { padding-left: 1.2rem; }
+     .osf-tree ul > li::before {
+       content: ""; position: absolute; left: 0; top: 0; bottom: 0;
        border-left: 2px solid var(--pst-color-text-muted);
      }
-     .osf-no > div:first-child::after {
-       content: ""; position: absolute; left: calc(50% - 5px); bottom: 1px;
-       border: 5px solid transparent; border-top: 8px solid var(--pst-color-text-muted); border-bottom: 0;
+     .osf-tree ul > li:last-child::before { bottom: auto; height: 1.35rem; }
+     .osf-tree ul > li::after {
+       content: ""; position: absolute; left: 0; top: 1.35rem; width: 1rem;
+       border-top: 2px solid var(--pst-color-text-muted);
      }
-     .osf-no span {
-       position: absolute; left: calc(50% + .6rem); top: .5rem; white-space: nowrap;
-       color: var(--pst-color-text-muted);
-     }
-     @media (max-width: 600px) {
-       .osf-row, .osf-no, .osf-end { grid-template-columns: minmax(0, 1fr); }
-       .osf-yes { height: 2rem; }
-       .osf-yes::before { left: 1.5rem; right: auto; top: 2px; bottom: 9px; border-top: 0; border-left: 2px solid var(--pst-color-success); }
-       .osf-yes::after { left: calc(1.5rem - 5px); right: auto; top: auto; bottom: 1px; border: 5px solid transparent; border-top: 8px solid var(--pst-color-success); border-bottom: 0; }
-       .osf-yes span { left: 2.2rem; right: auto; top: .45rem; text-align: left; }
-       .osf-no { margin-top: .6rem; }
-       .osf-no > div:first-child::before { left: 1.5rem; }
-       .osf-no > div:first-child::after { left: calc(1.5rem - 5px); }
-       .osf-no span { left: 2.2rem; }
-       .osf-no > div:not(:first-child) { display: none; }
-     }
+     .osf-tree .osf-b { height: auto; }
+     .osf-edge { font-size: 12px; font-weight: 600; color: var(--pst-color-text-muted); margin-right: .3rem; }
+     .osf-edge-yes { color: var(--pst-color-success); }
    </style>
-   <div class="osf" role="group" aria-label="Flowchart for choosing a method">
-     <div class="osf-start">Start: you need initial points for an optimizer</div>
-     <div class="osf-no" aria-hidden="true"><div></div><div></div><div></div></div>
+   <div class="osf-root">
+   <div class="osf">
+   <svg viewBox="0 0 760 566" role="group" aria-label="Decision tree for choosing a method">
+     <defs>
+       <marker id="osf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+         <path class="ah" d="M0,0 L10,5 L0,10 z"/>
+       </marker>
+     </defs>
+     <g aria-hidden="true">
+       <path class="ln" d="M480,34 V64" marker-end="url(#osf-arrow)"/>
+       <path class="ln" d="M320,101 H254" marker-end="url(#osf-arrow)"/>
+       <path class="ln" d="M480,136 V184" marker-end="url(#osf-arrow)"/>
+       <path class="ln" d="M480,246 V274 M142,274 H544 M142,274 V294 M544,274 V294" />
+       <path class="ln" d="M142,280 V294" marker-end="url(#osf-arrow)"/>
+       <path class="ln" d="M544,280 V294" marker-end="url(#osf-arrow)"/>
+       <path class="ln" d="M142,352 V378 M68,378 H216 M68,378 V398 M216,378 V398"/>
+       <path class="ln" d="M68,384 V398" marker-end="url(#osf-arrow)"/>
+       <path class="ln" d="M216,384 V398" marker-end="url(#osf-arrow)"/>
+       <path class="ln" d="M544,352 V378 M396,378 H692 M396,378 V398 M692,378 V398"/>
+       <path class="ln" d="M396,384 V398" marker-end="url(#osf-arrow)"/>
+       <path class="ln" d="M544,384 V398" marker-end="url(#osf-arrow)"/>
+       <path class="ln" d="M692,384 V398" marker-end="url(#osf-arrow)"/>
+       <text class="lbl lbl-yes" x="287" y="94" text-anchor="middle">yes</text>
+       <text class="lbl" x="490" y="166">no</text>
+       <text class="lbl lbl-yes" x="300" y="268" text-anchor="middle">yes</text>
+       <text class="lbl" x="512" y="268" text-anchor="middle">no</text>
+     </g>
 
-     <div class="osf-row">
-       <div class="osf-q"><strong>1. Is part of the box not allowed, or do some factors take only certain values?</strong>
-         <small>A constraint such as x0 + x1 &le; 1, an integer factor, a fixed pool of materials</small></div>
-       <div class="osf-yes"><span>yes</span></div>
-       <div class="osf-r osf-other">Choose from candidates with <a href="../select.html"><code>select</code></a>.
-         <small>Pass the allowed points (for example feasible points from
-         <code>feasible_candidates</code>, or a grid); it picks a well-spread subset.
-         Points you already have go in <code>existing</code>.</small></div>
-     </div>
-     <div class="osf-no"><div><span>no: the whole box is allowed</span></div><div></div><div></div></div>
+     <foreignObject x="380" y="0" width="200" height="34">
+       <div class="osf-b osf-start">Start</div>
+     </foreignObject>
 
-     <div class="osf-row">
-       <div class="osf-q"><strong>2. Do you already have points?</strong>
-         <small>Earlier experiments, hand-picked points, another tool's output</small></div>
-       <div class="osf-yes"><span>yes</span></div>
-       <div class="osf-r osf-other">Add points with <a href="../augment.html"><code>augment</code></a>; the existing points are kept.
-         <ul>
-           <li>Only some factors may matter: <code>maxpro</code></li>
-           <li>Spacing first, up to about 1000 points: <code>best-candidate</code></li>
-           <li>Spacing first, many points or speed matters: <code>gfp</code></li>
-         </ul></div>
-     </div>
-     <div class="osf-no"><div><span>no: generate from scratch</span></div><div></div><div></div></div>
+     <foreignObject x="320" y="66" width="320" height="70">
+       <div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
+         <small>A constraint such as x0 + x1 &le; 1, integer factors, a fixed pool of materials</small></div>
+     </foreignObject>
 
-     <div class="osf-row">
-       <div class="osf-q"><strong>3. Several factors, and only some of them may matter?</strong>
-         <small>And a few seconds of computation per design is acceptable</small></div>
-       <div class="osf-yes"><span>yes</span></div>
-       <div class="osf-r"><a href="maxpro.html"><code>maxpro</code></a>
-         <small>Spread in every projection onto a subset of factors. The slowest method.</small></div>
-     </div>
-     <div class="osf-no"><div><span>no</span></div><div></div><div></div></div>
+     <foreignObject x="0" y="49" width="252" height="104">
+       <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a></strong>
+         <small>Picks a well-spread subset of allowed points you supply (for example from
+         <code>feasible_candidates</code>). Points you already have go in <code>existing</code>.</small></div>
+     </foreignObject>
 
-     <div class="osf-row">
-       <div class="osf-q"><strong>4. Is keeping points far apart the priority?</strong>
-         <small>The smallest distance between two points matters most</small></div>
-       <div class="osf-yes"><span>yes</span></div>
-       <div class="osf-r">
-         <ul style="margin-top:0">
-           <li>Up to about 1000 points: <a href="best-candidate.html"><code>best-candidate</code></a></li>
-           <li>More points, or speed matters: <a href="gfp.html"><code>gfp</code></a></li>
-         </ul>
-         <small>Both push points toward the boundary and spread worse in projections.</small></div>
-     </div>
-     <div class="osf-no"><div><span>no</span></div><div></div><div></div></div>
+     <foreignObject x="320" y="186" width="320" height="60">
+       <div class="osf-b osf-q"><strong>Do you already have points?</strong>
+         <small>Earlier experiments, hand-picked points</small></div>
+     </foreignObject>
 
-     <div class="osf-row">
-       <div class="osf-q"><strong>5. Can the number of points be a power of two?</strong>
-         <small>8, 16, 32, 64, &hellip;</small></div>
-       <div class="osf-yes"><span>yes</span></div>
-       <div class="osf-r"><a href="sobol.html"><code>sobol</code></a>
-         <small>Low discrepancy and instant.</small></div>
-     </div>
-     <div class="osf-no"><div><span>no</span></div><div></div><div></div></div>
+     <foreignObject x="0" y="296" width="284" height="56">
+       <div class="osf-b osf-fn"><strong><a href="../augment.html"><code>augment</code></a>: add points</strong>
+         <small>Existing points are kept. What matters most?</small></div>
+     </foreignObject>
 
-     <div class="osf-end">
-       <div class="osf-r osf-default"><a href="lhs.html"><code>lhs</code></a>, the choice when unsure
-         <small>Every factor is evenly covered on its own; the defaults work well.</small></div>
-     </div>
+     <foreignObject x="328" y="296" width="432" height="56">
+       <div class="osf-b osf-fn"><strong><code>sample</code>: generate from scratch</strong>
+         <small>What matters most?</small></div>
+     </foreignObject>
+
+     <foreignObject x="0" y="400" width="136" height="164">
+       <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
+         <a href="maxpro.html"><code>maxpro</code></a>
+         <small>Only some factors may matter</small></div>
+     </foreignObject>
+
+     <foreignObject x="148" y="400" width="136" height="164">
+       <div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
+         <ul><li><a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points</li>
+           <li><a href="gfp.html"><code>gfp</code></a> beyond, faster</li></ul></div>
+     </foreignObject>
+
+     <foreignObject x="328" y="400" width="136" height="164">
+       <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
+         <a href="maxpro.html"><code>maxpro</code></a>
+         <small>Only some factors may matter. The slowest method.</small></div>
+     </foreignObject>
+
+     <foreignObject x="476" y="400" width="136" height="164">
+       <div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
+         <ul><li><a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points</li>
+           <li><a href="gfp.html"><code>gfp</code></a> beyond, faster</li></ul>
+         <small>Points drift to the boundary.</small></div>
+     </foreignObject>
+
+     <foreignObject x="624" y="400" width="136" height="164">
+       <div class="osf-b osf-leaf"><span class="osf-pri">Uniformity, or unsure</span>
+         <ul><li><a href="sobol.html"><code>sobol</code></a> if n is 8, 16, 32, &hellip;</li>
+           <li><a href="lhs.html"><code>lhs</code></a> for any n</li></ul></div>
+     </foreignObject>
+   </svg>
+   </div>
+   <ul class="osf-tree osf-mobile" aria-label="Decision tree for choosing a method">
+     <li><div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
+       <small>A constraint such as x0 + x1 &le; 1, integer factors, a fixed pool of materials</small></div>
+       <ul>
+         <li><span class="osf-edge osf-edge-yes">yes</span>
+           <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a></strong>
+             <small>Picks a well-spread subset of allowed points you supply. Points you already have go in <code>existing</code>.</small></div></li>
+         <li><span class="osf-edge">no</span>
+           <div class="osf-b osf-q"><strong>Do you already have points?</strong>
+             <small>Earlier experiments, hand-picked points</small></div>
+           <ul>
+             <li><span class="osf-edge osf-edge-yes">yes</span>
+               <div class="osf-b osf-fn"><strong><a href="../augment.html"><code>augment</code></a>: add points</strong>
+                 <small>Existing points are kept. What matters most?</small></div>
+               <ul>
+                 <li><div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
+                   <a href="maxpro.html"><code>maxpro</code></a><small>Only some factors may matter</small></div></li>
+                 <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
+                   <a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points,
+                   <a href="gfp.html"><code>gfp</code></a> beyond</div></li>
+               </ul></li>
+             <li><span class="osf-edge">no</span>
+               <div class="osf-b osf-fn"><strong><code>sample</code>: generate from scratch</strong>
+                 <small>What matters most?</small></div>
+               <ul>
+                 <li><div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
+                   <a href="maxpro.html"><code>maxpro</code></a><small>Only some factors may matter. The slowest method.</small></div></li>
+                 <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
+                   <a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points,
+                   <a href="gfp.html"><code>gfp</code></a> beyond<small>Points drift to the boundary.</small></div></li>
+                 <li><div class="osf-b osf-leaf"><span class="osf-pri">Uniformity, or unsure</span>
+                   <a href="sobol.html"><code>sobol</code></a> if n is 8, 16, 32, &hellip;;
+                   <a href="lhs.html"><code>lhs</code></a> for any n</div></li>
+               </ul></li>
+           </ul></li>
+       </ul></li>
+   </ul>
    </div>
 
-The questions in words:
+The tree in words:
 
-#. **Constraints or discrete values.** :func:`~optiseed.api.select`
-   (:doc:`../select`) chooses from candidates you supply, so it works for any
-   region you can list points of; see :ref:`select-constraints`. Pass points
-   you already have as ``existing``. Ask this first: the other methods,
-   ``augment`` included, place points anywhere in the box and ignore
-   constraints.
-#. **Existing points.** Points you already have are kept by
-   :func:`~optiseed.api.augment` (:doc:`../augment`). Use ``"maxpro"`` when
-   only some factors may matter, ``"best-candidate"`` when spacing comes
-   first and you add up to about 1000 points, and ``"gfp"`` for more points
-   or when speed matters.
-#. **Only some factors may matter.** Optimization problems often have many
-   factors of which a few drive the result. ``"maxpro"`` keeps points apart in
-   every projection onto a subset of factors, so the design stays useful
-   whichever factors turn out to matter. It is the slowest method: a few
-   seconds for 1000 points (see the times below).
-#. **Spacing first.** ``"best-candidate"`` and ``"gfp"`` gave the largest
-   minimum distance and the smallest covering radius in the benchmark below,
-   at the cost of uniformity and projections. Use ``"best-candidate"`` up to
-   about 1000 points; its cost grows quickly with ``n``, so use ``"gfp"`` for
-   more points or when speed matters.
-#. **Otherwise.** ``"sobol"`` and ``"lhs"`` are both fast and uniform. The
-   balance properties of Sobol' points hold when ``n`` is a power of two;
-   ``"lhs"`` covers every factor evenly for any ``n``.
+#. **Is part of the box not allowed?** If a constraint (such as
+   ``x0 + x1 <= 1``) or discrete values (integer factors, a fixed pool of
+   materials) restrict the points, use :func:`~optiseed.api.select`
+   (:doc:`../select`). It chooses from candidates you supply, so it works for
+   any region you can list points of; see :ref:`select-constraints`. Pass
+   points you already have as ``existing``. Ask this first: the other
+   methods, ``augment`` included, place points anywhere in the box and
+   ignore constraints.
+#. **Do you already have points?** If so, :func:`~optiseed.api.augment`
+   (:doc:`../augment`) keeps them and adds new ones; it supports
+   ``"maxpro"``, ``"best-candidate"`` and ``"gfp"``. Otherwise use
+   :func:`~optiseed.api.sample`.
+#. **What matters most?** Pick the column:
+
+   - **Projections.** Optimization problems often have many factors of
+     which a few drive the result. ``"maxpro"`` keeps points apart in every
+     projection onto a subset of factors, so the design stays useful
+     whichever factors turn out to matter. It is the slowest method: a few
+     seconds for 1000 points (see the times below).
+   - **Spacing.** ``"best-candidate"`` and ``"gfp"`` gave the largest
+     minimum distance and the smallest covering radius in the benchmark
+     below, at the cost of uniformity and projections. Use
+     ``"best-candidate"`` up to about 1000 points; its cost grows quickly
+     with ``n``, so use ``"gfp"`` for more points or when speed matters.
+   - **Uniformity, or unsure** (``sample`` only). ``"sobol"`` and ``"lhs"``
+     are both fast and uniform. The balance properties of Sobol' points hold
+     when ``n`` is a power of two; ``"lhs"`` covers every factor evenly for
+     any ``n``.
 
 Comparison
 ----------

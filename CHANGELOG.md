@@ -246,12 +246,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Documentation
 
-- New manual page "Choosing a method" (`methods/choosing`): a flowchart
-  that leads from the situation (constraints or discrete values, existing
-  points, factors that may not matter, spacing, the number of points) to
-  `augment`, `select` or one of the five methods, and a comparison of the
-  methods' strengths, weaknesses and run time with measured quality
-  metrics. The GUI's manual links include the page. Sampled points do not
+- New manual page "Choosing a method" (`methods/choosing`): a decision
+  tree that sends constrained or discrete spaces to `select`, existing
+  points to `augment` and everything else to `sample`, and then picks the
+  method by what matters most (projections, spacing, uniformity). Narrow
+  screens show it as an indented tree. A comparison of the methods'
+  strengths, weaknesses and run time with measured quality metrics
+  follows. The GUI's manual links include the page. Sampled points do not
   change.
 - The manual's GUI page shows a screenshot of each tab (**Generate**,
   **Compare methods**, **Augment**, **Select**), and the README shows the **Generate** and **Select** tabs. The

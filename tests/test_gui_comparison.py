@@ -359,13 +359,14 @@ def test_metrics_csv_writes_raw_values_and_empty_cells() -> None:
     rows = list(csv.reader(io.StringIO(comparison.metrics_csv(result).decode())))
     assert rows[0] == [
         "method",
+        "repeat",
         "n_samples",
         "seed",
         *comparison.metric_names(),
         "time_s",
     ]
     assert [row[0] for row in rows[1:]] == ["sobol", "lhs"]
-    assert [row[1:3] for row in rows[1:]] == [["4", "3"], ["4", "3"]]
+    assert [row[1:4] for row in rows[1:]] == [["1", "4", "3"], ["1", "4", "3"]]
     first = dict(zip(rows[0], rows[1], strict=True))
     second = dict(zip(rows[0], rows[2], strict=True))
     # Round-trippable floats, not the six-digit display strings.
@@ -407,6 +408,7 @@ def test_comparison_zip_holds_every_file_and_is_deterministic(
     assert archive.testzip() is None
     assert archive.namelist() == [
         "metrics.csv",
+        "summary.csv",
         "design-sobol.json",
         "points-sobol.csv",
         "design-lhs.json",
@@ -419,6 +421,7 @@ def test_comparison_zip_holds_every_file_and_is_deterministic(
         comparison.ZIP_CREATE_SYSTEM_UNIX
     }
     assert archive.read("metrics.csv") == comparison.metrics_csv(result)
+    assert archive.read("summary.csv") == comparison.summary_csv(result)
     for method_result in result.results:
         design = method_result.design
         method = design.method
@@ -443,3 +446,333 @@ def test_zip_archive_does_not_depend_on_the_platform(
     # zipfile records the current platform unless told otherwise.
     monkeypatch.setattr(sys, "platform", "win32")
     assert comparison.zip_archive(files) == data
+
+
+def test_build_comparison_validates_repeats() -> None:
+    request = comparison.build_comparison(
+        n_samples=4,
+        space=SPACE,
+        methods=["sobol"],
+        config_values={},
+        seed_text="1",
+        repeats=10,
+    )
+    assert request.repeats == 10
+    assert _request().repeats == 1
+    for repeats in (0, 11, True, 2.0):
+        with pytest.raises(ValueError, match="repeats to be an integer from 1 to 10"):
+            comparison.build_comparison(
+                n_samples=4,
+                space=SPACE,
+                methods=["sobol"],
+                config_values={},
+                seed_text="1",
+                repeats=repeats,  # type: ignore[arg-type]
+            )
+    bad = dataclasses.replace(request, repeats=0)
+    with pytest.raises(ValueError, match="got 0"):
+        comparison.run_comparison(bad, {})
+
+
+@pytest.mark.parametrize("seed", [0, 1, 11, 2**63 - 1])
+def test_repeat_seeds_are_deterministic_and_valid(seed: int) -> None:
+    seeds = comparison.repeat_seeds(seed, comparison.MAX_REPEATS)
+    assert len(seeds) == comparison.MAX_REPEATS
+    assert seeds[0] == seed
+    assert seeds == comparison.repeat_seeds(seed, comparison.MAX_REPEATS)
+    assert all(isinstance(value, int) and 0 <= value < 2**63 for value in seeds)
+    assert len(set(seeds)) == len(seeds)
+    # Adding repeats keeps the earlier seeds.
+    for repeats in range(1, comparison.MAX_REPEATS):
+        assert comparison.repeat_seeds(seed, repeats) == seeds[:repeats]
+    # The documented rule.
+    words = np.random.SeedSequence(seed).generate_state(
+        comparison.MAX_REPEATS - 1, dtype=np.uint64
+    )
+    assert seeds[1:] == tuple(int(word) >> 1 for word in words)
+
+
+@pytest.mark.parametrize("seed", [-1, 2**63, True, 1.0])
+def test_repeat_seeds_rejects_invalid_seed(seed: object) -> None:
+    with pytest.raises(ValueError, match="seed 0 <= seed < 2"):
+        comparison.repeat_seeds(seed, 2)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="repeats"):
+        comparison.repeat_seeds(1, 0)
+
+
+def test_repeated_comparison_uses_one_seed_per_repeat() -> None:
+    request = dataclasses.replace(_request(("sobol", "lhs")), repeats=3)
+    steps: list[tuple[int, str]] = []
+    result = comparison.run_comparison(
+        request, {}, on_method=lambda step, method: steps.append((step, method))
+    )
+    assert steps == [(i, m) for i, m in enumerate(["sobol", "lhs"] * 3)]
+    assert result.n_repeats == 3 and len(result.runs) == 3
+    seeds = comparison.repeat_seeds(11, 3)
+    assert result.seeds == seeds and result.seed == 11
+    single = comparison.run_comparison(_request(("sobol", "lhs")), {})
+    # Repeat 1 is unchanged.
+    assert [r.design for r in result.results] == [r.design for r in single.results]
+    for run, seed in zip(result.runs, seeds, strict=True):
+        assert [r.method for r in run] == ["sobol", "lhs"]
+        for method_result in run:
+            expected = api.sample(6, SPACE, method_result.method, seed=seed)
+            assert method_result.design == expected
+            assert method_result.report == api.evaluate(expected)
+
+
+def test_repeated_blank_seed_derives_from_drawn_seed() -> None:
+    request = dataclasses.replace(_request(("lhs", "gfp"), seed_text=""), repeats=2)
+    result = comparison.run_comparison(request, {})
+    assert result.seed_drawn
+    assert result.seeds == comparison.repeat_seeds(result.seed, 2)
+    assert {r.design.seed for r in result.repeat_results[0]} == {result.seeds[1]}
+
+
+def test_repeats_reuse_the_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    cache: dict[comparison.CacheKey, comparison.MethodResult] = {}
+    request = _request(("sobol", "lhs"))
+    first = comparison.run_comparison(dataclasses.replace(request, repeats=2), cache)
+    assert len(cache) == 4
+
+    def no_sampling(*args: object, **kwargs: object) -> api.Design:
+        raise AssertionError("cached repeats must not be sampled again")
+
+    monkeypatch.setattr(api, "sample", no_sampling)
+    assert comparison.run_comparison(request, cache).results == first.results
+    again = comparison.run_comparison(dataclasses.replace(request, repeats=2), cache)
+    assert again == first
+
+
+def test_cache_holds_every_method_with_every_repeat() -> None:
+    n_methods = len(api.list_methods())
+    assert comparison.MAX_CACHE_ENTRIES >= n_methods * comparison.MAX_REPEATS
+    cache: dict[comparison.CacheKey, comparison.MethodResult] = {}
+    request = dataclasses.replace(
+        _request(tuple(api.list_methods()), n_samples=3), repeats=10
+    )
+    comparison.run_comparison(request, cache)
+    assert len(cache) == n_methods * 10
+
+
+def _repeated(
+    *runs: tuple[api.QualityReport, ...], seconds: float = 0.5
+) -> comparison.Comparison:
+    designs = [api.sample(4, SPACE, method, seed=3) for method in ("sobol", "lhs")]
+    results = tuple(
+        tuple(
+            comparison.MethodResult(designs[index], report, seconds * (repeat + 1))
+            for index, report in enumerate(run)
+        )
+        for repeat, run in enumerate(runs)
+    )
+    return comparison.Comparison(3, False, results[0], results[1:])
+
+
+def test_summarize_means_sample_sd_and_none_handling() -> None:
+    result = _repeated(
+        (_report(min_distance=0.1, maxpro_criterion=None), _report(min_distance=None)),
+        (_report(min_distance=0.2, maxpro_criterion=4.0), _report(min_distance=None)),
+        (_report(min_distance=0.6, maxpro_criterion=6.0), _report(min_distance=None)),
+    )
+    sobol, lhs = comparison.summarize(result)
+    assert sobol.method == "sobol" and lhs.method == "lhs"
+    assert sobol.means["min_distance"] == pytest.approx(0.3)
+    assert sobol.sds["min_distance"] == pytest.approx(np.std([0.1, 0.2, 0.6], ddof=1))
+    assert sobol.means["centered_discrepancy"] == pytest.approx(0.1)
+    assert sobol.sds["centered_discrepancy"] == 0.0
+    # None in some repeats: undefined and reported as partial.
+    assert sobol.means["maxpro_criterion"] is None
+    assert sobol.sds["maxpro_criterion"] is None
+    assert sobol.partial == ("maxpro_criterion",)
+    # None in every repeat: undefined, not partial.
+    assert lhs.means["min_distance"] is None and lhs.partial == ()
+    assert sobol.mean_seconds == pytest.approx(1.0)
+
+
+def test_summarize_of_one_repeat_has_no_sd() -> None:
+    result = _repeated((_report(), _report(min_distance=float("nan"))))
+    sobol, lhs = comparison.summarize(result)
+    assert sobol.means["min_distance"] == 0.2
+    assert all(value is None for value in sobol.sds.values())
+    assert lhs.means["min_distance"] is None
+
+
+@pytest.mark.parametrize(
+    ("values", "directions", "expected"),
+    [
+        # Mixed directions: the second method is better on both metrics.
+        ([[0.2, 0.4], [0.1, 0.5]], ["lower", "higher"], {1}),
+        ([[0.2, 0.5], [0.1, 0.4]], ["lower", "higher"], {0, 1}),
+        ([[0.2, 0.4], [0.1, 0.5]], ["higher", "lower"], {0}),
+        # Ties: equal rows do not dominate each other; equal on one metric
+        # and better on the other dominates.
+        ([[0.1, 0.5], [0.1, 0.5]], ["lower", "higher"], {0, 1}),
+        ([[0.1, 0.5], [0.1, 0.4]], ["lower", "higher"], {0}),
+        ([[0.1, 0.5], [0.1 * (1 + 1e-15), 0.5]], ["lower", "higher"], {0, 1}),
+        ([[1.0]], ["lower"], {0}),
+        ([[], []], [], {0, 1}),
+    ],
+)
+def test_pareto_front(
+    values: list[list[float]], directions: list[Any], expected: set[int]
+) -> None:
+    assert comparison.pareto_front(values, directions) == expected
+
+
+def test_pareto_front_and_mean_ranks_reject_bad_input() -> None:
+    for function in (comparison.pareto_front, comparison.mean_ranks):
+        with pytest.raises(ValueError, match="got 'best'"):
+            function([[1.0]], ["best"])  # type: ignore[list-item]
+        with pytest.raises(ValueError, match="expected 2 value"):
+            function([[1.0, 2.0], [1.0]], ["lower", "lower"])
+    with pytest.raises(ValueError, match="at least one metric"):
+        comparison.mean_ranks([[], []], [])
+
+
+def test_mean_ranks_average_ties() -> None:
+    values = [[0.1, 3.0], [0.2, 3.0], [0.1, 1.0], [0.3, 3.0 * (1 + 1e-15)]]
+    ranks = comparison.mean_ranks(values, ["lower", "higher"])
+    # Metric 1: 0.1, 0.1 tie for ranks 1-2 (1.5), then 0.2 (3), 0.3 (4).
+    # Metric 2 (higher): three 3.0 tie for ranks 1-3 (2), then 1.0 (4).
+    assert ranks == [(1.5 + 2) / 2, (3 + 2) / 2, (1.5 + 4) / 2, (4 + 2) / 2]
+    assert comparison.mean_ranks([[5.0]], ["higher"]) == [1.0]
+
+
+def test_focus_metrics() -> None:
+    assert comparison.FOCUS_METRICS == {
+        "All metrics": comparison.metric_names(),
+        "Coverage": ("min_distance", "covering_radius"),
+        "Projection": ("projection_2d_min_distance", "maxpro_criterion"),
+        "Uniformity": ("centered_discrepancy",),
+    }
+    assert comparison.DEFAULT_FOCUS == "All metrics"
+    assert next(iter(comparison.FOCUS_METRICS)) == comparison.DEFAULT_FOCUS
+
+
+def test_assess_uses_focus_and_excludes_undefined_metrics() -> None:
+    better = _report(centered_discrepancy=0.05, min_distance=0.3)
+    result = _repeated(
+        (better, _report(projection_2d_min_distance=None)),
+        (better, _report()),
+    )
+    all_metrics = comparison.assess(result)
+    assert all_metrics.focus == "All metrics"
+    assert all_metrics.excluded == ("projection_2d_min_distance",)
+    assert all_metrics.metrics == (
+        "centered_discrepancy",
+        "min_distance",
+        "covering_radius",
+        "maxpro_criterion",
+    )
+    assert all_metrics.pareto == (True, False)
+    assert all_metrics.mean_ranks == ((1 + 1 + 1.5 + 1.5) / 4, (2 + 2 + 1.5 + 1.5) / 4)
+    uniformity = comparison.assess(result, "Uniformity")
+    assert uniformity.metrics == ("centered_discrepancy",)
+    assert uniformity.mean_ranks == (1.0, 2.0)
+    projection = comparison.assess(result, "Projection")
+    assert projection.metrics == ("maxpro_criterion",)
+    assert projection.pareto == (True, True) and projection.mean_ranks == (1.5, 1.5)
+    with pytest.raises(ValueError, match="got 'Speed'"):
+        comparison.assess(result, "Speed")
+
+
+def test_assess_without_defined_metrics() -> None:
+    result = _repeated((_report(), _report(centered_discrepancy=None)))
+    assessment = comparison.assess(result, "Uniformity")
+    assert not assessment.assessed
+    assert assessment.excluded == ("centered_discrepancy",)
+    assert assessment.pareto == () and assessment.mean_ranks == ()
+    table = comparison.metrics_table(result, assessment)
+    assert comparison.MEAN_RANK_COLUMN not in table
+    rows = list(
+        csv.DictReader(
+            io.StringIO(comparison.summary_csv(result, "Uniformity").decode())
+        )
+    )
+    assert [(row["mean_rank"], row["pareto"]) for row in rows] == [("", "")] * 2
+
+
+def test_assess_single_method() -> None:
+    result = comparison.run_comparison(_request(("lhs",)), {})
+    assessment = comparison.assess(result)
+    assert assessment.pareto == (True,) and assessment.mean_ranks == (1.0,)
+    table = comparison.metrics_table(result, assessment)
+    # A single method is not a comparison: no best marks.
+    assert table[comparison.MEAN_RANK_COLUMN] == ["1"]
+    assert table[comparison.PARETO_COLUMN] == [comparison.PARETO_MARK]
+
+
+def test_metrics_table_shows_means_sd_and_assessment() -> None:
+    result = _repeated(
+        (_report(min_distance=0.1), _report(min_distance=0.4, maxpro_criterion=None)),
+        (_report(min_distance=0.3), _report(min_distance=0.4, maxpro_criterion=6.0)),
+    )
+    assessment = comparison.assess(result)
+    table = comparison.metrics_table(result, assessment)
+    assert list(table)[:3] == ["method", "mean rank", "Pareto"]
+    assert list(table)[-1] == "time [s]"
+    assert table["min_distance ↑"] == ["0.2 ± 0.14", "0.4 ± 0 ★"]
+    assert table["maxpro_criterion ↓"] == ["5 ± 0", "None"]
+    assert table["time [s]"] == ["0.75", "0.75"]
+    # maxpro_criterion is undefined for lhs, so only min_distance separates
+    # the methods (the other metrics tie).
+    assert assessment.excluded == ("maxpro_criterion",)
+    assert table["Pareto"] == ["", comparison.PARETO_MARK]
+    assert table["mean rank"] == ["1.62", "1.38 ★"]
+    # Without an assessment, no assessment columns.
+    assert "mean rank" not in comparison.metrics_table(result)
+
+
+def test_metrics_and_summary_csv_of_repeats() -> None:
+    request = dataclasses.replace(_request(("sobol", "lhs")), repeats=3)
+    result = comparison.run_comparison(request, {}, clock=_clock())
+    rows = list(csv.DictReader(io.StringIO(comparison.metrics_csv(result).decode())))
+    assert [(row["method"], row["repeat"]) for row in rows] == [
+        (method, str(repeat)) for method in ("sobol", "lhs") for repeat in (1, 2, 3)
+    ]
+    seeds = comparison.repeat_seeds(11, 3)
+    assert [int(row["seed"]) for row in rows] == list(seeds) * 2
+    for row in rows:
+        method_result = result.runs[int(row["repeat"]) - 1][
+            ["sobol", "lhs"].index(row["method"])
+        ]
+        assert float(row["time_s"]) == method_result.seconds
+        for metric in comparison.metric_names():
+            value = getattr(method_result.report, metric)
+            assert row[metric] == ("" if value is None else repr(value))
+
+    summaries = comparison.summarize(result)
+    assessment = comparison.assess(result, "Coverage")
+    text = comparison.summary_csv(result, "Coverage").decode()
+    assert text.endswith("\n") and "\r" not in text
+    summary_rows = list(csv.DictReader(io.StringIO(text)))
+    assert list(summary_rows[0]) == [
+        "method",
+        "repeats",
+        *(
+            f"{metric}_{kind}"
+            for metric in comparison.metric_names()
+            for kind in ("mean", "sd")
+        ),
+        "time_s_mean",
+        "mean_rank",
+        "pareto",
+        "focus",
+    ]
+    for index, (row, summary) in enumerate(zip(summary_rows, summaries, strict=True)):
+        assert row["method"] == summary.method and row["repeats"] == "3"
+        assert row["focus"] == "Coverage"
+        assert float(row["mean_rank"]) == assessment.mean_ranks[index]
+        assert row["pareto"] == ("true" if assessment.pareto[index] else "false")
+        assert float(row["time_s_mean"]) == summary.mean_seconds
+        for metric in comparison.metric_names():
+            mean, sd = summary.means[metric], summary.sds[metric]
+            assert row[f"{metric}_mean"] == ("" if mean is None else repr(mean))
+            assert row[f"{metric}_sd"] == ("" if sd is None else repr(sd))
+    files = comparison.comparison_files(result, "Coverage")
+    assert files["summary.csv"] == text.encode()
+    # Designs are those of repeat 1.
+    assert files["design-lhs.json"] == state.design_json(result.results[1].design)
+    archive = zipfile.ZipFile(io.BytesIO(comparison.comparison_zip(result, "Coverage")))
+    assert archive.read("summary.csv") == text.encode()

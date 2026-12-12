@@ -7,6 +7,23 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- GUI **Compare methods** tab: **Repeats** (1 to 10, default 1) samples every
+  method with several seeds and shows the mean ± sample standard deviation
+  of each metric (and the mean time). Repeat 1 uses the effective seed; the
+  seeds of the other repeats are derived from it with
+  `numpy.random.SeedSequence(seed).generate_state` (shifted into
+  `0 <= seed < 2**63`) and shared by every method. An overall assessment on
+  a chosen **Focus** (All metrics, Coverage, Projection, Uniformity) marks
+  the Pareto front of the mean metrics and shows each method's mean rank
+  (ties share their average rank), leaving out metrics undefined for any
+  compared method; it is relative to the compared methods only.
+  `metrics.csv` now has one row per method and repeat with a new `repeat`
+  column; the new `summary.csv` (also in the ZIP) has the means, standard
+  deviations, mean rank, Pareto flag and focus. Designs, points downloads
+  and charts are those of repeat 1. The result cache now keeps 60 method
+  results, and a failed **Compare** also drops the previous downloads from
+  the session. Sampled points do not change: Repeats = 1 reproduces the
+  previous results.
 - GUI **Compare methods** tab: CSV and ZIP downloads. Each method also has a
   points CSV (`points-<method>.csv`, the same format as the **Generate** tab
   and `api.save_points`); **Metrics (CSV)** downloads the comparison table

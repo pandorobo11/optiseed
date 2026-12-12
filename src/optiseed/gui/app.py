@@ -174,6 +174,19 @@ def _compare_tab(inputs: SharedInputs) -> None:
     for method in methods:
         with st.expander(f"Config: {method}"):
             config_values[method] = _config_widgets(method, COMPARE_CONFIG_PREFIX)
+    repeats = st.number_input(
+        "Repeats",
+        min_value=1,
+        max_value=comparison.MAX_REPEATS,
+        value=1,
+        step=1,
+        help=(
+            "Sample every method with this many seeds and average the metrics. "
+            "Repeat 1 uses the sidebar seed; the others use seeds derived from "
+            "it, the same for every method."
+        ),
+        key="compare:repeats",
+    )
     compare = st.button("Compare", type="primary", key="compare_run")
 
     current: comparison.ComparisonRequest | None = None
@@ -185,14 +198,17 @@ def _compare_tab(inputs: SharedInputs) -> None:
             methods=methods,
             config_values=config_values,
             seed_text=inputs.seed_text,
+            repeats=int(repeats),
         )
     except ValueError as error:
         input_error = str(error)
 
     if compare:
-        # A failed Compare must not leave the previous results on show.
+        # A failed Compare must not leave the previous results (or their
+        # download files) on show or in memory.
         st.session_state.pop(COMPARISON_KEY, None)
         st.session_state.pop(COMPARISON_REQUEST_KEY, None)
+        st.session_state.pop(COMPARE_FILES_KEY, None)
         progress = None
         try:
             if current is None:
@@ -200,12 +216,18 @@ def _compare_tab(inputs: SharedInputs) -> None:
             request = current
             cache = st.session_state.setdefault(COMPARISON_CACHE_KEY, {})
             progress = st.progress(0.0)
-            count = len(request.configs)
+            n_methods = len(request.configs)
+            count = n_methods * request.repeats
 
-            def on_method(position: int, method: api.Method) -> None:
+            def on_method(step: int, method: api.Method) -> None:
+                repeat = (
+                    f", repeat {step // n_methods + 1} of {request.repeats}"
+                    if request.repeats > 1
+                    else ""
+                )
                 progress.progress(
-                    position / count,
-                    text=f"Sampling with {method} ({position + 1} of {count})...",
+                    step / count,
+                    text=f"Sampling with {method} ({step + 1} of {count}{repeat})...",
                 )
 
             with st.spinner("Comparing methods..."):
@@ -1415,18 +1437,74 @@ def _show_comparison(result: comparison.Comparison) -> None:
 
     designs = [method_result.design for method_result in result.results]
     first = designs[0]
-    st.subheader(f"{first.n_samples} points, {len(designs)} method(s)")
+    n_repeats = result.n_repeats
+    repeated = f", {n_repeats} repeats" if n_repeats > 1 else ""
+    st.subheader(f"{first.n_samples} points, {len(designs)} method(s){repeated}")
     drawn = " (drawn and shared by every method)" if result.seed_drawn else ""
     st.markdown(f"Effective seed: `{result.seed}`{drawn}")
-    st.dataframe(
-        comparison.metrics_table(result), hide_index=True, key="compare_metrics"
+    if n_repeats > 1:
+        seeds = ", ".join(f"`{seed}`" for seed in result.seeds[1:])
+        st.markdown(f"Seeds of repeats 2 to {n_repeats} (derived): {seeds}")
+    focus = st.selectbox(
+        "Focus",
+        list(comparison.FOCUS_METRICS),
+        index=0,
+        help="Metrics used for the Pareto front and the mean rank.",
+        key="compare:focus",
     )
+    assessment = comparison.assess(result, focus)
+    st.dataframe(
+        comparison.metrics_table(result, assessment),
+        hide_index=True,
+        key="compare_metrics",
+    )
+    spread = (
+        f"Metrics are means over the {n_repeats} repeats ± their sample standard "
+        "deviation; "
+        if n_repeats > 1
+        else ""
+    )
+    time_text = "the mean " if n_repeats > 1 else "the "
     st.caption(
         "↓ lower is better, ↑ higher is better. "
-        f"{comparison.BEST_MARK} marks the best value of each metric among the "
-        "methods; None means the metric is undefined for the design. Time is "
-        "the wall-clock sampling time (for display only; a cached result keeps "
-        "its first time)."
+        f"{spread}{comparison.BEST_MARK} marks the best value of each metric "
+        "among the methods; None means the metric is undefined for the design. "
+        f"Time is {time_text}wall-clock sampling time (for display only; a "
+        "cached result keeps its first time)."
+    )
+    partial = [
+        f"`{metric}` for {summary.method}"
+        for summary in comparison.summarize(result)
+        for metric in summary.partial
+    ]
+    if partial:
+        st.caption(
+            "Undefined in some repeats, so treated as undefined: "
+            + ", ".join(partial)
+            + "."
+        )
+    focus_metrics = ", ".join(f"`{metric}`" for metric in assessment.metrics)
+    if assessment.assessed:
+        assessed = (
+            f"{comparison.PARETO_COLUMN} {comparison.PARETO_MARK} marks the methods "
+            "that no other method beats on every metric of the focus "
+            f"({focus_metrics}); {comparison.MEAN_RANK_COLUMN} averages the rank "
+            "of each method (1 is best, ties share their average rank) over "
+            f"those metrics, and {comparison.BEST_MARK} marks the best. "
+        )
+    else:
+        assessed = "No metric of the focus is defined for every method. "
+    excluded = (
+        "Left out because undefined for some method: "
+        + ", ".join(f"`{metric}`" for metric in assessment.excluded)
+        + ". "
+        if assessment.excluded
+        else ""
+    )
+    st.caption(
+        f"{assessed}{excluded}The assessment uses the mean metrics, not the "
+        "time, and is relative to the compared methods only; no method is best "
+        "for every purpose."
     )
 
     st.subheader("Distribution")
@@ -1450,6 +1528,8 @@ def _show_comparison(result: comparison.Comparison) -> None:
             "y", indices, index=1, format_func=lambda i: names[i], key="compare:y"
         )
         dimensions = (x_dim,) if x_dim == y_dim else (x_dim, y_dim)
+    if n_repeats > 1:
+        st.caption(f"The plots show the designs of repeat 1 (seed {result.seed}).")
     if len(dimensions) == 1:
         st.caption(
             f"Histograms of {names[dimensions[0]]} over its bounds, one per method."
@@ -1470,8 +1550,14 @@ def _show_comparison(result: comparison.Comparison) -> None:
     )
 
     st.subheader("Downloads")
-    files = _comparison_files(result)
-    summary = st.columns(2)
+    files = _comparison_files(result, focus)
+    if n_repeats > 1:
+        st.caption(
+            "Metrics (CSV) has one row per method and repeat; Summary (CSV) the "
+            "means, standard deviations and assessment. The designs and points "
+            f"(also in the ZIP) are those of repeat 1 (seed {result.seed})."
+        )
+    summary = st.columns(3)
     summary[0].download_button(
         "Metrics (CSV)",
         files["metrics.csv"],
@@ -1480,6 +1566,13 @@ def _show_comparison(result: comparison.Comparison) -> None:
         key="compare_download_metrics",
     )
     summary[1].download_button(
+        "Summary (CSV)",
+        files["summary.csv"],
+        file_name="summary.csv",
+        mime="text/csv",
+        key="compare_download_summary",
+    )
+    summary[2].download_button(
         "All (ZIP)",
         comparison.zip_archive(files),
         file_name="comparison.zip",
@@ -1505,20 +1598,26 @@ def _show_comparison(result: comparison.Comparison) -> None:
         )
 
 
-def _comparison_files(result: comparison.Comparison) -> dict[str, bytes]:
+def _comparison_files(result: comparison.Comparison, focus: str) -> dict[str, bytes]:
     """Return the comparison's download files, serialized once per result.
 
     Reruns that only change the plot keep the same result object in the
-    session, so its files are reused instead of serialized again.
+    session, so its files are reused instead of serialized again; changing
+    the focus serializes them again (``summary.csv`` records it).
     """
     import streamlit as st
 
     cached = st.session_state.get(COMPARE_FILES_KEY)
-    if isinstance(cached, tuple) and len(cached) == 2 and cached[0] is result:
-        files: dict[str, bytes] = cached[1]
+    if (
+        isinstance(cached, tuple)
+        and len(cached) == 3
+        and cached[0] is result
+        and cached[1] == focus
+    ):
+        files: dict[str, bytes] = cached[2]
         return files
-    files = comparison.comparison_files(result)
-    st.session_state[COMPARE_FILES_KEY] = (result, files)
+    files = comparison.comparison_files(result, focus)
+    st.session_state[COMPARE_FILES_KEY] = (result, focus, files)
     return files
 
 

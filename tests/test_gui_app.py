@@ -4,6 +4,7 @@ The points generated through the widgets must equal :func:`optiseed.api.sample`
 with the same inputs exactly (``np.array_equal``).
 """
 
+import dataclasses
 import io
 import json
 import zipfile
@@ -747,6 +748,7 @@ def test_comparison_matches_api_for_each_method() -> None:
     assert len(marked) >= 1
     assert [button.proto.label for button in tab.get("download_button")] == [
         "Metrics (CSV)",
+        "Summary (CSV)",
         "All (ZIP)",
         *(
             label
@@ -797,6 +799,7 @@ def test_comparison_downloads_match_library_writers(
     keys = {button.key for button in downloads.values()}
     assert keys == {
         "compare_download_metrics",
+        "compare_download_summary",
         "compare_download_zip",
         "compare_download:sobol",
         "compare_download:lhs",
@@ -809,6 +812,7 @@ def test_comparison_downloads_match_library_writers(
     )
     assert archive.namelist() == [
         "metrics.csv",
+        "summary.csv",
         "design-sobol.json",
         "points-sobol.csv",
         "design-lhs.json",
@@ -817,6 +821,9 @@ def test_comparison_downloads_match_library_writers(
     metrics = _download_bytes(media, downloads["Metrics (CSV)"])
     assert metrics == comparison.metrics_csv(result)
     assert archive.read("metrics.csv") == metrics
+    summary = _download_bytes(media, downloads["Summary (CSV)"])
+    assert summary == comparison.summary_csv(result)
+    assert archive.read("summary.csv") == summary
     for method_result in result.results:
         design = method_result.design
         method = design.method
@@ -961,7 +968,7 @@ def test_changed_bounds_hide_previous_comparison() -> None:
     app = _app()
     _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
     _compare(app)
-    assert _compare_outputs(app) == (1, 1, 6)
+    assert _compare_outputs(app) == (1, 1, 7)
     assert _stale_message(app) == []
 
     app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
@@ -971,12 +978,12 @@ def test_changed_bounds_hide_previous_comparison() -> None:
 
     # Changing the bounds back shows the stored comparison again.
     app.text_area(key="space:text").input(BOUNDS_TEXT).run()
-    assert _compare_outputs(app) == (1, 1, 6)
+    assert _compare_outputs(app) == (1, 1, 7)
 
     app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
     result = _compare(app)
     assert result.results[0].design.space.n_dim == 2
-    assert _compare_outputs(app) == (1, 1, 6)
+    assert _compare_outputs(app) == (1, 1, 7)
     assert _stale_message(app) == []
 
 
@@ -989,7 +996,7 @@ def test_changed_config_or_seed_hides_previous_comparison() -> None:
     assert _compare_outputs(app) == (0, 0, 0)
     assert len(_stale_message(app)) == 1
     app.checkbox(key="compare:config:sobol:scramble").set_value(False).run()
-    assert _compare_outputs(app) == (1, 1, 6)
+    assert _compare_outputs(app) == (1, 1, 7)
 
     for change in ("seed", "n_samples", "methods"):
         if change == "seed":
@@ -1002,7 +1009,7 @@ def test_changed_config_or_seed_hides_previous_comparison() -> None:
         assert _compare_outputs(app) == (0, 0, 0)
         assert len(_stale_message(app)) == 1
         _fill_comparison(app, seed="2", methods=["sobol", "lhs"])
-        assert _compare_outputs(app) == (1, 1, 6)
+        assert _compare_outputs(app) == (1, 1, 7)
 
 
 def test_blank_seed_comparison_stays_current() -> None:
@@ -1010,7 +1017,7 @@ def test_blank_seed_comparison_stays_current() -> None:
     _fill_comparison(app, seed="", methods=["sobol", "lhs"])
     _compare(app)
     app.radio(key="compare:coordinates").set_value("Unit cube").run()
-    assert _compare_outputs(app) == (1, 1, 6)
+    assert _compare_outputs(app) == (1, 1, 7)
     assert _stale_message(app) == []
 
 
@@ -1031,6 +1038,8 @@ def test_failed_compare_clears_previous_comparison() -> None:
     assert _compare_outputs(app) == (0, 0, 0)
     assert "comparison" not in app.session_state
     assert "comparison_request" not in app.session_state
+    # The old result's download files are not kept in memory either.
+    assert "comparison_files" not in app.session_state
 
     # The old results do not come back with the old inputs.
     app.text_input(key="seed").input("2").run()
@@ -1076,3 +1085,127 @@ def test_generate_report_is_not_recomputed_on_rerun(
     assert not app.exception
     assert app.session_state["design_report"][1] == report
     assert len(_generate_tab(app).dataframe) == 2
+
+
+def test_repeats_input_defaults_to_one_and_reproduces_single_comparison() -> None:
+    app = _app()
+    repeats = app.number_input(key="compare:repeats")
+    assert repeats.value == 1
+    assert repeats.min == 1 and repeats.max == comparison.MAX_REPEATS
+    _fill_comparison(app, seed="4", methods=["sobol", "lhs"])
+    result = _compare(app)
+    assert result.n_repeats == 1
+    tab = _compare_tab(app)
+    assert not any("Seeds of repeats" in element.value for element in tab.markdown)
+    table = tab.dataframe[0].value
+    assert list(table.columns[:3]) == ["method", "mean rank", "Pareto"]
+    assert not any("±" in str(value) for value in table["min_distance ↑"])
+    captions = " ".join(caption.value for caption in tab.caption)
+    assert "relative to the compared methods only" in captions
+    assert "repeat 1" not in captions
+
+
+def test_repeated_comparison_shows_means_assessment_and_downloads(
+    media: list[MemoryMediaFileStorage],
+) -> None:
+    app = _app()
+    _fill_comparison(app, seed="4", methods=["sobol", "lhs"])
+    app.number_input(key="compare:repeats").set_value(3).run()
+    result = _compare(app)
+    assert result.n_repeats == 3
+    assert result.seeds == comparison.repeat_seeds(4, 3)
+    for method_result in result.results:
+        method = method_result.method
+        assert method_result.design == api.sample(
+            N_SAMPLES, SPACE, method, config=CONFIGS[method], seed=4
+        )
+
+    tab = _compare_tab(app)
+    assert any(
+        "Seeds of repeats 2 to 3" in element.value
+        and f"`{result.seeds[2]}`" in element.value
+        for element in tab.markdown
+    )
+    table = tab.dataframe[0].value
+    expected = comparison.metrics_table(result, comparison.assess(result))
+    assert {column: list(table[column]) for column in table.columns} == expected
+    assert all("±" in value for value in table["covering_radius ↓"])
+    captions = " ".join(caption.value for caption in tab.caption)
+    assert "means over the 3 repeats" in captions
+    assert "designs of repeat 1" in captions
+    assert "no method is best for every purpose" in captions
+
+    downloads = {b.proto.label: b for b in tab.get("download_button")}
+    metrics = _download_bytes(media, downloads["Metrics (CSV)"])
+    assert metrics == comparison.metrics_csv(result)
+    assert len(metrics.decode().splitlines()) == 1 + 2 * 3
+    assert _download_bytes(media, downloads["Summary (CSV)"]) == (
+        comparison.summary_csv(result)
+    )
+    archive = zipfile.ZipFile(
+        io.BytesIO(_download_bytes(media, downloads["All (ZIP)"]))
+    )
+    assert archive.read("design-lhs.json") == state.design_json(
+        result.results[1].design
+    )
+
+    # Changing the focus recomputes the assessment and the summary only.
+    app.selectbox(key="compare:focus").set_value("Uniformity").run()
+    assert not app.exception
+    assert app.session_state["comparison"] is result
+    tab = _compare_tab(app)
+    table = tab.dataframe[0].value
+    uniformity = comparison.assess(result, "Uniformity")
+    assert (
+        list(table["mean rank"])
+        == comparison.metrics_table(result, uniformity)["mean rank"]
+    )
+    downloads = {b.proto.label: b for b in tab.get("download_button")}
+    summary = _download_bytes(media, downloads["Summary (CSV)"]).decode()
+    assert summary == comparison.summary_csv(result, "Uniformity").decode()
+    assert summary.splitlines()[1].endswith(",Uniformity")
+
+    # Changing the repeats hides the result until Compare is pressed again.
+    app.number_input(key="compare:repeats").set_value(2).run()
+    assert _compare_outputs(app) == (0, 0, 0)
+    assert len(_stale_message(app)) == 1
+
+
+def test_comparison_caption_names_excluded_and_partial_metrics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = iter(range(1000))
+    evaluate = api.evaluate
+
+    def flaky_evaluate(design: api.Design) -> api.QualityReport:
+        report = evaluate(design)
+        # Undefined in the first evaluation only (sobol, repeat 1).
+        if next(calls) == 0:
+            return dataclasses.replace(report, maxpro_criterion=None)
+        return report
+
+    monkeypatch.setattr(api, "evaluate", flaky_evaluate)
+    app = _app()
+    _fill_comparison(app, seed="8", methods=["sobol", "lhs"])
+    app.number_input(key="compare:repeats").set_value(2).run()
+    _compare(app)
+    captions = " ".join(caption.value for caption in _compare_tab(app).caption)
+    assert "Undefined in some repeats" in captions
+    assert "`maxpro_criterion` for sobol" in captions
+    assert "Left out because undefined for some method: `maxpro_criterion`" in (
+        captions
+    )
+
+    # A one-dimensional space has no projection_2d_min_distance; without
+    # maxpro_criterion either, the Projection focus has nothing to assess.
+    monkeypatch.setattr(
+        api,
+        "evaluate",
+        lambda design: dataclasses.replace(evaluate(design), maxpro_criterion=None),
+    )
+    app.text_area(key="space:text").input("a, 0, 1").run()
+    _compare(app)
+    app.selectbox(key="compare:focus").set_value("Projection").run()
+    captions = " ".join(caption.value for caption in _compare_tab(app).caption)
+    assert "No metric of the focus is defined for every method" in captions
+    assert "mean rank" not in _compare_tab(app).dataframe[0].value.columns

@@ -149,55 +149,105 @@ and that effective seed is reused for the others; the tab shows it. Entering it
 as the seed reproduces the comparison, and with the same method and config the
 **Generate** tab, the command line and Python give the same points.
 
+Repeats
+   A number from 1 to 10 (default 1). The metrics of one design depend on
+   the seed, so a single comparison can favour a method by chance. With
+   several repeats, every method is sampled again with further seeds and the
+   table shows the mean of each metric over the repeats. Repeat 1 uses the
+   effective seed itself, so one repeat gives exactly the results of a
+   comparison without repeats. The seed of repeat *r* (2 to 10) is word
+   *r* - 2 of ``numpy.random.SeedSequence(seed).generate_state(repeats - 1,
+   dtype=numpy.uint64)`` shifted right by one bit (so that ``0 <= seed <
+   2**63``), where ``seed`` is the effective seed; the words do not depend on
+   the number of repeats, so increasing it keeps the earlier repeats. Every
+   method uses the same seed within a repeat, and the tab lists the derived
+   seeds. Entering one of them as the seed reproduces that repeat's designs.
+
 .. figure:: _static/gui/compare.png
-   :alt: The Compare methods tab: a table of quality metrics for sobol, lhs, gfp, best-candidate and maxpro with the best values starred, and one scatter plot per method with temperature on the x-axis and pressure on the y-axis.
+   :alt: The Compare methods tab: the Repeats input, the Focus selection, a table of quality metrics for sobol, lhs, gfp, best-candidate and maxpro with their mean rank, Pareto marks and the best values starred, and one scatter plot per method with temperature on the x-axis and pressure on the y-axis.
    :width: 100%
 
-   Five methods compared with 30 points and seed 42: the metric table marks the best value of each metric, and the plots share their scales.
+   Five methods compared with 30 points and seed 42 (one repeat): the metric table marks the best value of each metric, every method is on the Pareto front of all metrics and maxpro has the best mean rank, and the plots share their scales.
 
 The results are:
 
-- a table with one row per method and a column for each metric of
-  :func:`~optiseed.api.evaluate` (see :doc:`methods/metrics`). The arrow in
+- a **Focus** selection and a table with one row per method, the overall
+  assessment (see below) and a column for each metric of
+  :func:`~optiseed.api.evaluate` (see :doc:`methods/metrics`). With more than
+  one repeat, each metric is the mean over the repeats followed by ``±`` its
+  sample standard deviation (with ``n - 1`` in the denominator); a metric
+  that is undefined in some repeats of a method is undefined (``None``) for
+  that method, and a caption names it. The arrow in
   each header gives the better direction: lower (↓) for
   ``centered_discrepancy``, ``covering_radius`` and ``maxpro_criterion``,
   higher (↑) for ``min_distance`` and ``projection_2d_min_distance``. A ★
   marks the best value of each metric (all tied values, within a relative
   tolerance of ``1e-12``); a metric that is undefined for a design is shown
   as ``None`` and is never marked, and nothing is marked unless at least two
-  methods have a value. The last column is the wall-clock sampling time in
-  seconds, for orientation only: it depends on the machine and is not
-  marked;
+  methods have a value; with repeats, the means are marked. The last column
+  is the wall-clock sampling time in seconds (the mean over the repeats),
+  for orientation only: it depends on the machine and is not marked;
 - one plot per method side by side, on the same scales: a scatter plot of the
   dimensions chosen as **x** and **y** (the first two by default), in real or
   unit-cube **Coordinates**. Choosing the same dimension for both, or a
   one-dimensional space, shows a histogram of that dimension per method; the
   histograms share one count axis, from zero to the largest bin count of any
   method. The scatter plots share the display budget of the scatter-plot matrix (about
-  30,000 points in total) and say so when they show a subset;
-- downloads: **Metrics (CSV)**, the metric table with raw numbers
-  (``metrics.csv``: one row per method with the columns ``method``,
-  ``n_samples``, ``seed``, each metric under its plain name and ``time_s``;
-  values are written at full precision, so they read back exactly, and an
-  undefined metric is an empty cell); **All (ZIP)**, an archive
-  (``comparison.zip``) with ``metrics.csv`` and the design JSON and points CSV
-  of every method; and for each method its design JSON
+  30,000 points in total) and say so when they show a subset. With repeats,
+  the plots show the designs of repeat 1;
+- downloads: **Metrics (CSV)**, the metrics with raw numbers
+  (``metrics.csv``: one row per method and repeat, the repeats of each method
+  together, with the columns ``method``, ``repeat`` (from 1), ``n_samples``,
+  ``seed``, each metric under its plain name and ``time_s``);
+  **Summary (CSV)** (``summary.csv``: one row per method with ``method``,
+  ``repeats``, ``<metric>_mean`` and ``<metric>_sd`` for each metric,
+  ``time_s_mean``, ``mean_rank``, ``pareto`` (``true`` or ``false``) and the
+  ``focus`` used). Values are written at full precision, so they read back
+  exactly, and an undefined value (including the standard deviation of a
+  single repeat) is an empty cell. **All (ZIP)** is an archive
+  (``comparison.zip``) with ``metrics.csv``, ``summary.csv`` and the design
+  JSON and points CSV of every method; and for each method its design JSON
   (``design-<method>.json``) and points CSV (``points-<method>.csv``, the same
   format as the **Generate** tab's points CSV and
   :func:`~optiseed.api.save_points`). The archive's members have a fixed time,
   permissions and "made by" system, so the same comparison gives the same ZIP
-  bytes on every platform (with the same zlib).
+  bytes on every platform (with the same zlib). The designs and points
+  CSVs, separately and in the archive, are those of repeat 1.
+
+Overall assessment
+   The **Focus** chooses the metrics that the assessment uses: **All
+   metrics** (the default), **Coverage** (``min_distance`` and
+   ``covering_radius``), **Projection** (``projection_2d_min_distance`` and
+   ``maxpro_criterion``) or **Uniformity** (``centered_discrepancy``). It
+   uses the mean values of these metrics, never the time; a metric of the
+   focus that is undefined for any compared method (for example
+   ``projection_2d_min_distance`` of a one-dimensional space) is left out,
+   and a caption names it.
+
+   **Pareto** (✓) marks the methods that no other compared method
+   dominates, that is, beats on at least one metric of the focus while being
+   at least as good on all the others (each metric in its better direction;
+   values within a relative tolerance of ``1e-12`` tie). **mean rank** ranks
+   the methods on each metric of the focus (1 is best; tied methods share the
+   average of their ranks) and averages the ranks over the metrics; ★ marks
+   the lowest mean rank.
+
+   The assessment is relative to the compared methods only: adding or
+   removing a method can change it. No method is best for every purpose, so
+   choose the focus that matches what the design is for, and look at the
+   individual metrics and the plots as well.
 
 Results are kept in the session, keyed by all their inputs (space, number of
 points, method, config and effective seed): changing the plotted dimensions or
 coordinates never samples again, and pressing **Compare** again with an
 explicit seed reuses the results already computed (with their original time)
-while they are among the 20 most recently used results kept in the session.
+while they are among the 60 most recently used method results kept in the
+session (enough for five methods with ten repeats).
 A blank seed draws a new seed on every press.
 
 The results belong to the inputs they were computed from. When the number of
-points, the space, the seed, the selected methods or a config changes, or a
-**Compare** fails, the previous results and their downloads are hidden and
+points, the space, the seed, the selected methods, a config or the number of
+repeats changes, or a **Compare** fails, the previous results and their downloads are hidden and
 the tab asks to press **Compare** again.
 
 Augment

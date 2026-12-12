@@ -20,6 +20,12 @@ the role :data:`DESIGN_ROLE`; the points of an augmented design have the roles
 of :func:`design_roles`. The charts colour points by role, with the colours of
 :data:`ROLE_COLORS` and a legend, only when more than one role is present.
 
+The charts accept any :class:`PointSet` (points in a space), such as a
+:class:`optiseed.api.Design`. The scatter-plot matrix can also draw
+*background* points (for example the unselected candidates of a selection)
+faintly behind the point set, with the role :data:`CANDIDATE_ROLE`; they are
+not counted in the histograms, the strata or the nearest-neighbour distances.
+
 Examples
 --------
 >>> design = api.sample(4, api.Space([[0.0, 1.0], [0.0, 2.0]], ("a", "b")),
@@ -37,7 +43,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -54,12 +60,27 @@ EXISTING_ROLE: Final[str] = "existing"
 NEW_ROLE: Final[str] = "new"
 """Role of the points added by :func:`optiseed.api.augment`."""
 
+SELECTED_ROLE: Final[str] = "selected"
+"""Role of the points chosen by :func:`optiseed.api.select`."""
+
+CANDIDATE_ROLE: Final[str] = "candidate"
+"""Role of the background points (unselected candidates) of the scatter cells."""
+
 ROLE_COLORS: Final[dict[str, str]] = {
     DESIGN_ROLE: "#4c78a8",
     EXISTING_ROLE: "#9a9a9a",
     NEW_ROLE: "#e45756",
+    SELECTED_ROLE: "#e45756",
+    CANDIDATE_ROLE: "#4c78a8",
 }
-"""Colour of each known role: existing points grey, new points red."""
+"""Colour of each known role: existing points grey, new and selected points
+red, candidates blue (drawn faintly)."""
+
+CANDIDATE_OPACITY: Final[float] = 0.3
+"""Maximum opacity of the background points of the scatter cells."""
+
+FOREGROUND_OPACITY: Final[float] = 0.9
+"""Opacity of the point set's own points when background points are drawn."""
 
 _FALLBACK_COLORS: Final[tuple[str, ...]] = (
     "#f58518",
@@ -113,6 +134,29 @@ _MAX_CELL: Final[int] = 320
 
 Spec = dict[str, Any]
 """A Vega-Lite specification."""
+
+
+class PointSet(Protocol):
+    """Points in a search space, as the chart functions read them.
+
+    :class:`optiseed.api.Design` is a point set; so is any object with these
+    read-only attributes.
+    """
+
+    @property
+    def points(self) -> npt.NDArray[np.float64]:
+        """Points of shape ``(n_samples, space.n_dim)`` in real coordinates."""
+        ...
+
+    @property
+    def space(self) -> api.Space:
+        """Search space of the points."""
+        ...
+
+    @property
+    def n_samples(self) -> int:
+        """Number of points."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -184,18 +228,26 @@ class MatrixSummary:
         Number of equal-width bins of each diagonal histogram.
     cell_size : int
         Width and height of one cell in pixels.
+    n_background : int, default 0
+        Number of background points.
+    shown_background : int, default 0
+        Number of background points drawn in each scatter cell (the display
+        budget left by the point set's own points).
 
     Examples
     --------
     >>> design = api.sample(4, api.Space([[0.0, 1.0]]), "lhs", seed=0)
-    >>> matrix_summary(design, MatrixOptions((0,)))
-    MatrixSummary(n_points=4, shown_points=4, histogram_bins=4, cell_size=320)
+    >>> matrix_summary(design, MatrixOptions((0,)))  # doctest: +NORMALIZE_WHITESPACE
+    MatrixSummary(n_points=4, shown_points=4, histogram_bins=4, cell_size=320,
+                  n_background=0, shown_background=0)
     """
 
     n_points: int
     shown_points: int
     histogram_bins: int
     cell_size: int
+    n_background: int = 0
+    shown_background: int = 0
 
     @property
     def one_bin_per_point(self) -> bool:
@@ -422,21 +474,25 @@ def scatter_indices(
 
 
 def matrix_summary(
-    design: api.Design,
+    design: PointSet,
     options: MatrixOptions,
     *,
     roles: Sequence[str] | None = None,
+    background: npt.ArrayLike | None = None,
 ) -> MatrixSummary:
     """Return what :func:`scatter_matrix_spec` shows for these options.
 
     Parameters
     ----------
-    design : Design
-        Generated design.
+    design : PointSet
+        Generated design, or another point set.
     options : MatrixOptions
         Dimensions to show, coordinates, and cell size.
     roles : sequence of str or None, default None
         Role of each point.
+    background : array_like or None, default None
+        Background points of shape ``(n_background, n_dim)``; see
+        :func:`scatter_matrix_spec`.
 
     Returns
     -------
@@ -446,7 +502,8 @@ def matrix_summary(
     Raises
     ------
     ValueError
-        If ``roles`` does not have one entry per point.
+        If ``roles`` does not have one entry per point, or ``background`` does
+        not have one column per dimension.
 
     Examples
     --------
@@ -456,18 +513,92 @@ def matrix_summary(
     (2000, 48)
     """
     cell = options.effective_cell_size
-    k = len(options.dimensions)
-    indices = scatter_indices(_roles(design, roles), max(k * (k - 1) // 2, 1))
+    n_cells = _scatter_cells(options)
+    indices = scatter_indices(_roles(design, roles), n_cells)
+    extra = _background(design, background)
+    shown_background = background_indices(extra.shape[0], n_cells, indices.size)
     return MatrixSummary(
         n_points=design.n_samples,
         shown_points=int(indices.size),
         histogram_bins=histogram_bin_count(design.n_samples, cell),
         cell_size=cell,
+        n_background=int(extra.shape[0]),
+        shown_background=int(shown_background.size),
     )
 
 
+def background_indices(
+    n_background: int,
+    n_cells: int,
+    n_shown: int,
+    *,
+    budget: int | None = None,
+) -> npt.NDArray[np.intp]:
+    """Return the indices of the background points drawn in the scatter cells.
+
+    The point set's own points come first: the background gets the display
+    budget they leave, ``budget - n_cells * n_shown`` marks, as a fixed
+    pseudorandom subset (:func:`scatter_indices`). Nothing is drawn when
+    less than one mark per cell is left.
+
+    Parameters
+    ----------
+    n_background : int
+        Number of background points.
+    n_cells : int
+        Number of scatter cells.
+    n_shown : int
+        Number of the point set's own points drawn in each cell.
+    budget : int or None, default None
+        Approximate maximum number of marks over all cells; ``None`` uses
+        :data:`SCATTER_MARK_BUDGET`.
+
+    Returns
+    -------
+    numpy.ndarray
+        Sorted background point indices.
+
+    Examples
+    --------
+    >>> background_indices(100, 1, 10, budget=1000).size
+    100
+    >>> background_indices(100, 2, 10, budget=100).size
+    40
+    >>> background_indices(100, 2, 50, budget=100).size
+    0
+    """
+    if budget is None:
+        budget = SCATTER_MARK_BUDGET
+    left = budget - n_cells * n_shown
+    if n_background < 1 or n_cells < 1 or left < n_cells:
+        return np.empty(0, dtype=np.intp)
+    return scatter_indices([CANDIDATE_ROLE] * n_background, n_cells, budget=left)
+
+
+def _scatter_cells(options: MatrixOptions) -> int:
+    k = len(options.dimensions)
+    return max(k * (k - 1) // 2, 1)
+
+
+def _background(
+    design: PointSet, background: npt.ArrayLike | None
+) -> npt.NDArray[np.float64]:
+    n_dim = design.space.n_dim
+    if background is None:
+        return np.empty((0, n_dim), dtype=np.float64)
+    array = np.asarray(background, dtype=np.float64)
+    if array.shape == (0,):
+        return np.empty((0, n_dim), dtype=np.float64)
+    if array.ndim != 2 or array.shape[1] != n_dim:
+        raise ValueError(
+            f"expected background points of shape (n_background, {n_dim}), "
+            f"got {array.shape}"
+        )
+    return array
+
+
 def point_records(
-    design: api.Design,
+    design: PointSet,
     dimensions: Sequence[int],
     *,
     unit_cube: bool = False,
@@ -478,8 +609,8 @@ def point_records(
 
     Parameters
     ----------
-    design : Design
-        Generated design.
+    design : PointSet
+        Generated design, or another point set.
     dimensions : sequence of int
         Dimension indices to include, as fields :func:`field_name`.
     unit_cube : bool, default False
@@ -526,7 +657,7 @@ def point_records(
 
 
 def histogram_records(
-    design: api.Design,
+    design: PointSet,
     dimension: int,
     n_bins: int,
     *,
@@ -542,8 +673,8 @@ def histogram_records(
 
     Parameters
     ----------
-    design : Design
-        Generated design.
+    design : PointSet
+        Generated design, or another point set.
     dimension : int
         Dimension index.
     n_bins : int
@@ -602,7 +733,7 @@ def histogram_records(
 
 
 def strata_table(
-    design: api.Design,
+    design: PointSet,
     dimensions: Sequence[int],
     *,
     roles: Sequence[str] | None = None,
@@ -614,8 +745,8 @@ def strata_table(
 
     Parameters
     ----------
-    design : Design
-        Generated design.
+    design : PointSet
+        Generated design, or another point set.
     dimensions : sequence of int
         Dimension indices, in display order.
     roles : sequence of str or None, default None
@@ -677,10 +808,11 @@ def strata_table(
 
 
 def scatter_matrix_spec(
-    design: api.Design,
+    design: PointSet,
     options: MatrixOptions,
     *,
     roles: Sequence[str] | None = None,
+    background: npt.ArrayLike | None = None,
 ) -> Spec:
     """Return a scatter-plot matrix of the chosen dimensions.
 
@@ -702,13 +834,19 @@ def scatter_matrix_spec(
 
     Parameters
     ----------
-    design : Design
-        Generated design.
+    design : PointSet
+        Generated design, or another point set.
     options : MatrixOptions
         Dimensions to show, coordinates, and cell size.
     roles : sequence of str or None, default None
         Role of each point; points and bars are coloured by role when more
         than one role is present.
+    background : array_like or None, default None
+        Points of shape ``(n_background, n_dim)`` in real coordinates, drawn
+        faintly (opacity at most :data:`CANDIDATE_OPACITY`) behind the point
+        set in the scatter cells, with the role :data:`CANDIDATE_ROLE`. They
+        use the display budget left by the point set's own points
+        (:func:`background_indices`) and do not enter the histograms.
 
     Returns
     -------
@@ -719,7 +857,8 @@ def scatter_matrix_spec(
     ------
     ValueError
         If ``options.dimensions`` is empty, repeats an index or is out of
-        range, or ``roles`` does not have one entry per point.
+        range, ``roles`` does not have one entry per point, or
+        ``background`` does not have one column per dimension.
 
     Examples
     --------
@@ -734,23 +873,53 @@ def scatter_matrix_spec(
     if not dimensions:
         raise ValueError("expected at least one dimension to plot, got none")
     all_roles = _roles(design, roles)
-    summary = matrix_summary(design, options, roles=all_roles)
+    extra = _background(design, background)
+    summary = matrix_summary(design, options, roles=all_roles, background=extra)
     cell = summary.cell_size
     k = len(dimensions)
-    indices = scatter_indices(all_roles, max(k * (k - 1) // 2, 1))
-    records = (
-        point_records(
+    n_cells = _scatter_cells(options)
+    indices = scatter_indices(all_roles, n_cells)
+    records: list[dict[str, float | str]] = []
+    opacity: Spec | None = None
+    if k > 1:
+        shown_extra = background_indices(extra.shape[0], n_cells, indices.size)
+        coordinates = extra[shown_extra]
+        if options.unit_cube and coordinates.size:
+            coordinates = design.space.to_unit_cube(coordinates)
+        # Drawn first, so the point set's own points lie on top.
+        records = [
+            {
+                **{field_name(d): float(point[d]) for d in dimensions},
+                "role": CANDIDATE_ROLE,
+            }
+            for point in coordinates
+        ]
+        records += point_records(
             design,
             dimensions,
             unit_cube=options.unit_cube,
             roles=all_roles,
             indices=indices,
         )
-        if k > 1
-        else []
-    )
-    color = _color_encoding(all_roles)
-    marker = marker_style(summary.shown_points)
+    color_roles = [CANDIDATE_ROLE] * summary.shown_background + all_roles
+    color = _color_encoding(color_roles if k > 1 else all_roles)
+    marker = marker_style(summary.shown_points + summary.shown_background)
+    if summary.shown_background:
+        present = list(dict.fromkeys(color_roles))
+        opacity = {
+            "field": "role",
+            "type": "nominal",
+            "scale": {
+                "domain": present,
+                "range": [
+                    min(marker["opacity"], CANDIDATE_OPACITY)
+                    if role == CANDIDATE_ROLE
+                    else FOREGROUND_OPACITY
+                    for role in present
+                ],
+            },
+            "legend": None,
+        }
     names = design.space.names
     domains = _domains(design, options.unit_cube)
     last = k - 1
@@ -790,6 +959,7 @@ def scatter_matrix_spec(
                         size=cell,
                         marker=marker,
                         color=color,
+                        opacity=opacity,
                     )
                 )
         # "flush" keeps columns aligned whatever the width of axis titles.
@@ -846,7 +1016,7 @@ def nearest_neighbor_distances(
 
 
 def nearest_neighbor_spec(
-    design: api.Design,
+    design: PointSet,
     *,
     roles: Sequence[str] | None = None,
 ) -> Spec | None:
@@ -861,8 +1031,8 @@ def nearest_neighbor_spec(
 
     Parameters
     ----------
-    design : Design
-        Generated design.
+    design : PointSet
+        Generated design, or another point set.
     roles : sequence of str or None, default None
         Role of each point; bars are coloured by role when more than one role
         is present.
@@ -1094,7 +1264,7 @@ def _check_dimensions(dimensions: Sequence[int], n_dim: int) -> None:
         raise ValueError(f"expected distinct dimension indices, got {dimensions}")
 
 
-def _roles(design: api.Design, roles: Sequence[str] | None) -> list[str]:
+def _roles(design: PointSet, roles: Sequence[str] | None) -> list[str]:
     if roles is None:
         return [DESIGN_ROLE] * design.n_samples
     if len(roles) != design.n_samples:
@@ -1104,21 +1274,19 @@ def _roles(design: api.Design, roles: Sequence[str] | None) -> list[str]:
     return list(roles)
 
 
-def _coordinates(design: api.Design, unit_cube: bool) -> npt.NDArray[np.float64]:
+def _coordinates(design: PointSet, unit_cube: bool) -> npt.NDArray[np.float64]:
     if unit_cube:
         return design.space.to_unit_cube(design.points)
     return np.asarray(design.points, dtype=np.float64)
 
 
-def _bin_indices(
-    design: api.Design, dimension: int, n_bins: int
-) -> npt.NDArray[np.intp]:
+def _bin_indices(design: PointSet, dimension: int, n_bins: int) -> npt.NDArray[np.intp]:
     unit = design.space.to_unit_cube(design.points)[:, dimension]
     bins = np.floor(unit * n_bins).astype(np.intp)
     return np.clip(bins, 0, n_bins - 1)
 
 
-def _domains(design: api.Design, unit_cube: bool) -> list[tuple[float, float]]:
+def _domains(design: PointSet, unit_cube: bool) -> list[tuple[float, float]]:
     if unit_cube:
         return [(0.0, 1.0)] * design.space.n_dim
     return [(float(lo), float(hi)) for lo, hi in design.space.bounds]
@@ -1237,6 +1405,7 @@ def _scatter_cell(
     size: int,
     marker: dict[str, float],
     color: Spec | None,
+    opacity: Spec | None = None,
 ) -> Spec:
     encoding: Spec = {}
     for channel, dimension, axis in (("x", x_dim, x_axis), ("y", y_dim, y_axis)):
@@ -1253,6 +1422,8 @@ def _scatter_cell(
     ]
     if color is not None:
         encoding["color"] = color
+    if opacity is not None:
+        encoding["opacity"] = opacity
     return {
         "mark": {"type": "circle", **marker},
         "encoding": encoding,

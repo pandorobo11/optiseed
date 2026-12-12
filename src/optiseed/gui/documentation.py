@@ -23,6 +23,8 @@ DOCUMENTATION_TOPICS: dict[str, str] = {
     "Methods and metrics": "methods/index.html",
     **{f"Method: {name}": f"methods/{name}.html" for name in api.list_methods()},
     "Quality metrics": "methods/metrics.html",
+    "Augmenting existing points": "augment.html",
+    "Selecting from candidates": "select.html",
     "Reproducibility": "reproducibility.html",
     "Command line": "cli.html",
     "Python API": "api.html",
@@ -173,6 +175,38 @@ def render_method_link(method: str, *, key: str = "docs:method") -> None:
     st.link_button(
         f"About {method}",
         documentation_topic_url(method_page(method), base_url),
+        icon=":material/menu_book:",
+        type="tertiary",
+        key=key,
+    )
+
+
+def render_topic_link(label: str, page: str, *, key: str) -> None:
+    """Link a page of the manual, if the manual is served.
+
+    Parameters
+    ----------
+    label : str
+        Text of the link button.
+    page : str
+        Page path relative to the manual's root; one of the values of
+        :data:`DOCUMENTATION_TOPICS`.
+    key : str
+        Widget key of the link, distinct for each link on the page.
+
+    Raises
+    ------
+    ValueError
+        If ``page`` is not a documentation topic.
+    """
+    import streamlit as st
+
+    base_url = documentation_base_url()
+    if base_url is None:
+        return
+    st.link_button(
+        label,
+        documentation_topic_url(page, base_url),
         icon=":material/menu_book:",
         type="tertiary",
         key=key,

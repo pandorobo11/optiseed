@@ -297,8 +297,15 @@ def parse_point_rows(
     return np.array(points, dtype=np.float64).reshape(-1, len(names))
 
 
+EXISTING_POINTS_HINT = (
+    "The existing points must belong to the space being augmented; load the "
+    "design's space into the sidebar or edit the bounds there."
+)
+"""Last sentence of the space-mismatch message of :func:`read_points_file`."""
+
+
 def read_points_file(
-    name: str, data: bytes, space: api.Space
+    name: str, data: bytes, space: api.Space, *, hint: str = EXISTING_POINTS_HINT
 ) -> npt.NDArray[np.float64]:
     """Read existing points from an uploaded points CSV or design JSON.
 
@@ -313,6 +320,9 @@ def read_points_file(
     space : Space
         Space of the sidebar. A CSV header must equal its names and its
         values must lie within its bounds; a design must have this space.
+    hint : str, default EXISTING_POINTS_HINT
+        Sentence that ends the space-mismatch message, saying what the
+        points are for and how to resolve the mismatch.
 
     Returns
     -------
@@ -345,9 +355,7 @@ def read_points_file(
                 f"the space of {name!r} differs from the space in the sidebar: "
                 f"the design has names {list(design.space.names)} and bounds "
                 f"{design.space.bounds.tolist()}, the sidebar has names "
-                f"{list(space.names)} and bounds {space.bounds.tolist()}. The "
-                "existing points must belong to the space being augmented; load "
-                "the design's space into the sidebar or edit the bounds there.",
+                f"{list(space.names)} and bounds {space.bounds.tolist()}. {hint}",
                 design.space,
             )
         return np.array(design.points, dtype=np.float64)

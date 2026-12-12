@@ -182,6 +182,15 @@ Command line
 ``--out`` is a points CSV file, and ``--indices-out`` holds the 0-based row
 numbers of the selected candidates. See :doc:`cli` for the options.
 
+Graphical interface
+-------------------
+
+The **Select** tab of the GUI uploads the candidates (a points CSV or a
+design JSON), takes optional existing points, and shows the selected points
+with their candidate indices, charts with the unselected candidates drawn
+faintly, and the quality report; its downloads are the same files as
+``--out`` and ``--indices-out``. See :doc:`gui`.
+
 References
 ----------
 

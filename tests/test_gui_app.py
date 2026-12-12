@@ -614,6 +614,7 @@ def test_documentation_links_follow_selected_method(
         "docs:home": DOCS_URL + "index.html",
         "docs:method": DOCS_URL + "methods/sobol.html",
         "docs:augment:method": DOCS_URL + "methods/gfp.html",
+        "docs:select": DOCS_URL + "select.html",
     }
     app.selectbox(key="method").set_value("best-candidate").run()
     assert _link_buttons(app)["docs:method"] == (
@@ -694,6 +695,7 @@ def test_documentation_view_with_table_bounds_and_charts(
         "docs:home": DOCS_URL + "index.html",
         "docs:method": DOCS_URL + "methods/gfp.html",
         "docs:augment:method": DOCS_URL + "methods/gfp.html",
+        "docs:select": DOCS_URL + "select.html",
     }
 
     design = _generate(app)
@@ -781,6 +783,7 @@ def test_tabs_share_the_sidebar_inputs() -> None:
         "Generate",
         "Compare methods",
         "Augment",
+        "Select",
     ]
     assert app.multiselect(key="compare:methods").value == api.list_methods()
     # Each method has its own config widgets, separate from the Generate tab.

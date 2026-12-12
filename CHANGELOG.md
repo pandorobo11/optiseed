@@ -7,6 +7,19 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- GUI **Select** tab: chooses points from an uploaded candidate set (points
+  CSV or design JSON) with `api.select`, using the sidebar's bounds, its own
+  number of points to select and criterion (`maximin` or `maxpro`), and
+  optional existing points (the existing-points input of the **Augment** tab,
+  now a shared component with separate points per tab). Shows the selected
+  points with their candidate indices in selection order, charts of the
+  existing and selected points with the unselected candidates drawn faintly
+  behind the scatter plots, and the quality report of the existing and
+  selected points, and downloads the selected points and indices as the
+  same CSV files as `optiseed select --out/--indices-out` (and, with existing
+  points, all points). Results are hidden when the inputs change or
+  **Select** fails. The manual's topics in the GUI add the augment and select
+  pages. Sampled and selected points do not change.
 - GUI **Augment** tab: adds new points to existing ones with `api.augment`
   (`gfp`, `best-candidate` or `maxpro`), using the sidebar's bounds and seed
   and its own number of new points. Existing points are typed into a table

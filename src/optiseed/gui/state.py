@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Final, Literal
 
 import numpy as np
+import numpy.typing as npt
 
 from optiseed import api
 
@@ -1208,9 +1209,36 @@ def points_csv(design: api.Design, *, start: int = 0) -> bytes:
     """
     if isinstance(start, bool) or not 0 <= start < design.n_samples:
         raise ValueError(f"expected start in [0, {design.n_samples}), got {start!r}")
+    return array_csv(design.points[start:], design.space)
+
+
+def array_csv(points: npt.ArrayLike, space: api.Space) -> bytes:
+    """Serialize points exactly as :func:`optiseed.api.save_points` writes them.
+
+    Parameters
+    ----------
+    points : array_like
+        Points of shape ``(n_points, space.n_dim)`` within the bounds.
+    space : Space
+        Space of the points; its names form the header row.
+
+    Returns
+    -------
+    bytes
+        UTF-8 CSV with a header row of dimension names, for a download button.
+
+    Raises
+    ------
+    ValueError
+        If :func:`optiseed.api.save_points` rejects the points.
+
+    Examples
+    --------
+    >>> array_csv([[0.25], [0.5]], api.Space([[0.0, 1.0]], ("a",)))
+    b'a\\n0.25\\n0.5\\n'
+    """
     return _via_file(
-        lambda path: api.save_points(design.points[start:], path, space=design.space),
-        "points.csv",
+        lambda path: api.save_points(points, path, space=space), "points.csv"
     )
 
 

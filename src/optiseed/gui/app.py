@@ -19,7 +19,14 @@ import numpy as np
 import numpy.typing as npt
 
 from optiseed import api
-from optiseed.gui import augmentation, charts, comparison, documentation, state
+from optiseed.gui import (
+    augmentation,
+    charts,
+    comparison,
+    documentation,
+    selection,
+    state,
+)
 
 # Session-state key of the most recently generated design. (A bare string
 # below an assignment would be rendered by Streamlit's "magic" commands.)
@@ -40,18 +47,23 @@ COMPARISON_CACHE_KEY = "comparison_cache"
 AUGMENT_RESULT_KEY = "augment_result"
 AUGMENT_REQUEST_KEY = "augment_request"
 
-# Session-state keys of the existing-points input of the Augment tab: the base
-# rows of the points table and its version (a new version discards the
-# editor's edits), the column labels the editor was last rendered with, an
-# upload waiting to be read with the current space, an uploaded design whose
-# space differs from the sidebar space, and the messages to show next.
-POINTS_ROWS_KEY = "augment:rows"
-POINTS_VERSION_KEY = "augment:version"
-POINTS_LABELS_KEY = "augment:labels"
-POINTS_UPLOAD_KEY = "augment:upload"
-POINTS_PENDING_KEY = "augment:pending"
-POINTS_MISMATCH_KEY = "augment:mismatch"
-POINTS_MESSAGE_KEY = "augment:message"
+# Key prefixes of the existing-points inputs of the Augment and Select tabs
+# (see _PointsKeys).
+AUGMENT_POINTS_PREFIX = "augment"
+SELECT_POINTS_PREFIX = "select:existing"
+POINTS_PREFIXES = (AUGMENT_POINTS_PREFIX, SELECT_POINTS_PREFIX)
+
+# Session-state keys of the last selection and of the request it was computed
+# from, of the candidates uploader, of the uploaded candidates (file name and
+# content) and of the candidates read from them with a space.
+SELECT_RESULT_KEY = "select_result"
+SELECT_REQUEST_KEY = "select_request"
+CANDIDATES_UPLOAD_KEY = "select:candidates:upload"
+CANDIDATES_FILE_KEY = "select:candidates:file"
+CANDIDATES_READ_KEY = "select:candidates:read"
+
+# Error of Select without candidates (not shown until Select is pressed).
+NO_CANDIDATES = "expected candidates (upload a points CSV or design JSON), got none"
 
 # Key prefix of the sidebar space input.
 SPACE_PREFIX = "space"
@@ -61,8 +73,9 @@ GENERATE_CONFIG_PREFIX = "config"
 COMPARE_CONFIG_PREFIX = "compare:config"
 AUGMENT_CONFIG_PREFIX = "augment:config"
 
-# Key prefix of the result charts of the Augment tab.
+# Key prefixes of the result charts of the Augment and Select tabs.
 AUGMENT_PLOT_PREFIX = "augment:"
+SELECT_PLOT_PREFIX = "select:"
 
 # Input widgets of the tabs: their values are kept while the manual replaces
 # the tabs. Buttons, downloads, file uploaders and table editors must not use
@@ -75,6 +88,10 @@ TAB_INPUT_KEYS = (
     "augment:n_new",
     f"{AUGMENT_PLOT_PREFIX}plot_coordinates",
     f"{AUGMENT_PLOT_PREFIX}plot_dimensions",
+    "select:n",
+    "select:criterion",
+    f"{SELECT_PLOT_PREFIX}plot_coordinates",
+    f"{SELECT_PLOT_PREFIX}plot_dimensions",
 )
 TAB_INPUT_PREFIXES = (
     f"{GENERATE_CONFIG_PREFIX}:",
@@ -125,7 +142,8 @@ def render() -> None:
 
     if show_documentation:
         _keep_tab_inputs()
-        _fold_point_edits()
+        for points_prefix in POINTS_PREFIXES:
+            _fold_point_edits(_PointsKeys(points_prefix))
         documentation.render_documentation()
         return
 
@@ -278,7 +296,9 @@ def _augment_tab(inputs: SharedInputs) -> None:
         pass
 
     st.markdown("**Existing points**")
-    existing, points_error = _existing_points_input(space)
+    existing, points_error = _existing_points_input(
+        _PointsKeys(AUGMENT_POINTS_PREFIX), space
+    )
     n_new = st.number_input(
         "Number of new points",
         min_value=1,
@@ -345,15 +365,240 @@ def _augment_tab(inputs: SharedInputs) -> None:
         st.info("Inputs changed — press Augment to add points with the current inputs.")
 
 
+def _select_tab(inputs: SharedInputs) -> None:
+    import streamlit as st
+
+    st.caption(
+        "Choose space-filling points from a set of candidates (for example the "
+        "feasible points of a constrained domain, or the nodes of a grid), in "
+        "the space of the sidebar. Selection is deterministic and uses neither "
+        "the seed nor the number of points of the sidebar."
+    )
+    documentation.render_topic_link("About selection", "select.html", key="docs:select")
+    space: api.Space | None = None
+    try:
+        space = inputs.bounds.to_space()
+    except ValueError:
+        # The sidebar shows the bounds error.
+        pass
+
+    st.markdown("**Candidates**")
+    candidates, candidates_error = _candidates_input(space)
+    st.markdown("**Existing points** (optional)")
+    st.caption(
+        "Points already chosen: the selection keeps away from them, and the "
+        "quality report includes them. They need not be candidates."
+    )
+    existing, points_error = _existing_points_input(
+        _PointsKeys(SELECT_POINTS_PREFIX), space
+    )
+    n_select = st.number_input(
+        "Number of points to select",
+        min_value=1,
+        value=state.DEFAULT_N_SAMPLES,
+        step=1,
+        key="select:n",
+    )
+    criterion = st.selectbox(
+        "Criterion",
+        selection.CRITERIA,
+        key="select:criterion",
+        help="  \n".join(
+            f"**{name}**: {text}" for name, text in selection.CRITERION_HELP.items()
+        ),
+    )
+    st.caption(selection.CRITERION_HELP[str(criterion)])
+    run = st.button("Select", type="primary", key="select_run")
+
+    current: selection.SelectRequest | None = None
+    input_error = candidates_error or points_error
+    # With valid bounds, the inputs have already shown their errors.
+    shown_errors = (
+        {candidates_error, points_error} - {"", NO_CANDIDATES}
+        if space is not None
+        else set()
+    )
+    if space is None:
+        input_error = "expected valid bounds in the sidebar; fix the bounds first"
+    elif candidates is not None and existing is not None:
+        try:
+            current = selection.build_select_request(
+                candidates=candidates,
+                n_samples=int(n_select),
+                space=space,
+                criterion=str(criterion),
+                existing=existing,
+            )
+        except ValueError as error:
+            input_error = str(error)
+
+    if run:
+        # A failed Select must not leave the previous result on show.
+        st.session_state.pop(SELECT_RESULT_KEY, None)
+        st.session_state.pop(SELECT_REQUEST_KEY, None)
+        try:
+            if current is None:
+                raise ValueError(input_error)
+            with st.spinner("Selecting points..."):
+                st.session_state[SELECT_RESULT_KEY] = selection.run_select(current)
+            st.session_state[SELECT_REQUEST_KEY] = current
+        except ValueError as error:
+            if str(error) not in shown_errors:
+                st.error(str(error))
+
+    result = st.session_state.get(SELECT_RESULT_KEY)
+    stored = st.session_state.get(SELECT_REQUEST_KEY)
+    if not isinstance(result, selection.SelectResult):
+        st.caption("Upload the candidates and press Select.")
+    elif isinstance(stored, selection.SelectRequest) and selection.is_current(
+        stored, current
+    ):
+        _show_selection(result)
+    else:
+        st.info(
+            "Inputs changed — press Select to select points with the current inputs."
+        )
+
+
 # Tabs of the main area: label and render function, in display order.
 TABS: tuple[tuple[str, Callable[[SharedInputs], None]], ...] = (
     ("Generate", _generate_tab),
     ("Compare methods", _compare_tab),
     ("Augment", _augment_tab),
+    ("Select", _select_tab),
 )
 
 
+def _candidates_input(
+    space: api.Space | None,
+) -> tuple[npt.NDArray[np.float64] | None, str]:
+    """Render the candidates uploader and return the candidates or an error.
+
+    The uploaded file is kept (name and content) and read with the current
+    sidebar space on every run, so a changed space is checked at once. It
+    stays loaded when the uploader comes back empty after it was not rendered
+    (while the manual is shown); removing it from the uploader, or **Clear
+    candidates**, drops it.
+    """
+    import streamlit as st
+
+    uploaded = st.file_uploader(
+        "Load candidates CSV or design JSON",
+        type=["csv", "json"],
+        help=(
+            "A points CSV whose header row equals the dimension names of the "
+            "sidebar space (as written by optiseed), or a design JSON saved by "
+            "optiseed with the same space as the sidebar. Every row is a "
+            "candidate, numbered from 0 in file order."
+        ),
+        key=CANDIDATES_UPLOAD_KEY,
+        on_change=_on_candidates_upload,
+    )
+    stored = st.session_state.get(CANDIDATES_FILE_KEY)
+    if not isinstance(stored, tuple):
+        return None, NO_CANDIDATES
+    name, data = stored
+    if uploaded is None:
+        # Loaded before the uploader was last rendered empty.
+        columns = st.columns([3, 1])
+        columns[0].caption(f"Candidates loaded from {name}.")
+        columns[1].button(
+            "Clear candidates",
+            on_click=_clear_candidates,
+            key="select:candidates:clear",
+        )
+    if space is None:
+        st.info(f"Fix the bounds in the sidebar to read the candidates of {name}.")
+        return None, "expected valid bounds in the sidebar; fix the bounds first"
+    try:
+        candidates = _read_candidates(name, data, space)
+    except augmentation.SpaceMismatchError as error:
+        st.error(str(error))
+        st.button(
+            f"Load the space of {name} into the sidebar",
+            on_click=_load_design_space,
+            args=(name, data, None),
+            key="select:candidates:load_space",
+        )
+        return None, str(error)
+    except ValueError as error:
+        st.error(str(error))
+        return None, str(error)
+    st.caption(f"{candidates.shape[0]} candidate(s) from {name}.")
+    return candidates, ""
+
+
+def _read_candidates(
+    name: str, data: bytes, space: api.Space
+) -> npt.NDArray[np.float64]:
+    """Read uploaded candidates with a space, reusing the last result."""
+    import streamlit as st
+
+    cached = st.session_state.get(CANDIDATES_READ_KEY)
+    if (
+        isinstance(cached, tuple)
+        and cached[0] == name
+        and cached[1] is data
+        and cached[2] == space
+    ):
+        candidates: npt.NDArray[np.float64] = cached[3]
+        return candidates
+    candidates = augmentation.read_points_file(
+        name, data, space, hint=selection.CANDIDATES_HINT
+    )
+    candidates.setflags(write=False)
+    st.session_state[CANDIDATES_READ_KEY] = (name, data, space, candidates)
+    return candidates
+
+
+def _on_candidates_upload() -> None:
+    import streamlit as st
+
+    uploaded = st.session_state.get(CANDIDATES_UPLOAD_KEY)
+    if uploaded is None:
+        _clear_candidates()
+        return
+    st.session_state[CANDIDATES_FILE_KEY] = (uploaded.name, uploaded.getvalue())
+    st.session_state.pop(CANDIDATES_READ_KEY, None)
+
+
+def _clear_candidates() -> None:
+    import streamlit as st
+
+    st.session_state.pop(CANDIDATES_FILE_KEY, None)
+    st.session_state.pop(CANDIDATES_READ_KEY, None)
+
+
+class _PointsKeys:
+    """Session-state and widget keys of one existing-points input.
+
+    The keys hold the base rows of the points table and its version (a new
+    version discards the editor's edits), the column labels the editor was
+    last rendered with, the uploader, an upload waiting to be read with the
+    current space, an uploaded design whose space differs from the sidebar
+    space, the messages to show next, and the buttons. All start with
+    ``prefix``, so each tab keeps its own points.
+    """
+
+    def __init__(self, prefix: str) -> None:
+        self.rows = f"{prefix}:rows"
+        self.version = f"{prefix}:version"
+        self.labels = f"{prefix}:labels"
+        self.upload = f"{prefix}:upload"
+        self.pending = f"{prefix}:pending"
+        self.mismatch = f"{prefix}:mismatch"
+        self.message = f"{prefix}:message"
+        self.clear = f"{prefix}:clear"
+        self.load_space = f"{prefix}:load_space"
+        self._prefix = prefix
+
+    def table(self, version: int) -> str:
+        # A new key discards the editor's edits, so the new base rows show.
+        return f"{self._prefix}:table:{version}"
+
+
 def _existing_points_input(
+    keys: _PointsKeys,
     space: api.Space | None,
 ) -> tuple[npt.NDArray[np.float64] | None, str]:
     """Render the existing-points input and return the points or an error.
@@ -372,18 +617,19 @@ def _existing_points_input(
             "optiseed with the same space as the sidebar. Loading replaces the "
             "table below."
         ),
-        key=POINTS_UPLOAD_KEY,
+        key=keys.upload,
         on_change=_on_points_upload,
+        args=(keys,),
     )
     if uploaded is None:
         # The uploader comes back empty after it was not rendered (for
         # example while the manual is shown); a file it no longer shows must
         # not be loaded later.
-        _drop_unseen_upload()
+        _drop_unseen_upload(keys)
     if space is None:
-        _fold_point_edits()
-        _show_points_message()
-        pending = st.session_state.get(POINTS_PENDING_KEY)
+        _fold_point_edits(keys)
+        _show_points_message(keys)
+        pending = st.session_state.get(keys.pending)
         if isinstance(pending, tuple):
             # The upload is read with the space once the bounds are valid.
             st.info(
@@ -394,26 +640,26 @@ def _existing_points_input(
             st.info("Fix the bounds in the sidebar to enter existing points.")
         return None, "expected valid bounds in the sidebar; fix the bounds first"
 
-    _read_pending_upload(space)
-    _resolve_space_mismatch(space)
+    _read_pending_upload(keys, space)
+    _resolve_space_mismatch(keys, space)
 
-    rows = st.session_state.get(POINTS_ROWS_KEY)
+    rows = st.session_state.get(keys.rows)
     if not isinstance(rows, dict):
         rows = augmentation.point_rows([], space.n_dim)
-        st.session_state[POINTS_ROWS_KEY] = rows
-    st.session_state.setdefault(POINTS_VERSION_KEY, 0)
+        st.session_state[keys.rows] = rows
+    st.session_state.setdefault(keys.version, 0)
     labels = tuple(space.names)
-    if len(rows) != space.n_dim or st.session_state.get(POINTS_LABELS_KEY) != labels:
+    if len(rows) != space.n_dim or st.session_state.get(keys.labels) != labels:
         # Streamlit resets a table editor whose column labels change, so its
         # edits are folded into the base rows first.
-        _fold_point_edits(labels)
-        rows = st.session_state[POINTS_ROWS_KEY]
+        _fold_point_edits(keys, labels)
+        rows = st.session_state[keys.rows]
         if augmentation.rows_are_empty(rows):
             # Nothing entered yet: follow the new number of dimensions.
             rows = augmentation.point_rows([], space.n_dim)
-            _store_points(rows)
+            _store_points(keys, rows)
     # After folding, so that problems found while folding show at once.
-    _show_points_message()
+    _show_points_message(keys)
     if len(rows) != space.n_dim:
         message = (
             f"The existing points have {len(rows)} column(s), but the space in the "
@@ -424,16 +670,16 @@ def _existing_points_input(
         st.button(
             "Clear existing points",
             on_click=_clear_points,
-            args=(space.n_dim,),
-            key="augment:clear",
+            args=(keys, space.n_dim),
+            key=keys.clear,
         )
         return None, message
 
     columns = augmentation.point_columns(space.n_dim)
-    st.session_state[POINTS_LABELS_KEY] = labels
+    st.session_state[keys.labels] = labels
     value = st.data_editor(
         rows,
-        key=_points_table_key(st.session_state[POINTS_VERSION_KEY]),
+        key=keys.table(st.session_state[keys.version]),
         num_rows="dynamic",
         hide_index=True,
         column_order=columns,
@@ -446,8 +692,8 @@ def _existing_points_input(
     controls[1].button(
         "Clear",
         on_click=_clear_points,
-        args=(space.n_dim,),
-        key="augment:clear",
+        args=(keys, space.n_dim),
+        key=keys.clear,
     )
     try:
         points = augmentation.parse_point_rows(state.table_rows(value), space.names)
@@ -458,21 +704,14 @@ def _existing_points_input(
     return points, ""
 
 
-def _points_table_key(version: int) -> str:
-    # A new key discards the editor's edits, so the new base rows show.
-    return f"augment:table:{version}"
-
-
-def _store_points(rows: dict[str, list[object]]) -> None:
+def _store_points(keys: _PointsKeys, rows: dict[str, list[object]]) -> None:
     import streamlit as st
 
-    st.session_state[POINTS_ROWS_KEY] = rows
-    st.session_state[POINTS_VERSION_KEY] = (
-        st.session_state.get(POINTS_VERSION_KEY, 0) + 1
-    )
+    st.session_state[keys.rows] = rows
+    st.session_state[keys.version] = st.session_state.get(keys.version, 0) + 1
 
 
-def _fold_point_edits(labels: tuple[str, ...] | None = None) -> None:
+def _fold_point_edits(keys: _PointsKeys, labels: tuple[str, ...] | None = None) -> None:
     """Keep the edits of the points table while its editor is not rendered.
 
     Streamlit drops the editor's state, which holds its edits relative to its
@@ -482,32 +721,32 @@ def _fold_point_edits(labels: tuple[str, ...] | None = None) -> None:
     """
     import streamlit as st
 
-    rows = st.session_state.get(POINTS_ROWS_KEY)
-    version = st.session_state.get(POINTS_VERSION_KEY, 0)
-    edits = st.session_state.get(_points_table_key(version))
+    rows = st.session_state.get(keys.rows)
+    version = st.session_state.get(keys.version, 0)
+    edits = st.session_state.get(keys.table(version))
     if not isinstance(rows, dict) or not edits:
         return
     try:
         folded = state.apply_column_edits(rows, edits, list(rows))
     except ValueError as error:
-        _add_points_message("error", str(error))
+        _add_points_message(keys, "error", str(error))
         return
     # The editor's columns stay numeric and fractional (see editor_cells).
     if labels is None:
-        labels = st.session_state.get(POINTS_LABELS_KEY)
+        labels = st.session_state.get(keys.labels)
     names = labels if isinstance(labels, tuple) and len(labels) == len(rows) else ()
     cells, problems = augmentation.editor_cells(folded, names)
     for problem in problems:
-        _add_points_message("error", problem)
-    _store_points(cells)
+        _add_points_message(keys, "error", problem)
+    _store_points(keys, cells)
 
 
-def _clear_points(n_dim: int) -> None:
+def _clear_points(keys: _PointsKeys, n_dim: int) -> None:
     # A design still selected in the uploader keeps waiting for its space.
-    _store_points(augmentation.point_rows([], n_dim))
+    _store_points(keys, augmentation.point_rows([], n_dim))
 
 
-def _on_points_upload() -> None:
+def _on_points_upload(keys: _PointsKeys) -> None:
     """Keep a new upload until the page has read the current space.
 
     Removing the upload drops it, and the design waiting for a matching
@@ -515,54 +754,59 @@ def _on_points_upload() -> None:
     """
     import streamlit as st
 
-    uploaded = st.session_state.get(POINTS_UPLOAD_KEY)
+    uploaded = st.session_state.get(keys.upload)
     if uploaded is None:
-        st.session_state.pop(POINTS_PENDING_KEY, None)
-        st.session_state.pop(POINTS_MISMATCH_KEY, None)
+        st.session_state.pop(keys.pending, None)
+        st.session_state.pop(keys.mismatch, None)
         return
-    st.session_state[POINTS_PENDING_KEY] = (uploaded.name, uploaded.getvalue())
-    st.session_state.pop(POINTS_MISMATCH_KEY, None)
+    st.session_state[keys.pending] = (uploaded.name, uploaded.getvalue())
+    st.session_state.pop(keys.mismatch, None)
 
 
-def _drop_unseen_upload() -> None:
+def _drop_unseen_upload(keys: _PointsKeys) -> None:
     """Drop an upload that the (empty) uploader no longer shows."""
     import streamlit as st
 
-    pending = st.session_state.pop(POINTS_PENDING_KEY, None)
-    mismatch = st.session_state.pop(POINTS_MISMATCH_KEY, None)
+    pending = st.session_state.pop(keys.pending, None)
+    mismatch = st.session_state.pop(keys.mismatch, None)
     for dropped in (pending, mismatch):
         if isinstance(dropped, tuple):
             _add_points_message(
+                keys,
                 "info",
                 f"{dropped[0]} was not loaded and is no longer selected; upload "
                 "it again to load its points.",
             )
 
 
-def _read_pending_upload(space: api.Space) -> None:
+def _read_pending_upload(keys: _PointsKeys, space: api.Space) -> None:
     import streamlit as st
 
-    pending = st.session_state.pop(POINTS_PENDING_KEY, None)
+    pending = st.session_state.pop(keys.pending, None)
     if not isinstance(pending, tuple):
         return
     name, data = pending
     try:
         points = augmentation.read_points_file(name, data, space)
     except augmentation.SpaceMismatchError:
-        st.session_state[POINTS_MISMATCH_KEY] = (name, data)
+        st.session_state[keys.mismatch] = (name, data)
         return
     except ValueError as error:
-        _add_points_message("error", str(error))
+        _add_points_message(keys, "error", str(error))
         return
-    _load_points(name, points, space.n_dim)
+    _load_points(keys, name, points, space.n_dim)
 
 
-def _load_points(name: str, points: npt.NDArray[np.float64], n_dim: int) -> None:
-    _store_points(augmentation.point_rows(points, n_dim))
-    _add_points_message("success", f"Loaded {points.shape[0]} point(s) from {name}.")
+def _load_points(
+    keys: _PointsKeys, name: str, points: npt.NDArray[np.float64], n_dim: int
+) -> None:
+    _store_points(keys, augmentation.point_rows(points, n_dim))
+    _add_points_message(
+        keys, "success", f"Loaded {points.shape[0]} point(s) from {name}."
+    )
 
 
-def _resolve_space_mismatch(space: api.Space) -> None:
+def _resolve_space_mismatch(keys: _PointsKeys, space: api.Space) -> None:
     """Show an uploaded design whose space differs from the sidebar space.
 
     Once the sidebar space equals the design's space (by the button below or
@@ -570,7 +814,7 @@ def _resolve_space_mismatch(space: api.Space) -> None:
     """
     import streamlit as st
 
-    mismatch = st.session_state.get(POINTS_MISMATCH_KEY)
+    mismatch = st.session_state.get(keys.mismatch)
     if not isinstance(mismatch, tuple):
         return
     name, data = mismatch
@@ -581,27 +825,35 @@ def _resolve_space_mismatch(space: api.Space) -> None:
         st.button(
             f"Load the space of {name} into the sidebar",
             on_click=_load_design_space,
-            args=(name, data),
-            key="augment:load_space",
+            args=(name, data, keys),
+            key=keys.load_space,
         )
         return
     except ValueError as error:
-        st.session_state.pop(POINTS_MISMATCH_KEY, None)
-        _add_points_message("error", str(error))
+        st.session_state.pop(keys.mismatch, None)
+        _add_points_message(keys, "error", str(error))
         return
-    st.session_state.pop(POINTS_MISMATCH_KEY, None)
-    _load_points(name, points, space.n_dim)
+    st.session_state.pop(keys.mismatch, None)
+    _load_points(keys, name, points, space.n_dim)
 
 
-def _load_design_space(name: str, data: bytes) -> None:
+def _load_design_space(name: str, data: bytes, points: _PointsKeys | None) -> None:
+    """Load the space of an uploaded design into the sidebar bounds table.
+
+    An error is shown with the existing-points input of ``points`` (dropping
+    its mismatched design), or with the sidebar bounds when it is ``None``.
+    """
     import streamlit as st
 
     keys = _SpaceKeys(SPACE_PREFIX)
     try:
         space = state.space_from_file(name, data)
     except ValueError as error:
-        _add_points_message("error", str(error))
-        st.session_state.pop(POINTS_MISMATCH_KEY, None)
+        if points is None:
+            st.session_state[keys.message] = ("error", str(error))
+        else:
+            _add_points_message(points, "error", str(error))
+            st.session_state.pop(points.mismatch, None)
         return
     _set_table(keys, state.space_rows(space))
     st.session_state[keys.message] = (
@@ -610,20 +862,20 @@ def _load_design_space(name: str, data: bytes) -> None:
     )
 
 
-def _add_points_message(kind: str, text: str) -> None:
+def _add_points_message(keys: _PointsKeys, kind: str, text: str) -> None:
     """Queue a message (``"error"``, ``"info"`` or ``"success"``) for the input."""
     import streamlit as st
 
-    messages = st.session_state.get(POINTS_MESSAGE_KEY)
+    messages = st.session_state.get(keys.message)
     if not isinstance(messages, list):
         messages = []
-    st.session_state[POINTS_MESSAGE_KEY] = [*messages, (kind, text)]
+    st.session_state[keys.message] = [*messages, (kind, text)]
 
 
-def _show_points_message() -> None:
+def _show_points_message(keys: _PointsKeys) -> None:
     import streamlit as st
 
-    messages = st.session_state.pop(POINTS_MESSAGE_KEY, None)
+    messages = st.session_state.pop(keys.message, None)
     for kind, text in messages if isinstance(messages, list) else []:
         if kind == "error":
             st.error(text)
@@ -923,7 +1175,15 @@ def _show_augmented(result: augmentation.AugmentResult) -> None:
         key=f"{AUGMENT_PLOT_PREFIX}points",
     )
 
-    _show_charts(design, prefix=AUGMENT_PLOT_PREFIX, roles=charts.design_roles(design))
+    _show_charts(
+        design,
+        prefix=AUGMENT_PLOT_PREFIX,
+        roles=charts.design_roles(design),
+        colours=(
+            "Colours: existing points grey, new points red; histogram bars "
+            "are stacked by role."
+        ),
+    )
 
     st.subheader("Quality")
     st.caption("Quality of the combined design (existing and new points).")
@@ -953,10 +1213,94 @@ def _show_augmented(result: augmentation.AugmentResult) -> None:
     )
 
 
+def _show_selection(result: selection.SelectResult) -> None:
+    import streamlit as st
+
+    chosen = result.selection
+    existing = (
+        f", {chosen.n_existing} existing point(s) taken into account"
+        if chosen.n_existing
+        else ""
+    )
+    st.subheader(
+        f"{chosen.n_samples} of {result.n_candidates} candidates selected "
+        f"({chosen.config.criterion}{existing})"
+    )
+    st.caption(
+        "Rows in selection order; index is the 0-based row number of each "
+        "selected point in the candidates file."
+    )
+    st.dataframe(
+        selection.selected_points_table(chosen),
+        hide_index=True,
+        key=f"{SELECT_PLOT_PREFIX}points",
+    )
+
+    combined = result.combined
+    colours = (
+        "Colours: existing points grey, selected points red"
+        if chosen.n_existing
+        else "Colours: selected points red"
+    )
+    _show_charts(
+        combined,
+        prefix=SELECT_PLOT_PREFIX,
+        roles=combined.roles(),
+        background=result.unselected,
+        colours=(
+            f"{colours}, unselected candidates faint blue (scatter plots "
+            "only). Histograms, strata and distances count the "
+            + (
+                "existing and selected points."
+                if chosen.n_existing
+                else "selected points."
+            )
+        ),
+    )
+
+    st.subheader("Quality")
+    if chosen.n_existing:
+        st.caption("Quality of the existing and selected points together.")
+    st.dataframe(state.report_table(result.report), key=f"{SELECT_PLOT_PREFIX}report")
+
+    columns = st.columns(3 if chosen.n_existing else 2)
+    columns[0].download_button(
+        "Download selected points (CSV)",
+        selection.selected_csv(chosen),
+        file_name="selected.csv",
+        mime="text/csv",
+        key="select_download_csv",
+    )
+    columns[1].download_button(
+        "Download selected indices (CSV)",
+        selection.indices_csv(chosen),
+        file_name="indices.csv",
+        mime="text/csv",
+        key="select_download_indices",
+    )
+    if chosen.n_existing:
+        columns[2].download_button(
+            "Download existing and selected points (CSV)",
+            selection.combined_csv(result),
+            file_name="points.csv",
+            mime="text/csv",
+            key="select_download_all_csv",
+        )
+
+
 def _show_charts(
-    design: api.Design, *, prefix: str, roles: list[str] | None = None
+    design: charts.PointSet,
+    *,
+    prefix: str,
+    roles: list[str] | None = None,
+    background: npt.NDArray[np.float64] | None = None,
+    colours: str = "",
 ) -> None:
-    """Show the charts of a design; widget keys start with ``prefix``."""
+    """Show the charts of a point set; widget keys start with ``prefix``.
+
+    ``background`` points are drawn faintly in the scatter plots only, and
+    ``colours`` explains the colours when the charts show several roles.
+    """
     import streamlit as st
 
     st.subheader("Distribution")
@@ -986,7 +1330,9 @@ def _show_charts(
         options = charts.MatrixOptions(
             dimensions=dimensions, unit_cube=coordinates == "Unit cube"
         )
-        summary = charts.matrix_summary(design, options, roles=roles)
+        summary = charts.matrix_summary(
+            design, options, roles=roles, background=background
+        )
         if summary.one_bin_per_point:
             bins = (
                 f"{summary.histogram_bins} equal-width bins over the bounds, one "
@@ -1007,13 +1353,23 @@ def _show_charts(
                 f"{summary.n_points} points (fixed pseudorandom subset). Histograms "
                 "and statistics use all points."
             )
-        if roles is not None and len(set(roles)) > 1:
+        if (
+            len(options.dimensions) >= 2
+            and summary.shown_background < summary.n_background
+        ):
             st.caption(
-                "Colours: existing points grey, new points red; histogram bars "
-                "are stacked by role."
+                f"Scatter plots: showing {summary.shown_background} of "
+                f"{summary.n_background} unselected candidates (fixed "
+                "pseudorandom subset)."
             )
+        if colours and (
+            (roles is not None and len(set(roles)) > 1) or summary.shown_background
+        ):
+            st.caption(colours)
         st.vega_lite_chart(
-            charts.scatter_matrix_spec(design, options, roles=roles),
+            charts.scatter_matrix_spec(
+                design, options, roles=roles, background=background
+            ),
             width="content",
             key=f"{prefix}plot_matrix",
         )

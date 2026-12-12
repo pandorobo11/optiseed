@@ -696,3 +696,70 @@ def test_strata_table_counts_strata_per_role() -> None:
     assert "with design" not in charts.strata_table(design, [0])
     with pytest.raises(ValueError, match="one role per point"):
         charts.strata_table(design, [0], roles=["new"])
+
+
+# --- background points (unselected candidates) ------------------------------
+
+
+def test_background_indices_use_the_budget_left() -> None:
+    assert charts.background_indices(100, 1, 10, budget=1000).size == 100
+    assert charts.background_indices(100, 2, 10, budget=100).size == 40
+    assert charts.background_indices(100, 2, 50, budget=100).size == 0
+    assert charts.background_indices(100, 3, 33, budget=100).size == 0
+    assert charts.background_indices(0, 1, 0).size == 0
+    assert charts.background_indices(5, 0, 0).size == 0
+    subset = charts.background_indices(50_000, 1, 10)
+    assert subset.size == charts.SCATTER_MARK_BUDGET - 10
+    assert np.array_equal(subset, charts.background_indices(50_000, 1, 10))
+
+
+def test_scatter_matrix_draws_background_faintly_behind() -> None:
+    space = api.Space(np.array([[0.0, 10.0], [0.0, 1.0]]), ("a", "b"))
+    design = api.sample(4, space, "sobol", seed=0)
+    background = np.array([[5.0, 0.5], [10.0, 1.0]])
+    spec = charts.scatter_matrix_spec(
+        design, charts.MatrixOptions((0, 1), unit_cube=True), background=background
+    )
+    records = spec["data"]["values"]
+    assert [r["role"] for r in records] == ["candidate"] * 2 + ["design"] * 4
+    assert records[0] == {"d0": 0.5, "d1": 0.5, "role": "candidate"}
+    scatter = spec["vconcat"][1]["hconcat"][0]
+    assert scatter["encoding"]["color"]["scale"]["domain"] == ["candidate", "design"]
+    opacity = scatter["encoding"]["opacity"]
+    assert opacity["scale"]["range"] == [
+        charts.CANDIDATE_OPACITY,
+        charts.FOREGROUND_OPACITY,
+    ]
+    # The histograms count the point set only.
+    histogram = spec["vconcat"][0]["hconcat"][0]
+    assert sum(bar["count"] for bar in histogram["data"]["values"]) == 4
+    assert {bar["role"] for bar in histogram["data"]["values"]} == {"design"}
+    summary = charts.matrix_summary(
+        design, charts.MatrixOptions((0, 1)), background=background
+    )
+    assert (summary.n_background, summary.shown_background) == (2, 2)
+    altair.VConcatChart.from_dict(spec)  # raises on an invalid spec
+
+
+def test_background_is_ignored_with_one_dimension_or_none_given() -> None:
+    space = api.Space(np.array([[0.0, 1.0]]))
+    design = api.sample(4, space, "sobol", seed=0)
+    spec = charts.scatter_matrix_spec(
+        design, charts.MatrixOptions((0,)), background=[[0.5]]
+    )
+    assert spec["data"]["values"] == []
+    assert "color" not in spec["vconcat"][0]["hconcat"][0]["encoding"]
+    plain = charts.scatter_matrix_spec(
+        api.sample(4, api.Space(np.array([[0.0, 1.0]] * 2)), "sobol", seed=0),
+        charts.MatrixOptions((0, 1)),
+        background=np.empty((0,)),
+    )
+    assert "opacity" not in plain["vconcat"][1]["hconcat"][0]["encoding"]
+
+
+def test_background_must_match_the_dimensions() -> None:
+    design = api.sample(4, api.Space(np.array([[0.0, 1.0]] * 2)), "sobol", seed=0)
+    with pytest.raises(ValueError, match=r"expected background points of shape"):
+        charts.scatter_matrix_spec(
+            design, charts.MatrixOptions((0, 1)), background=[[0.5]]
+        )

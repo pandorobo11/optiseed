@@ -363,7 +363,7 @@ def test_table_mode_is_default_and_generates_default_space() -> None:
         "lower": [0.0, 0.0],
         "upper": [1.0, 1.0],
     }
-    assert len(app.text_area) == 0
+    assert len(app.sidebar.text_area) == 0
     app.text_input(key="seed").input("7").run()
     design = _generate(app)
     space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]))
@@ -408,7 +408,7 @@ def test_text_mode_ignores_table_and_table_mode_ignores_text() -> None:
     assert design.space == api.Space(np.array([[0.0, 2.0]]), ("a",))
 
     app.segmented_control(key="space:mode").set_value("Table").run()
-    assert len(app.text_area) == 0
+    assert len(app.sidebar.text_area) == 0
     design = _generate(app)
     assert design.space.names == ("x0", "x1")
 
@@ -646,6 +646,7 @@ def test_documentation_links_follow_selected_method(
         "docs:method": DOCS_URL + "methods/sobol.html",
         "docs:augment:method": DOCS_URL + "methods/gfp.html",
         "docs:select": DOCS_URL + "select.html",
+        "docs:select:constraints": DOCS_URL + "select.html",
     }
     app.selectbox(key="method").set_value("best-candidate").run()
     assert _link_buttons(app)["docs:method"] == (

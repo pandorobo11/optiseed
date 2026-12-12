@@ -70,17 +70,8 @@ EXISTING = np.array(
 )
 
 
-def feasible_candidates() -> np.ndarray:
-    """Return 400 fixed candidates of a constrained region.
-
-    The candidates are uniform points of the space that satisfy
-    ``temperature + 10 * pressure <= 100``, rounded to one decimal.
-    """
-    rng = np.random.default_rng(0)
-    lower, upper = SPACE.bounds[:, 0], SPACE.bounds[:, 1]
-    points = lower + (upper - lower) * rng.random((4000, SPACE.n_dim))
-    feasible = points[points[:, 0] + 10.0 * points[:, 1] <= 100.0]
-    return np.round(feasible[:400], 1)
+# Constrained region of the Select screen.
+CONSTRAINT = "temperature + 10 * pressure <= 100"
 
 
 def free_port() -> int:
@@ -169,6 +160,13 @@ def fill(scope: Locator, label: str, value: str) -> None:
     field = scope.get_by_label(label, exact=True)
     field.fill(value)
     field.press("Enter")
+
+
+def fill_area(scope: Locator, label: str, value: str) -> None:
+    """Fill a text area and apply it (Enter would add a line)."""
+    field = scope.get_by_label(label, exact=True)
+    field.fill(value)
+    field.press("Control+Enter")
 
 
 def choose(page: Page, scope: Locator, label: str, option: str) -> None:
@@ -320,11 +318,13 @@ def capture(page: Page, url: str, data: Path) -> None:
         main_only=True,
     )
 
-    # Select: 15 points from 400 candidates of a constrained region.
+    # Select: 15 points from 150 candidates generated in a constrained region
+    # (Generate in the space is the default source; the seed is the sidebar's).
     panel = open_tab(page, "Select")
-    upload(panel, "Load candidates CSV or design JSON", data / "candidates.csv")
+    fill_area(panel, "Constraints (optional)", CONSTRAINT)
     settle(page)
     fill(panel, "Number of points to select", "15")
+    settle(page)
     press(page, panel, "Select")
     save(
         page,
@@ -349,9 +349,6 @@ def main() -> None:
             json.dumps({"bounds": SPACE.bounds.tolist(), "names": list(SPACE.names)})
         )
         optiseed.save_points(EXISTING, data / "existing.csv", space=SPACE)
-        optiseed.save_points(
-            feasible_candidates(), data / "candidates.csv", space=SPACE
-        )
         with running_app() as url, sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             try:

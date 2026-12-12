@@ -21,6 +21,7 @@ import numpy.typing as npt
 from optiseed import api
 from optiseed.gui import (
     augmentation,
+    candidates,
     charts,
     comparison,
     documentation,
@@ -68,6 +69,17 @@ SELECT_REQUEST_KEY = "select_request"
 CANDIDATES_UPLOAD_KEY = "select:candidates:upload"
 CANDIDATES_FILE_KEY = "select:candidates:file"
 CANDIDATES_READ_KEY = "select:candidates:read"
+
+# Session-state key of the last generated candidate pool and the request it
+# was generated from (see candidates.reuse_pool).
+SELECT_POOL_KEY = "select:pool"
+
+# Caption of the Generate and Augment tabs pointing to the Select tab for
+# constrained regions.
+CONSTRAINED_HINT = (
+    "For a constrained region, use the Select tab: Generate in the space with "
+    "constraints (and existing points, to add to them)."
+)
 
 # Error of Select without candidates (not shown until Select is pressed).
 NO_CANDIDATES = "expected candidates (upload a points CSV or design JSON), got none"
@@ -134,6 +146,7 @@ def render() -> None:
 def _generate_tab(inputs: SharedInputs) -> None:
     import streamlit as st
 
+    st.caption(CONSTRAINED_HINT)
     method = st.selectbox("Method", api.list_methods(), key="method")
     documentation.render_method_link(method)
     with st.expander("Config", expanded=True):
@@ -281,6 +294,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
         "and with the seed of the sidebar (its number of points is not used "
         "here). The existing points are kept unchanged."
     )
+    st.caption(CONSTRAINED_HINT)
     space: api.Space | None = None
     try:
         space = inputs.bounds.to_space()
@@ -369,10 +383,11 @@ def _select_tab(inputs: SharedInputs) -> None:
     import streamlit as st
 
     st.caption(
-        "Choose space-filling points from a set of candidates (for example the "
-        "feasible points of a constrained domain, or the nodes of a grid), in "
-        "the space of the sidebar. Selection is deterministic and uses neither "
-        "the seed nor the number of points of the sidebar."
+        "Choose space-filling points from a set of candidates, in the space of "
+        "the sidebar: a pool generated in the space (optionally inside a "
+        "region given by constraints, with the seed of the sidebar) or an "
+        "uploaded file (for example the nodes of a grid). The selection itself "
+        "is deterministic; the number of points of the sidebar is not used here."
     )
     documentation.render_topic_link("About selection", "select.html", key="docs:select")
     space: api.Space | None = None
@@ -382,12 +397,32 @@ def _select_tab(inputs: SharedInputs) -> None:
         # The sidebar shows the bounds error.
         pass
 
-    st.markdown("**Candidates**")
-    candidates, candidates_error = _candidates_input(space)
+    source = st.radio(
+        "Candidates",
+        candidates.SOURCES,
+        horizontal=True,
+        key="select:source",
+        help=(
+            "Generate: the first feasible points of a scrambled Sobol' sequence "
+            "in the sidebar space. Upload: a points CSV or design JSON. "
+            "Switching to Generate drops the uploaded file."
+        ),
+    )
+    generate = source == candidates.GENERATE
+    constraint_text, constraint, constraint_error = _constraint_input(space)
+    uploaded: npt.NDArray[np.float64] | None = None
+    candidates_error = ""
+    if generate:
+        # The hidden uploader loses its file; drop the kept copy too, so that
+        # an empty uploader never selects from an earlier file.
+        _clear_candidates()
+    else:
+        uploaded, candidates_error = _candidates_input(space)
     st.markdown("**Existing points** (optional)")
     st.caption(
         "Points already chosen: the selection keeps away from them, and the "
-        "quality report includes them. They need not be candidates."
+        "quality report includes them. They need not be candidates or satisfy "
+        "the constraints."
     )
     existing, points_error = _existing_points_input(
         _PointsKeys(SELECT_POINTS_PREFIX), space
@@ -399,6 +434,44 @@ def _select_tab(inputs: SharedInputs) -> None:
         step=1,
         key="select:n",
     )
+    ratio = candidates.DEFAULT_CANDIDATE_RATIO
+    max_candidates = candidates.DEFAULT_MAX_CANDIDATES
+    if generate:
+        ratio = int(
+            st.number_input(
+                "Candidates per selected point",
+                min_value=1,
+                value=candidates.DEFAULT_CANDIDATE_RATIO,
+                step=1,
+                key="select:ratio",
+                help=(
+                    "Size of the generated pool, as a multiple of the number of "
+                    "points to select. About 10 works well; larger pools push "
+                    "maximin selections towards the boundary."
+                ),
+            )
+        )
+        st.caption(
+            f"Pool: {ratio * int(n_select)} candidates generated with the seed "
+            "of the sidebar (blank: a fresh seed on every Select)."
+        )
+        with st.expander("Generation budget"):
+            max_candidates = int(
+                st.number_input(
+                    "Maximum points evaluated",
+                    min_value=1,
+                    max_value=candidates.MAX_MAX_CANDIDATES,
+                    value=candidates.DEFAULT_MAX_CANDIDATES,
+                    step=1,
+                    key="select:max_candidates",
+                    help=(
+                        "max_candidates of FeasibleConfig: generation stops with "
+                        "an error when fewer points than the pool size satisfy "
+                        "the constraints among this many. Raise it for a small "
+                        "feasible region."
+                    ),
+                )
+            )
     criterion = st.selectbox(
         "Criterion",
         selection.CRITERIA,
@@ -408,29 +481,51 @@ def _select_tab(inputs: SharedInputs) -> None:
         ),
     )
     st.caption(selection.CRITERION_HELP[str(criterion)])
-    run = st.button("Select", type="primary", key="select_run")
 
     current: selection.SelectRequest | None = None
-    input_error = candidates_error or points_error
+    input_error = constraint_error or candidates_error or points_error
     # With valid bounds, the inputs have already shown their errors.
     shown_errors = (
-        {candidates_error, points_error} - {"", NO_CANDIDATES}
+        {constraint_error, candidates_error, points_error} - {"", NO_CANDIDATES}
         if space is not None
         else set()
     )
     if space is None:
         input_error = "expected valid bounds in the sidebar; fix the bounds first"
-    elif candidates is not None and existing is not None:
+    elif not input_error and existing is not None:
         try:
+            pool = (
+                candidates.build_pool_request(
+                    space=space,
+                    constraint_text=constraint_text,
+                    n_select=int(n_select),
+                    ratio=ratio,
+                    seed_text=inputs.seed_text,
+                    max_candidates=max_candidates,
+                )
+                if generate
+                else None
+            )
             current = selection.build_select_request(
-                candidates=candidates,
+                candidates=uploaded,
                 n_samples=int(n_select),
                 space=space,
                 criterion=str(criterion),
                 existing=existing,
+                pool=pool,
+                constraint=None if generate else constraint,
+                constraint_text=constraint_text,
             )
         except ValueError as error:
             input_error = str(error)
+    if current is not None and current.filtered is not None:
+        st.caption(
+            f"{current.filtered.points.shape[0]} of {current.filtered.n_uploaded} "
+            "uploaded candidate(s) satisfy the constraints."
+        )
+    run = st.button(
+        "Select", type="primary", key="select_run", disabled=bool(constraint_error)
+    )
 
     if run:
         # A failed Select must not leave the previous result on show.
@@ -439,25 +534,76 @@ def _select_tab(inputs: SharedInputs) -> None:
         try:
             if current is None:
                 raise ValueError(input_error)
-            with st.spinner("Selecting points..."):
-                st.session_state[SELECT_RESULT_KEY] = selection.run_select(current)
+            with st.spinner(
+                "Generating candidates and selecting points..."
+                if generate
+                else "Selecting points..."
+            ):
+                result = selection.run_select(
+                    current, cached_pool=st.session_state.get(SELECT_POOL_KEY)
+                )
+            if current.pool is not None and result.pool is not None:
+                st.session_state[SELECT_POOL_KEY] = (current.pool, result.pool)
+            st.session_state[SELECT_RESULT_KEY] = result
             st.session_state[SELECT_REQUEST_KEY] = current
         except ValueError as error:
             if str(error) not in shown_errors:
                 st.error(str(error))
 
-    result = st.session_state.get(SELECT_RESULT_KEY)
+    stored_result = st.session_state.get(SELECT_RESULT_KEY)
     stored = st.session_state.get(SELECT_REQUEST_KEY)
-    if not isinstance(result, selection.SelectResult):
-        st.caption("Upload the candidates and press Select.")
+    if not isinstance(stored_result, selection.SelectResult):
+        st.caption(
+            "Set the inputs and press Select."
+            if generate
+            else "Upload the candidates and press Select."
+        )
     elif isinstance(stored, selection.SelectRequest) and selection.is_current(
         stored, current
     ):
-        _show_selection(result)
+        _show_selection(stored_result)
     else:
         st.info(
             "Inputs changed — press Select to select points with the current inputs."
         )
+
+
+def _constraint_input(
+    space: api.Space | None,
+) -> tuple[str, api.ConstraintExpression | None, str]:
+    """Render the constraints text area and return the parsed constraint.
+
+    Returns the text as entered, the constraint (``None`` for none) and the
+    parse error, which is shown under the text area.
+    """
+    import streamlit as st
+
+    text = st.text_area(
+        "Constraints (optional)",
+        key="select:constraints",
+        placeholder=(
+            candidates.constraint_placeholder(space) if space is not None else ""
+        ),
+        help=candidates.SYNTAX_HELP,
+        height=100,
+    )
+    st.caption(
+        "One condition per line, all must hold; for example "
+        "`a + 10*b <= 100`, `0 <= a - b <= 3`, `sqrt(a) < 2 or b > 1`. "
+        "Names with spaces go in backticks; `x[i]` is column i; `#` starts a "
+        "comment. Hover the help icon for the full syntax."
+    )
+    documentation.render_topic_link(
+        "Constraint syntax", "select.html", key="docs:select:constraints"
+    )
+    text = str(text or "")
+    if space is None:
+        return text, None, ""
+    try:
+        return text, candidates.parse_constraint(text, space), ""
+    except ValueError as error:
+        st.error(str(error))
+        return text, None, str(error)
 
 
 # Tabs of the main area: label and render function, in display order.
@@ -1306,13 +1452,33 @@ def _show_selection(result: selection.SelectResult) -> None:
         if chosen.n_existing
         else ""
     )
+    pool = result.pool
+    if pool is not None:
+        kind = "generated candidates"
+    elif result.n_uploaded is not None:
+        kind = f"candidates satisfying the constraints (of {result.n_uploaded})"
+    else:
+        kind = "candidates"
     st.subheader(
-        f"{chosen.n_samples} of {result.n_candidates} candidates selected "
+        f"{chosen.n_samples} of {result.n_candidates} {kind} selected "
         f"({chosen.config.criterion}{existing})"
     )
+    if pool is not None:
+        region = (
+            "lie in the whole space (no constraints)"
+            if pool.constraint_text is None
+            else "satisfy the constraints"
+        )
+        st.caption(
+            f"Pool: {pool.n_accepted} of {pool.n_evaluated} evaluated points of a "
+            f"scrambled Sobol' sequence {region} (feasible fraction "
+            f"{pool.feasible_fraction:.3g}); the first {pool.points.shape[0]} "
+            f"form the pool; seed {pool.seed}."
+        )
     st.caption(
         "Rows in selection order; index is the 0-based row number of each "
-        "selected point in the candidates file."
+        "selected point in the "
+        + ("candidate pool download." if pool is not None else "candidates file.")
     )
     st.dataframe(
         selection.selected_points_table(chosen),
@@ -1348,7 +1514,7 @@ def _show_selection(result: selection.SelectResult) -> None:
         st.caption("Quality of the existing and selected points together.")
     st.dataframe(state.report_table(result.report), key=f"{SELECT_PLOT_PREFIX}report")
 
-    columns = st.columns(3 if chosen.n_existing else 2)
+    columns = st.columns(2 + bool(chosen.n_existing) + (pool is not None))
     columns[0].download_button(
         "Download selected points (CSV)",
         selection.selected_csv(chosen),
@@ -1370,6 +1536,14 @@ def _show_selection(result: selection.SelectResult) -> None:
             file_name="points.csv",
             mime="text/csv",
             key="select_download_all_csv",
+        )
+    if pool is not None:
+        columns[-1].download_button(
+            "Download candidate pool (CSV)",
+            candidates.pool_csv(pool),
+            file_name="candidates.csv",
+            mime="text/csv",
+            key="select_download_pool",
         )
 
 

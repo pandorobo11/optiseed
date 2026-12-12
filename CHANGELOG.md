@@ -7,6 +7,28 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- GUI **Select** tab: constrained regions. **Candidates** is now **Generate
+  in the space** (the default) or **Upload CSV**. An optional
+  **Constraints** text area takes conditions in the syntax of
+  `api.parse_constraint` (one per line, all must hold), parsed as you type;
+  an invalid expression is shown with its line and column and disables
+  **Select**. **Generate in the space** builds a pool of **Candidates per
+  selected point** (default 10) × the number of points to select with
+  `api.feasible_candidates` and the sidebar seed (the effective seed is
+  shown; **Generation budget** sets `max_candidates`), shows the feasible
+  count, evaluated count and feasible fraction (also without constraints),
+  and offers **Download
+  candidate pool (CSV)**; the selected indices are rows of that pool. With
+  a seed, the pool is reused while its inputs are unchanged. **Upload CSV**
+  with constraints selects only from the candidates that satisfy them, says
+  how many passed, and keeps the selected indices as rows of the uploaded
+  file. Any edit of the constraints text (even a comment) or of the
+  uploaded candidate values (even in a filtered-out row) hides the previous
+  result, and switching to **Generate in the space** drops the uploaded file. Together
+  with existing points this builds initial designs inside a
+  constrained region and adds points to existing ones there. The
+  **Generate** and **Augment** tabs point to it for constrained regions.
+  Sampled points of the library do not change.
 - GUI **Compare methods** tab: **Repeats** (1 to 10, default 1) samples every
   method with several seeds and shows the mean ± sample standard deviation
   of each metric (and the mean time). Repeat 1 uses the effective seed; the

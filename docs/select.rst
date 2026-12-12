@@ -171,6 +171,8 @@ distances to the existing points in blocks of at most 4096 candidates by
 1024 existing points (32 MiB). For example, selecting from 100,000
 candidates in ten dimensions needs a few tens of megabytes.
 
+.. _select-constraints:
+
 Constraints
 -----------
 
@@ -285,11 +287,14 @@ numbers of the selected candidates. See :doc:`cli` for the options.
 Graphical interface
 -------------------
 
-The **Select** tab of the GUI uploads the candidates (a points CSV or a
-design JSON), takes optional existing points, and shows the selected points
-with their candidate indices, charts with the unselected candidates drawn
-faintly, and the quality report; its downloads are the same files as
-``--out`` and ``--indices-out``. See :doc:`gui`.
+The **Select** tab of the GUI generates the candidates in the space with
+:func:`~optiseed.api.feasible_candidates`, optionally inside the region given
+by constraints in the syntax above, or uploads them (a points CSV or a design
+JSON), optionally keeping only those that satisfy the constraints. It takes
+optional existing points, and shows the selected points with their candidate
+indices, charts with the unselected candidates drawn faintly, and the
+quality report; its downloads are the same files as ``--out`` and
+``--indices-out``, and the generated pool. See :doc:`gui`.
 
 References
 ----------

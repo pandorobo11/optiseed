@@ -25,3 +25,6 @@ uses Semantic Versioning, including during the pre-1.0 period.
   only package with locked tooling, CI, and release workflows.
 - README describes the final API, CLI, GUI, methods and metrics; its examples
   are executed by the test suite.
+- Installation instructions in the README and the manual use the wheel
+  attached to a GitHub release only; the `pip install ... @ git+https://...`
+  examples and the repository link in the manual's header are removed.

@@ -643,3 +643,31 @@ def test_non_numeric_edits_are_cleared_with_an_error() -> None:
     assert any("row 1: expected a finite number for width" in e for e in errors)
     app.button(key="augment_run").click().run()
     assert "augment_result" not in app.session_state
+
+
+def test_clearing_the_table_keeps_a_selected_mismatched_design() -> None:
+    other = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    previous = api.sample(3, other, "sobol", seed=0)
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    _upload(app, "old.json", state.design_json(previous))
+    app.button(key="augment:clear").click().run()
+    assert not app.exception
+    # old.json is still selected in the uploader, so it keeps waiting.
+    assert len(_errors(app)) == 1
+    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 2").run()
+    assert [s.value for s in _tab(app).success] == ["Loaded 3 point(s) from old.json."]
+
+
+def test_cleared_cell_is_reported_with_the_new_names_on_renaming() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"d0": True, "d1": 120.0}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    _rename(app)
+    assert "row 1: expected a number for u, got True; the cell was cleared" in (
+        _errors(app)
+    )

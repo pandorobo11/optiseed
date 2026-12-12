@@ -111,7 +111,8 @@ def point_rows(points: npt.ArrayLike, n_dim: int) -> PointRows:
     Raises
     ------
     ValueError
-        If non-empty ``points`` is not of shape ``(n_points, n_dim)``.
+        If ``points`` is neither empty (``[]`` or shape ``(0, n_dim)``) nor
+        of shape ``(n_points, n_dim)``.
 
     Examples
     --------
@@ -125,7 +126,7 @@ def point_rows(points: npt.ArrayLike, n_dim: int) -> PointRows:
     ValueError: expected points of shape (n_points, 2), got (1, 4)
     """
     array = np.asarray(points, dtype=np.float64)
-    if array.size == 0:
+    if array.shape in ((0,), (0, n_dim)):
         return {column: [None] for column in point_columns(n_dim)}
     if array.ndim != 2 or array.shape[1] != n_dim:
         raise ValueError(
@@ -424,7 +425,11 @@ class AugmentRequest:
             and self.method == other.method
             and self.config == other.config
             and self.seed == other.seed
-            and np.array_equal(self.existing, other.existing)
+            and self.existing.shape == other.existing.shape
+            # Bitwise, so that -0.0 and 0.0 (written differently) differ.
+            and np.array_equal(
+                self.existing.view(np.uint64), other.existing.view(np.uint64)
+            )
         )
 
     __hash__ = None  # type: ignore[assignment]

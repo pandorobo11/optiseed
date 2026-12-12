@@ -396,7 +396,6 @@ def _existing_points_input(
 
     _read_pending_upload(space)
     _resolve_space_mismatch(space)
-    _show_points_message()
 
     rows = st.session_state.get(POINTS_ROWS_KEY)
     if not isinstance(rows, dict):
@@ -407,12 +406,14 @@ def _existing_points_input(
     if len(rows) != space.n_dim or st.session_state.get(POINTS_LABELS_KEY) != labels:
         # Streamlit resets a table editor whose column labels change, so its
         # edits are folded into the base rows first.
-        _fold_point_edits()
+        _fold_point_edits(labels)
         rows = st.session_state[POINTS_ROWS_KEY]
         if augmentation.rows_are_empty(rows):
             # Nothing entered yet: follow the new number of dimensions.
             rows = augmentation.point_rows([], space.n_dim)
             _store_points(rows)
+    # After folding, so that problems found while folding show at once.
+    _show_points_message()
     if len(rows) != space.n_dim:
         message = (
             f"The existing points have {len(rows)} column(s), but the space in the "
@@ -471,12 +472,13 @@ def _store_points(rows: dict[str, list[object]]) -> None:
     )
 
 
-def _fold_point_edits() -> None:
+def _fold_point_edits(labels: tuple[str, ...] | None = None) -> None:
     """Keep the edits of the points table while its editor is not rendered.
 
     Streamlit drops the editor's state, which holds its edits relative to its
     base rows, once the editor is not rendered; the edits are folded into new
-    base rows instead.
+    base rows instead. Problems are reported with ``labels`` as the column
+    names, by default the labels the editor was last rendered with.
     """
     import streamlit as st
 
@@ -491,7 +493,8 @@ def _fold_point_edits() -> None:
         _add_points_message("error", str(error))
         return
     # The editor's columns stay numeric and fractional (see editor_cells).
-    labels = st.session_state.get(POINTS_LABELS_KEY)
+    if labels is None:
+        labels = st.session_state.get(POINTS_LABELS_KEY)
     names = labels if isinstance(labels, tuple) and len(labels) == len(rows) else ()
     cells, problems = augmentation.editor_cells(folded, names)
     for problem in problems:
@@ -500,10 +503,8 @@ def _fold_point_edits() -> None:
 
 
 def _clear_points(n_dim: int) -> None:
-    import streamlit as st
-
+    # A design still selected in the uploader keeps waiting for its space.
     _store_points(augmentation.point_rows([], n_dim))
-    st.session_state.pop(POINTS_MISMATCH_KEY, None)
 
 
 def _on_points_upload() -> None:

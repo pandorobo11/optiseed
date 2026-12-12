@@ -26,7 +26,13 @@ def test_point_columns_and_rows() -> None:
 
 @pytest.mark.parametrize(
     ("points", "shape"),
-    [([[1, 2, 3, 4]], "(1, 4)"), ([1, 2], "(2,)"), (np.zeros((1, 2, 2)), "(1, 2, 2)")],
+    [
+        ([[1, 2, 3, 4]], "(1, 4)"),
+        ([1, 2], "(2,)"),
+        (np.zeros((1, 2, 2)), "(1, 2, 2)"),
+        (np.zeros((2, 0)), "(2, 0)"),
+        (np.zeros((0, 4)), "(0, 4)"),
+    ],
 )
 def test_point_rows_rejects_other_shapes(points: object, shape: str) -> None:
     with pytest.raises(
@@ -162,6 +168,15 @@ def test_build_request_and_run_match_api() -> None:
     )
     assert result.design == expected
     assert result.report == api.evaluate(expected)
+
+
+def test_requests_compare_existing_points_bitwise() -> None:
+    assert _request(existing=[[0.0, 15.0]]) == _request(existing=[[0.0, 15.0]])
+    # -0.0 is written differently from 0.0, so the result must be recomputed.
+    assert _request(existing=[[-0.0, 15.0]]) != _request(existing=[[0.0, 15.0]])
+    assert _request(existing=[[0.5, 15.0]]) != _request(
+        existing=[[0.5, 15.0], [0.5, 15.0]]
+    )
 
 
 def test_request_keeps_a_copy_of_the_points() -> None:

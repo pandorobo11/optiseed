@@ -22,6 +22,8 @@ keyword-only. Invalid input raises :class:`ValueError`.
    load_design
    save_points
    load_points
+   save_space
+   load_space
    Space
    Design
    QualityReport
@@ -61,6 +63,10 @@ Files
 .. autofunction:: save_points
 
 .. autofunction:: load_points
+
+.. autofunction:: save_space
+
+.. autofunction:: load_space
 
 Data types
 ----------

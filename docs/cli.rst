@@ -33,7 +33,12 @@ Generates a design and writes it to ``--out``:
 ``--space FILE``
    Instead of ``--bounds``: a JSON file with ``"bounds"`` (as for
    ``--bounds``) and optionally ``"names"``, for example
-   ``{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}``.
+   ``{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}``. The file
+   is read by :func:`~optiseed.api.load_space` (and can be written by
+   :func:`~optiseed.api.save_space`), so it must be UTF-8 JSON without
+   ``NaN``/``Infinity`` literals or duplicate keys. Every error names the
+   file, for example ``invalid JSON in 'FILE'``, ``expected UTF-8 text in
+   'FILE'`` or ``invalid space in 'FILE'``.
 ``--seed SEED``
    Seed with ``0 <= SEED < 2**63``. Omitted: a fresh seed is drawn and
    printed.

@@ -27,7 +27,7 @@ src/optiseed/
     maxpro.py          # MaxPro 基準（原論文の正規化式）
     covering.py        # 被覆半径（fill distance）の推定（固定プローブ点と KDTree）
   io/
-    json_io.py         # Design の JSON 読み書き
+    json_io.py         # Design と Space の JSON 読み書き
     csv_io.py          # 点群の CSV 読み書き
   gui/
     __init__.py        # console script `optiseed-gui` の main。streamlit は関数内で import
@@ -184,6 +184,8 @@ def save_design(design: Design, path: str | PathLike[str]) -> None: ...   # JSON
 def load_design(path: str | PathLike[str]) -> Design: ...
 def save_points(points: ArrayLike, path: str | PathLike[str], *, space: Space) -> None: ...  # CSV
 def load_points(path: str | PathLike[str], *, space: Space) -> npt.NDArray[np.float64]: ...
+def save_space(space: Space, path: str | PathLike[str]) -> None: ...      # JSON {"bounds", "names"}
+def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI の --space と同じ形式
 ```
 
 - `config=None` なら、registry の既定 Config を使う。`config` の型が `method` と対応しなければ `ValueError`。

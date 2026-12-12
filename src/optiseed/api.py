@@ -66,10 +66,12 @@ __all__ = [
     "list_methods",
     "load_design",
     "load_points",
+    "load_space",
     "make_config",
     "sample",
     "save_design",
     "save_points",
+    "save_space",
 ]
 
 
@@ -427,7 +429,8 @@ def load_design(path: str | PathLike[str]) -> Design:
     Raises
     ------
     ValueError
-        If the file is not valid JSON or does not describe a valid design.
+        If the file is not UTF-8 text, is not valid JSON, or does not describe
+        a valid design.
     OSError
         If the file cannot be read.
 
@@ -518,6 +521,77 @@ def load_points(path: str | PathLike[str], *, space: Space) -> npt.NDArray[np.fl
     0.5590169943749475
     """
     return csv_io.read_points(path, space)
+
+
+def save_space(space: Space, path: str | PathLike[str]) -> None:
+    """Save a space as JSON, in the format read by :func:`load_space`.
+
+    Parameters
+    ----------
+    space : Space
+        Space to save.
+    path : str or os.PathLike
+        Destination file; it is overwritten if it exists.
+
+    Raises
+    ------
+    ValueError
+        If ``space`` is not a :class:`Space`.
+    OSError
+        If the file cannot be written.
+
+    Examples
+    --------
+    >>> import json, pathlib, tempfile
+    >>> space = Space([[0.0, 10.0], [-5.0, 5.0]], ("width", "angle"))
+    >>> with tempfile.TemporaryDirectory() as directory:
+    ...     path = pathlib.Path(directory) / "space.json"
+    ...     save_space(space, path)
+    ...     data = json.loads(path.read_text(encoding="utf-8"))
+    ...     loaded = load_space(path)
+    >>> data
+    {'bounds': [[0.0, 10.0], [-5.0, 5.0]], 'names': ['width', 'angle']}
+    >>> loaded == space
+    True
+    """
+    json_io.write_space(space, path)
+
+
+def load_space(path: str | PathLike[str]) -> Space:
+    """Load a space from a JSON file, such as the ``--space`` file of the CLI.
+
+    Parameters
+    ----------
+    path : str or os.PathLike
+        JSON file holding an object with the key ``"bounds"`` (a list of
+        ``[lower, upper]`` pairs, one per dimension) and optionally
+        ``"names"`` (a list of strings), for example
+        ``{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}``.
+
+    Returns
+    -------
+    Space
+        The space; without ``"names"``, the names ``x0, x1, ...`` are used.
+
+    Raises
+    ------
+    ValueError
+        If the file is not UTF-8 text, is not valid JSON, has keys other than
+        ``"bounds"`` and ``"names"``, or does not describe a valid space.
+    OSError
+        If the file cannot be read.
+
+    Examples
+    --------
+    >>> import pathlib, tempfile
+    >>> with tempfile.TemporaryDirectory() as directory:
+    ...     path = pathlib.Path(directory) / "space.json"
+    ...     _ = path.write_text('{"bounds": [[0, 1], [-5, 5]], "names": ["a", "b"]}')
+    ...     space = load_space(path)
+    >>> space.names, space.bounds.tolist()
+    (('a', 'b'), [[0.0, 1.0], [-5.0, 5.0]])
+    """
+    return json_io.read_space(path)
 
 
 def _versions() -> Mapping[str, str]:

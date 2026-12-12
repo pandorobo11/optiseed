@@ -1201,8 +1201,9 @@ def comparison_spec(
     Returns
     -------
     dict
-        Vega-Lite specification with a wrapped ``concat`` of panels; each
-        panel carries its own data.
+        Vega-Lite specification with a ``vconcat`` of rows, each an
+        ``hconcat`` of up to :data:`COMPARISON_COLUMNS` panels; each panel
+        carries its own data.
 
     Raises
     ------
@@ -1216,11 +1217,11 @@ def comparison_spec(
     >>> space = api.Space([[0.0, 1.0], [0.0, 2.0]], ("a", "b"))
     >>> designs = [api.sample(4, space, m, seed=0) for m in ("sobol", "lhs")]
     >>> spec = comparison_spec(designs, (0, 1))
-    >>> [panel["title"] for panel in spec["concat"]], spec["columns"]
-    (['sobol', 'lhs'], 2)
-    >>> spec["concat"][1]["encoding"]["y"]["field"]
+    >>> [[panel["title"] for panel in row["hconcat"]] for row in spec["vconcat"]]
+    [['sobol', 'lhs']]
+    >>> spec["vconcat"][0]["hconcat"][1]["encoding"]["y"]["field"]
     'd1'
-    >>> comparison_spec(designs, (1,))["concat"][0]["mark"]["type"]
+    >>> comparison_spec(designs, (1,))["vconcat"][0]["hconcat"][0]["mark"]["type"]
     'rect'
     """
     if not designs:
@@ -1300,11 +1301,13 @@ def comparison_spec(
             }
         panel["title"] = title
         panels.append(panel)
-    return {
-        "concat": panels,
-        "columns": min(len(panels), COMPARISON_COLUMNS),
-        "spacing": 2 * _SPACING,
-    }
+    # Rows of an explicit vconcat of hconcat: Streamlit's Vega renders the
+    # wrapped ``concat`` operator as an empty chart.
+    rows = [
+        {"hconcat": panels[start : start + COMPARISON_COLUMNS], "spacing": 2 * _SPACING}
+        for start in range(0, len(panels), COMPARISON_COLUMNS)
+    ]
+    return {"vconcat": rows, "spacing": 2 * _SPACING}
 
 
 def _check_dimensions(dimensions: Sequence[int], n_dim: int) -> None:

@@ -430,16 +430,17 @@ def scatter_indices(
     """Return the indices of the points drawn in the scatter cells.
 
     When ``len(roles) * n_cells`` exceeds ``budget``, ``budget // n_cells``
-    points are kept (more only to keep one point of every role): a
-    pseudorandom subset without replacement within each role. The roles of
-    :data:`PRIORITY_ROLES` (the new or selected points) come first and are
-    kept in full when they fit; the other roles share the rest in proportion
-    to their sizes by the largest-remainder method, with at least one point
-    per role so that every role stays visible. When the priority roles do not
-    fit, they share the limit the same way and every other role keeps one
-    point. The subset is drawn from a generator seeded with
-    :data:`SUBSET_ENTROPY`, so the choice is deterministic and independent of
-    the design's seed.
+    points are kept: a pseudorandom subset without replacement within each
+    role. The roles of :data:`PRIORITY_ROLES` (the new or selected points)
+    come first and are kept in full when they fit; the other roles share the
+    rest in proportion to their sizes by the largest-remainder method, with
+    at least one point per role (taken from the larger roles' shares) so that
+    every role stays visible. When the priority roles do not fit, they share
+    the limit the same way. Only when the priority roles leave fewer points
+    than there are other roles, or there are more priority roles than the
+    limit, is the limit exceeded: every role still keeps one point. The
+    subset is drawn from a generator seeded with :data:`SUBSET_ENTROPY`, so
+    the choice is deterministic and independent of the design's seed.
 
     Parameters
     ----------
@@ -497,18 +498,27 @@ def scatter_indices(
 def _shares(sizes: Sequence[int], capacity: int) -> list[int]:
     """Split ``capacity`` in proportion to ``sizes`` (largest remainder).
 
-    Every share is at least one and at most its size; the shares add up to
-    ``capacity`` unless the minimum of one per size exceeds it. ``capacity``
-    must be smaller than ``sum(sizes)``.
+    Every share is at most its size, and every non-empty size keeps at least
+    one; the slots of that minimum are taken from the largest shares. The
+    shares add up to ``min(capacity, sum(sizes))`` unless the minimum of one
+    per non-empty size exceeds ``capacity``.
     """
     total = sum(sizes)
+    if total <= capacity:
+        return list(sizes)
     exact = [capacity * size / total for size in sizes]
-    shares = [max(int(value), 1) for value in exact]
+    shares = [int(value) for value in exact]
     spare = capacity - sum(shares)
     # Earlier sizes win ties, so the split is deterministic.
     order = sorted(range(len(sizes)), key=lambda i: (shares[i] - exact[i], i))
-    for i in order[: max(spare, 0)]:
+    for i in order[:spare]:
         shares[i] += 1
+    for i, size in enumerate(sizes):
+        if size > 0 and shares[i] == 0:
+            donor = max(range(len(sizes)), key=lambda j: (shares[j], -j))
+            if shares[donor] > 1:
+                shares[donor] -= 1
+            shares[i] = 1
     return shares
 
 
@@ -555,7 +565,10 @@ def matrix_summary(
     n_cells = _scatter_cells(options)
     indices = scatter_indices(_roles(design, roles), n_cells)
     extra = _background(design, background)
-    shown_background = background_indices(extra.shape[0], n_cells, indices.size)
+    # With one dimension there is no scatter plot to draw the background in.
+    shown_background = background_indices(
+        extra.shape[0], n_cells if len(options.dimensions) > 1 else 0, indices.size
+    )
     return MatrixSummary(
         n_points=design.n_samples,
         shown_points=int(indices.size),

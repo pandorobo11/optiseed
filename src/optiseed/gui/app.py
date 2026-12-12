@@ -510,31 +510,32 @@ def _candidates_input(
     if space is None:
         st.info(f"Fix the bounds in the sidebar to read the candidates of {name}.")
         return None, "expected valid bounds in the sidebar; fix the bounds first"
-    try:
-        candidates = _read_candidates(name, data, space)
-    except augmentation.SpaceMismatchError as error:
-        st.error(str(error))
-        st.button(
-            f"Load the space of {name} into the sidebar",
-            on_click=_load_design_space,
-            args=(name, data, None),
-            key="select:candidates:load_space",
-        )
-        return None, str(error)
-    except ValueError as error:
-        st.error(str(error))
-        return None, str(error)
+    candidates, error, space_mismatch = _read_candidates(name, data, space)
+    if candidates is None:
+        st.error(error)
+        if space_mismatch:
+            st.button(
+                f"Load the space of {name} into the sidebar",
+                on_click=_load_design_space,
+                args=(name, data, None),
+                key="select:candidates:load_space",
+            )
+        return None, error
     st.caption(f"{candidates.shape[0]} candidate(s) from {name}.")
     return candidates, ""
 
 
 def _read_candidates(
     name: str, data: bytes, space: api.Space
-) -> npt.NDArray[np.float64]:
-    """Read uploaded candidates with a space, reusing the last result.
+) -> tuple[npt.NDArray[np.float64] | None, str, bool]:
+    """Read uploaded candidates with a space, reusing the last outcome.
 
-    A failure (a ``ValueError``, such as a space mismatch) is reused too, so
-    that a large invalid file is not parsed again on every rerun.
+    Returns the read-only candidates, or ``None``, the error message and
+    whether the error is a space mismatch. A failure is reused too, so that a
+    large invalid file is not parsed again on every rerun. The cache holds
+    one entry (the file, the space and the outcome) and only the message of
+    a failure: an exception's traceback and context would keep the frames
+    and the parsed rows of the failed read alive.
     """
     import streamlit as st
 
@@ -545,20 +546,22 @@ def _read_candidates(
         and cached[1] is data
         and cached[2] == space
     ):
-        outcome: npt.NDArray[np.float64] | ValueError = cached[3]
-        if isinstance(outcome, ValueError):
-            raise outcome.with_traceback(None)
+        outcome: tuple[npt.NDArray[np.float64] | None, str, bool] = cached[3]
         return outcome
+    # Dropped before reading, so that it is not kept alive alongside the
+    # new entry.
+    st.session_state.pop(CANDIDATES_READ_KEY, None)
     try:
         candidates = augmentation.read_points_file(
             name, data, space, hint=selection.CANDIDATES_HINT
         )
     except ValueError as error:
-        st.session_state[CANDIDATES_READ_KEY] = (name, data, space, error)
-        raise
-    candidates.setflags(write=False)
-    st.session_state[CANDIDATES_READ_KEY] = (name, data, space, candidates)
-    return candidates
+        outcome = (None, str(error), isinstance(error, augmentation.SpaceMismatchError))
+    else:
+        candidates.setflags(write=False)
+        outcome = (candidates, "", False)
+    st.session_state[CANDIDATES_READ_KEY] = (name, data, space, outcome)
+    return outcome
 
 
 def _on_candidates_upload() -> None:
@@ -618,9 +621,10 @@ def _existing_points_input(
 
     Returns the parsed points (an array, possibly without rows) and an empty
     string, or ``None`` and the error that prevents reading them. An upload
-    that could not be read is such an error for as long as it stays selected
-    in the uploader, so the table it was meant to replace is not used by
-    mistake; **Keep the current table** dismisses it.
+    that could not be read, or a design whose space differs from the sidebar
+    space, is such an error for as long as it stays selected in the uploader,
+    so the table it was meant to replace is not used by mistake; **Keep the
+    current table** dismisses it.
     """
     import streamlit as st
 
@@ -658,7 +662,7 @@ def _existing_points_input(
         return None, "expected valid bounds in the sidebar; fix the bounds first"
 
     _read_pending_upload(keys, space)
-    _resolve_space_mismatch(keys, space)
+    mismatch = _resolve_space_mismatch(keys, space)
 
     rows = st.session_state.get(keys.rows)
     if not isinstance(rows, dict):
@@ -677,7 +681,7 @@ def _existing_points_input(
             _store_points(keys, rows)
     # After folding, so that problems found while folding show at once.
     _show_points_message(keys)
-    failure = _show_failed_upload(keys)
+    failure = mismatch or _show_failed_upload(keys)
     if len(rows) != space.n_dim:
         message = (
             f"The existing points have {len(rows)} column(s), but the space in the "
@@ -838,24 +842,34 @@ def _show_failed_upload(keys: _PointsKeys) -> str:
         return ""
     name, error = failed
     st.error(error)
-    columns = st.columns([3, 1])
-    columns[0].caption(
+    _offer_keep_points(
+        keys,
         f"{name} was not loaded. Upload a corrected file or remove it, or keep "
-        "the current table."
+        "the current table.",
     )
+    return str(error)
+
+
+def _offer_keep_points(keys: _PointsKeys, caption: str) -> None:
+    """Explain why an upload is not loaded and offer to keep the table."""
+    import streamlit as st
+
+    columns = st.columns([3, 1])
+    columns[0].caption(caption)
     columns[1].button(
         "Keep the current table",
         on_click=_keep_points,
         args=(keys,),
         key=keys.keep,
     )
-    return str(error)
 
 
 def _keep_points(keys: _PointsKeys) -> None:
+    """Dismiss the selected upload that was not loaded, keeping the table."""
     import streamlit as st
 
     st.session_state.pop(keys.failed, None)
+    st.session_state.pop(keys.mismatch, None)
 
 
 def _load_points(
@@ -867,35 +881,44 @@ def _load_points(
     )
 
 
-def _resolve_space_mismatch(keys: _PointsKeys, space: api.Space) -> None:
+def _resolve_space_mismatch(keys: _PointsKeys, space: api.Space) -> str:
     """Show an uploaded design whose space differs from the sidebar space.
 
-    Once the sidebar space equals the design's space (by the button below or
-    by editing the bounds), the design's points are loaded.
+    Returns the mismatch error, or an empty string when there is none. Once
+    the sidebar space equals the design's space (by the button below or by
+    editing the bounds), the design's points are loaded. Until then the
+    error blocks the input, unless **Keep the current table** dismisses it.
     """
     import streamlit as st
 
     mismatch = st.session_state.get(keys.mismatch)
     if not isinstance(mismatch, tuple):
-        return
+        return ""
     name, data = mismatch
     try:
         points = augmentation.read_points_file(name, data, space)
     except augmentation.SpaceMismatchError as error:
-        st.error(str(error))
+        message = str(error)
+        st.error(message)
         st.button(
             f"Load the space of {name} into the sidebar",
             on_click=_load_design_space,
             args=(name, data, keys),
             key=keys.load_space,
         )
-        return
+        _offer_keep_points(
+            keys,
+            f"{name} was not loaded. Load its space, upload another file or "
+            "remove it, or keep the current table.",
+        )
+        return message
     except ValueError as error:
         st.session_state.pop(keys.mismatch, None)
         _fail_upload(keys, name, str(error))
-        return
+        return ""
     st.session_state.pop(keys.mismatch, None)
     _load_points(keys, name, points, space.n_dim)
+    return ""
 
 
 def _load_design_space(name: str, data: bytes, points: _PointsKeys | None) -> None:
@@ -1308,7 +1331,8 @@ def _show_selection(result: selection.SelectResult) -> None:
         prefix=SELECT_PLOT_PREFIX,
         roles=combined.roles(),
         background=result.unselected,
-        colours=(
+        colours=f"{colours}.",
+        background_colours=(
             f"{colours}, unselected candidates faint blue (scatter plots "
             "only). Histograms, strata and distances count the "
             + (
@@ -1356,11 +1380,13 @@ def _show_charts(
     roles: list[str] | None = None,
     background: npt.NDArray[np.float64] | None = None,
     colours: str = "",
+    background_colours: str = "",
 ) -> None:
     """Show the charts of a point set; widget keys start with ``prefix``.
 
-    ``background`` points are drawn faintly in the scatter plots only, and
-    ``colours`` explains the colours when the charts show several roles.
+    ``background`` points are drawn faintly in the scatter plots only.
+    ``colours`` explains the colours when the charts show several roles, and
+    ``background_colours`` replaces it when background points are drawn.
     """
     import streamlit as st
 
@@ -1423,9 +1449,9 @@ def _show_charts(
                 f"{summary.n_background} unselected candidates (fixed "
                 "pseudorandom subset)."
             )
-        if colours and (
-            (roles is not None and len(set(roles)) > 1) or summary.shown_background
-        ):
+        if summary.shown_background and background_colours:
+            st.caption(background_colours)
+        elif colours and roles is not None and len(set(roles)) > 1:
             st.caption(colours)
         st.vega_lite_chart(
             charts.scatter_matrix_spec(

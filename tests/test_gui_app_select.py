@@ -616,3 +616,128 @@ def test_failed_candidates_are_not_read_again(
     # A changed space reads the file again.
     app.text_area(key="space:text").input("width, -10, 10\nheight, 100, 200").run()
     assert len(calls) == 2
+
+
+def _upload_mismatched_existing(app: AppTest) -> list[str]:
+    other = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    design = api.sample(3, other, "sobol", seed=0)
+    app.file_uploader(key="select:existing:upload").upload(
+        "old.json", state.design_json(design), "application/json"
+    ).run()
+    assert not app.exception
+    errors = _errors(app)
+    assert len(errors) == 1 and "the space of 'old.json' differs" in errors[0]
+    return errors
+
+
+def test_mismatched_existing_design_blocks_select_until_dismissed() -> None:
+    app = _app()
+    _upload(app, "candidates.csv", _csv(CANDIDATES))
+    _upload_existing(app, "existing.csv", _csv(EXISTING))
+    _select(app)
+    assert _outputs(app) == (2, 3)
+    errors = _upload_mismatched_existing(app)
+    # The previous result and its downloads are hidden at once.
+    assert _outputs(app) == (0, 0)
+    app.run()
+    assert _errors(app) == errors
+    app.button(key="select_run").click().run()
+    assert not app.exception
+    assert _errors(app) == errors
+    assert "select_result" not in app.session_state
+    assert _outputs(app) == (0, 0)
+    # The space of the design can still be loaded instead.
+    assert app.button(key="select:existing:load_space").label.startswith(
+        "Load the space of old.json"
+    )
+    # Keeping the current table dismisses the error.
+    app.button(key="select:existing:keep").click().run()
+    assert _errors(app) == []
+    result = _select(app)
+    assert result.selection == api.select(
+        CANDIDATES, N_SELECT, space=SPACE, existing=EXISTING
+    )
+
+
+@pytest.mark.parametrize("action", ["remove", "documentation"])
+def test_mismatched_existing_design_block_ends_with_the_upload(action: str) -> None:
+    app = _app()
+    _upload(app, "candidates.csv", _csv(CANDIDATES))
+    _upload_mismatched_existing(app)
+    if action == "remove":
+        app.file_uploader(key="select:existing:upload").clear().run()
+    else:
+        app.toggle(key="show_docs").set_value(True).run()
+        app.toggle(key="show_docs").set_value(False).run()
+    assert not app.exception
+    assert _errors(app) == []
+    result = _select(app)
+    assert result.selection == api.select(CANDIDATES, N_SELECT, space=SPACE)
+
+
+def _live_read_failures(name: str) -> list[BaseException]:
+    import gc
+
+    gc.collect()
+    return [
+        obj
+        for obj in gc.get_objects()
+        if isinstance(obj, ValueError) and f"'{name}'" in str(obj)
+    ]
+
+
+def _contains_exception(value: object) -> bool:
+    import types
+
+    if isinstance(value, (BaseException, types.TracebackType)):
+        return True
+    if isinstance(value, (tuple, list)):
+        return any(_contains_exception(item) for item in value)
+    if isinstance(value, dict):
+        return any(_contains_exception(item) for item in value.values())
+    return any(
+        _contains_exception(getattr(value, field, None))
+        for field in getattr(value, "__dataclass_fields__", ())
+    )
+
+
+def test_failed_candidates_cache_keeps_no_exceptions() -> None:
+    rows = np.column_stack(
+        [np.linspace(-5.0, 5.0, 2000), np.linspace(100.0, 200.0, 2000)]
+    )
+    data = _csv(rows) + b"9,150\n"
+    app = _app(bounds="width, -5, 5\nheight, 100, 200")
+    _upload(app, "pool.csv", data)
+    assert len(_errors(app)) == 1
+    for upper in range(201, 207):
+        app.text_area(key="space:text").input(
+            f"width, -5, 5\nheight, 100, {upper}"
+        ).run()
+        assert not app.exception
+        assert len(_errors(app)) == 1
+    cached = app.session_state["select:candidates:read"]
+    assert not _contains_exception(cached)
+    # One entry: the file and the current space.
+    assert isinstance(cached, tuple) and cached[2] == api.Space(
+        np.array([[-5.0, 5.0], [100.0, 206.0]]), ("width", "height")
+    )
+    assert _live_read_failures("pool.csv") == []
+
+
+def test_one_dimension_captions_mention_only_what_is_drawn() -> None:
+    space = api.Space(np.array([[0.0, 1.0]]), ("a",))
+    pool = np.linspace(0.0, 1.0, 9).reshape(-1, 1)
+    app = _app(bounds="a, 0, 1")
+    _upload(app, "pool.csv", _csv(pool, space))
+    _select(app)
+    captions = _captions(app)
+    assert not any("Colours" in c or "faint blue" in c for c in captions)
+    app.session_state[_existing_table_key(app)] = {
+        "edited_rows": {0: {"d0": 0.5}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    _select(app)
+    colours = [c for c in _captions(app) if "Colours" in c]
+    assert colours == ["Colours: existing points grey, selected points red."]

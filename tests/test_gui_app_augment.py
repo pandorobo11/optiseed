@@ -704,3 +704,26 @@ def test_failed_upload_blocks_augment_with_the_old_table() -> None:
     assert _errors(app) == []
     design = _augment(app)
     assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=7)
+
+
+def test_mismatched_design_blocks_augment_with_the_old_table() -> None:
+    other = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    previous = api.sample(3, other, "sobol", seed=0)
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    _augment(app)
+    assert _outputs(app)[1] > 0
+    _upload(app, "old.json", state.design_json(previous))
+    errors = _errors(app)
+    assert len(errors) == 1 and "the space of 'old.json' differs" in errors[0]
+    assert _outputs(app)[1] == 0
+    app.button(key="augment_run").click().run()
+    assert not app.exception
+    assert _errors(app) == errors
+    assert "augment_result" not in app.session_state
+    assert _outputs(app)[1] == 0
+    app.button(key="augment:keep").click().run()
+    assert _errors(app) == []
+    assert "augment:mismatch" not in app.session_state
+    design = _augment(app)
+    assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=7)

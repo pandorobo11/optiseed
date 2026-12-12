@@ -839,3 +839,38 @@ def test_foreground_quotas_use_the_largest_remainder() -> None:
     # 10/3 each: the spare slot goes to the first role, not to the background.
     assert len(chosen) == 10
     assert sorted(chosen.count(role) for role in "abc") == [3, 3, 4]
+
+
+def test_foreground_quotas_never_exceed_the_limit_for_the_minimum_of_one() -> None:
+    # The minimum of one point per role is taken from the larger roles.
+    roles = ["a"] * 100 + ["b", "c"]
+    chosen = [roles[i] for i in charts.scatter_indices(roles, 1, budget=10)]
+    assert len(chosen) == 10
+    assert [chosen.count(role) for role in "abc"] == [8, 1, 1]
+    assert charts._shares([100, 1, 1], 10) == [8, 1, 1]
+
+
+def test_shares_fill_the_capacity_exactly() -> None:
+    rng = np.random.default_rng(3)
+    for _ in range(2000):
+        sizes = rng.integers(0, 60, size=int(rng.integers(1, 7))).tolist()
+        sizes[int(rng.integers(len(sizes)))] += 1  # at least one non-empty size
+        total = sum(sizes)
+        non_empty = sum(size > 0 for size in sizes)
+        capacity = int(rng.integers(0, total + 5))
+        shares = charts._shares(sizes, capacity)
+        assert all(0 <= s <= size for s, size in zip(shares, sizes, strict=True))
+        # Every non-empty size keeps at least one.
+        assert all(s >= 1 for s, size in zip(shares, sizes, strict=True) if size)
+        if capacity >= non_empty:
+            assert sum(shares) == min(capacity, total)
+        else:
+            assert sum(shares) == non_empty
+
+
+def test_one_dimension_shows_no_background() -> None:
+    design = api.sample(4, api.Space(np.array([[0.0, 1.0]])), "sobol", seed=0)
+    summary = charts.matrix_summary(
+        design, charts.MatrixOptions((0,)), background=[[0.5], [0.25]]
+    )
+    assert (summary.n_background, summary.shown_background) == (2, 0)

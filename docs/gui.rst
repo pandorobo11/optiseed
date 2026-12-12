@@ -206,6 +206,14 @@ Existing points
      points are loaded.
 
    An invalid file is reported with its name and leaves the table unchanged.
+   While an invalid file, or a design whose space differs from the sidebar
+   space, stays selected in the uploader, the tab reports it, hides the
+   previous result and its downloads, and does not run, so the table the
+   file was meant to replace is not used by mistake. The block ends when the
+   file is removed from the uploader or replaced, when the documentation view
+   empties the uploader, when the design's space is loaded into (or entered
+   in) the sidebar, or when **Keep the current table** is pressed to dismiss
+   the file and run with the table as it is.
    The table columns follow the dimensions by position: renaming a dimension
    in the sidebar keeps the points. When the number of dimensions changes
    while the table holds points, the table is hidden with a warning until
@@ -289,13 +297,17 @@ Criterion
 - the scatter-plot matrix, strata table and nearest-neighbour histogram of
   the **Generate** tab for the existing and selected points (existing grey,
   selected red); the scatter plots also draw the unselected candidates
-  faintly in blue behind them. Each scatter cell draws at most 30,000
-  divided by the number of scatter cells (2,000 with six dimensions). The
-  selected points come first and are all drawn when they fit in that limit;
-  the existing points share the rest, as a fixed pseudorandom subset when
-  they do not all fit. The unselected candidates only use what the selected
-  and existing points leave of the limit, again as a fixed pseudorandom
-  subset, and a caption says so.
+  faintly in blue behind them (with a single dimension there is no scatter
+  plot, and the candidates are not drawn). Each scatter cell draws at most
+  30,000 divided by the number of scatter cells (2,000 with six dimensions)
+  existing and selected points. The selected points come first and are all
+  drawn when they fit in that limit; the existing points share the rest, as
+  a fixed pseudorandom subset when they do not all fit. At least one
+  existing point is always drawn, so when the selected points alone fill
+  the limit, the scatter cells draw one point more than the limit (2,001 with
+  six dimensions). The unselected candidates only use what the selected and
+  existing points leave of the limit, again as a fixed pseudorandom subset,
+  and a caption says so.
   The histograms, strata table and nearest-neighbour distances count only
   the existing and selected points;
 - the quality report of :func:`~optiseed.api.evaluate_points` for the

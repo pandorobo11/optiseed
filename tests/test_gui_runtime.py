@@ -51,8 +51,18 @@ def test_refinement_scales_with_max_iterations() -> None:
 
 def test_single_new_point_skips_annealing_when_augmenting() -> None:
     config = api.MaxProConfig(continuous=False)
-    assert runtime.estimate_maxpro_seconds(1, 6, config, n_existing=50) == 0.0
+    # Only the greedy start remains: 100 candidates against 51 points.
+    greedy = runtime.GREEDY_SECONDS * 100 * 51 * (6 + runtime.GREEDY_DIM_OFFSET)
+    assert runtime.estimate_maxpro_seconds(
+        1, 6, config, n_existing=50
+    ) == pytest.approx(greedy)
     assert runtime.estimate_maxpro_seconds(1, 6, config) > 0.0
+
+
+def test_augment_candidate_ratio_matches_library() -> None:
+    from optiseed.strategies import maxpro
+
+    assert runtime._AUGMENT_CANDIDATE_RATIO == maxpro.AUGMENT_CANDIDATE_RATIO
 
 
 @pytest.mark.parametrize(
@@ -70,6 +80,27 @@ def test_estimate_is_within_a_factor_of_three_of_measurements(
 ) -> None:
     config = api.MaxProConfig(continuous=continuous)
     estimate = runtime.estimate_maxpro_seconds(n, n_dim, config)
+    assert measured / 3 < estimate < measured * 3
+
+
+@pytest.mark.parametrize(
+    ("n_existing", "n_new", "n_dim", "continuous", "measured"),
+    [
+        # Augmentation, where the greedy start dominates for many new points.
+        (100, 1600, 2, False, 8.0),
+        (100, 1600, 2, True, 8.7),
+        (100, 1600, 6, False, 15.1),
+        (100, 400, 6, True, 2.0),
+        (1000, 200, 6, True, 2.1),
+    ],
+)
+def test_augment_estimate_is_within_a_factor_of_three_of_measurements(
+    n_existing: int, n_new: int, n_dim: int, continuous: bool, measured: float
+) -> None:
+    config = api.MaxProConfig(continuous=continuous)
+    estimate = runtime.estimate_maxpro_seconds(
+        n_new, n_dim, config, n_existing=n_existing
+    )
     assert measured / 3 < estimate < measured * 3
 
 

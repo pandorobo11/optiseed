@@ -3,8 +3,10 @@
 MaxPro is the only method whose runtime grows quickly enough to make the GUI
 feel stuck: each annealing swap costs ``O(n * d)`` and the continuous
 refinement costs ``O(n**2 * d)`` per evaluation (about 500 evaluations with
-the default ``max_iterations=200``). The estimate below models both stages
-with constants calibrated on a single process of an Apple-silicon laptop. It
+the default ``max_iterations=200``); augmentation first selects its starting
+points greedily from ``100 * n_new`` candidates, which costs
+``O(100 * n_new * (n_existing + n_new) * d)``. The estimate below models these
+stages with constants calibrated on a single process of an Apple-silicon laptop. It
 is **machine-dependent** and only meant to be right within a factor of about
 two or three; it decides whether a warning is shown, nothing else.
 
@@ -49,6 +51,17 @@ other values scale the estimate linearly.
 
 REFINE_ITERATIONS: Final[int] = 200
 """``max_iterations`` at which :data:`REFINE_SECONDS` was calibrated."""
+
+GREEDY_SECONDS: Final[float] = 2.4e-9
+"""Seconds of augmentation's greedy start per candidate, per point it is
+compared with, per ``n_dim + 7``."""
+
+GREEDY_DIM_OFFSET: Final[int] = 7
+"""Dimension-independent share of the greedy start's per-pair cost."""
+
+# Mirrors optiseed.strategies.maxpro.AUGMENT_CANDIDATE_RATIO (pinned by
+# tests/test_gui_runtime.py).
+_AUGMENT_CANDIDATE_RATIO: Final[int] = 100
 
 # Mirrors MaxProConfig._swap_budget (pinned by tests/test_gui_runtime.py).
 _SWAP_FACTOR: Final[int] = 10
@@ -129,6 +142,9 @@ def estimate_maxpro_seconds(
     """
     n_total = n_new + n_existing
     seconds = 0.0
+    if n_existing:
+        candidates = _AUGMENT_CANDIDATE_RATIO * n_new
+        seconds += GREEDY_SECONDS * candidates * n_total * (n_dim + GREEDY_DIM_OFFSET)
     # Augmentation anneals only when at least two points are placed.
     if n_existing == 0 or n_new >= 2:
         swaps = swap_budget(config, n_new, n_dim)

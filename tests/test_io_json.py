@@ -78,11 +78,13 @@ def _drop_version(data: dict[str, Any]) -> None:
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [
-        (_set("schema_version", 2), "unsupported schema_version 2"),
+        (_set("schema_version", 3), "unsupported schema_version 3"),
         (_set("schema_version", "1"), "unsupported schema_version"),
         (_set("extra", 1), "unknown \\['extra'\\]"),
         (_delete("seed"), "missing \\['seed'\\]"),
         (_delete("points"), "missing \\['points'\\]"),
+        (_delete("n_existing"), "missing \\['n_existing'\\]"),
+        (_set("n_existing", -1), "non-negative"),
         (_set("rng", "MT19937"), "expected rng 'PCG64'"),
         (_drop_version, "versions to include \\['scipy'\\]"),
         (_set("seed", -1), "0 <= seed < 2\\*\\*63"),

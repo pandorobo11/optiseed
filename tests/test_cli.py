@@ -242,6 +242,121 @@ def test_usage_errors_exit_2(
     assert message in _usage_error(capsys, argv)
 
 
+# --- augment ----------------------------------------------------------------
+
+EXISTING = np.array([[-4.0, 120.0, 0.0002], [3.0, 180.0, 0.0009]])
+
+
+def _augment_inputs(tmp_path: Path) -> tuple[Path, Path, api.Space]:
+    names = ["width", "height", "gap"]
+    space_path = _write_space(tmp_path, {"bounds": BOUNDS, "names": names})
+    space = api.Space(np.array(BOUNDS), tuple(names))
+    existing_path = tmp_path / "existing.csv"
+    api.save_points(EXISTING, existing_path, space=space)
+    return existing_path, space_path, space
+
+
+@pytest.mark.parametrize("method", api.list_augment_methods())
+@pytest.mark.parametrize("explicit", [False, True], ids=["default", "explicit"])
+def test_augment_json_matches_api(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], method: Any, explicit: bool
+) -> None:
+    existing_path, space_path, space = _augment_inputs(tmp_path)
+    out = tmp_path / "design.json"
+    argv = ["augment", "--existing", str(existing_path), "--space", str(space_path)]
+    argv += ["--method", method, "--n", "4", "--seed", "0", "--out", str(out)]
+    config: api.Config | None = None
+    if explicit:
+        config_json, config = EXPLICIT_CONFIGS[method]
+        argv += ["--config", config_json]
+    assert main(argv) == 0
+
+    expected = api.augment(EXISTING, 4, space, method, config=config, seed=0)
+    design = api.load_design(out)
+    assert design == expected
+    assert design.n_existing == 2
+    assert np.array_equal(design.points[:2], EXISTING)
+    assert capsys.readouterr().out == (
+        f"wrote 6 points (2 existing + 4 new; {method}, n_dim=3, seed=0) to {out}\n"
+    )
+
+
+def test_augment_csv_writes_all_points(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    existing_path, space_path, space = _augment_inputs(tmp_path)
+    out = tmp_path / "all.csv"
+    assert main(["augment", "--existing", str(existing_path), "--space",
+                 str(space_path), "--method", "best-candidate", "--n", "3",
+                 "--out", str(out)]) == 0  # fmt: skip
+    seed = int(re.findall(r"seed=(\d+)\)", capsys.readouterr().out)[0])
+    expected = api.augment(EXISTING, 3, space, "best-candidate", seed=seed)
+    assert out.read_text("utf-8").splitlines()[0] == "width,height,gap"
+    assert np.array_equal(api.load_points(out, space=space), expected.points)
+
+
+@pytest.mark.parametrize(
+    ("method", "message"),
+    [("sobol", "same space, config and seed"), ("lhs", "Latin hypercube")],
+)
+def test_augment_rejects_structured_methods(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], method: str, message: str
+) -> None:
+    existing_path, space_path, _ = _augment_inputs(tmp_path)
+    err = _error(capsys, ["augment", "--existing", str(existing_path), "--space",
+                          str(space_path), "--method", method, "--n", "2",
+                          "--out", str(tmp_path / "d.json")])  # fmt: skip
+    assert "cannot augment" in err
+    assert message in err
+
+
+def test_augment_input_errors_exit_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    existing_path, space_path, _ = _augment_inputs(tmp_path)
+    base = ["augment", "--space", str(space_path), "--method", "gfp"]
+    out = ["--out", str(tmp_path / "d.json")]
+    bad_header = tmp_path / "bad.csv"
+    bad_header.write_text("a,b,c\n0,150,0\n", "utf-8")
+    outside = tmp_path / "outside.csv"
+    outside.write_text("width,height,gap\n9,150,0\n", "utf-8")
+    assert "header" in _error(
+        capsys, [*base, "--existing", str(bad_header), "--n", "2", *out]
+    )
+    assert "line 2" in _error(
+        capsys, [*base, "--existing", str(outside), "--n", "2", *out]
+    )
+    assert "n_new" in _error(
+        capsys, [*base, "--existing", str(existing_path), "--n", "0", *out]
+    )
+    assert "No such file" in _error(
+        capsys, [*base, "--existing", str(tmp_path / "missing.csv"), "--n", "2", *out]
+    )
+    assert ".json or .csv" in _error(
+        capsys,
+        [*base, "--existing", str(existing_path), "--n", "2", "--out", "d.txt"],
+    )
+    assert "candidate_ratio" in _error(
+        capsys,
+        [*base, "--existing", str(existing_path), "--n", "2",
+         "--config", '{"candidate_ratio": 0}', *out],
+    )  # fmt: skip
+    assert "JSON object" in _error(
+        capsys,
+        [*base, "--existing", str(existing_path), "--n", "2", "--config", "[]", *out],
+    )
+
+
+def test_augment_requires_existing_and_space(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    err = _usage_error(
+        capsys, ["augment", "--method", "gfp", "--n", "2", "--out", "d.json"]
+    )
+    assert "--existing" in err
+    assert "--space" in err
+
+
 # --- evaluate ---------------------------------------------------------------
 
 

@@ -11,6 +11,7 @@ import numpy as np
 import numpy.typing as npt
 
 from optiseed.core.config import (
+    AUGMENT_METHODS,
     Config,
     Method,
     config_from_dict,
@@ -20,16 +21,28 @@ from optiseed.core.config import (
 )
 from optiseed.core.rng import RNG_NAME
 from optiseed.core.space import Space
-from optiseed.core.validation import as_float_array, validate_points, validate_seed
+from optiseed.core.validation import (
+    as_float_array,
+    validate_non_negative_int,
+    validate_points,
+    validate_seed,
+)
 
-SCHEMA_VERSION: Final[int] = 1
-"""Version of the dictionary layout produced by :meth:`Design.to_dict`."""
+SCHEMA_VERSION: Final[int] = 2
+"""Version of the dictionary layout produced by :meth:`Design.to_dict`.
+
+Version 2 added the ``n_existing`` key. :meth:`Design.from_dict` also reads
+version 1, whose designs have ``n_existing = 0``.
+"""
 
 REQUIRED_VERSION_KEYS: Final[tuple[str, ...]] = ("optiseed", "numpy", "scipy")
 """Package names that :attr:`Design.versions` must contain."""
 
-_DESIGN_KEYS: Final[frozenset[str]] = frozenset(
+_DESIGN_KEYS_V1: Final[frozenset[str]] = frozenset(
     {"schema_version", "versions", "method", "config", "seed", "rng", "space", "points"}
+)
+_DESIGN_KEYS: Final[Mapping[int, frozenset[str]]] = MappingProxyType(
+    {1: _DESIGN_KEYS_V1, 2: _DESIGN_KEYS_V1 | {"n_existing"}}
 )
 _SPACE_KEYS: Final[frozenset[str]] = frozenset({"bounds", "names"})
 
@@ -55,6 +68,13 @@ class Design:
         Package versions used to generate the design. It must contain
         ``"optiseed"``, ``"numpy"`` and ``"scipy"``; it is copied into a
         read-only mapping. Supplying it is the caller's responsibility.
+    n_existing : int, optional
+        Number of leading rows of ``points`` that were given to
+        :func:`optiseed.api.augment` rather than generated. ``0`` (the
+        default) for a design from :func:`optiseed.api.sample`. When positive
+        it must be smaller than the number of points and ``method`` must
+        support augmentation (``"gfp"``, ``"best-candidate"`` or
+        ``"maxpro"``).
 
     Raises
     ------
@@ -87,6 +107,7 @@ class Design:
     config: Config
     seed: int
     versions: Mapping[str, str]
+    n_existing: int = 0
 
     def __post_init__(self) -> None:
         if not isinstance(self.space, Space):
@@ -100,6 +121,19 @@ class Design:
         points = validate_points(self.points, self.space.bounds)
         points.setflags(write=False)
         object.__setattr__(self, "points", points)
+        n_existing = validate_non_negative_int(self.n_existing, "n_existing")
+        if n_existing > 0:
+            if n_existing >= points.shape[0]:
+                raise ValueError(
+                    "expected n_existing to be smaller than the number of points "
+                    f"{points.shape[0]}, got {n_existing}"
+                )
+            if method not in AUGMENT_METHODS:
+                raise ValueError(
+                    f"expected the method of a design with n_existing > 0 to be one "
+                    f"of {list(AUGMENT_METHODS)}, got {method!r}"
+                )
+        object.__setattr__(self, "n_existing", n_existing)
 
     @property
     def n_samples(self) -> int:
@@ -127,14 +161,15 @@ class Design:
         return int(self.points.shape[0])
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-compatible dictionary (schema version 1).
+        """Return a JSON-compatible dictionary (schema version 2).
 
         Returns
         -------
         dict
             Keys ``schema_version``, ``versions``, ``method``, ``config``,
-            ``seed``, ``rng``, ``space`` and ``points``. Floats are Python
-            ``float`` values, so :mod:`json` round-trips them exactly.
+            ``seed``, ``rng``, ``space``, ``points`` and ``n_existing``.
+            Floats are Python ``float`` values, so :mod:`json` round-trips
+            them exactly.
 
         Examples
         --------
@@ -165,6 +200,7 @@ class Design:
                 "names": list(self.space.names),
             },
             "points": self.points.tolist(),
+            "n_existing": self.n_existing,
         }
 
     @classmethod
@@ -174,8 +210,9 @@ class Design:
         Parameters
         ----------
         data : Mapping
-            Dictionary in the schema version 1 layout. Unknown and missing keys
-            are rejected.
+            Dictionary in the schema version 2 layout, or version 1 (without
+            ``n_existing``, which is then 0). Unknown and missing keys are
+            rejected.
 
         Returns
         -------
@@ -191,7 +228,7 @@ class Design:
         Examples
         --------
         >>> data = {
-        ...     "schema_version": 1,
+        ...     "schema_version": 2,
         ...     "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
         ...     "method": "gfp",
         ...     "config": {"candidate_ratio": 10},
@@ -199,10 +236,11 @@ class Design:
         ...     "rng": "PCG64",
         ...     "space": {"bounds": [[0.0, 1.0]], "names": ["x0"]},
         ...     "points": [[0.25], [0.75]],
+        ...     "n_existing": 1,
         ... }
         >>> design = Design.from_dict(data)
-        >>> design.config, design.n_samples
-        (GFPConfig(candidate_ratio=10), 2)
+        >>> design.config, design.n_samples, design.n_existing
+        (GFPConfig(candidate_ratio=10), 2, 1)
         >>> Design.from_dict({**data, "seed": -1})
         Traceback (most recent call last):
         ...
@@ -212,17 +250,19 @@ class Design:
             raise ValueError(
                 f"expected a mapping for a design, got {type(data).__name__}"
             )
-        _check_keys(data, _DESIGN_KEYS, "design")
+        if "schema_version" not in data:
+            _check_keys(data, _DESIGN_KEYS[SCHEMA_VERSION], "design")
         schema_version = data["schema_version"]
         if (
             isinstance(schema_version, bool)
             or not isinstance(schema_version, int)
-            or schema_version != SCHEMA_VERSION
+            or schema_version not in _DESIGN_KEYS
         ):
             raise ValueError(
                 f"unsupported schema_version {schema_version!r}; "
-                f"expected {SCHEMA_VERSION}"
+                f"expected one of {sorted(_DESIGN_KEYS)}"
             )
+        _check_keys(data, _DESIGN_KEYS[schema_version], "design")
         if data["rng"] != RNG_NAME:
             raise ValueError(f"expected rng {RNG_NAME!r}, got {data['rng']!r}")
         space_data = data["space"]
@@ -245,6 +285,7 @@ class Design:
             config=config_from_dict(method, data["config"]),
             seed=validate_seed(data["seed"]),
             versions=data["versions"],
+            n_existing=data.get("n_existing", 0),
         )
 
     def __eq__(self, other: object) -> bool:
@@ -256,6 +297,7 @@ class Design:
             and self.config == other.config
             and self.seed == other.seed
             and dict(self.versions) == dict(other.versions)
+            and self.n_existing == other.n_existing
             and np.array_equal(self.points, other.points)
         )
 

@@ -12,8 +12,10 @@ keyword-only. Invalid input raises :class:`ValueError`.
    :nosignatures:
 
    sample
+   augment
    make_config
    list_methods
+   list_augment_methods
    evaluate
    evaluate_points
    save_design
@@ -34,9 +36,13 @@ Generating designs
 
 .. autofunction:: sample
 
+.. autofunction:: augment
+
 .. autofunction:: make_config
 
 .. autofunction:: list_methods
+
+.. autofunction:: list_augment_methods
 
 Evaluating designs
 ------------------

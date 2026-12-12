@@ -45,7 +45,7 @@ def test_readme_optiseed_commands_succeed(
         for line in block.splitlines()
         if line.startswith("$ optiseed ")
     ]
-    assert len(commands) == 5
+    assert len(commands) == 6
     for command in commands:
         argv = shlex.split(command)[1:]
         assert main(argv) == 0, command

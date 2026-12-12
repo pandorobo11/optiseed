@@ -64,18 +64,24 @@ def maxpro_criterion(points: npt.ArrayLike) -> float | None:
     return math.exp(log_value)
 
 
-def log_maxpro_criterion(points: npt.NDArray[np.float64]) -> float:
+def log_maxpro_criterion(points: npt.NDArray[np.float64], n_fixed: int = 0) -> float:
     """Return ``log(psi)`` for a validated point set (no input checks).
 
     Parameters
     ----------
     points : numpy.ndarray
         Points of shape ``(n_samples, n_dim)`` with ``n_samples >= 2``.
+    n_fixed : int, optional
+        Number of leading rows that are held fixed. Pairs of two fixed rows
+        are left out of the sum (and of the pair count), because they do not
+        depend on the remaining rows; ``0`` (the default) gives ``psi`` of
+        the whole set. Requires ``n_fixed < n_samples``.
 
     Returns
     -------
     float
-        ``log(psi)``; ``inf`` when two points share a coordinate.
+        ``log(psi)`` over the included pairs; ``inf`` when an included pair
+        shares a coordinate.
 
     Examples
     --------
@@ -83,9 +89,21 @@ def log_maxpro_criterion(points: npt.NDArray[np.float64]) -> float:
     >>> import numpy as np
     >>> round(math.exp(log_maxpro_criterion(np.array([[0.0], [0.5], [1.0]]))), 12)
     3.0
+
+    Coincident fixed rows do not make the restricted criterion infinite:
+
+    >>> points = np.array([[0.0], [0.0], [0.5]])
+    >>> log_maxpro_criterion(points)
+    inf
+    >>> round(math.exp(log_maxpro_criterion(points, n_fixed=2)), 12)
+    4.0
     """
     n_samples, n_dim = points.shape
     first, second = np.triu_indices(n_samples, k=1)
+    if n_fixed > 0:
+        # With first < second, a pair involves a free row iff second does.
+        free_pairs = second >= n_fixed
+        first, second = first[free_pairs], second[free_pairs]
     differences = np.abs(points[first] - points[second])
     if np.any(differences == 0.0):
         return math.inf
@@ -95,7 +113,7 @@ def log_maxpro_criterion(points: npt.NDArray[np.float64]) -> float:
 
 
 def log_maxpro_value_and_gradient(
-    points: npt.NDArray[np.float64],
+    points: npt.NDArray[np.float64], n_fixed: int = 0
 ) -> tuple[float, npt.NDArray[np.float64]]:
     r"""Return ``log(psi)`` and its gradient with respect to every coordinate.
 
@@ -103,11 +121,15 @@ def log_maxpro_value_and_gradient(
     ----------
     points : numpy.ndarray
         Points of shape ``(n_samples, n_dim)`` with ``n_samples >= 2``.
+    n_fixed : int, optional
+        Number of leading fixed rows whose mutual pairs are left out, as in
+        :func:`log_maxpro_criterion`.
 
     Returns
     -------
     value : float
-        ``log(psi)``; ``inf`` when two points share a coordinate.
+        ``log(psi)`` over the included pairs; ``inf`` when an included pair
+        shares a coordinate.
     gradient : numpy.ndarray
         Array of the same shape as ``points``. All zeros when ``value`` is
         infinite.
@@ -131,15 +153,20 @@ def log_maxpro_value_and_gradient(
     """
     n_samples, n_dim = points.shape
     differences = points[:, np.newaxis, :] - points[np.newaxis, :, :]
-    off_diagonal = ~np.eye(n_samples, dtype=bool)
-    if np.any(differences[off_diagonal] == 0.0):
+    included = ~np.eye(n_samples, dtype=bool)
+    if n_fixed > 0:
+        included[:n_fixed, :n_fixed] = False
+    if np.any(differences[included] == 0.0):
         return math.inf, np.zeros_like(points)
-    differences[~off_diagonal] = 1.0
+    differences[~included] = 1.0
     terms = -2.0 * np.sum(np.log(np.abs(differences)), axis=2)
     first, second = np.triu_indices(n_samples, k=1)
+    if n_fixed > 0:
+        free_pairs = second >= n_fixed
+        first, second = first[free_pairs], second[free_pairs]
     log_sum = float(logsumexp(terms[first, second]))
     weights = np.exp(terms - log_sum)
-    weights[~off_diagonal] = 0.0
+    weights[~included] = 0.0
     gradient = (-2.0 / n_dim) * np.sum(weights[:, :, np.newaxis] / differences, axis=1)
     value = (log_sum - math.log(first.size)) / n_dim
     return value, gradient

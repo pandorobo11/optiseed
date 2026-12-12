@@ -10,6 +10,8 @@ Synopsis
 
    optiseed sample --method METHOD --n N (--bounds JSON | --space FILE)
                    [--seed SEED] [--config JSON] --out PATH
+   optiseed augment --existing POINTS.csv --space FILE --method METHOD --n N
+                    [--seed SEED] [--config JSON] --out PATH
    optiseed evaluate DESIGN.json
    optiseed evaluate POINTS.csv --space FILE
    optiseed methods
@@ -51,6 +53,32 @@ can be regenerated with ``--seed``:
 
    $ optiseed sample --method lhs --n 20 --bounds '[[0, 1], [-5, 5]]' --seed 42 --out design.json
    wrote 20 points (lhs, n_dim=2, seed=42) to design.json
+
+``augment``
+-----------
+
+Adds ``N`` points to the points of a CSV file (:doc:`augment`) and writes all
+points to ``--out``, the existing ones first:
+
+``--existing CSV``
+   Points to keep, with a header row equal to the dimension names of
+   ``--space`` (for example the output of ``sample --out points.csv``).
+``--space FILE``
+   The space JSON file, as for ``sample``. It is required, because the CSV
+   header must match its names.
+``--method METHOD``
+   One of ``gfp``, ``best-candidate``, ``maxpro``. ``sobol`` and ``lhs`` exit
+   with status 1 and explain why they cannot augment.
+``--n N``
+   Number of points to add.
+``--seed``, ``--config``, ``--out``
+   As for ``sample``. A ``*.json`` output records ``n_existing``; a
+   ``*.csv`` output holds all points.
+
+.. code-block:: console
+
+   $ optiseed augment --existing points.csv --space space.json --method maxpro --n 10 --seed 1 --out augmented.json
+   wrote 30 points (20 existing + 10 new; maxpro, n_dim=2, seed=1) to augmented.json
 
 ``evaluate``
 ------------

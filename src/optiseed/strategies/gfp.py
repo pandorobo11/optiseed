@@ -18,6 +18,10 @@ from optiseed.strategies._candidates import (
     draw_candidates,
     uniform_candidates,
 )
+from optiseed.strategies._greedy import (
+    farthest_first_continue,
+    farthest_first_from_fixed,
+)
 
 
 def farthest_first_order(
@@ -52,15 +56,11 @@ def farthest_first_order(
     array([0, 2, 3])
     """
     nearest = np.full(candidates.shape[0], np.inf)
-    order = np.empty(n_select, dtype=np.intp)
-    order[0] = first_index
-    for position in range(1, n_select):
-        last = candidates[order[position - 1]]
-        squared = np.sum((candidates - last) ** 2, axis=1)
-        np.minimum(nearest, squared, out=nearest)
-        nearest[order[:position]] = -np.inf
-        order[position] = np.argmax(nearest)
-    return order
+    nearest[first_index] = -np.inf
+    squared = np.sum((candidates - candidates[first_index]) ** 2, axis=1)
+    np.minimum(nearest, squared, out=nearest)
+    rest = farthest_first_continue(candidates, n_select - 1, nearest)
+    return np.concatenate((np.array([first_index], dtype=np.intp), rest))
 
 
 def sample_unit(
@@ -105,6 +105,52 @@ def sample_unit(
     candidates = draw_candidates(candidate_sampler, count, n_dim, rng)
     first_index = int(rng.integers(count))
     return candidates[farthest_first_order(candidates, n_samples, first_index)]
+
+
+def augment_unit(
+    existing: npt.NDArray[np.float64],
+    n_new: int,
+    config: GFPConfig,
+    rng: np.random.Generator,
+    *,
+    candidate_sampler: CandidateSampler = uniform_candidates,
+) -> npt.NDArray[np.float64]:
+    """Return ``n_new`` greedy farthest points that extend ``existing``.
+
+    Exactly ``config.candidate_ratio * n_new`` uniform candidates are drawn.
+    The nearest distances of the traversal start from the existing points,
+    so the first new point is the candidate farthest from them; no random
+    first point is drawn.
+
+    Parameters
+    ----------
+    existing : numpy.ndarray
+        Existing points in the unit cube, shape ``(n_existing, n_dim)`` with
+        ``n_existing >= 1``.
+    n_new : int
+        Number of points to add.
+    config : GFPConfig
+        Method config.
+    rng : numpy.random.Generator
+        Source of randomness.
+    candidate_sampler : CandidateSampler, optional
+        Replaces the uniform candidate generator (useful for testing).
+
+    Returns
+    -------
+    numpy.ndarray
+        The new points only, shape ``(n_new, n_dim)``; distinct candidates.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> existing = np.array([[0.1, 0.1], [0.9, 0.9]])
+    >>> augment_unit(existing, 3, GFPConfig(), np.random.default_rng(0)).shape
+    (3, 2)
+    """
+    count = config.candidate_ratio * n_new
+    candidates = draw_candidates(candidate_sampler, count, existing.shape[1], rng)
+    return candidates[farthest_first_from_fixed(candidates, n_new, existing)]
 
 
 def generate(

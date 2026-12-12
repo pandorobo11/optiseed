@@ -10,6 +10,9 @@ Gul and Ba (2015):
 2. Optional continuous refinement of ``log(psi)`` with L-BFGS-B on
    ``[0, 1]^(n * p)``. The result is used only when it improves ``psi``.
 
+:func:`augment_unit` extends an existing point set with the same two stages
+applied to the new points only, started from a greedy candidate selection.
+
 References
 ----------
 Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for
@@ -30,12 +33,21 @@ from scipy.stats import qmc
 from optiseed.core.config import MaxProConfig
 from optiseed.core.space import Space
 from optiseed.metrics.maxpro import log_maxpro_criterion, log_maxpro_value_and_gradient
+from optiseed.strategies._candidates import (
+    CandidateSampler,
+    draw_candidates,
+    uniform_candidates,
+)
+from optiseed.strategies._greedy import maxpro_greedy_select
 
 INITIAL_TEMPERATURE: Final[float] = 5e-2
 """Annealing temperature of the first swap, in units of ``log(psi)``."""
 
 FINAL_TEMPERATURE: Final[float] = 5e-4
 """Annealing temperature of the last swap, in units of ``log(psi)``."""
+
+AUGMENT_CANDIDATE_RATIO: Final[int] = 100
+"""Uniform candidates per new point for the greedy start of :func:`augment_unit`."""
 
 _INFEASIBLE_LOG_PSI: Final[float] = 1e6
 # Finite stand-in for log(psi) = inf in stage 2. Any finite log(psi) of points
@@ -81,7 +93,11 @@ def annealing_temperature(iteration: int, iterations: int) -> float:
 
 
 def anneal_swaps(
-    points: npt.NDArray[np.float64], iterations: int, rng: np.random.Generator
+    points: npt.NDArray[np.float64],
+    iterations: int,
+    rng: np.random.Generator,
+    *,
+    n_fixed: int = 0,
 ) -> npt.NDArray[np.float64]:
     """Run stage 1: simulated annealing of column swaps on a Latin hypercube.
 
@@ -95,17 +111,23 @@ def anneal_swaps(
     Parameters
     ----------
     points : numpy.ndarray
-        Initial design of shape ``(n_samples, n_dim)``, ``n_samples >= 2``,
-        with distinct values in every column.
+        Initial design of shape ``(n_samples, n_dim)`` with at least two free
+        rows, whose values are distinct in every column.
     iterations : int
         Number of swaps to attempt.
     rng : numpy.random.Generator
         Source of randomness.
+    n_fixed : int, optional
+        Number of leading rows that are held fixed (for augmentation). Swaps
+        are made only between the remaining rows, and the criterion leaves
+        out the pairs of two fixed rows (see
+        :func:`~optiseed.metrics.maxpro.log_maxpro_criterion`).
 
     Returns
     -------
     numpy.ndarray
-        The best design seen, never worse than ``points`` in ``psi``.
+        The best design seen, never worse than ``points`` in ``psi``; the
+        fixed rows are unchanged.
 
     Examples
     --------
@@ -124,8 +146,11 @@ def anneal_swaps(
     with np.errstate(divide="ignore"):
         log_products = 2.0 * np.sum(np.log(np.abs(differences)), axis=2)
     np.fill_diagonal(log_products, np.inf)
+    # Pairs of two fixed rows are constant; +inf leaves them out like the
+    # diagonal. Swaps never touch fixed rows, so the entries stay +inf.
+    log_products[:n_fixed, :n_fixed] = np.inf
     # Every pair appears twice in the full matrix.
-    normalizer = math.log(n_samples * (n_samples - 1))
+    normalizer = math.log(n_samples * (n_samples - 1) - n_fixed * (n_fixed - 1))
 
     def log_psi() -> float:
         return float((logsumexp(-log_products) - normalizer) / n_dim)
@@ -137,7 +162,9 @@ def anneal_swaps(
     for iteration in range(iterations):
         temperature = annealing_temperature(iteration, iterations)
         column_index = int(rng.integers(n_dim))
-        row_a, row_b = (int(row) for row in rng.choice(n_samples, 2, replace=False))
+        row_a, row_b = (
+            n_fixed + int(row) for row in rng.choice(n_samples - n_fixed, 2, False)
+        )
         column = design[:, column_index]
         with np.errstate(divide="ignore"):
             delta = 2.0 * (
@@ -161,12 +188,14 @@ def anneal_swaps(
             _set_row(log_products, row_a, saved_a)
             _set_row(log_products, row_b, saved_b)
     # Guard against rounding drift of the incremental updates.
-    exact_best = log_maxpro_criterion(best_design)
-    return best_design if exact_best <= log_maxpro_criterion(points) else points.copy()
+    exact_best = log_maxpro_criterion(best_design, n_fixed)
+    if exact_best <= log_maxpro_criterion(points, n_fixed):
+        return best_design
+    return points.copy()
 
 
 def refine_continuous(
-    points: npt.NDArray[np.float64], max_iterations: int
+    points: npt.NDArray[np.float64], max_iterations: int, *, n_fixed: int = 0
 ) -> npt.NDArray[np.float64]:
     """Run stage 2: L-BFGS-B minimization of ``log(psi)`` on the unit cube.
 
@@ -177,13 +206,17 @@ def refine_continuous(
         in ``[0, 1]``.
     max_iterations : int
         Maximum number of L-BFGS-B iterations.
+    n_fixed : int, optional
+        Number of leading rows that are held fixed (for augmentation). Only
+        the remaining rows are optimized, and the criterion leaves out the
+        pairs of two fixed rows.
 
     Returns
     -------
     numpy.ndarray
         The optimized design if it has a strictly smaller ``psi`` than
         ``points``, otherwise a copy of ``points``. Non-convergence is not an
-        error.
+        error. The fixed rows are copied unchanged.
 
     Examples
     --------
@@ -193,26 +226,33 @@ def refine_continuous(
     >>> bool(log_maxpro_criterion(refined) <= log_maxpro_criterion(start))
     True
     """
-    shape = points.shape
+    fixed = points[:n_fixed]
+    shape = points[n_fixed:].shape
+
+    def full_design(flat: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        free = flat.reshape(shape)
+        return np.concatenate((fixed, free)) if n_fixed else free
 
     def objective(
         flat: npt.NDArray[np.float64],
     ) -> tuple[float, npt.NDArray[np.float64]]:
-        value, gradient = log_maxpro_value_and_gradient(flat.reshape(shape))
+        value, gradient = log_maxpro_value_and_gradient(full_design(flat), n_fixed)
+        free_gradient = gradient[n_fixed:].ravel()
         if math.isinf(value):
-            return _INFEASIBLE_LOG_PSI, gradient.ravel()
-        return value, gradient.ravel()
+            return _INFEASIBLE_LOG_PSI, free_gradient
+        return value, free_gradient
 
+    free_start = points[n_fixed:]
     result = minimize(
         objective,
-        points.ravel(),
+        free_start.ravel(),
         jac=True,
         method="L-BFGS-B",
-        bounds=[(0.0, 1.0)] * points.size,
+        bounds=[(0.0, 1.0)] * free_start.size,
         options={"maxiter": max_iterations},
     )
-    candidate = np.clip(np.asarray(result.x, dtype=np.float64).reshape(shape), 0, 1)
-    if log_maxpro_criterion(candidate) < log_maxpro_criterion(points):
+    candidate = full_design(np.clip(np.asarray(result.x, dtype=np.float64), 0, 1))
+    if log_maxpro_criterion(candidate, n_fixed) < log_maxpro_criterion(points, n_fixed):
         return candidate
     return points.copy()
 
@@ -253,6 +293,73 @@ def sample_unit(
     if config.continuous:
         design = refine_continuous(design, config.max_iterations)
     return design
+
+
+def augment_unit(
+    existing: npt.NDArray[np.float64],
+    n_new: int,
+    config: MaxProConfig,
+    rng: np.random.Generator,
+    *,
+    candidate_sampler: CandidateSampler = uniform_candidates,
+) -> npt.NDArray[np.float64]:
+    """Return ``n_new`` points that extend ``existing`` by the MaxPro criterion.
+
+    The objective is ``psi`` of the combined set with the pairs of two
+    existing points left out: those pairs do not depend on the new points,
+    and leaving them out keeps the objective finite when existing points
+    share a coordinate. The new points are found in three steps:
+
+    0. Greedy start: :data:`AUGMENT_CANDIDATE_RATIO` ``* n_new`` uniform
+       candidates are drawn and selected one by one with
+       :func:`~optiseed.strategies._greedy.maxpro_greedy_select`, the
+       sequential rule of ``MaxProAugment`` in the R package ``MaxPro``.
+    1. Stage 1 (when ``n_new >= 2``): :func:`anneal_swaps` with
+       ``config.swap_iterations`` swaps between new points only.
+    2. Stage 2 (when ``config.continuous``): :func:`refine_continuous` with
+       ``config.max_iterations`` on the new points only.
+
+    As in :func:`sample_unit`, stage 1 never returns a worse design and the
+    stage 2 result is used only when it improves the objective.
+
+    Parameters
+    ----------
+    existing : numpy.ndarray
+        Existing points in the unit cube, shape ``(n_existing, n_dim)`` with
+        ``n_existing >= 1``.
+    n_new : int
+        Number of points to add.
+    config : MaxProConfig
+        Method config; the fields have the same meaning as for
+        :func:`sample_unit`.
+    rng : numpy.random.Generator
+        Source of randomness for the candidates and the annealing.
+    candidate_sampler : CandidateSampler, optional
+        Replaces the uniform candidate generator (useful for testing).
+
+    Returns
+    -------
+    numpy.ndarray
+        The new points only, shape ``(n_new, n_dim)`` in ``[0, 1]``.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> existing = np.array([[0.1, 0.2], [0.8, 0.7]])
+    >>> config = MaxProConfig(swap_iterations=20, max_iterations=10)
+    >>> augment_unit(existing, 3, config, np.random.default_rng(0)).shape
+    (3, 2)
+    """
+    n_existing, n_dim = existing.shape
+    count = AUGMENT_CANDIDATE_RATIO * n_new
+    candidates = draw_candidates(candidate_sampler, count, n_dim, rng)
+    start = candidates[maxpro_greedy_select(candidates, n_new, existing)]
+    design = np.concatenate((existing, start))
+    if n_new >= 2:
+        design = anneal_swaps(design, config.swap_iterations, rng, n_fixed=n_existing)
+    if config.continuous:
+        design = refine_continuous(design, config.max_iterations, n_fixed=n_existing)
+    return design[n_existing:]
 
 
 def initial_design(

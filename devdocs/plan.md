@@ -381,6 +381,10 @@ def load_points(path: str | PathLike[str], *, space: Space) -> npt.NDArray[np.fl
 - **中心化食い違い量（評価指標）**
   - 点群が一様分布からどれだけずれているかを、すべての部分空間を考慮して測る指標。SciPy の `method="CD"` は平方根を取らない定義で、値は次元に依存するため、次元の異なる点群どうしの比較には使わない。
   - 参考文献: Hickernell, F. J. (1998). A generalized discrepancy and quadrature error bound. *Mathematics of Computation*, 67(221), 299–322. / Fang, K. T., Lin, D. K. J., Winker, P., & Zhang, Y. (2000). Uniform design: Theory and application. *Technometrics*, 42(3), 237–248.
+- **被覆半径（fill distance、評価指標 `covering_radius`）**
+  - 単位立方体内の点から最も近い設計点までの距離の最大値 $h(D) = \max_{x \in [0,1]^d} \min_i \lVert x - p_i \rVert_2$。小さいほどよい。最大の空白領域を測るので、最適化の初期点として探索漏れがないかを見る。
+  - 推定方法: スクランブルなし Sobol' 列の先頭 $2^{14}$ 点と、$d \le 10$ のときは立方体の $2^d$ 個の頂点をプローブ点とし、`scipy.spatial.KDTree` で最近傍設計点までの距離の最大値を取る。乱数を使わず決定的。プローブ点は立方体内にあるので真の値の下界であり、高次元ほど過小評価が大きくなる。
+  - 参考文献: Johnson, M. E., Moore, L. M., & Ylvisaker, D. (1990). Minimax and maximin distance designs. *Journal of Statistical Planning and Inference*, 26(2), 131–148. / Pronzato, L., & Müller, W. G. (2012). Design of computer experiments: space filling and beyond. *Statistics and Computing*, 22(3), 681–701.
 
 ## 5. GitHub 設定のレビュー
 

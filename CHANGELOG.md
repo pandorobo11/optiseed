@@ -19,6 +19,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
   the API reference. Every function and class of `optiseed.api` has a doctest
   example, run by `sphinx-build -b doctest`.
 
+- `covering_radius` quality metric (fill distance, Johnson, Moore &
+  Ylvisaker, 1990) in `QualityReport`, the `optiseed evaluate` output and the
+  GUI report: a deterministic lower-bound estimate of the largest distance
+  from a point of the unit cube to its nearest design point, computed on a
+  fixed Sobol' and cube-corner probe set.
+
 ### Changed
 
 - Reboot the project: remove the previous prototype and start a numpy/scipy

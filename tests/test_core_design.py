@@ -186,6 +186,7 @@ def test_quality_report_is_frozen() -> None:
         n_dim=1,
         centered_discrepancy=0.1,
         min_distance=0.5,
+        covering_radius=0.25,
         projection_2d_min_distance=None,
         maxpro_criterion=4.0,
     )

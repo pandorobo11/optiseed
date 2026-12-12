@@ -216,6 +216,7 @@ def _evaluate(args: argparse.Namespace) -> None:
         "n_dim",
         "centered_discrepancy",
         "min_distance",
+        "covering_radius",
         "projection_2d_min_distance",
         "maxpro_criterion",
     ):

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from optiseed import api
+from optiseed.metrics.covering import covering_radius
 from optiseed.metrics.discrepancy import centered_discrepancy
 from optiseed.metrics.distance import min_distance
 from optiseed.metrics.maxpro import maxpro_criterion
@@ -27,6 +28,7 @@ def test_evaluate_matches_evaluate_points_and_metrics(method: Any) -> None:
         n_dim=3,
         centered_discrepancy=centered_discrepancy(unit),
         min_distance=min_distance(unit),
+        covering_radius=covering_radius(unit),
         projection_2d_min_distance=projection_2d_min_distance(unit),
         maxpro_criterion=maxpro_criterion(unit),
     )
@@ -41,6 +43,8 @@ def test_metrics_use_normalized_points() -> None:
     assert report.maxpro_criterion is not None
     np.testing.assert_allclose(report.min_distance, math.sqrt(0.5), rtol=1e-15)
     np.testing.assert_allclose(report.maxpro_criterion, 4.0, rtol=1e-12)
+    # The farthest point of the unit square is the corner (1, 1) or (1, 0).
+    np.testing.assert_allclose(report.covering_radius, math.sqrt(0.5), rtol=1e-15)
 
 
 def test_single_point_and_dimension_give_none() -> None:
@@ -50,6 +54,7 @@ def test_single_point_and_dimension_give_none() -> None:
     assert one_point.min_distance is None
     assert one_point.projection_2d_min_distance is None
     assert one_point.maxpro_criterion is None
+    np.testing.assert_allclose(one_point.covering_radius, math.sqrt(0.5), rtol=1e-15)
     one_dim = api.evaluate_points(
         [[0.0], [1.0]], space=api.Space(np.array([[0.0, 1.0]]))
     )

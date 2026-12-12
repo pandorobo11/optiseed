@@ -279,6 +279,10 @@ class QualityReport:
     min_distance : float or None
         Smallest Euclidean distance between two points; ``None`` when
         ``n_samples < 2``.
+    covering_radius : float
+        Lower-bound estimate of the covering radius (fill distance), the
+        largest distance from a point of the unit cube to its nearest design
+        point. Lower is better; the estimate degrades in high dimensions.
     projection_2d_min_distance : float or None
         Smallest pairwise distance over all two-dimensional projections;
         ``None`` when ``n_dim < 2`` or ``n_samples < 2``.
@@ -289,7 +293,7 @@ class QualityReport:
 
     Examples
     --------
-    >>> QualityReport(1, 2, 0.1, None, None, None).min_distance is None
+    >>> QualityReport(1, 2, 0.1, None, 0.7, None, None).min_distance is None
     True
     """
 
@@ -297,6 +301,7 @@ class QualityReport:
     n_dim: int
     centered_discrepancy: float
     min_distance: float | None
+    covering_radius: float
     projection_2d_min_distance: float | None
     maxpro_criterion: float | None
 

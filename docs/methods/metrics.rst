@@ -24,6 +24,38 @@ Minimum distance (``min_distance``)
    The smallest Euclidean distance between two points. Higher is better;
    ``0`` when two points coincide and ``None`` for a single point.
 
+Covering radius (``covering_radius``)
+   The covering radius, also called the fill distance or the minimax-distance
+   criterion (Johnson, Moore & Ylvisaker, 1990; Pronzato & Müller, 2012):
+
+   .. math::
+
+      h(D) = \max_{x \in [0, 1]^d} \min_{1 \le i \le n} \lVert x - p_i \rVert_2,
+
+   the distance from the point of the cube farthest from the design to its
+   nearest design point, that is, the radius of the largest empty ball
+   centred in the cube. Lower is better. It is defined for a single point.
+   ``min_distance`` rewards points that are far apart; the covering radius
+   instead penalizes large regions that no point explores, which matters
+   when the design seeds an optimizer.
+
+   The maximum over the cube is estimated deterministically: the
+   nearest-design-point distance is evaluated with a
+   :class:`scipy.spatial.KDTree` at a fixed probe set, the first
+   :math:`2^{14} = 16384` points of the unscrambled Sobol' sequence, plus the
+   :math:`2^d` corners of the cube when :math:`d \le 10`, and the largest
+   distance is reported. The probe set depends only on the dimension, so the
+   value is reproducible.
+
+   .. note::
+
+      The reported value is a *lower bound* of the true covering radius,
+      because every probe lies in the cube. In one and two dimensions it is
+      close to the true value (exact whenever the farthest point is a corner),
+      but a fixed number of probes covers a high-dimensional cube ever more
+      sparsely, so the estimate degrades as the dimension grows. Compare it
+      only between point sets of the same dimension.
+
 Minimum distance over 2-D projections (``projection_2d_min_distance``)
    The smallest pairwise distance over the projections onto every pair of
    dimensions. Higher is better. It reveals points that are far apart in the
@@ -47,6 +79,8 @@ Example
    0.7071067811865476
    >>> report.min_distance == report.projection_2d_min_distance
    True
+   >>> optiseed.evaluate_points([[5.0, 5.0]], space=space).covering_radius
+   0.7071067811865476
    >>> optiseed.evaluate_points([[0.0, 0.0], [5.0, 0.0]], space=space).maxpro_criterion
    inf
 
@@ -58,6 +92,13 @@ Hickernell, F. J. (1998). A generalized discrepancy and quadrature error bound.
 
 Fang, K. T., Lin, D. K. J., Winker, P., & Zhang, Y. (2000). Uniform design:
 Theory and application. *Technometrics*, 42(3), 237–248.
+
+Johnson, M. E., Moore, L. M., & Ylvisaker, D. (1990). Minimax and maximin
+distance designs. *Journal of Statistical Planning and Inference*, 26(2),
+131–148.
+
+Pronzato, L., & Müller, W. G. (2012). Design of computer experiments: space
+filling and beyond. *Statistics and Computing*, 22(3), 681–701.
 
 Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for
 computer experiments. *Biometrika*, 102(2), 371–380.

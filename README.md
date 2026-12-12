@@ -18,15 +18,11 @@ Bayesian optimization, CMA-ES, and genetic algorithms.
 Python 3.12 or newer. The runtime dependencies are `numpy` and `scipy` only.
 
 optiseed is distributed through GitHub Releases, not PyPI. Install the wheel
-attached to a [release](https://github.com/pandorobo11/optiseed/releases), or install straight from the
-repository:
+attached to a [release](../../releases):
 
 ```console
 pip install optiseed-0.1.0-py3-none-any.whl
 pip install "optiseed-0.1.0-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
-
-pip install "optiseed @ git+https://github.com/pandorobo11/optiseed"
-pip install "optiseed[gui] @ git+https://github.com/pandorobo11/optiseed"
 ```
 
 ## Python quick start

@@ -67,10 +67,10 @@ existing points normalized by :meth:`~optiseed.api.Space.to_unit_cube`.
    annealing swaps of coordinates between new points, and stage 2 (when
    ``continuous`` is true) refines the new points with L-BFGS-B for at most
    ``max_iterations`` iterations, used only when it improves the criterion
-   (:doc:`methods/maxpro`). Only the pairs that involve a new point are
-   stored, so stages 1 and 2 need ``O(n_new * (n_existing + n_new))``
-   memory, and each annealing swap costs ``O(n_new * (n_existing + n_new))``
-   time. In a benchmark on random existing sets (``d = 2, 5, 10``), this gave
+   (:doc:`methods/maxpro`). With ``n = n_existing + n_new``, stage 1 uses
+   ``O(n * n_dim)`` memory plus bounded blocks and normally takes
+   ``O(n * n_dim)`` time per swap. Stage 2 stores ``O(n_new * n)`` pair
+   terms. In a benchmark on random existing sets (``d = 2, 5, 10``), this gave
    a lower mean criterion over the pairs involving new points than the
    greedy selection alone, the greedy selection followed by stage 2, and the
    two stages started from a Latin hypercube of new points.

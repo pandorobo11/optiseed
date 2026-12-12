@@ -12,6 +12,10 @@ Gul and Ba (2015):
 
 :func:`augment_unit` extends an existing point set with the same two stages
 applied to the new points only, started from a greedy candidate selection.
+Both annealers use linear storage in the design size plus bounded pair
+blocks. A typical swap takes ``O(n * p)`` time. The pair sum is rebuilt
+every ``max(1024, n_free)`` proposals and whenever cancellation leaves
+less than 1% of the previous sum or the reference weight.
 
 References
 ----------
@@ -27,15 +31,13 @@ from typing import Final
 import numpy as np
 import numpy.typing as npt
 from scipy.optimize import minimize
-from scipy.special import logsumexp
 from scipy.stats import qmc
 
 from optiseed.core.config import MaxProConfig
 from optiseed.core.space import Space
 from optiseed.metrics.maxpro import (
-    augment_log_sum,
+    _pair_log_sum,
     augment_pair_count,
-    free_log_products,
     log_maxpro_augment_criterion,
     log_maxpro_augment_value_and_gradient,
     log_maxpro_criterion,
@@ -123,8 +125,9 @@ def anneal_swaps(
     the two entries, and accepts the swap when ``log(psi)`` does not increase,
     or otherwise with probability ``exp(-increase / T)`` where ``T`` follows
     :func:`annealing_temperature`. A swap changes only the pair terms that
-    involve the two rows, so the pairwise log products are updated in
-    ``O(n)`` and the criterion re-evaluated with one log-sum-exp.
+    involve the two rows. Recomputing those terms costs ``O(n * p)`` time
+    and space. Initialization, drift checks and final verification stream
+    the included pairs in bounded blocks in ``O(n_free * n * p)`` time.
 
     Parameters
     ----------
@@ -139,8 +142,7 @@ def anneal_swaps(
         Number of leading rows that are held fixed (for augmentation). Swaps
         are made only between the remaining rows, and the criterion leaves
         out the pairs of two fixed rows (see
-        :func:`~optiseed.metrics.maxpro.log_maxpro_augment_criterion`). The
-        memory is then ``O(n_free * n_samples)``.
+        :func:`~optiseed.metrics.maxpro.log_maxpro_augment_criterion`).
 
     Returns
     -------
@@ -156,122 +158,93 @@ def anneal_swaps(
     >>> bool(log_maxpro_criterion(best) <= log_maxpro_criterion(start))
     True
     """
-    if n_fixed > 0:
-        return _anneal_augment(points, iterations, rng, n_fixed)
     design = points.copy()
     n_samples, n_dim = design.shape
-    # log_products[i, j] = sum_k 2 log|x_ik - x_jk| (not log of the square,
-    # which underflows for tiny gaps); the diagonal is +inf so that it
-    # contributes exp(-inf) = 0 to the log-sum-exp over all entries.
-    differences = design[:, np.newaxis, :] - design[np.newaxis, :, :]
-    with np.errstate(divide="ignore"):
-        log_products = 2.0 * np.sum(np.log(np.abs(differences)), axis=2)
-    np.fill_diagonal(log_products, np.inf)
-    # Every pair appears twice in the full matrix.
-    normalizer = math.log(n_samples * (n_samples - 1))
-
-    def log_psi() -> float:
-        return float((logsumexp(-log_products) - normalizer) / n_dim)
-
-    initial_value = log_psi()
-    current_value = initial_value
-    best_value = initial_value
+    n_free = n_samples - n_fixed
+    normalizer = math.log(augment_pair_count(n_fixed, n_free))
+    shift = _pair_log_sum(design, n_fixed)
+    total = 1.0
+    current_value = best_value = (shift - normalizer) / n_dim
     best_design = design.copy()
     for iteration in range(iterations):
         temperature = annealing_temperature(iteration, iterations)
         column_index = int(rng.integers(n_dim))
-        row_a, row_b = (int(row) for row in rng.choice(n_samples, 2, replace=False))
+        a, b = (n_fixed + int(row) for row in rng.choice(n_free, 2, replace=False))
         column = design[:, column_index]
-        with np.errstate(divide="ignore"):
-            delta = 2.0 * (
-                np.log(np.abs(column[row_b] - column))
-                - np.log(np.abs(column[row_a] - column))
-            )
-        delta[[row_a, row_b]] = 0.0
-        saved_a = log_products[row_a].copy()
-        saved_b = log_products[row_b].copy()
-        _set_row(log_products, row_a, saved_a + delta)
-        _set_row(log_products, row_b, saved_b - delta)
-        candidate_value = log_psi()
+        # A shared coordinate remains shared under any column permutation.
+        # As before, an infinite-to-infinite proposal consumes a draw and fails.
+        if math.isinf(shift):
+            rng.random()
+            continue
+        old = _row_terms(design, a, b)
+        column[a], column[b] = column[b], column[a]
+        candidate_shift, candidate_total = _updated_sum(
+            design, n_fixed, a, b, old, shift, total
+        )
+        candidate_value = (
+            candidate_shift + math.log(candidate_total) - normalizer
+        ) / n_dim
         increase = candidate_value - current_value
         if increase <= 0.0 or rng.random() < math.exp(-increase / temperature):
-            column[[row_a, row_b]] = column[[row_b, row_a]]
+            shift, total = candidate_shift, candidate_total
             current_value = candidate_value
             if current_value < best_value:
                 best_value = current_value
                 best_design = design.copy()
         else:
-            _set_row(log_products, row_a, saved_a)
-            _set_row(log_products, row_b, saved_b)
+            column[a], column[b] = column[b], column[a]
+        # Amortize a full refresh over at least n_free proposals.
+        if (iteration + 1) % max(1024, n_free) == 0:
+            shift = _pair_log_sum(design, n_fixed)
+            total = 1.0
+            current_value = (shift - normalizer) / n_dim
+
     # Guard against rounding drift of the incremental updates.
+    if n_fixed:
+        fixed = points[:n_fixed]
+        exact_best = log_maxpro_augment_criterion(fixed, best_design[n_fixed:])
+        initial = log_maxpro_augment_criterion(fixed, points[n_fixed:])
+        return best_design if exact_best <= initial else points.copy()
     exact_best = log_maxpro_criterion(best_design)
     return best_design if exact_best <= log_maxpro_criterion(points) else points.copy()
 
 
-def _anneal_augment(
-    points: npt.NDArray[np.float64],
-    iterations: int,
-    rng: np.random.Generator,
-    n_fixed: int,
+def _row_terms(
+    design: npt.NDArray[np.float64], a: int, b: int
 ) -> npt.NDArray[np.float64]:
-    """Run :func:`anneal_swaps` with fixed rows on the free-row pair block.
+    """Return log weights of changed pairs, each counted once."""
+    gaps = design[[a, b], None, :] - design
+    # Exclude self pairs and (a, b), whose absolute gaps never change.
+    gaps[:, [a, b], :] = 1.0
+    np.abs(gaps, out=gaps)
+    np.log(gaps, out=gaps)
+    terms = -2.0 * gaps.sum(axis=2)
+    terms[:, [a, b]] = -math.inf
+    return terms
 
-    Only the ``(n_free, n_samples)`` log products of the pairs that involve a
-    free row are kept (see
-    :func:`~optiseed.metrics.maxpro.free_log_products`), so the memory is
-    ``O(n_free * n_samples)``. The random draws and the acceptance rule are
-    those of :func:`anneal_swaps`.
-    """
-    design = points.copy()
-    n_samples, n_dim = design.shape
-    fixed = design[:n_fixed]
-    # log_products[i, j]: free row n_fixed + i with row j; +inf for j = n_fixed + i.
-    log_products = free_log_products(fixed, design[n_fixed:])
-    normalizer = math.log(augment_pair_count(n_fixed, n_samples - n_fixed))
 
-    def log_psi() -> float:
-        if np.any(np.isneginf(log_products)):
-            return math.inf
-        return float((augment_log_sum(log_products, n_fixed) - normalizer) / n_dim)
-
-    initial_value = log_psi()
-    current_value = initial_value
-    best_value = initial_value
-    best_design = design.copy()
-    for iteration in range(iterations):
-        temperature = annealing_temperature(iteration, iterations)
-        column_index = int(rng.integers(n_dim))
-        row_a, row_b = (
-            n_fixed + int(row) for row in rng.choice(n_samples - n_fixed, 2, False)
-        )
-        column = design[:, column_index]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            delta = 2.0 * (
-                np.log(np.abs(column[row_b] - column))
-                - np.log(np.abs(column[row_a] - column))
-            )
-        delta[[row_a, row_b]] = 0.0
-        free_a, free_b = row_a - n_fixed, row_b - n_fixed
-        saved_a = log_products[free_a].copy()
-        saved_b = log_products[free_b].copy()
-        _set_free_row(log_products, n_fixed, free_a, saved_a + delta)
-        _set_free_row(log_products, n_fixed, free_b, saved_b - delta)
-        candidate_value = log_psi()
-        increase = candidate_value - current_value
-        if increase <= 0.0 or rng.random() < math.exp(-increase / temperature):
-            column[[row_a, row_b]] = column[[row_b, row_a]]
-            current_value = candidate_value
-            if current_value < best_value:
-                best_value = current_value
-                best_design = design.copy()
-        else:
-            _set_free_row(log_products, n_fixed, free_a, saved_a)
-            _set_free_row(log_products, n_fixed, free_b, saved_b)
-    # Guard against rounding drift of the incremental updates.
-    exact_best = log_maxpro_augment_criterion(fixed, best_design[n_fixed:])
-    if exact_best <= log_maxpro_augment_criterion(fixed, points[n_fixed:]):
-        return best_design
-    return points.copy()
+def _updated_sum(
+    design: npt.NDArray[np.float64],
+    n_fixed: int,
+    a: int,
+    b: int,
+    old: npt.NDArray[np.float64],
+    shift: float,
+    total: float,
+) -> tuple[float, float]:
+    """Update exp(shift) * total after swapping a and b in design."""
+    new = _row_terms(design, a, b)
+    # Shift up before exponentiation, even for a subnormal new gap.
+    peak = max(shift, float(new.max()))
+    scaled = total * math.exp(shift - peak)
+    removed = float(np.exp(old - peak).sum())
+    added = float(np.exp(new - peak).sum())
+    updated = scaled + (added - removed)
+    # Recover small residuals lost when a dominant pair disappears.
+    # Also check against the original scale to catch cumulative shrinkage.
+    if updated < 0.01 * max(1.0, scaled):
+        return _pair_log_sum(design, n_fixed), 1.0
+    return peak, updated
 
 
 def refine_continuous(
@@ -544,20 +517,3 @@ def generate(
         Points of shape ``(n_samples, space.n_dim)`` within the bounds.
     """
     return space.from_unit_cube(sample_unit(n_samples, space.n_dim, config, rng))
-
-
-def _set_row(
-    matrix: npt.NDArray[np.float64], index: int, row: npt.NDArray[np.float64]
-) -> None:
-    matrix[index] = row
-    matrix[:, index] = row
-
-
-def _set_free_row(
-    log_products: npt.NDArray[np.float64],
-    n_fixed: int,
-    index: int,
-    row: npt.NDArray[np.float64],
-) -> None:
-    log_products[index] = row
-    log_products[:, n_fixed + index] = row[n_fixed:]

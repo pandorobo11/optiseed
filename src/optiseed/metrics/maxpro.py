@@ -20,8 +20,9 @@ the gradient recomputes pair terms after finding the log normalizer.
 For augmentation, :func:`log_maxpro_augment_criterion` and
 :func:`log_maxpro_augment_value_and_gradient` evaluate the criterion over the
 pairs that involve at least one free (new) point, leaving out the pairs of
-two fixed (existing) points. They work on the ``(n_free, n_fixed + n_free)``
-block of pair terms only, so their memory is
+two fixed (existing) points. The criterion streams large designs in bounded
+blocks. The gradient uses the ``(n_free, n_fixed + n_free)`` block of pair
+terms, so its memory is
 ``O(n_free * (n_fixed + n_free))`` plus a bounded difference block, never
 ``O((n_fixed + n_free)**2)``.
 
@@ -135,13 +136,16 @@ def _differences(
 
 def _pair_blocks(
     points: npt.NDArray[np.float64],
+    n_fixed: int = 0,
 ) -> Iterator[tuple[slice, slice, npt.NDArray[np.float64]]]:
     """Yield upper-triangle tiles of negative log products, excluding self pairs."""
     n, p = points.shape
     side = max(1, math.isqrt(_BLOCK_ELEMENTS // p))
-    for i in range(0, n, side):
-        rows = slice(i, i + side)
-        for j in range(i, n, side):
+    # Align a tile boundary with the first free row. Fixed rows only
+    # interact with free columns, even when the fixed prefix is very long.
+    for i in range(n_fixed - math.ceil(n_fixed / side) * side, n, side):
+        rows = slice(max(i, 0), i + side)
+        for j in range(max(i, n_fixed), n, side):
             cols = slice(j, j + side)
             if i == j and len(points[rows]) == 1:
                 continue
@@ -160,16 +164,16 @@ def _pair_blocks(
             yield rows, cols, terms
 
 
-def _pair_log_sum(points: npt.NDArray[np.float64]) -> float:
+def _pair_log_sum(points: npt.NDArray[np.float64], n_fixed: int = 0) -> float:
     """Accumulate the pair sum relative to the largest term seen so far."""
-    if math.comb(len(points), 2) * points.shape[1] <= _BLOCK_ELEMENTS:
+    if not n_fixed and math.comb(len(points), 2) * points.shape[1] <= _BLOCK_ELEMENTS:
         return float(
             logsumexp(_triangle_terms(points, *np.triu_indices(len(points), k=1)))
         )
 
     maximum = -math.inf
     total = 0.0
-    for rows, cols, terms in _pair_blocks(points):
+    for rows, cols, terms in _pair_blocks(points, n_fixed):
         if rows == cols:
             terms = terms[np.triu_indices(len(terms), k=1)]
         peak = float(terms.max())
@@ -383,6 +387,11 @@ def log_maxpro_augment_criterion(
     4.0
     """
     n_free, n_dim = free.shape
+    if n_free * (len(fixed) + n_free) * n_dim > _BLOCK_ELEMENTS:
+        log_sum = _pair_log_sum(np.concatenate((fixed, free)), len(fixed))
+        return float(
+            (log_sum - math.log(augment_pair_count(len(fixed), n_free))) / n_dim
+        )
     log_products = free_log_products(fixed, free)
     if np.any(np.isneginf(log_products)):
         return math.inf

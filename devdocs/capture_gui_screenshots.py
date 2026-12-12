@@ -177,10 +177,19 @@ def choose(page: Page, scope: Locator, label: str, option: str) -> None:
 
 
 def press(page: Page, scope: Locator, name: str) -> None:
+    """Press a run button and wait for its result: downloads and a chart."""
     scope.get_by_role("button", name=name, exact=True).click()
     # Leave no hover or focus highlight on the button in the screenshot.
     page.mouse.move(WIDTH - 1, 1)
     page.evaluate("() => document.activeElement && document.activeElement.blur()")
+    # Every run button shows downloads and at least one chart; waiting for
+    # them guards against measuring the page before a delayed rerun.
+    scope.get_by_test_id("stDownloadButton").first.wait_for(
+        state="visible", timeout=300_000
+    )
+    scope.get_by_test_id("stVegaLiteChart").first.wait_for(
+        state="visible", timeout=300_000
+    )
     settle(page)
 
 

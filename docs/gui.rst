@@ -150,7 +150,7 @@ as the seed reproduces the comparison, and with the same method and config the
 **Generate** tab, the command line and Python give the same points.
 
 .. figure:: _static/gui/compare.png
-   :alt: The Compare methods tab: a table of quality metrics for sobol, lhs, gfp, best-candidate and maxpro with the best values starred, and one scatter plot of temperature against pressure per method.
+   :alt: The Compare methods tab: a table of quality metrics for sobol, lhs, gfp, best-candidate and maxpro with the best values starred, and one scatter plot per method with temperature on the x-axis and pressure on the y-axis.
    :width: 100%
 
    Five methods compared with 30 points and seed 42: the metric table marks the best value of each metric, and the plots share their scales.

@@ -119,7 +119,10 @@ factor 2 are used, and each image is clipped to the inputs and the first
 chart and reduced to 256 colours. The script writes `generate.png`,
 `compare.png`, `augment.png`, `select.png` and `documentation.png`, overwriting
 the previous ones, and stops with an error when the page shows an exception
-or an error message. Keep each image below about 300 KB.
+or an error message. Keep each image below about 300 KB. Four images are
+byte-identical between captures; `compare.png` shows measured timings and so
+differs in its timing column each time, so commit it only when the GUI
+changed.
 
 ## Dependency audit
 

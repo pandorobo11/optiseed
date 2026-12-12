@@ -133,7 +133,12 @@ their candidate indices.
 
 ![The Generate tab: sidebar bounds table and a 30-point MaxPro design with its scatter-plot matrix](docs/_static/gui/generate.png)
 
+<details>
+<summary>The Select tab</summary>
+
 ![The Select tab: 15 points selected by maximin over 400 faint candidates of a constrained region](docs/_static/gui/select.png)
+
+</details>
 
 The manual's [GUI page](docs/gui.rst) shows every tab.
 

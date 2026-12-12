@@ -21,6 +21,7 @@ DOCUMENTATION_TOPICS: dict[str, str] = {
     "Getting started": "getting-started.html",
     "Graphical interface": "gui.html",
     "Methods and metrics": "methods/index.html",
+    "Choosing a method": "methods/choosing.html",
     **{f"Method: {name}": f"methods/{name}.html" for name in api.list_methods()},
     "Quality metrics": "methods/metrics.html",
     "Augmenting existing points": "augment.html",

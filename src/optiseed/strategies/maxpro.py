@@ -140,8 +140,8 @@ def anneal_swaps(
     Parameters
     ----------
     points : numpy.ndarray
-        Initial design of shape ``(n_samples, n_dim)`` with at least two free
-        rows, whose values are distinct in every column.
+        Initial design in ``[0, 1]`` of shape ``(n_samples, n_dim)`` with at
+        least two free rows, whose values are distinct in every column.
     iterations : int
         Number of swaps to attempt.
     rng : numpy.random.Generator

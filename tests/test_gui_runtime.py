@@ -1,5 +1,7 @@
 """Tests of the MaxPro runtime estimate shown as a GUI warning."""
 
+import doctest
+
 import pytest
 
 from optiseed import api
@@ -212,3 +214,9 @@ def test_slow_estimate_matches_warning() -> None:
     assert runtime.format_seconds(estimate.seconds) in message
     slow = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False}, repeats=2)
     assert slow is not None and not slow.continuous
+
+
+def test_module_doctests_pass() -> None:
+    result = doctest.testmod(runtime)
+    assert result.attempted > 0
+    assert result.failed == 0

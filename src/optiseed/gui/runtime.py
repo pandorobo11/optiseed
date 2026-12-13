@@ -333,7 +333,7 @@ def maxpro_slow_estimate(
 
     Examples
     --------
-    >>> maxpro_slow_estimate(1000, 6, {"continuous": True}).continuous
+    >>> maxpro_slow_estimate(1500, 6, {"continuous": True}).continuous
     True
     >>> maxpro_slow_estimate(100, 6, {"continuous": True}) is None
     True
@@ -388,7 +388,7 @@ def maxpro_warning(
 
     Examples
     --------
-    >>> maxpro_warning(1000, 6, {"continuous": True}) is not None
+    >>> maxpro_warning(1500, 6, {"continuous": True}) is not None
     True
     >>> maxpro_warning(100, 6, {"continuous": True}) is None
     True

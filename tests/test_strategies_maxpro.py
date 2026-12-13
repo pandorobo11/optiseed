@@ -169,34 +169,43 @@ def test_periodic_refresh_preserves_guard() -> None:
 
 
 def test_periodic_refresh_recomputes_the_sum(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Full sums outside _updated_sum (whose cancellation rebuilds are left
+    # Full sums outside _guarded_sum (whose cancellation rebuilds are left
     # out) happen at the start and after every 1024 proposals for n <= 1024.
     proposals = 0
     inside = False
     refreshes: list[int] = []
+    builds: list[int] = []
+    rebuild = maxpro._rebuild_cache
+
+    def spy_rebuild(weights: np.ndarray, design: np.ndarray, n_fixed: int) -> None:
+        builds.append(proposals)
+        rebuild(weights, design, n_fixed)
+
+    monkeypatch.setattr(maxpro, "_rebuild_cache", spy_rebuild)
     pair_log_sum = metrics._pair_log_sum
-    updated_sum = maxpro._updated_sum
+    guarded_sum = maxpro._guarded_sum
 
     def spy_pair_log_sum(design: np.ndarray, n_fixed: int = 0) -> float:
         if not inside:
             refreshes.append(proposals)
         return pair_log_sum(design, n_fixed)
 
-    def spy_updated_sum(*args: object) -> tuple[float, float]:
+    def spy_guarded_sum(*args: object) -> tuple[float, float]:
         nonlocal proposals, inside
         proposals += 1
         inside = True
         try:
-            return updated_sum(*args)  # type: ignore[arg-type]
+            return guarded_sum(*args)  # type: ignore[arg-type]
         finally:
             inside = False
 
     monkeypatch.setattr(maxpro, "_pair_log_sum", spy_pair_log_sum)
-    monkeypatch.setattr(maxpro, "_updated_sum", spy_updated_sum)
+    monkeypatch.setattr(maxpro, "_guarded_sum", spy_guarded_sum)
     rng = np.random.default_rng(0)
-    anneal_swaps(initial_design(20, 5, rng), 2050, rng)
-    assert proposals == 2050
-    assert refreshes == [0, 1024, 2048]
+    anneal_swaps(initial_design(20, 5, rng), 8200, rng)
+    assert proposals == 8200
+    assert refreshes == list(range(0, 8200, 1024))
+    assert builds == [0, 8192]
 
 
 def test_remove_and_restore_dominant_pair() -> None:
@@ -262,3 +271,89 @@ def test_swap_terms_match_separate_reductions(n_dim: int) -> None:
     np.testing.assert_array_equal(old, reference())
     points[[a, b], column] = points[[b, a], column]
     np.testing.assert_array_equal(new, reference())
+
+
+@pytest.mark.parametrize("n_fixed", [0, 7])
+def test_cached_swaps_against_direct_products(
+    n_fixed: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rng = np.random.default_rng(123)
+    points = rng.random((23, 5))
+    if n_fixed:
+        points[0] = points[1]
+    proposal = maxpro._cached_swap
+    calls = 0
+
+    def verify(
+        weights: np.ndarray, column: np.ndarray, a: int, b: int, fixed: int
+    ) -> tuple[np.ndarray, np.ndarray, float]:
+        nonlocal calls
+        calls += 1
+        # Observe the actual design after earlier acceptances and rejections.
+        design = column.base
+        assert isinstance(design, np.ndarray)
+        gaps = design[fixed:, None, :] - design
+        with np.errstate(divide="ignore"):
+            direct = 1 / np.prod(gaps**2, axis=2)
+        np.fill_diagonal(direct[:, fixed:], 0)
+        np.testing.assert_allclose(weights, direct, rtol=1e-12)
+        left, right, delta = proposal(weights, column, a, b, fixed)
+        before = metrics._pair_log_sum(design, fixed)
+        column[a], column[b] = column[b], column[a]
+        after = metrics._pair_log_sum(design, fixed)
+        column[a], column[b] = column[b], column[a]
+        assert delta * math.exp(-before) == pytest.approx(
+            math.expm1(after - before), rel=1e-11, abs=1e-12
+        )
+        return left, right, delta
+
+    monkeypatch.setattr(maxpro, "_cached_swap", verify)
+    result = anneal_swaps(points, 300, rng, n_fixed=n_fixed)
+    assert calls == 300
+    np.testing.assert_array_equal(result[:n_fixed], points[:n_fixed])
+    assert metrics._pair_log_sum(result, n_fixed) <= metrics._pair_log_sum(
+        points, n_fixed
+    )
+
+
+@pytest.mark.parametrize("d", [2, 50, 100])
+def test_unsafe_permutations_use_log_path(d: int) -> None:
+    design = np.random.default_rng(0).random((64, d))
+    if d == 2:
+        # Distinct pairs are safe initially but a swap could combine both gaps.
+        design[:2, 0] = [0, 1e-100]
+        design[2:4, 1] = [0, 1e-100]
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        assert maxpro._swap_cache(design, 0, 100) is None
+        result = anneal_swaps(design, 100, np.random.default_rng(1))
+    assert log_maxpro_criterion(result) <= log_maxpro_criterion(design)
+
+
+def test_cache_budget_counts_only_free_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    design = np.random.default_rng(0).random((512, 4))
+    monkeypatch.setattr(maxpro, "_CACHE_BYTES", 300 * 512 * 8)
+    assert maxpro._swap_cache(design, 211, 1000) is None
+    weights = maxpro._swap_cache(design, 212, 1000)
+    assert weights is not None and weights.shape == (300, 512)
+    np.testing.assert_array_equal(weights[:, 212:], weights[:, 212:].T)
+    np.testing.assert_array_equal(weights[:, 212:].diagonal(), 0)
+
+
+def test_cached_swap_cancellation() -> None:
+    design = np.array([[0.0, 0.0], [1e-60, 1e-60], [0.5, 0.5], [0.9, 0.9]])
+    weights = maxpro._swap_cache(design, 0, 100)
+    assert weights is not None
+    shift = metrics._pair_log_sum(design)
+    _, _, delta = maxpro._cached_swap(weights, design[:, 0], 1, 2, 0)
+    design[[1, 2], 0] = design[[2, 1], 0]
+    updated = 1 + delta * math.exp(-shift)
+    assert updated < 0.01
+    assert maxpro._guarded_sum(design, 0, shift, 1, updated) == (
+        metrics._pair_log_sum(design),
+        1.0,
+    )
+
+
+def test_one_dimension_retains_log_path_for_ties() -> None:
+    design = initial_design(8, 1, np.random.default_rng(0))
+    assert maxpro._swap_cache(design, 0, 1000) is None

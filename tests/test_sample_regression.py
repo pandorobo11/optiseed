@@ -52,15 +52,16 @@ EXPECTED: dict[str, list[list[float]]] = {
         [0.07985512141810835, -4.242566119607634, 137.71674009201112],
     ],
     "maxpro": [
-        [0.12606704765646157, 5.0, 162.73612448295805],
-        [0.595104725917965, 3.3897808170393358, 100.0],
-        [0.788537789318803, -5.0, 176.37212062013353],
-        [0.0, -3.6322106312754605, 114.77185384430288],
-        [0.35515704481306787, -1.023389944230285, 200.0],
-        [1.0, 0.657561388489956, 137.62261683383136],
+        [0.1260670476564616, 5.0, 162.73612448295808],
+        [0.5951047259179649, 3.3897808170393375, 100.0],
+        [0.7885377893188031, -5.0, 176.37212062013353],
+        [0.0, -3.632210631275461, 114.77185384430287],
+        [0.35515704481306787, -1.0233899442302845, 200.0],
+        [1.0, 0.6575613884899578, 137.62261683383136],
     ],
 }
 
+# Re-recorded with the swap cache. This seed retains the original permutations.
 EXPECTED_MAXPRO_DISCRETE = [
     [0.22409141228267018, 4.069722904551577, 160.3219615601485],
     [0.5303889625809273, 2.2964609147901784, 112.2408084086755],
@@ -85,7 +86,12 @@ def test_sample_matches_recorded_points(method: optiseed.Method) -> None:
     assert design.n_existing == 0
 
 
-def test_maxpro_stage_one_matches_recorded_points() -> None:
+@pytest.mark.parametrize("cached", [True, False])
+def test_maxpro_stage_one_matches_recorded_points(
+    cached: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not cached:
+        monkeypatch.setattr("optiseed.strategies.maxpro._CACHE_BYTES", 0)
     config = optiseed.MaxProConfig(continuous=False)
     design = optiseed.sample(6, SPACE, "maxpro", config=config, seed=SEED)
     np.testing.assert_allclose(

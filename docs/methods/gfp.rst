@@ -15,8 +15,10 @@ a pool of random candidates in the unit cube:
 3. Repeatedly add the candidate that is farthest from its nearest already
    selected point (ties go to the earlier candidate).
 
-Because each chosen point is removed from further consideration, the resulting
-design contains no duplicate points. Use ``"gfp"`` when you want large spacing
+Each chosen candidate is removed from further consideration, so distinct
+candidates are selected (in typical bounds this avoids duplicate points, though
+extremely narrow bounds can still round distinct unit-cube points to the same
+coordinates). Use ``"gfp"`` when you want large spacing
 between points and fast runtime—especially for large designs (above about
 1,000 points) or when adding points to an existing set with
 :func:`~optiseed.api.augment`.

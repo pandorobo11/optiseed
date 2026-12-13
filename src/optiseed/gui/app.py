@@ -1484,8 +1484,9 @@ def _show_selection(result: selection.SelectResult) -> None:
         else:
             st.caption(
                 f"Generated {pool.points.shape[0]} candidates "
-                f"({pool.feasible_fraction:.1%} feasible from "
-                f"{pool.n_evaluated:,} tested points, seed {pool.seed})."
+                f"({pool.n_accepted:,} of {pool.n_evaluated:,} tested points "
+                f"feasible, {100 * pool.feasible_fraction:.3g}%; "
+                f"seed {pool.seed})."
             )
     st.caption(
         "Rows in selection order; index is the 0-based row number of each "
@@ -1696,8 +1697,9 @@ def _show_comparison(result: comparison.Comparison) -> None:
         list(comparison.FOCUS_METRICS),
         help=(
             "Choose which metrics drive the overall assessment. "
-            "Pareto (✓) marks methods not beaten by another on every focus "
-            "metric; mean rank averages each method's rank across the focus "
+            "Pareto (✓) marks methods that no other method dominates (at least "
+            "as good on every focus metric and strictly better on at least "
+            "one); mean rank averages each method's rank across the focus "
             "metrics (1 is best)."
         ),
         key=COMPARE_FOCUS_WIDGET,

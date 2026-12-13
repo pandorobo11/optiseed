@@ -28,8 +28,9 @@ Options and trade-offs
    so ``seed`` has no effect.
 
 **Power-of-two sample sizes.** Sobol' sequences achieve their best balance when
-``n`` is a power of two. Any positive integer ``n`` is allowed, but other sizes
-are slightly less evenly balanced. If you need an arbitrary sample size with
+``n`` is a power of two. Non-power-of-two sample sizes are supported (up to
+SciPy's ``2**30`` sequence limit), though they are slightly less evenly
+balanced. If you need an arbitrary sample size with
 even coverage along every dimension, consider :doc:`lhs`.
 
 Example

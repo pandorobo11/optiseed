@@ -111,13 +111,14 @@ Press **Compare** to see:
 - **Distribution**: side-by-side scatter plots (or histograms when ``x`` and
   ``y`` are the same dimension or the space is 1D) on shared axes. With
   repeats, plots show repeat 1.
-- **Downloads**: **Metrics (CSV)** (per-repeat rows), **Summary (CSV)** (means,
-  standard deviations, and rankings), **All (ZIP)** (all CSVs and designs
-  together), plus individual design JSON and points CSV downloads for each
-  method.
+- **Downloads**: **Metrics (CSV)** (one row per method and repeat), **Summary
+  (CSV)** (means, standard deviations, and rankings), **All (ZIP)** (the CSVs
+  plus each method's repeat-1 design and points), and individual repeat-1
+  design JSON and points CSV downloads for each method.
 
-If you change any input after comparing, previous results are hidden until you
-press **Compare** again.
+If you change any sampling input after comparing, previous results are hidden
+until you press **Compare** again (or restore the previous inputs); changing
+**Focus** or plot controls updates the view immediately.
 
 Augment
 -------

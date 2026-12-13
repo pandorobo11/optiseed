@@ -184,12 +184,31 @@ def test_generate_inside_constraints_matches_library() -> None:
     assert bool((points[:, 0] + points[:, 1] / 50 <= 3).all())
     assert any(
         f"Generated {5 * N_SELECT} candidates" in c
-        and f"{pool.feasible_fraction:.1%} feasible from {pool.n_evaluated:,}" in c
+        and f"{pool.n_accepted:,} of {pool.n_evaluated:,} tested points feasible, "
+        f"{100 * pool.feasible_fraction:.3g}%"
+        in c
         and f"seed {SEED}" in c
         for c in _captions(app)
     )
     # Unselected pool points are drawn behind the selection.
     assert result.unselected.shape == (5 * N_SELECT - N_SELECT, 2)
+
+
+def test_small_nonzero_feasible_fraction_not_rounded_to_zero() -> None:
+    app = _app(seed="42")
+    app.text_area(key="space:text").input("x0, 0, 1")
+    app.number_input(key="select:n").set_value(1).run()
+    _constrain(app, "x0 < 0.0001")
+    result = _select(app)
+    assert result.pool is not None
+    assert 0 < result.pool.feasible_fraction < 0.0005
+    expected_pct = f"{100 * result.pool.feasible_fraction:.3g}%"
+    assert expected_pct != "0%"
+    assert any(
+        f"{result.pool.n_accepted:,} of {result.pool.n_evaluated:,} tested points "
+        f"feasible, {expected_pct}" in c
+        for c in _captions(app)
+    )
 
 
 def test_existing_points_with_generated_pool() -> None:

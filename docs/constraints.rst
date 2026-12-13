@@ -116,6 +116,12 @@ Expressions follow standard Python operator precedence.
 - **Equality constraints:** Exact equality (``==``) is not supported because
   continuous samples almost never hit an exact number. Instead, write a
   meaningful tolerance band such as ``abs(x1 - 10*x2) <= 0.5``.
+- **No short-circuiting and NaN handling:** Every sub-expression is evaluated
+  for every candidate point (unlike Python's short-circuiting ``and``/``or``).
+  If any intermediate result is ``NaN`` (for example ``sqrt`` or ``log`` of a
+  negative number), that point is rejected as infeasible even when another
+  branch is true—for instance, ``x0 < 0 or sqrt(x0) > 0`` rejects
+  ``x0 = -1``.
 
 Pool size and evaluation budget
 -------------------------------
@@ -141,8 +147,8 @@ GUI and command line
 
 - **Graphical interface:** The **Select** tab in the GUI (:doc:`gui`) lets you
   enter constraints directly using the syntax above, generate feasible
-  candidates, preview the region, and select initial or augmented points
-  interactively.
+  candidates, select initial or augmented points, and inspect the selected
+  points overlaid on the feasible candidates in the plots.
 - **Command line:** Generate and save a feasible pool in Python with
   :func:`~optiseed.api.feasible_candidates` and
   :func:`~optiseed.api.save_points`, then run ``optiseed select`` from the

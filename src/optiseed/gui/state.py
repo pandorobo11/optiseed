@@ -842,7 +842,7 @@ CONFIG_FIELD_HELP: Final[Mapping[tuple[str, str], str]] = {
     ),
     ("best-candidate", "candidates_per_point"): (
         "Multiplier for fresh candidates evaluated per new point. "
-        "Higher values improve spacing but slow down large designs."
+        "Higher values can improve spacing but slow down large designs."
     ),
     ("maxpro", "swap_iterations"): (
         "Number of coordinate-swap steps in stage 1. "

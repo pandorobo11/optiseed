@@ -321,11 +321,11 @@ def select(
     points are given, the first point is the candidate nearest to the center
     of the unit cube.
 
-    For ``"maxpro"``, any dimension whose values repeat across the candidates
-    and existing points (such as a discrete grid) automatically uses the
-    discrete numeric factor term of Joseph, Gul, and Ba (2020), so sharing a
-    level is penalized without causing division by zero. Dimensions without
-    repeated values use the continuous MaxPro term.
+    For ``"maxpro"``, any dimension whose values repeat among the distinct rows
+    of the candidates and existing points (such as a discrete grid)
+    automatically uses the discrete numeric factor term of Joseph, Gul, and Ba
+    (2020), so sharing a level is penalized without causing division by zero.
+    Dimensions without repeated values use the continuous MaxPro term.
 
     Ties (including scores that differ only by floating-point rounding) are
     broken by candidate order, favoring the smaller candidate index.

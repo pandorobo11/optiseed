@@ -88,8 +88,9 @@ MaxPro on grids
 Standard MaxPro becomes infinite whenever two points share an exact
 coordinate, which happens constantly on discrete grids. To handle grids
 cleanly, ``select`` automatically detects dimensions that have repeated
-coordinate values among your candidates (and any existing points) and applies
-the discrete-factor MaxPro extension of Joseph, Gul, and Ba (2020). Sharing a
+coordinate values among the distinct rows of your candidates and any existing
+points, and applies the discrete-factor MaxPro extension of Joseph, Gul, and Ba
+(2020). Sharing a
 level is still penalized—pushing selections to spread across levels—without
 scoring as infinite or forcing every level to be distinct. Dimensions without
 repeated values use the standard continuous MaxPro formula.

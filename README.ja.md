@@ -125,7 +125,7 @@ optiseed-gui   # needs the gui extra (see Installation)
 |---|---|---|
 | Sobol' 列 | `sobol` | 低乖離度列（任意のスクランブリング付き）。点数 `n` が 2 のべき乗のときに最も均等になります。 |
 | ラテン超方格 | `lhs` | 各次元の等幅な区間に 1 点ずつ配置します。任意で `random-cd` による乖離度最適化が可能です。 |
-| 貪欲最遠点法 | `gfp` | `candidate_ratio * n` 個の一様ランダム候補点から最遠点優先で選択します。 |
+| GFP（貪欲最遠点法） | `gfp` | `candidate_ratio * n` 個の一様ランダム候補点から最遠点優先で選択します。 |
 | Best Candidate | `best-candidate` | Mitchell のアルゴリズム。`k` 番目の点について `candidates_per_point * (k - 1)` 個の新たな候補点から最良の点を選びます。 |
 | MaxPro | `maxpro` | ラテン超方格のアニーリングと L-BFGS-B による連続最適化で最大射影基準（Joseph, Gul & Ba, 2015）を最小化します。 |
 
@@ -139,7 +139,7 @@ optiseed-gui   # needs the gui extra (see Installation)
 | `min_distance` | 大きいほど良い | 任意の 2 点間の最小ユークリッド距離。 |
 | `covering_radius` | 小さいほど良い | 単位超立方体内の任意の点から最も近い計画点までの最大距離（充填距離）。決定論的な下界推定値であり、高次元では精度が低下することがあります。 |
 | `projection_2d_min_distance` | 大きいほど良い | すべての 2 次元射影にわたる最小ペアワイズ距離。 |
-| `maxpro_criterion` | 小さいほど良い | 総合的な射影品質。2 点が同一の座標を共有する場合は `inf` になります。 |
+| `maxpro_criterion` | 小さいほど良い | 総合的な射影品質。いずれかの次元で 2 点が同じ座標値を持つ場合は `inf` になります。 |
 
 ## ドキュメント
 

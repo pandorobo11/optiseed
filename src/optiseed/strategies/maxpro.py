@@ -12,10 +12,13 @@ Gul and Ba (2015):
 
 :func:`augment_unit` extends an existing point set with the same two stages
 applied to the new points only, started from a greedy candidate selection.
-Both annealers use linear storage in the design size plus bounded pair
-blocks. A typical swap takes ``O(n * p)`` time. The pair sum is rebuilt
-every ``max(1024, n_free)`` proposals and whenever cancellation leaves
-less than 1% of the previous sum or the reference weight.
+Both annealers cache inverse pair products for ``O(n)`` swaps. They fall
+back to ``O(n * p)`` log-space swaps if the cache would exceed 64 MiB,
+the gaps cannot guarantee safe float64 products, the design has only
+one dimension or there are fewer proposals than free rows. They rebuild
+the pair sum every ``max(1024, n_free)`` proposals and whenever cancellation
+leaves less than 1% of the previous sum or the reference weight. Every
+eighth scheduled refresh also rebuilds the cache in place.
 
 References
 ----------
@@ -68,6 +71,9 @@ It is fixed (not a :class:`~optiseed.core.config.MaxProConfig` field). The
 greedy start costs ``O(AUGMENT_CANDIDATE_RATIO * n_new * (n_existing + n_new)
 * n_dim)`` time and ``O(AUGMENT_CANDIDATE_RATIO * n_new * n_dim)`` memory.
 """
+
+_CACHE_BYTES: Final[int] = 64 * 1024**2
+_CACHE_REFRESH_INTERVAL: Final[int] = 8  # In full objective refreshes.
 
 _INFEASIBLE_LOG_PSI: Final[float] = 1e6
 # Finite stand-in for log(psi) = inf in stage 2. Any finite log(psi) of points
@@ -125,15 +131,17 @@ def anneal_swaps(
     the two entries, and accepts the swap when ``log(psi)`` does not increase,
     or otherwise with probability ``exp(-increase / T)`` where ``T`` follows
     :func:`annealing_temperature`. A swap changes only the pair terms that
-    involve the two rows. Recomputing those terms costs ``O(n * p)`` time
-    and space. Initialization, drift checks and final verification stream
-    the included pairs in bounded blocks in ``O(n_free * n * p)`` time.
+    involve the two rows. A cache of shape ``(n_free, n)`` reduces a
+    typical proposal from ``O(n * p)`` to ``O(n)`` time and scratch space.
+    Checking the gap bounds costs ``O(p * n * log(n))`` time. Building the
+    cache, drift checks and final verification process the included pairs
+    in bounded blocks in ``O(n_free * n * p)`` time.
 
     Parameters
     ----------
     points : numpy.ndarray
-        Initial design of shape ``(n_samples, n_dim)`` with at least two free
-        rows, whose values are distinct in every column.
+        Initial design in ``[0, 1]`` of shape ``(n_samples, n_dim)`` with at
+        least two free rows, whose values are distinct in every column.
     iterations : int
         Number of swaps to attempt.
     rng : numpy.random.Generator
@@ -168,6 +176,8 @@ def anneal_swaps(
     total = 1.0
     current_value = best_value = (shift - normalizer) / n_dim
     best_design = design.copy()
+    refresh = max(1024, n_free)
+    weights = _swap_cache(design, n_fixed, iterations)
     for iteration in range(iterations):
         temperature = annealing_temperature(iteration, iterations)
         column_index = int(rng.integers(n_dim))
@@ -178,17 +188,33 @@ def anneal_swaps(
         if math.isinf(shift):
             rng.random()
             continue
-        old, new = _swap_terms(design, a, b, column_index)
-        column[a], column[b] = column[b], column[a]
-        candidate_shift, candidate_total = _updated_sum(
-            design, n_fixed, old, new, shift, total
-        )
+        if weights is None:
+            old, new = _swap_terms(design, a, b, column_index)
+            column[a], column[b] = column[b], column[a]
+            candidate_shift, candidate_total = _updated_sum(
+                design, n_fixed, old, new, shift, total
+            )
+        else:
+            left, right, delta = _cached_swap(weights, column, a, b, n_fixed)
+            column[a], column[b] = column[b], column[a]
+            candidate_shift, candidate_total = _guarded_sum(
+                design, n_fixed, shift, total, total + delta * math.exp(-shift)
+            )
+            # Track growth too, so gradual shrinkage still trips the guard.
+            if candidate_total > 1.0:
+                candidate_shift += math.log(candidate_total)
+                candidate_total = 1.0
         candidate_value = (
             candidate_shift + math.log(candidate_total) - normalizer
         ) / n_dim
         increase = candidate_value - current_value
         if increase <= 0.0 or rng.random() < math.exp(-increase / temperature):
             shift, total = candidate_shift, candidate_total
+            if weights is not None:
+                weights[a - n_fixed] = left
+                weights[b - n_fixed] = right
+                weights[:, a] = left[n_fixed:]
+                weights[:, b] = right[n_fixed:]
             current_value = candidate_value
             if current_value < best_value:
                 best_value = current_value
@@ -196,10 +222,15 @@ def anneal_swaps(
         else:
             column[a], column[b] = column[b], column[a]
         # Amortize a full refresh over at least n_free proposals.
-        if (iteration + 1) % max(1024, n_free) == 0:
+        if (iteration + 1) % refresh == 0:
             shift = _pair_log_sum(np.ascontiguousarray(design), n_fixed)
             total = 1.0
             current_value = (shift - normalizer) / n_dim
+            if (
+                weights is not None
+                and (iteration + 1) % (refresh * _CACHE_REFRESH_INTERVAL) == 0
+            ):
+                _rebuild_cache(weights, design, n_fixed)
 
     # Guard against rounding drift of the incremental updates.
     if n_fixed:
@@ -209,6 +240,80 @@ def anneal_swaps(
         return best_design if exact_best <= initial else points.copy()
     exact_best = log_maxpro_criterion(best_design)
     return best_design if exact_best <= log_maxpro_criterion(points) else points.copy()
+
+
+def _swap_cache(
+    design: npt.NDArray[np.float64], n_fixed: int, iterations: int
+) -> npt.NDArray[np.float64] | None:
+    """Bound every possible inverse product before entering linear space."""
+    n = len(design)
+    n_free = n - n_fixed
+    # In one dimension every proposal is a tie. Keep the original rounding
+    # and therefore the original conditional RNG draws and row order.
+    if design.shape[1] == 1:
+        return None
+    # For short runs the build alone can cost more than all proposals.
+    if iterations < n_free or n_free * n * 8 > _CACHE_BYTES:
+        return None
+    # Each column's smallest included gap is invariant under free swaps.
+    # Their product bounds even a proposal combining all the worst gaps.
+    # On the unit cube this also bounds every partial product and squared
+    # ratio. Leave headroom for summing up to 2**23 pairs (log < 16).
+    bound = 0.0
+    for column in design.T:
+        order = column.argsort()
+        gaps = np.diff(column[order])
+        if n_fixed:
+            free = order >= n_fixed
+            gaps = gaps[free[:-1] | free[1:]]
+        smallest = float(gaps.min())
+        if smallest == 0:
+            return None
+        bound -= 2 * math.log(smallest)
+        if bound > 650:
+            return None
+    weights = np.empty((n_free, n))
+    _rebuild_cache(weights, design, n_fixed)
+    return weights
+
+
+def _rebuild_cache(
+    weights: npt.NDArray[np.float64], design: npt.NDArray[np.float64], n_fixed: int
+) -> None:
+    """Recompute in place in blocks of at most 1 MiB or one row."""
+    step = max(1, (1 << 17) // len(design))
+    for start in range(0, len(weights), step):
+        block = weights[start : start + step]
+        first = n_fixed + start
+        block.fill(1.0)
+        for column in design.T:
+            gaps = column[first : first + len(block), None] - column
+            gaps *= gaps
+            block *= gaps
+        np.fill_diagonal(block[:, first:], 1.0)
+        np.reciprocal(block, out=block)
+        np.fill_diagonal(block[:, first:], 0.0)
+
+
+def _cached_swap(
+    weights: npt.NDArray[np.float64],
+    column: npt.NDArray[np.float64],
+    a: int,
+    b: int,
+    n_fixed: int,
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], float]:
+    """Propose two rows without changing the cache until acceptance."""
+    x, y = weights[a - n_fixed], weights[b - n_fixed]
+    u = column - column[a]
+    v = column - column[b]
+    # The mutual pair and both diagonal entries are unchanged.
+    u[a] = u[b] = v[a] = v[b] = 1.0
+    ratio = u / v
+    ratio *= ratio
+    left = x * ratio
+    right = y / ratio
+    delta = float(((left - x) + (right - y)).sum())
+    return left, right, delta
 
 
 def _swap_terms(
@@ -245,7 +350,17 @@ def _updated_sum(
     scaled = total * math.exp(shift - peak)
     removed = float(np.exp(old - peak).sum())
     added = float(np.exp(new - peak).sum())
-    updated = scaled + (added - removed)
+    return _guarded_sum(design, n_fixed, peak, scaled, scaled + (added - removed))
+
+
+def _guarded_sum(
+    design: npt.NDArray[np.float64],
+    n_fixed: int,
+    peak: float,
+    scaled: float,
+    updated: float,
+) -> tuple[float, float]:
+    """Recover from cancellation and track the reference scale."""
     # Recover small residuals lost when a dominant pair disappears.
     # Also check against the original scale to catch cumulative shrinkage.
     if updated < 0.01 * max(1.0, scaled):

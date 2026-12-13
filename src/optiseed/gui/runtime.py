@@ -1,7 +1,8 @@
 """Rough runtime estimate of MaxPro designs, used to warn before a slow run.
 
 MaxPro is the only method whose runtime grows quickly enough to make the GUI
-feel stuck: each annealing swap costs ``O(n * d)`` and the continuous
+feel stuck: cached swaps cost ``O(n)`` plus periodic ``O(n_free * n * d)``
+refreshes (uncached swaps cost ``O(n * d)``), and the continuous
 refinement costs ``O(n**2 * d)`` per evaluation (about 500 evaluations with
 the default ``max_iterations=200``); augmentation first selects its starting
 points greedily from ``100 * n_new`` candidates, which costs
@@ -16,7 +17,7 @@ import Streamlit.
 Examples
 --------
 >>> config = api.MaxProConfig()
->>> estimate_maxpro_seconds(1000, 6, config) > SLOW_THRESHOLD_SECONDS
+>>> estimate_maxpro_seconds(1500, 6, config) > SLOW_THRESHOLD_SECONDS
 True
 >>> maxpro_warning(16, 2, {"continuous": True}) is None
 True
@@ -34,14 +35,25 @@ from optiseed.gui import state
 SLOW_THRESHOLD_SECONDS: Final[float] = 5.0
 """Estimated MaxPro runtime above which the GUI shows a warning."""
 
-SWAP_SECONDS: Final[float] = 6e-9
-"""Seconds per annealing swap, per point in the design, per ``n_dim + 4``."""
+SWAP_SECONDS: Final[float] = 1.6e-9
+"""Amortized seconds per cached swap per point per ``n_dim + 6``.
 
-SWAP_DIM_OFFSET: Final[int] = 4
-"""Dimension-independent share of a swap's per-point cost, in dimensions."""
+Includes initialization, objective refreshes and cache rebuilds. Calibrated
+with default swap budgets on 50, 200, 1000 and 2000 points in 2, 5 and 10
+dimensions. The dimension term accounts for the full pair passes.
+"""
 
-SWAP_OVERHEAD_SECONDS: Final[float] = 1e-5
-"""Fixed seconds per annealing swap (Python overhead of one iteration)."""
+SWAP_DIM_OFFSET: Final[int] = 6
+"""Dimension-independent share of a cached swap's per-point cost."""
+
+SWAP_OVERHEAD_SECONDS: Final[float] = 7e-6
+"""Fixed seconds per cached swap (Python overhead of one iteration)."""
+
+# Mirrors the strategy's size limit. The minimum gaps are unknown before
+# sampling, so approximate the numerical cutoff by 32 dimensions (roughly
+# 650 / (3 * log(1000)) for minimum Latin gaps of order n**(-1.5)).
+_SWAP_CACHE_BYTES: Final[int] = 64 * 1024**2
+_SWAP_CACHE_DIM: Final[int] = 32
 
 REFINE_SECONDS: Final[float] = 7e-7
 """Seconds of the continuous refinement per point pair and dimension.
@@ -178,6 +190,14 @@ def estimate_maxpro_seconds(
         per_swap = (
             SWAP_SECONDS * n_total * (n_dim + SWAP_DIM_OFFSET) + SWAP_OVERHEAD_SECONDS
         )
+        if (
+            n_dim == 1
+            or swaps < n_new
+            or n_new * n_total * 8 > _SWAP_CACHE_BYTES
+            or n_dim > _SWAP_CACHE_DIM
+        ):
+            # Original log-domain swap calibration.
+            per_swap = 6e-9 * n_total * (n_dim + 4) + 1e-5
         seconds += swaps * per_swap
     if config.continuous:
         pairs = n_new * n_existing + n_new * (n_new - 1) / 2
@@ -324,7 +344,7 @@ def maxpro_slow_estimate(
 
     Examples
     --------
-    >>> maxpro_slow_estimate(1000, 6, {"continuous": True}).continuous
+    >>> maxpro_slow_estimate(1500, 6, {"continuous": True}).continuous
     True
     >>> maxpro_slow_estimate(100, 6, {"continuous": True}) is None
     True
@@ -379,7 +399,7 @@ def maxpro_warning(
 
     Examples
     --------
-    >>> maxpro_warning(1000, 6, {"continuous": True}) is not None
+    >>> maxpro_warning(1500, 6, {"continuous": True}) is not None
     True
     >>> maxpro_warning(100, 6, {"continuous": True}) is None
     True

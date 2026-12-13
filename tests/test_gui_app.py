@@ -1380,7 +1380,7 @@ def test_generate_warns_before_a_slow_maxpro_run() -> None:
     tab = app.tabs[0]
     assert _runtime_warnings(tab) == []
 
-    app.number_input(key="n_samples").set_value(1000).run()
+    app.number_input(key="n_samples").set_value(1500).run()
     warnings = _runtime_warnings(app.tabs[0])
     assert len(warnings) == 1
     assert "varies by machine" in warnings[0]
@@ -1403,7 +1403,7 @@ def test_compare_warns_when_maxpro_is_selected_and_slow() -> None:
     app.text_area(key="space:text").input(SIX_DIMENSIONS).run()
     assert _runtime_warnings(_compare_tab(app)) == []
 
-    app.number_input(key="n_samples").set_value(1000).run()
+    app.number_input(key="n_samples").set_value(1500).run()
     warnings = _runtime_warnings(_compare_tab(app))
     assert len(warnings) == 1 and "varies by machine" in warnings[0]
 

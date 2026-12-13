@@ -85,7 +85,12 @@ def test_sample_matches_recorded_points(method: optiseed.Method) -> None:
     assert design.n_existing == 0
 
 
-def test_maxpro_stage_one_matches_recorded_points() -> None:
+@pytest.mark.parametrize("cached", [True, False])
+def test_maxpro_stage_one_matches_recorded_points(
+    cached: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not cached:
+        monkeypatch.setattr("optiseed.strategies.maxpro._CACHE_BYTES", 0)
     config = optiseed.MaxProConfig(continuous=False)
     design = optiseed.sample(6, SPACE, "maxpro", config=config, seed=SEED)
     np.testing.assert_allclose(

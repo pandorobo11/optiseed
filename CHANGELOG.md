@@ -216,6 +216,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - MaxPro augmentation selects its initial points faster and the GUI estimates
   this stage using new timings. Scores switch to log space on underflow or
   overflow. Rounding near ties can change the points for a fixed seed.
+- MaxPro sampling and augmentation now cache inverse pair products during
+  annealing when numerically safe and within a 64 MiB cache budget. The GUI
+  runtime estimate reflects the faster swaps. Rounding can change which
+  swaps are accepted and thus the points generated for a fixed seed.
 - GUI charts: clearer markers for existing points and candidates. Existing
   points (**Augment**, **Select**) are now blue (`#1f6fd1`) and drawn as
   slightly larger, opaque squares in the scatter plots (also with many

@@ -689,7 +689,7 @@ def test_augment_warns_before_a_slow_maxpro_run() -> None:
 
     assert runtime_warnings() == []
 
-    app.number_input(key="augment:n_new").set_value(1000).run()
+    app.number_input(key="augment:n_new").set_value(1500).run()
     warnings = runtime_warnings()
     assert len(warnings) == 1
     assert "varies by machine" in warnings[0]

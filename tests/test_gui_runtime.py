@@ -1,5 +1,7 @@
 """Tests of the MaxPro runtime estimate shown as a GUI warning."""
 
+import doctest
+
 import pytest
 
 from optiseed import api
@@ -62,9 +64,10 @@ def test_single_new_point_skips_annealing_when_augmenting() -> None:
     assert runtime.maxpro_warning(1, 6, {"swap_iterations": 1_000_000}) is None
 
 
-def test_augment_candidate_ratio_matches_library() -> None:
+def test_strategy_constants_match_library() -> None:
     from optiseed.strategies import maxpro
 
+    assert runtime._SWAP_CACHE_BYTES == maxpro._CACHE_BYTES
     assert runtime._AUGMENT_CANDIDATE_RATIO == maxpro.AUGMENT_CANDIDATE_RATIO
 
 
@@ -75,7 +78,9 @@ def test_augment_candidate_ratio_matches_library() -> None:
         (500, 6, True, 1.3),
         (1000, 6, True, 4.7),
         (200, 20, True, 0.97),
-        (1000, 6, False, 2.5),
+        (1000, 5, False, 1.53),
+        (1000, 10, False, 2.08),
+        (2000, 10, False, 5.02),
     ],
 )
 def test_estimate_is_within_a_factor_of_three_of_measurements(
@@ -89,12 +94,13 @@ def test_estimate_is_within_a_factor_of_three_of_measurements(
 @pytest.mark.parametrize(
     ("n_existing", "n_new", "n_dim", "continuous", "measured"),
     [
-        # Default swap budget, with and without continuous refinement.
-        (100, 1600, 2, False, 3.24),
-        (100, 1600, 2, True, 4.51),
-        (100, 1600, 6, False, 9.01),
-        (100, 400, 6, True, 1.66),
-        (1000, 200, 6, True, 1.85),
+        # Default swap budget, with and without continuous refinement,
+        # measured with the linear greedy start and the swap cache.
+        (100, 1600, 2, False, 1.45),
+        (100, 1600, 2, True, 2.54),
+        (100, 1600, 6, False, 3.43),
+        (100, 400, 6, True, 0.80),
+        (1000, 200, 6, True, 0.79),
     ],
 )
 def test_augment_estimate_is_within_a_factor_of_three_of_measurements(
@@ -142,9 +148,10 @@ def test_warning_threshold_boundary() -> None:
 
 
 def test_default_threshold() -> None:
-    assert runtime.maxpro_warning(1000, 6, {}) is not None
+    assert runtime.maxpro_warning(1000, 6, {}) is None
+    assert runtime.maxpro_warning(1500, 6, {}) is not None
     assert runtime.maxpro_warning(200, 6, {}) is None
-    assert runtime.maxpro_warning(1000, 6, {"continuous": False}) is None
+    assert runtime.maxpro_warning(1500, 6, {"continuous": False}) is None
 
 
 def test_warning_without_continuous_suggests_fewer_points() -> None:
@@ -219,14 +226,20 @@ def test_rounded_duration(seconds: float, expected: tuple[int, str]) -> None:
 
 def test_slow_estimate_matches_warning() -> None:
     assert runtime.maxpro_slow_estimate(200, 6, {}) is None
-    assert runtime.maxpro_slow_estimate(1000, 6, {"max_iterations": 0}) is None
-    estimate = runtime.maxpro_slow_estimate(1000, 6, {})
+    assert runtime.maxpro_slow_estimate(1500, 6, {"max_iterations": 0}) is None
+    estimate = runtime.maxpro_slow_estimate(1500, 6, {})
     assert estimate is not None and estimate.continuous
     assert estimate.seconds == runtime.estimate_maxpro_seconds(
-        1000, 6, api.MaxProConfig()
+        1500, 6, api.MaxProConfig()
     )
-    message = runtime.maxpro_warning(1000, 6, {})
+    message = runtime.maxpro_warning(1500, 6, {})
     assert message is not None
     assert runtime.format_seconds(estimate.seconds) in message
     slow = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False}, repeats=2)
     assert slow is not None and not slow.continuous
+
+
+def test_module_doctests_pass() -> None:
+    result = doctest.testmod(runtime)
+    assert result.attempted > 0
+    assert result.failed == 0

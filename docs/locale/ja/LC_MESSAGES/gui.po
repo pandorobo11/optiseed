@@ -21,70 +21,70 @@ msgid "Any extra flags are forwarded to ``streamlit run``, for example ``optisee
 msgstr "追加のフラグはそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。ライブラリと ``optiseed`` CLI は ``gui`` extra なしでも動作します。"
 
 msgid "The page is available in English and Japanese. Switch it at any time with **Language / 言語** at the top of the sidebar; your inputs and results are kept, and the page shows the **Generate** tab. The choice is added to the page URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it, and the browser's Back and Forward buttons return to the previous language. To choose the language at launch, use ``--lang``:"
-msgstr "画面は英語と日本語に対応しています。サイドバー上部の **Language / 言語** でいつでも切り替えられ、入力内容と結果はそのまま保持されます（切り替え後は **Generate** タブが表示されます）。選択はページの URL に ``?lang=en`` または ``?lang=ja`` として追加されるため、ページを再読み込みしても維持され、ブラウザーの「戻る」「進む」で前の言語に戻ります。起動時に言語を指定するには ``--lang`` を使います:"
+msgstr "画面は英語と日本語に対応しています。サイドバー上部の **Language / 言語** でいつでも切り替えられ、入力内容と結果はそのまま保持されます（切り替え後は **生成** （Generate）タブが表示されます）。選択はページの URL に ``?lang=en`` または ``?lang=ja`` として追加されるため、ページを再読み込みしても維持され、ブラウザーの「戻る」「進む」で前の言語に戻ります。起動時に言語を指定するには ``--lang`` を使います:"
 
 msgid "or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``. Otherwise the page follows the browser's language (Japanese for a Japanese browser, English for any other). Method names, metric and dimension names, the ``index`` and ``role`` columns, downloaded files, and library error messages stay in English. ``optiseed-gui --help`` lists the options."
 msgstr "または環境変数 ``OPTISEED_GUI_LANGUAGE`` に ``en`` か ``ja`` を設定します。どちらも指定しない場合は、ブラウザーの言語に従います（日本語のブラウザーでは日本語、それ以外では英語）。手法名、品質指標名と次元名、 ``index`` 列と ``role`` 列、ダウンロードされるファイル、ライブラリのエラーメッセージは英語のままです。オプションの一覧は ``optiseed-gui --help`` で確認できます。"
 
 msgid "The optiseed GUI: the sidebar with the number of points, a bounds table with the dimensions temperature, pressure, and time, and the seed; the Generate tab with a 30-point MaxPro design, its points table, and its scatter-plot matrix."
-msgstr "optiseed GUI の画面: 点数、次元 temperature・pressure・time の範囲テーブル、シードを備えたサイドバーと、30 点の MaxPro 計画・点テーブル・散布図行列を表示する Generate タブ。"
+msgstr "optiseed GUI の画面: 点の数、次元 temperature・pressure・time の範囲の表、シードを備えたサイドバーと、30 点の MaxPro 計画・点テーブル・散布図行列を表示する「生成」タブ。"
 
 msgid "The **Generate** tab after sampling 30 MaxPro points with seed 42 in a three-dimensional space entered in the sidebar bounds table."
-msgstr "サイドバーの範囲テーブルに入力した 3 次元空間で、シード 42 により MaxPro で 30 点をサンプリングした後の **Generate** タブ。"
+msgstr "サイドバーの範囲の表に入力した 3 次元空間で、シード 42 により MaxPro で 30 点をサンプリングした後の **生成** タブ。"
 
 msgid "Sidebar settings"
 msgstr "サイドバー設定"
 
 msgid "The main page has four tabs: **Generate**, **Compare methods**, **Augment**, and **Select**. The **Settings** sidebar holds the inputs shared across tabs. Nothing runs until you press a tab's action button."
-msgstr "メイン画面には **Generate** 、 **Compare methods** 、 **Augment** 、 **Select** の 4 つのタブがあります。 **Settings** サイドバーにはタブ間で共有される入力項目がまとめられており、各タブの実行ボタンを押すまで計算は開始されません。"
+msgstr "メイン画面には **生成** （Generate）、 **手法の比較** （Compare methods）、 **追加配置** （Augment）、 **選択** （Select）の 4 つのタブがあります。 **設定** （Settings）サイドバーにはタブ間で共有される入力項目がまとめられており、各タブの実行ボタンを押すまで計算は開始されません。"
 
 msgid "Number of points"
-msgstr "点数（Number of points）"
+msgstr "点の数"
 
 msgid "A positive integer used by **Generate** and **Compare methods**. (**Augment** and **Select** have their own point-count inputs.)"
-msgstr "**Generate** および **Compare methods** で使用される正の整数です（ **Augment** と **Select** には独自の点数入力欄があります）。"
+msgstr "**生成** および **手法の比較** で使用される正の整数です（ **追加配置** と **選択** には独自の点の数入力欄があります）。"
 
 msgid "Bounds"
-msgstr "範囲（Bounds）"
+msgstr "範囲"
 
 msgid "The search space, entered in either **Table** mode (default) or **Text** mode:"
-msgstr "探索空間の定義です。 **Table** モード（既定）または **Text** モードで入力します。"
+msgstr "探索空間の定義です。 **表** モード（既定）または **テキスト** モードで入力します。"
 
 msgid "**Table**: one row per dimension with ``name``, ``lower``, and ``upper`` columns. Add or delete rows directly in the editor; blank rows are ignored. Provide names on every row or leave all names blank to use ``x0, x1, ...``."
-msgstr "**Table**: ``name`` 、 ``lower`` 、 ``upper`` 列を持つ表で 1 行につき 1 次元を入力します。エディタ上で直接行の追加・削除ができ、空行は無視されます。すべての行に次元名を入力するか、すべて空欄にして既定名 ``x0, x1, ...`` を使用してください。"
+msgstr "**表**: ``name`` 、 ``lower`` 、 ``upper`` 列を持つ表で 1 行につき 1 次元を入力します。エディタ上で直接行の追加・削除ができ、空行は無視されます。すべての行に次元名を入力するか、すべて空欄にして既定名 ``x0, x1, ...`` を使用してください。"
 
 msgid "**Text**: one dimension per line as ``lower, upper`` or ``name, lower, upper``, convenient for pasting many dimensions::"
-msgstr "**Text**: 1 行につき 1 次元を ``lower, upper`` または ``name, lower, upper`` 形式で入力します。多数の次元を貼り付ける際に便利です::"
+msgstr "**テキスト**: 1 行につき 1 次元を ``lower, upper`` または ``name, lower, upper`` 形式で入力します。多数の次元を貼り付ける際に便利です::"
 
 msgid "Under **Fill or load the table**, **Fill table** populates uniform bounds for a chosen number of dimensions, and **Load space or design JSON** loads bounds from a space file (:func:`~optiseed.api.load_space`) or a saved design JSON (:func:`~optiseed.api.save_design`)."
-msgstr "**Fill or load the table** の下にある **Fill table** は、指定した次元数に対して均一な範囲を一括入力します。 **Load space or design JSON** は、空間ファイル（ :func:`~optiseed.api.load_space` ）または保存済み計画 JSON（ :func:`~optiseed.api.save_design` ）から範囲を読み込みます。"
+msgstr "**表の一括入力・読み込み** の下にある **表に入力** は、指定した次元数に対して均一な範囲を一括入力します。 **探索空間または計画の JSON を読み込む** は、空間ファイル（ :func:`~optiseed.api.load_space` ）または保存済み計画 JSON（ :func:`~optiseed.api.save_design` ）から範囲を読み込みます。"
 
 msgid "Seed"
-msgstr "シード（Seed）"
+msgstr "シード"
 
 msgid "An integer from ``0`` to ``2**63 - 1``, or leave blank to draw a fresh seed automatically."
 msgstr "``0`` 以上 ``2**63 - 1`` 以下の整数です。空欄にすると新しいシードが自動生成されます。"
 
 msgid "Generate"
-msgstr "Generate"
+msgstr "生成"
 
 msgid "The **Generate** tab creates a single design with :func:`~optiseed.api.sample`, producing the exact same points as the CLI and Python API for the same inputs."
-msgstr "**Generate** タブは :func:`~optiseed.api.sample` を用いて単一の計画を生成します。同じ入力に対して CLI や Python API とまったく同一の点集合を生成します。"
+msgstr "**生成** タブは :func:`~optiseed.api.sample` を用いて単一の計画を生成します。同じ入力に対して CLI や Python API とまったく同一の点集合を生成します。"
 
 msgid "Pick a **Method** (see :doc:`methods/index`) and optionally open **Config** to adjust method settings. Hover each option's help icon for a short description. For ``maxpro``, leave **Auto** checked next to ``swap_iterations`` to scale automatically with the problem size, or uncheck it to enter a custom value."
-msgstr "**Method** で手法を選び（ :doc:`methods/index` を参照）、必要に応じて **Config** を開いて設定を調整します。各オプションのヘルプアイコンにカーソルを合わせると短い説明が表示されます。 ``maxpro`` では ``swap_iterations`` の横の **Auto** をオンのままにすると問題サイズに応じて自動設定され、オフにすると任意の値を入力できます。"
+msgstr "**手法** を選び（ :doc:`methods/index` を参照）、必要に応じて **設定** を開いて手法の設定を調整します。各オプションのヘルプアイコンにカーソルを合わせると短い説明が表示されます。 ``maxpro`` では ``swap_iterations`` の横の **自動** をオンのままにすると問題サイズに応じて自動設定され、オフにすると任意の値を入力できます。"
 
 msgid "When a large ``maxpro`` design is estimated to take more than a few seconds, a warning appears above **Generate** suggesting how to speed it up (for example, turning off ``continuous``). **Compare methods** and **Augment** show the same warning when applicable."
-msgstr "大規模な ``maxpro`` 計画で数秒以上かかると見込まれる場合、 **Generate** ボタンの上に警告が表示され、高速化のヒント（ ``continuous`` をオフにするなど）が案内されます。 **Compare methods** や **Augment** でも該当する場合は同じ警告が表示されます。"
+msgstr "大規模な ``maxpro`` 計画で数秒以上かかると見込まれる場合、 **生成** ボタンの上に警告が表示され、高速化のヒント（ ``continuous`` をオフにするなど）が案内されます。 **手法の比較** や **追加配置** でも該当する場合は同じ警告が表示されます。"
 
 msgid "Press **Generate** to view:"
-msgstr "**Generate** を押すと、以下が表示されます。"
+msgstr "**生成** を押すと、以下が表示されます。"
 
 msgid "the effective seed (use it to reproduce the design later; see :doc:`reproducibility`) and a table of generated points;"
 msgstr "実効シード（後から計画を再現するために使用します。 :doc:`reproducibility` を参照）および生成された点集合の表"
 
 msgid "a scatter-plot matrix (pairwise scatter plots below the diagonal and per-dimension histograms on the diagonal) with **Real** and **Unit cube** coordinate views. For more than six dimensions, pick up to six in **Dimensions**. For very large designs, scatter plots display a representative subset for responsiveness while histograms, the strata coverage table, and metrics always use all points;"
-msgstr "散布図行列（対角成分より下に 2 次元散布図、対角成分に各次元のヒストグラムを配置）。 **Real** （実座標）と **Unit cube** （単位超立方体）の座標表示を切り替えられます。7 次元以上ある場合は **Dimensions** で最大 6 次元まで選択できます。非常に大規模な計画では、応答性を保つため散布図のみ代表的な部分集合を描画しますが、ヒストグラム・層被覆テーブル・品質指標は常に全点を使用します"
+msgstr "散布図行列（対角成分より下に 2 次元散布図、対角成分に各次元のヒストグラムを配置）。 **実座標** と **単位超立方体** の座標表示を切り替えられます。7 次元以上ある場合は **次元** で最大 6 次元まで選択できます。非常に大規模な計画では、応答性を保つため散布図のみ代表的な部分集合を描画しますが、ヒストグラム・層被覆テーブル・品質指標は常に全点を使用します"
 
 msgid "a histogram of nearest-neighbor distances in the unit cube (for two or more points);"
 msgstr "単位超立方体における最近傍距離のヒストグラム（2 点以上の場合）"
@@ -96,79 +96,79 @@ msgid "downloads for the design JSON (:func:`~optiseed.api.save_design`) and poi
 msgstr "計画 JSON（ :func:`~optiseed.api.save_design` ）および点集合 CSV（ :func:`~optiseed.api.save_points` ）のダウンロードボタン"
 
 msgid "Compare methods"
-msgstr "Compare methods"
+msgstr "手法の比較"
 
 msgid "The **Compare methods** tab runs multiple methods side by side on the same space, point count, and seed so you can compare their quality metrics and visual distributions."
-msgstr "**Compare methods** タブでは、同じ探索空間・点数・シードで複数の手法を並べて実行し、品質指標や点の分布を比較できます。"
+msgstr "**手法の比較** タブでは、同じ探索空間・点の数・シードで複数の手法を並べて実行し、品質指標や点の分布を比較できます。"
 
 msgid "The Compare methods tab: the Repeats input, the Focus selection, a table of quality metrics for sobol, lhs, gfp, best-candidate, and maxpro with their mean rank, Pareto marks, and the best values starred, and one scatter plot per method with temperature on the x-axis and pressure on the y-axis."
-msgstr "Compare methods タブの画面: Repeats 入力、Focus 選択、sobol・lhs・gfp・best-candidate・maxpro の品質指標表（平均順位、パレート最適マーク、最良値スター付き）、および横軸 temperature・縦軸 pressure の手法別散布図。"
+msgstr "「手法の比較」タブの画面: 反復回数の入力、重視する指標の選択、sobol・lhs・gfp・best-candidate・maxpro の品質指標表（平均順位、パレート最適マーク、最良値スター付き）、および横軸 temperature・縦軸 pressure の手法別散布図。"
 
 msgid "Five methods compared with 30 points and seed 42: the metric table stars the best value per metric, summarizes Pareto optimality and mean rank, and displays side-by-side scatter plots on shared scales."
 msgstr "30 点・シード 42 で 5 手法を比較した結果: 品質指標表では各指標の最良値に ★ が付き、パレート最適性と平均順位がまとめられ、共通スケールで散布図が並べて表示されます。"
 
 msgid "Select which **Methods** to run, optionally expand **Config:** *method* to tune any method independently of the **Generate** tab, and choose **Repeats** (1 to 10) to average metrics over multiple seeds derived from the sidebar seed. When the seed is blank, one fresh seed is drawn and shared across all methods."
-msgstr "実行する **Methods** を選び、必要に応じて **Config:** *method* を開いて **Generate** タブとは独立に設定を調整します。 **Repeats** （1〜10）を指定すると、サイドバーのシードから派生した複数シードにわたって品質指標を平均化します。シードが空欄の場合は、新しいシードが 1 つ生成されて全手法で共有されます。"
+msgstr "実行する **手法** を選び、必要に応じて **設定:** *method* を開いて **生成** タブとは独立に設定を調整します。 **反復回数** （1〜10）を指定すると、サイドバーのシードから派生した複数シードにわたって品質指標を平均化します。シードが空欄の場合は、新しいシードが 1 つ生成されて全手法で共有されます。"
 
 msgid "Press **Compare** to see:"
-msgstr "**Compare** を押すと、以下が表示されます。"
+msgstr "**比較** を押すと、以下が表示されます。"
 
 msgid "**Focus** and the metrics table: choose **All metrics**, **Coverage**, **Projection**, or **Uniformity** to rank methods for your goal. Arrows show whether lower (↓) or higher (↑) is better, ★ marks the best value per metric and best mean rank, and ✓ marks Pareto-optimal methods. With multiple repeats, cells show ``mean ± standard deviation`` and the tab lists the derived seeds. Timing is shown for reference only and is excluded from rankings."
-msgstr "**Focus** と品質指標表: 目的に応じて **All metrics** 、 **Coverage** 、 **Projection** 、 **Uniformity** を選択して手法を順位付けします。矢印は小さいほど良い（↓）か大きいほど良い（↑）かを示し、★ は各指標および平均順位の最良値、✓ はパレート最適な手法を表します。複数回繰り返す場合はセルに ``平均 ± 標準偏差`` が表示され、派生シード一覧も表示されます。計算時間は参考値として表示され、順位付けには含まれません。"
+msgstr "**重視する指標** と品質指標表: 目的に応じて **すべての指標** 、 **被覆** 、 **射影** 、 **一様性** を選択して手法を順位付けします。矢印は小さいほど良い（↓）か大きいほど良い（↑）かを示し、★ は各指標および平均順位の最良値、✓ はパレート最適な手法を表します。複数回繰り返す場合はセルに ``平均 ± 標準偏差`` が表示され、派生シード一覧も表示されます。計算時間は参考値として表示され、順位付けには含まれません。"
 
 msgid "**Distribution**: side-by-side scatter plots (or histograms when ``x`` and ``y`` are the same dimension or the space is 1D) on shared axes. With repeats, plots show repeat 1."
-msgstr "**Distribution**: 共通の座標軸で並べた散布図（ ``x`` と ``y`` が同じ次元、または 1 次元空間の場合はヒストグラム）。複数回繰り返す場合は 1 回目の結果を表示します。"
+msgstr "**分布**: 共通の座標軸で並べた散布図（ ``x`` と ``y`` が同じ次元、または 1 次元空間の場合はヒストグラム）。複数回繰り返す場合は 1 回目の結果を表示します。"
 
 msgid "**Downloads**: **Metrics (CSV)** (one row per method and repeat), **Summary (CSV)** (means, standard deviations, and rankings), **All (ZIP)** (the CSVs plus each method's repeat-1 design and points), and individual repeat-1 design JSON and points CSV downloads for each method."
-msgstr "**Downloads**: **Metrics (CSV)** （手法と反復ごとに 1 行）、 **Summary (CSV)** （平均、標準偏差、順位）、 **All (ZIP)** （各種 CSV に加え、各手法の 1 回目の計画と点集合を同梱）、および各手法ごとの 1 回目の計画 JSON・点集合 CSV のダウンロード。"
+msgstr "**ダウンロード**: **品質指標（CSV）** （手法と反復ごとに 1 行）、 **サマリー（CSV）** （平均、標準偏差、順位）、 **すべて（ZIP）** （各種 CSV に加え、各手法の 1 回目の計画と点集合を同梱）、および各手法ごとの 1 回目の計画 JSON・点集合 CSV のダウンロード。"
 
 msgid "If you change any sampling input after comparing, previous results are hidden until you press **Compare** again (or restore the previous inputs); changing **Focus** or plot controls updates the view immediately."
-msgstr "比較後にサンプリング入力を変更すると、再度 **Compare** を押す（または入力を元に戻す）まで前回の結果は非表示になります。 **Focus** やグラフ表示設定の変更は即座に反映されます。"
+msgstr "比較後にサンプリング入力を変更すると、再度 **比較** を押す（または入力を元に戻す）まで前回の結果は非表示になります。 **重視する指標** やグラフ表示設定の変更は即座に反映されます。"
 
 msgid "Augment"
-msgstr "Augment"
+msgstr "追加配置"
 
 msgid "The **Augment** tab adds new space-filling points around points you already have using :func:`~optiseed.api.augment` (see :doc:`augment`). It uses the sidebar bounds and seed, and asks for **Number of new points** directly in the tab."
-msgstr "**Augment** タブは :func:`~optiseed.api.augment` を使って、既存の点集合の周囲に空間充填性の高い新しい点を追加配置します（ :doc:`augment` を参照）。サイドバーの範囲とシードを使用し、追加点数（ **Number of new points** ）はタブ内で直接指定します。"
+msgstr "**追加配置** タブは :func:`~optiseed.api.augment` を使って、既存の点集合の周囲に空間充填性の高い新しい点を追加配置します（ :doc:`augment` を参照）。サイドバーの範囲とシードを使用し、 **新しい点の数** はタブ内で直接指定します。"
 
 msgid "The Augment tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points as blue squares and new points as red circles."
-msgstr "Augment タブの画面: CSV ファイルから読み込んだ 6 個の既存点、14 個の新しい MaxPro 点、および既存点を青い四角・新しい点を赤い丸で表示する散布図行列。"
+msgstr "「追加配置」タブの画面: CSV ファイルから読み込んだ 6 個の既存点、14 個の新しい MaxPro 点、および既存点を青い四角・新しい点を赤い丸で表示する散布図行列。"
 
 msgid "Fourteen MaxPro points (red circles) added around six existing points (blue squares) that cluster at low temperature and pressure."
 msgstr "低温・低圧領域に偏った 6 個の既存点（青い四角）の周囲に、14 個の MaxPro 点（赤い丸）を追加配置した結果。"
 
 msgid "Enter **Existing points** directly in the table or upload them with **Load points CSV or design JSON**. If an uploaded design JSON uses a different space from the sidebar, the tab offers a button to load that design's space into the sidebar (or you can click **Keep the current table** to dismiss the upload). Choose an augmentation method (``gfp``, ``best-candidate``, or ``maxpro``), adjust its **Config** if needed, and press **Augment**."
-msgstr "**Existing points** を表に直接入力するか、 **Load points CSV or design JSON** でアップロードします。アップロードした計画 JSON の探索空間がサイドバーと異なる場合は、その空間をサイドバーへ読み込むボタンが表示されます（ **Keep the current table** をクリックしてアップロードを取り消すこともできます）。追加配置手法（ ``gfp`` 、 ``best-candidate`` 、 ``maxpro`` ）を選び、必要に応じて **Config** を調整して **Augment** を押してください。"
+msgstr "**既存点** を表に直接入力するか、 **点の CSV または計画の JSON を読み込む** でアップロードします。アップロードした計画 JSON の探索空間がサイドバーと異なる場合は、その空間をサイドバーへ読み込むボタンが表示されます（ **現在の表を維持** をクリックしてアップロードを取り消すこともできます）。追加配置手法（ ``gfp`` 、 ``best-candidate`` 、 ``maxpro`` ）を選び、必要に応じて **設定** を調整して **追加配置** を押してください。"
 
 msgid "Results show the combined points table (with a ``role`` column), color-coded charts (existing points as blue squares, new points as red circles, and stacked histograms), the combined quality report, and downloads for the augmented design JSON, all points CSV, and new points only CSV."
 msgstr "結果として、統合された点集合テーブル（ ``role`` 列付き）、役割別に色分けされたチャート（既存点は青い四角、新しい点は赤い丸、ヒストグラムは積み上げ表示）、統合後の品質レポート、および追加配置後の計画 JSON・全点 CSV・新しい点のみ CSV のダウンロードが表示されます。"
 
 msgid "Select"
-msgstr "Select"
+msgstr "選択"
 
 msgid "The **Select** tab chooses space-filling points from a candidate set with :func:`~optiseed.api.select` (see :doc:`select`), and is also how the GUI builds designs inside a constrained region (see :doc:`constraints`)."
-msgstr "**Select** タブは :func:`~optiseed.api.select` を使って候補集合から空間充填性の高い点を選択します（ :doc:`select` を参照）。GUI で制約領域内の計画を作成する際にもこのタブを使用します（ :doc:`constraints` を参照）。"
+msgstr "**選択** タブは :func:`~optiseed.api.select` を使って候補集合から空間充填性の高い点を選択します（ :doc:`select` を参照）。GUI で制約領域内の計画を作成する際にもこのタブを使用します（ :doc:`constraints` を参照）。"
 
 msgid "The Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by maximin, and the scatter-plot matrix with the selected points as red circles over the unselected candidates as small faint gray dots."
-msgstr "Select タブの画面: 制約領域 temperature + 10 * pressure <= 100 内で生成した 150 個の候補点、maximin 基準で選択された 15 点、および未選択の候補点（薄い灰色の小さな点）の上に選択された点（赤い丸）を重ねた散布図行列。"
+msgstr "「選択」タブの画面: 制約領域 temperature + 10 * pressure <= 100 内で生成した 150 個の候補点、maximin 基準で選択された 15 点、および未選択の候補点（薄い灰色の小さな点）の上に選択された点（赤い丸）を重ねた散布図行列。"
 
 msgid "Fifteen points selected by maximin from 150 candidates generated inside ``temperature + 10 * pressure <= 100`` (seed 42); unselected candidates appear as faint gray dots behind the selected points."
 msgstr "``temperature + 10 * pressure <= 100`` 内で生成した 150 個の候補点（シード 42）から maximin 基準で 15 点を選択した結果。未選択の候補点は選択された点の背後に薄い灰色の点として表示されます。"
 
 msgid "Choose a candidate source under **Candidates**:"
-msgstr "**Candidates** で候補点の供給元を選択します。"
+msgstr "**候補点** で候補点の供給元を選択します。"
 
 msgid "**Generate in the space** (default): generates a pool of feasible candidates from a scrambled Sobol' sequence in the sidebar space using the sidebar seed. Adjust **Candidates per selected point** (default 10) or open **Generation budget** to raise **Maximum points evaluated** if your feasible region is small."
-msgstr "**Generate in the space** （既定）: サイドバーの探索空間とシードを使い、スクランブル Sobol' 列から実行可能候補プールを生成します。実行可能領域が狭い場合は、 **Candidates per selected point** （既定値 10）を調整するか、 **Generation budget** を開いて **Maximum points evaluated** を引き上げてください。"
+msgstr "**探索空間内に生成** （既定）: サイドバーの探索空間とシードを使い、スクランブル Sobol' 列から実行可能候補プールを生成します。実行可能領域が狭い場合は、 **選択する点 1 つあたりの候補点の数** （既定値 10）を調整するか、 **生成の上限** を開いて **評価する点の最大数** を引き上げてください。"
 
 msgid "**Upload CSV or JSON**: upload candidates from a points CSV or saved design JSON. Every row is numbered from 0 in file order."
-msgstr "**Upload CSV or JSON**: 点集合 CSV または保存済み計画 JSON から候補点をアップロードします。各行にはファイル順に 0 始まりの番号が付けられます。"
+msgstr "**CSV または JSON をアップロード**: 点集合 CSV または保存済み計画 JSON から候補点をアップロードします。各行にはファイル順に 0 始まりの番号が付けられます。"
 
 msgid "Optional **Constraints (optional)** filter either source using one condition per line (click **Constraint syntax** for the full grammar in :doc:`constraints`). Invalid expressions are highlighted immediately and disable **Select** until fixed. You can also enter **Existing points (optional)** so new selections stay away from points you already have."
-msgstr "任意の **Constraints (optional)** では、1 行に 1 つの条件式を記述してどちらの候補点ソースもフィルタリングできます（文法の詳細は **Constraint syntax** をクリックして :doc:`constraints` を参照してください）。無効な式は即座に強調表示され、修正するまで **Select** ボタンが無効になります。また、 **Existing points (optional)** を入力すると、既存の点を避けるように新しい点を選択できます。"
+msgstr "**制約（任意）** では、1 行に 1 つの条件式を記述してどちらの候補点ソースもフィルタリングできます（文法の詳細は **制約の文法** をクリックして :doc:`constraints` を参照してください）。無効な式は即座に強調表示され、修正するまで **選択** ボタンが無効になります。また、 **既存点（任意）** を入力すると、既存の点を避けるように新しい点を選択できます。"
 
 msgid "Set **Number of points to select**, pick a **Criterion** (``maximin`` or ``maxpro``), and press **Select**. Results show the selected points and their 0-based candidate indices, scatter plots with unselected candidates as faint gray dots, the quality report, and CSV downloads for selected points, selected indices, combined existing and selected points, and (when generated) the candidate pool."
-msgstr "**Number of points to select** で選択点数を設定し、 **Criterion** （ ``maximin`` または ``maxpro`` ）を選んで **Select** を押します。結果には、選択された点と 0 始まりの候補点インデックス、未選択候補点を薄い灰色の点で描いた散布図、品質レポート、および選択点・選択インデックス・既存点と選択点の統合・候補プール（生成時）の各 CSV ダウンロードが表示されます。"
+msgstr "**選択する点の数** を設定し、 **基準** （ ``maximin`` または ``maxpro`` ）を選んで **選択** を押します。結果には、選択された点と 0 始まりの候補点インデックス、未選択候補点を薄い灰色の点で描いた散布図、品質レポート、および選択した点・選択した index・既存点と選択した点・候補プール（生成時）の各 CSV ダウンロードが表示されます。"
 
 msgid "Built-in manual"
 msgstr "内蔵マニュアル"
@@ -177,13 +177,13 @@ msgid "Installed wheels bundle this HTML manual, and ``optiseed-gui`` serves it 
 msgstr "インストール済みの wheel にはこの HTML マニュアルが同梱されており、 ``optiseed-gui`` がローカルで配信するため、アプリ内のリンクから関連ページを新しいブラウザタブで開けます。"
 
 msgid "**Manual** at the top of the sidebar opens the manual home page;"
-msgstr "サイドバー上部の **Manual** はマニュアルのトップページを開きます。"
+msgstr "サイドバー上部の **マニュアル** はマニュアルのトップページを開きます。"
 
 msgid "**About** *method* links open the documentation for the chosen method;"
-msgstr "**About** *method* リンクは選択中の手法の解説ページを開きます。"
+msgstr "*method* **について** のリンクは選択中の手法の解説ページを開きます。"
 
 msgid "**About selection** and **Constraint syntax** in the **Select** tab open :doc:`select` and :doc:`constraints`."
-msgstr "**Select** タブ内の **About selection** と **Constraint syntax** は、それぞれ :doc:`select` と :doc:`constraints` を開きます。"
+msgstr "**選択** タブ内の **選択について** と **制約の文法** は、それぞれ :doc:`select` と :doc:`constraints` を開きます。"
 
 msgid "The links open the manual in the page's language; the Python API reference is available in English only, so it opens in English for both languages. In a source checkout where the HTML manual has not been built yet, the sidebar shows the Sphinx build command instead."
 msgstr "リンクは画面の言語のマニュアルを開きます。Python API リファレンスは英語版のみのため、どちらの言語でも英語版を開きます。HTML マニュアルがまだビルドされていないソースチェックアウト環境では、代わりにサイドバーへビルドコマンドが表示されます。"

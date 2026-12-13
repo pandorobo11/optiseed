@@ -141,7 +141,7 @@ msgid "Optional ``*.csv`` file with a single ``index`` column containing the 0-b
 msgstr "任意の ``*.csv`` ファイル。選択された各点の ``CANDIDATES`` 内での 0 始まりの行番号（ヘッダーを除くデータ行のみ）を、選択順に単一の ``index`` 列として書き出します。インデックスを別ファイルに分けることで、 ``--out`` を通常の点集合ファイルのまま保てます。 ``--indices-out`` には ``--out`` と異なるファイルを指定する必要があります。"
 
 msgid "For constrained regions, generate a pool of feasible candidates in Python (:doc:`constraints`) and save it with :func:`~optiseed.api.save_points` for ``optiseed select``, or enter constraints directly in the GUI's **Select** tab (:doc:`gui`)."
-msgstr "制約領域を扱う場合は、Python で実行可能候補プールを生成し（ :doc:`constraints` ）、 :func:`~optiseed.api.save_points` で保存して ``optiseed select`` に渡すか、GUI の **Select** タブ（ :doc:`gui` ）で制約を直接入力してください。"
+msgstr "制約領域を扱う場合は、Python で実行可能候補プールを生成し（ :doc:`constraints` ）、 :func:`~optiseed.api.save_points` で保存して ``optiseed select`` に渡すか、GUI の **選択** （Select）タブ（ :doc:`gui` ）で制約を直接入力してください。"
 
 msgid "``evaluate``"
 msgstr "``evaluate``"

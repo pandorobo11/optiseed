@@ -15,7 +15,7 @@ msgid "Choosing a method"
 msgstr "手法の選び方"
 
 msgid "This page helps you pick a method for your problem. The flowchart covers the most common cases, and the tables below summarize each method's strengths, trade-offs, and measured quality. If two methods both look suitable, generate both and compare them on your own space with :func:`~optiseed.api.evaluate` or the GUI's **Compare methods** tab (:doc:`../gui`)."
-msgstr "このページでは、問題に適した手法を選ぶための指針を紹介します。フローチャートでは代表的なケースを整理し、続く表では各手法の長所・トレードオフおよび実測した品質指標をまとめています。2 つの手法がどちらも適しているように見える場合は、両方を生成して :func:`~optiseed.api.evaluate` や GUI の **Compare methods** タブ（ :doc:`../gui` ）でご自身の探索空間上で比較してください。"
+msgstr "このページでは、問題に適した手法を選ぶための指針を紹介します。フローチャートでは代表的なケースを整理し、続く表では各手法の長所・トレードオフおよび実測した品質指標をまとめています。2 つの手法がどちらも適しているように見える場合は、両方を生成して :func:`~optiseed.api.evaluate` や GUI の **手法の比較** （Compare methods）タブ（ :doc:`../gui` ）でご自身の探索空間上で比較してください。"
 
 msgid "Flowchart"
 msgstr "フローチャート"

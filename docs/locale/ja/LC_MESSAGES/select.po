@@ -102,7 +102,7 @@ msgid "Graphical interface"
 msgstr "グラフィカルインターフェース"
 
 msgid "The **Select** tab of the GUI (:doc:`gui`) lets you either generate candidates in the space (with optional constraints from :doc:`constraints`) or upload a CSV or design JSON, pass optional existing points, inspect plots and quality metrics, and download the selected points, indices, and candidate pool."
-msgstr "GUI（ :doc:`gui` ）の **Select** タブでは、探索空間内で候補点を生成する（ :doc:`constraints` の制約を任意に指定可能）か、CSV または計画 JSON をアップロードし、任意の既存点を指定してプロットや品質指標を確認し、選択された点・インデックス・候補プールをダウンロードできます。"
+msgstr "GUI（ :doc:`gui` ）の **選択** （Select）タブでは、探索空間内で候補点を生成する（ :doc:`constraints` の制約を任意に指定可能）か、CSV または計画 JSON をアップロードし、任意の既存点を指定してプロットや品質指標を確認し、選択された点・インデックス・候補プールをダウンロードできます。"
 
 msgid "References"
 msgstr "参考文献"

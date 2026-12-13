@@ -21,7 +21,7 @@ msgid "Centered discrepancy (``centered_discrepancy``)"
 msgstr "中心化乖離度（ ``centered_discrepancy`` ）"
 
 msgid "Measures how evenly the points are spread compared to a perfectly uniform distribution across all dimensions and subspaces (Hickernell, 1998). **Lower is better.** Computed with ``scipy.stats.qmc.discrepancy(points, method=\"CD\")``."
-msgstr "すべての次元および部分空間において、点集合が完全な一様分布と比較してどれだけ均一に広がっているかを測ります（Hickernell, 1998）。 **小さいほど良い指標です。** ``scipy.stats.qmc.discrepancy(points, method=\"CD\")`` によって計算されます。"
+msgstr "全体空間および座標軸の組み合わせからなる各部分空間において、点集合が完全な一様分布と比較してどれだけ均一に広がっているかを測ります（Hickernell, 1998）。 **小さいほど良い指標です。** ``scipy.stats.qmc.discrepancy(points, method=\"CD\")`` によって計算されます。"
 
 msgid "SciPy's ``\"CD\"`` returns the *squared* centered L2 discrepancy, and its scale depends on the number of dimensions. Only compare ``centered_discrepancy`` between designs with the same dimension."
 msgstr "SciPy の ``\"CD\"`` は *二乗された* 中心化 L2 乖離度を返し、そのスケールは次元数に依存します。 ``centered_discrepancy`` は必ず同じ次元数の計画同士で比較してください。"

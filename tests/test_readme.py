@@ -9,12 +9,21 @@ import pytest
 from optiseed.cli import main
 
 README = Path(__file__).resolve().parents[1] / "README.md"
+README_JA = Path(__file__).resolve().parents[1] / "README.ja.md"
 FENCE = re.compile(r"^```(\w+)\n(.*?)^```", re.MULTILINE | re.DOTALL)
 
 
-def _blocks(language: str) -> list[str]:
-    text = README.read_text(encoding="utf-8")
-    return [body for lang, body in FENCE.findall(text) if lang == language]
+def _all_blocks(path: Path) -> list[tuple[str, str]]:
+    text = path.read_text(encoding="utf-8")
+    return FENCE.findall(text)
+
+
+def _blocks(language: str, path: Path = README) -> list[str]:
+    return [body for lang, body in _all_blocks(path) if lang == language]
+
+
+def test_readme_ja_code_blocks_match_english() -> None:
+    assert _all_blocks(README_JA) == _all_blocks(README)
 
 
 def test_readme_has_python_examples() -> None:

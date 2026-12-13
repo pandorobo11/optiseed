@@ -266,6 +266,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Documentation
 
+- Japanese README (`README.ja.md`) with language links between `README.md`
+  and `README.ja.md`, Japanese GUI screenshots, and test coverage ensuring its
+  code blocks stay identical to `README.md` and free of repository-owner
+  mentions. Aligned the Japanese Sphinx manual (`docs/locale/ja/LC_MESSAGES/`)
+  with the localized Japanese GUI labels and clarified the Japanese centered
+  discrepancy wording on `methods/metrics`. Sampled points do not change.
 - GUI screenshots in English and Japanese: the English screenshots in
   `docs/_static/gui/` were retaken (they now show the **Language / 言語**
   selector), and Japanese ones (`generate.ja.png`, `compare.ja.png`,

@@ -1,12 +1,14 @@
-Methods and metrics
-===================
+Sampling methods
+================
 
-Every method generates points in the unit cube :math:`[0, 1]^d` and maps them
-to the search space with :meth:`Space.from_unit_cube
-<optiseed.api.Space.from_unit_cube>` at the end. Distances are Euclidean, and
-all randomness comes from one PCG64 generator seeded with the effective seed
-(see :doc:`../reproducibility`). :doc:`choosing` has a flowchart and a
-measured comparison to help you pick one.
+Every sampling method generates points in the unit cube :math:`[0, 1]^d` and
+then scales them to your search space with :meth:`Space.from_unit_cube
+<optiseed.api.Space.from_unit_cube>`. Distances are Euclidean, and all
+randomness in a call comes from one PCG64 generator built from the effective
+seed (see :doc:`../reproducibility`).
+
+Not sure which method to use? Start with :doc:`choosing` for a flowchart and a
+side-by-side comparison, or read :doc:`metrics` to see how designs are scored.
 
 .. list-table::
    :header-rows: 1
@@ -14,33 +16,33 @@ measured comparison to help you pick one.
 
    * - Method
      - Config
-     - Character
+     - Summary
    * - ``"sobol"``
      - :class:`~optiseed.api.SobolConfig`
-     - Low-discrepancy sequence; best balance when ``n`` is a power of two.
+     - Fast low-discrepancy sequence; best balanced when ``n`` is a power of
+       two (8, 16, 32, ...).
    * - ``"lhs"``
      - :class:`~optiseed.api.LHSConfig`
-     - One point per stratum in every dimension; optionally optimized for
-       centered discrepancy (``random-cd``).
+     - Places one point in each of ``n`` equal intervals along every dimension;
+       optionally optimized for low centered discrepancy (``random-cd``).
    * - ``"gfp"``
      - :class:`~optiseed.api.GFPConfig`
-     - Greedy farthest point selection from a fixed uniform candidate pool;
-       large minimum distance.
+     - Picks points greedily from a random candidate pool to maximize spacing;
+       fast with large minimum distance.
    * - ``"best-candidate"``
      - :class:`~optiseed.api.BestCandidateConfig`
-     - Mitchell's best candidate with fresh candidates for every point.
+     - Mitchell's best-candidate algorithm using fresh random candidates for
+       each point; very large minimum distance.
    * - ``"maxpro"``
      - :class:`~optiseed.api.MaxProConfig`
-     - Maximum projection design: good spread in every subspace projection.
-       The most expensive method.
+     - Maximum projection design that keeps points well spread across every
+       subset of dimensions; slowest method, strongest projections.
 
 .. toctree::
    :maxdepth: 1
 
-   choosing
    sobol
    lhs
    gfp
    best-candidate
    maxpro
-   metrics

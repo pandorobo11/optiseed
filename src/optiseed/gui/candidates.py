@@ -41,7 +41,7 @@ from optiseed.gui import state
 GENERATE: Final[str] = "Generate in the space"
 """Source option: generate a candidate pool in the sidebar space."""
 
-UPLOAD: Final[str] = "Upload CSV"
+UPLOAD: Final[str] = "Upload CSV or JSON"
 """Source option: read the candidates from an uploaded file."""
 
 SOURCES: Final[tuple[str, ...]] = (GENERATE, UPLOAD)
@@ -57,13 +57,14 @@ MAX_MAX_CANDIDATES: Final[int] = 2**30
 """Largest evaluation budget accepted by :class:`optiseed.api.FeasibleConfig`."""
 
 SYNTAX_HELP: Final[str] = (
-    "One condition per line; every line must hold. Use the dimension names of "
-    "the sidebar (in backticks when they contain spaces or punctuation, such "
-    "as `` `temperature [K]` ``) or `x[i]` for the column `i` counted from 0. "
-    "Operators: `+ - * / **`, comparisons `< <= > >=` (chains such as "
-    "`0 <= a - b <= 3` too), `and`, `or`, `not` and parentheses. Functions: "
-    "`abs sqrt exp log sin cos tan`, `min(...)` and `max(...)`; constants "
-    "`pi` and `e`. Text after `#` is a comment."
+    "Enter one condition per line; all conditions must hold. Reference "
+    "dimensions by their sidebar names (wrap names with spaces or punctuation "
+    "in backticks, such as `` `temperature [K]` ``) or by 0-based index "
+    "(`x[0]`, `x[1]`, ...). Supported operators: `+`, `-`, `*`, `/`, `**`, "
+    "comparisons `<`, `<=`, `>`, `>=` (including chains like `0 <= a - b <= 3`), "
+    "`and`, `or`, `not`, and parentheses. Functions: `abs`, `sqrt`, `exp`, "
+    "`log`, `sin`, `cos`, `tan`, `min(...)`, and `max(...)`; constants: `pi` "
+    "and `e`. Text after `#` is a comment."
 )
 """Short description of the constraint syntax, shown as the text area's help."""
 
@@ -131,13 +132,13 @@ def constraint_placeholder(space: api.Space) -> str:
     `a b` <= 0.5
     # one condition per line; every line must hold
     """
-    centres = space.bounds.mean(axis=1)
+    centers = space.bounds.mean(axis=1)
     if space.n_dim == 1:
-        condition = f"{quote_name(space.names[0], 0)} <= {_rounded(centres[0])}"
+        condition = f"{quote_name(space.names[0], 0)} <= {_rounded(centers[0])}"
     else:
         first = quote_name(space.names[0], 0)
         second = quote_name(space.names[1], 1)
-        condition = f"{first} + {second} <= {_rounded(centres[0] + centres[1])}"
+        condition = f"{first} + {second} <= {_rounded(centers[0] + centers[1])}"
     return f"{condition}\n# one condition per line; every line must hold"
 
 

@@ -4,28 +4,40 @@ Best candidate
 Method name ``"best-candidate"``, config
 :class:`~optiseed.api.BestCandidateConfig`.
 
-Algorithm
----------
+How it works
+------------
 
-1. Choose the first point uniformly at random.
-2. For the :math:`k`-th point (:math:`k \ge 2`), draw
+Mitchell's best-candidate algorithm places points one at a time, drawing a
+fresh batch of random candidates for every point:
+
+1. Place the first point uniformly at random in the unit cube.
+2. For each subsequent point :math:`k` (:math:`k \ge 2`), draw
    ``candidates_per_point * (k - 1)`` fresh uniform candidates and keep the
-   one whose distance to its nearest existing point is largest. Ties go to
-   the candidate with the smallest index.
+   one farthest from its nearest already-placed point (ties go to the earlier
+   candidate).
 
-Unlike :doc:`gfp`, the candidates are drawn anew for every point, and their
-number grows with the number of points already placed, so that later points
-still find gaps. This is Mitchell's best-candidate algorithm.
+Unlike :doc:`gfp`, candidates are regenerated at every step and the batch size
+grows as more points are placed, helping later points find remaining gaps. Use
+``"best-candidate"`` when maximizing spacing between points is your top
+priority and your design has up to about 1,000 points.
 
 .. raw:: html
    :file: _diagrams/best-candidate.html
 
-Start with the default ``candidates_per_point=10``. For small designs, try
-20 to 30 when maximizing the minimum distance matters. Larger candidate
-pools tend to move points toward the boundary. For designs above about
-1000 points, try 3 to 5 to manage runtime. The distance calculations for
-sampling cost :math:`O(k n^3 d)` for ``candidates_per_point`` :math:`k`,
-:math:`n` points and :math:`d` dimensions.
+Options and trade-offs
+----------------------
+
+``candidates_per_point`` (default ``10``)
+   Controls how many fresh candidates are tested per existing point at each
+   step. Start with the default ``10``. For small designs where maximizing the
+   minimum distance matters most, try ``20`` to ``30``—keeping in mind that
+   larger pools tend to push points toward the boundary and raise centered
+   discrepancy.
+
+**Runtime scaling.** Because both the number of candidates per step and the
+number of distance checks grow with ``n``, runtime increases rapidly with the
+number of points (roughly as :math:`n^3`). For designs above about 1,000
+points, lower ``candidates_per_point`` to ``3``–``5`` or switch to :doc:`gfp`.
 
 Example
 -------

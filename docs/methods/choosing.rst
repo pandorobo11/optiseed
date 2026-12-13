@@ -3,17 +3,17 @@
 Choosing a method
 =================
 
-This page helps you pick a method. The flowchart covers the usual cases; the
-comparison below it shows what each method is good and bad at, with measured
-values. When two methods both look suitable, generate both and compare them
-on your own space with :func:`~optiseed.api.evaluate` or the GUI's
-**Compare methods** tab (:doc:`../gui`).
+This page helps you pick a method for your problem. The flowchart covers the
+most common cases, and the tables below summarize each method's strengths,
+trade-offs, and measured quality. If two methods both look suitable, generate
+both and compare them on your own space with :func:`~optiseed.api.evaluate` or
+the GUI's **Compare methods** tab (:doc:`../gui`).
 
 Flowchart
 ---------
 
-Two questions decide which function to call; then pick the column for what
-matters most to you.
+Answer two quick questions to choose the right workflow, then pick the column
+that matches what matters most to you.
 
 .. raw:: html
 
@@ -98,18 +98,18 @@ matters most to you.
 
      <foreignObject x="320" y="66" width="320" height="70">
        <div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
-         <small>A constraint such as x0 + x1 &le; 1, integer factors, a fixed pool of materials</small></div>
+         <small>A constraint such as x0 + x1 &le; 1, integer factors, or a fixed pool of candidates</small></div>
      </foreignObject>
 
-     <foreignObject x="0" y="49" width="252" height="104">
-       <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a></strong>
-         <small>Picks a well-spread subset of allowed points you supply (for example from
-         <code>feasible_candidates</code>). Points you already have go in <code>existing</code>.</small></div>
+     <foreignObject x="0" y="45" width="252" height="114">
+       <div class="osf-b osf-fn"><strong><a href="../constraints.html">Constraints</a> &amp; <a href="../select.html"><code>select</code></a></strong>
+         <small>Generate allowed points with <code>feasible_candidates</code> or supply a grid/pool,
+         then pick a well-spread subset. Pass existing points as <code>existing</code>.</small></div>
      </foreignObject>
 
      <foreignObject x="320" y="186" width="320" height="60">
        <div class="osf-b osf-q"><strong>Do you already have points?</strong>
-         <small>Earlier experiments, hand-picked points</small></div>
+         <small>Earlier experiments or hand-picked points</small></div>
      </foreignObject>
 
      <foreignObject x="0" y="296" width="284" height="56">
@@ -137,14 +137,14 @@ matters most to you.
      <foreignObject x="328" y="400" width="136" height="164">
        <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
          <a href="maxpro.html"><code>maxpro</code></a>
-         <small>Only some factors may matter. The slowest method.</small></div>
+         <small>Only some factors may matter. Slowest method.</small></div>
      </foreignObject>
 
      <foreignObject x="476" y="400" width="136" height="164">
        <div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
          <ul><li><a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points</li>
            <li><a href="gfp.html"><code>gfp</code></a> beyond, faster</li></ul>
-         <small>Points drift to the boundary.</small></div>
+         <small>Points drift toward the boundary.</small></div>
      </foreignObject>
 
      <foreignObject x="624" y="400" width="136" height="164">
@@ -156,14 +156,14 @@ matters most to you.
    </div>
    <ul class="osf-tree osf-mobile" aria-label="Decision tree for choosing a method">
      <li><div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
-       <small>A constraint such as x0 + x1 &le; 1, integer factors, a fixed pool of materials</small></div>
+       <small>A constraint such as x0 + x1 &le; 1, integer factors, or a fixed pool of candidates</small></div>
        <ul>
          <li><span class="osf-edge osf-edge-yes">yes</span>
-           <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a></strong>
-             <small>Picks a well-spread subset of allowed points you supply. Points you already have go in <code>existing</code>.</small></div></li>
+           <div class="osf-b osf-fn"><strong><a href="../constraints.html">Constraints</a> &amp; <a href="../select.html"><code>select</code></a></strong>
+             <small>Generate allowed points with <code>feasible_candidates</code> or supply a grid/pool, then pick a well-spread subset. Pass existing points as <code>existing</code>.</small></div></li>
          <li><span class="osf-edge">no</span>
            <div class="osf-b osf-q"><strong>Do you already have points?</strong>
-             <small>Earlier experiments, hand-picked points</small></div>
+             <small>Earlier experiments or hand-picked points</small></div>
            <ul>
              <li><span class="osf-edge osf-edge-yes">yes</span>
                <div class="osf-b osf-fn"><strong><a href="../augment.html"><code>augment</code></a>: add points</strong>
@@ -180,10 +180,10 @@ matters most to you.
                  <small>What matters most?</small></div>
                <ul>
                  <li><div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
-                   <a href="maxpro.html"><code>maxpro</code></a><small>Only some factors may matter. The slowest method.</small></div></li>
+                   <a href="maxpro.html"><code>maxpro</code></a><small>Only some factors may matter. Slowest method.</small></div></li>
                  <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
                    <a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points,
-                   <a href="gfp.html"><code>gfp</code></a> beyond<small>Points drift to the boundary.</small></div></li>
+                   <a href="gfp.html"><code>gfp</code></a> beyond<small>Points drift toward the boundary.</small></div></li>
                  <li><div class="osf-b osf-leaf"><span class="osf-pri">Uniformity, or unsure</span>
                    <a href="sobol.html"><code>sobol</code></a> if n is 8, 16, 32, &hellip;;
                    <a href="lhs.html"><code>lhs</code></a> for any n</div></li>
@@ -193,36 +193,36 @@ matters most to you.
    </ul>
    </div>
 
-The tree in words:
+In plain words:
 
-#. **Is part of the box not allowed?** If a constraint (such as
-   ``x0 + x1 <= 1``) or discrete values (integer factors, a fixed pool of
-   materials) restrict the points, use :func:`~optiseed.api.select`
-   (:doc:`../select`). It chooses from candidates you supply, so it works for
-   any region you can list points of; see :ref:`select-constraints`. Pass
-   points you already have as ``existing``. Ask this first: the other
-   methods, ``augment`` included, place points anywhere in the box and
-   ignore constraints.
-#. **Do you already have points?** If so, :func:`~optiseed.api.augment`
-   (:doc:`../augment`) keeps them and adds new ones; it supports
-   ``"maxpro"``, ``"best-candidate"`` and ``"gfp"``. Otherwise use
+#. **Is part of the box not allowed?** If you have constraints (such as
+   ``x0 + x1 <= 1``), generate feasible points with
+   :func:`~optiseed.api.feasible_candidates` and pick a subset with
+   :func:`~optiseed.api.select` (see :doc:`../constraints`). If you already
+   have a discrete grid or fixed list of candidates, call
+   :func:`~optiseed.api.select` directly (see :doc:`../select`). Pass any
+   completed experiments as ``existing``. Check this first: ``sample`` and
+   ``augment`` place points anywhere in the box and ignore constraints.
+#. **Do you already have points?** If so, use :func:`~optiseed.api.augment`
+   (:doc:`../augment`) to keep them and fill the space around them. It supports
+   ``"maxpro"``, ``"best-candidate"``, and ``"gfp"``. Otherwise use
    :func:`~optiseed.api.sample`.
-#. **What matters most?** Pick the column:
+#. **What matters most?** Pick the matching group:
 
-   - **Projections.** Optimization problems often have many factors of
-     which a few drive the result. ``"maxpro"`` keeps points apart in every
-     projection onto a subset of factors, so the design stays useful
-     whichever factors turn out to matter. It is the slowest method: a few
-     seconds for 1000 points (see the times below).
-   - **Spacing.** ``"best-candidate"`` and ``"gfp"`` gave the largest
-     minimum distance and the smallest covering radius in the benchmark
-     below, at the cost of uniformity and projections. Use
-     ``"best-candidate"`` up to about 1000 points; its cost grows quickly
-     with ``n``, so use ``"gfp"`` for more points or when speed matters.
-   - **Uniformity, or unsure** (``sample`` only). ``"sobol"`` and ``"lhs"``
-     are both fast and uniform. The balance properties of Sobol' points hold
-     when ``n`` is a power of two; ``"lhs"`` covers every factor evenly for
-     any ``n``.
+   - **Projections.** Optimization problems often have many parameters where
+     only a few actually drive the objective. ``"maxpro"`` keeps points well
+     separated across every subset of dimensions, so the design stays effective
+     no matter which parameters turn out to matter. It is the slowest method—a
+     few seconds for 1,000 points (see the table below).
+   - **Spacing.** ``"best-candidate"`` and ``"gfp"`` give the largest minimum
+     distance and smallest empty gaps, though they are less uniform and weaker
+     in low-dimensional projections. Use ``"best-candidate"`` up to about 1,000
+     points; its runtime grows quickly with ``n``, so switch to ``"gfp"`` for
+     larger designs or when speed matters.
+   - **Uniformity, or not sure yet** (``sample`` only). ``"sobol"`` and
+     ``"lhs"`` are both fast and uniform. Sobol' points are best balanced when
+     ``n`` is a power of two (such as 16, 32, or 64), while ``"lhs"`` covers
+     every dimension evenly for any ``n``.
 
 Comparison
 ----------
@@ -233,51 +233,48 @@ Comparison
 
    * - Method
      - Strengths
-     - Weaknesses
-     - Time, 1000 points
-     - ``augment``
+     - Trade-offs
+     - Time (1,000 points)
+     - Supports ``augment``
    * - ``"sobol"``
-     - Low discrepancy; good projections; practically instant.
-     - Best balanced only when ``n`` is a power of two; small minimum distance.
+     - Very uniform (low discrepancy); good projections; nearly instant.
+     - Best balanced when ``n`` is a power of two; smaller minimum distance.
      - < 0.01 s
      - No
    * - ``"lhs"``
-     - Each factor is split into ``n`` intervals with one point in each, for
-       any ``n``; low discrepancy.
-     - Small minimum distance; pairs of factors are not controlled directly.
+     - Evenly covers every dimension for any ``n``; low discrepancy.
+     - Smaller minimum distance; does not directly optimize 2-D projections.
      - 0.9 s
      - No
    * - ``"gfp"``
-     - Large minimum distance and small covering radius; fast.
-     - Points move toward the boundary: high discrepancy and poor
+     - Large minimum distance and small empty gaps; fast.
+     - Points tend to drift toward the boundary; higher discrepancy and weaker
        projections.
      - 0.1 s
      - Yes
    * - ``"best-candidate"``
-     - Largest minimum distance and smallest covering radius in the
-       benchmark below.
-     - Same weaknesses as ``"gfp"``, with higher discrepancy; cost grows
-       with :math:`n^3`.
+     - Largest minimum distance and smallest empty gaps in the benchmark below.
+     - Same boundary drift as ``"gfp"`` with higher discrepancy; runtime grows
+       quickly with ``n``.
      - 4.6 s
      - Yes
    * - ``"maxpro"``
-     - Best MaxPro criterion in the benchmark below: spread in projections
-       onto subsets of factors.
-     - The slowest method; minimum distance and discrepancy between the
-       other two groups.
+     - Best projection spread across all subsets of dimensions.
+     - Slowest method; minimum distance and discrepancy sit between the other
+       two groups.
      - 5.7 s
      - Yes
 
-Times are for 1000 points in six dimensions with default configs, the mean of
-three seeds on Apple Silicon (arm64). ``"maxpro"`` time varies with the seed
-and the machine; see :doc:`maxpro` for how to trade time against quality.
+Times are for 1,000 points in six dimensions with default configs (mean of
+three seeds on Apple Silicon). ``"maxpro"`` runtime varies with the seed and
+machine; see :doc:`maxpro` for how to trade speed against quality.
 
 Measured quality
 ~~~~~~~~~~~~~~~~
 
-Mean over seeds 0 to 4 of 64 points in six dimensions with default configs
-(:doc:`metrics` describes each metric). The best value in each column is in
-bold.
+Mean over seeds 0 to 4 for 64 points in six dimensions with default configs
+(see :doc:`metrics` for what each metric measures). The best value in each
+column is in bold.
 
 .. list-table::
    :header-rows: 1
@@ -287,7 +284,7 @@ bold.
      - Minimum distance (higher is better)
      - Covering radius (lower)
      - Centered discrepancy (lower)
-     - 2-D projection minimum distance (higher)
+     - 2-D projection min distance (higher)
      - MaxPro criterion (lower)
    * - ``"sobol"``
      - 0.305
@@ -320,18 +317,21 @@ bold.
      - **0.0192**
      - **34.4**
 
-The methods fall into three groups. ``"sobol"`` and ``"lhs"`` are the most
-uniform. ``"gfp"`` and ``"best-candidate"`` keep points farthest apart and
-leave the smallest gaps, but their centered discrepancy is more than ten
-times higher and their points come close in two-factor projections.
-``"maxpro"`` has the best projections and lies between the two groups in
-minimum distance and discrepancy. No method is best on every metric, and the gaps change with
-the dimension and the number of points: with 128 points in ten dimensions,
-the centered discrepancy of ``"best-candidate"`` was 26 times that of
-``"sobol"``.
+Notice how the methods fall into three clear groups:
 
-To reproduce the table (the values depend on NumPy and SciPy versions, the
-times also on the machine):
+- ``"sobol"`` and ``"lhs"`` are the most uniform overall.
+- ``"gfp"`` and ``"best-candidate"`` push points farthest apart and leave the
+  smallest empty gaps, but have much higher centered discrepancy and closer
+  points in 2-D projections.
+- ``"maxpro"`` has the best projections and sits between the other two groups
+  on minimum distance and uniformity.
+
+No single method wins on every metric, and the gaps depend on the dimension and
+number of points—for instance, with 128 points in ten dimensions, the centered
+discrepancy of ``"best-candidate"`` was 26 times that of ``"sobol"``.
+
+To reproduce the table on your own machine (exact values depend on NumPy and
+SciPy versions):
 
 .. code-block:: python
 

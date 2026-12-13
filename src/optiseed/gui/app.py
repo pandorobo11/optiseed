@@ -77,12 +77,15 @@ SELECT_POOL_KEY = "select:pool"
 # Caption of the Generate and Augment tabs pointing to the Select tab for
 # constrained regions.
 CONSTRAINED_HINT = (
-    "For a constrained region, use the Select tab: Generate in the space with "
-    "constraints (and existing points, to add to them)."
+    "Need constraints? Use the Select tab to generate points inside a "
+    "constrained region."
 )
 
 # Error of Select without candidates (not shown until Select is pressed).
-NO_CANDIDATES = "expected candidates (upload a points CSV or design JSON), got none"
+NO_CANDIDATES = "Upload a candidates file (CSV or design JSON) first."
+
+# Error when a tab requires valid sidebar bounds.
+INVALID_BOUNDS = "Fix the bounds in the sidebar first."
 
 # Key prefix of the sidebar space input.
 SPACE_PREFIX = "space"
@@ -96,7 +99,7 @@ AUGMENT_CONFIG_PREFIX = "augment:config"
 AUGMENT_PLOT_PREFIX = "augment:"
 SELECT_PLOT_PREFIX = "select:"
 
-# Appended to the colour caption when scatter plots are drawn.
+# Appended to the color caption when scatter plots are drawn.
 SCATTER_SHAPES_CAPTION = "In the scatter plots, existing points are squares."
 
 
@@ -123,7 +126,7 @@ def render() -> None:
 
     with st.sidebar:
         documentation.render_home_link()
-        st.header("Design space")
+        st.header("Settings")
         n_samples = st.number_input(
             "Number of points",
             min_value=1,
@@ -135,7 +138,7 @@ def render() -> None:
         seed_text = st.text_input(
             "Seed",
             value="",
-            help="Decimal integer 0 <= seed < 2**63. Leave blank for a fresh seed.",
+            help="Integer from 0 to 2^63 - 1. Leave blank to draw a fresh seed.",
             key="seed",
         )
     inputs = SharedInputs(int(n_samples), bounds, seed_text)
@@ -293,9 +296,8 @@ def _augment_tab(inputs: SharedInputs) -> None:
     import streamlit as st
 
     st.caption(
-        "Add space-filling points to points you already have, in the space "
-        "and with the seed of the sidebar (its number of points is not used "
-        "here). The existing points are kept unchanged."
+        "Add new space-filling points around points you already have, keeping "
+        "existing points unchanged. Uses the sidebar bounds and seed."
     )
     st.caption(CONSTRAINED_HINT)
     space: api.Space | None = None
@@ -321,8 +323,8 @@ def _augment_tab(inputs: SharedInputs) -> None:
         api.list_augment_methods(),
         key="augment:method",
         help=(
-            "Sobol' and Latin hypercube designs keep their structure only as a "
-            "whole, so they cannot be augmented around arbitrary points."
+            "Sobol' and Latin hypercube designs rely on global structure, "
+            "so they cannot be augmented around arbitrary points."
         ),
     )
     documentation.render_method_link(method, key="docs:augment:method")
@@ -342,7 +344,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
     # With valid bounds, the points input has already shown its error.
     shown_error = points_error if space is not None else ""
     if space is None:
-        input_error = "expected valid bounds in the sidebar; fix the bounds first"
+        input_error = INVALID_BOUNDS
     elif existing is not None:
         try:
             current = augmentation.build_augment_request(
@@ -386,11 +388,9 @@ def _select_tab(inputs: SharedInputs) -> None:
     import streamlit as st
 
     st.caption(
-        "Choose space-filling points from a set of candidates, in the space of "
-        "the sidebar: a pool generated in the space (optionally inside a "
-        "region given by constraints, with the seed of the sidebar) or an "
-        "uploaded file (for example the nodes of a grid). The selection itself "
-        "is deterministic; the number of points of the sidebar is not used here."
+        "Choose space-filling points from a pool generated in the sidebar "
+        "space (with optional constraints) or from an uploaded file. Selection "
+        "is deterministic and uses its own point count below."
     )
     documentation.render_topic_link("About selection", "select.html", key="docs:select")
     space: api.Space | None = None
@@ -406,9 +406,9 @@ def _select_tab(inputs: SharedInputs) -> None:
         horizontal=True,
         key="select:source",
         help=(
-            "Generate: the first feasible points of a scrambled Sobol' sequence "
-            "in the sidebar space. Upload: a points CSV or design JSON. "
-            "Switching to Generate drops the uploaded file."
+            "Generate: sample feasible points from a scrambled Sobol' sequence "
+            "in the sidebar space. Upload: load candidates from a points CSV "
+            "or design JSON (switching to Generate clears the uploaded file)."
         ),
     )
     generate = source == candidates.GENERATE
@@ -448,9 +448,9 @@ def _select_tab(inputs: SharedInputs) -> None:
                 step=1,
                 key="select:ratio",
                 help=(
-                    "Size of the generated pool, as a multiple of the number of "
-                    "points to select. About 10 works well; larger pools push "
-                    "maximin selections towards the boundary."
+                    "Size of the generated pool as a multiple of the number of "
+                    "points to select. Around 10 works well; much larger pools "
+                    "push maximin selections toward the boundary."
                 ),
             )
         )
@@ -468,10 +468,9 @@ def _select_tab(inputs: SharedInputs) -> None:
                     step=1,
                     key="select:max_candidates",
                     help=(
-                        "max_candidates of FeasibleConfig: generation stops with "
-                        "an error when fewer points than the pool size satisfy "
-                        "the constraints among this many. Raise it for a small "
-                        "feasible region."
+                        "Maximum number of candidate points tested before "
+                        "giving up. Increase this if only a small part of the "
+                        "space satisfies your constraints."
                     ),
                 )
             )
@@ -494,7 +493,7 @@ def _select_tab(inputs: SharedInputs) -> None:
         else set()
     )
     if space is None:
-        input_error = "expected valid bounds in the sidebar; fix the bounds first"
+        input_error = INVALID_BOUNDS
     elif not input_error and existing is not None:
         try:
             pool = (
@@ -597,7 +596,7 @@ def _constraint_input(
         "comment. Hover the help icon for the full syntax."
     )
     documentation.render_topic_link(
-        "Constraint syntax", "select.html", key="docs:select:constraints"
+        "Constraint syntax", "constraints.html", key="docs:select:constraints"
     )
     text = str(text or "")
     if space is None:
@@ -647,7 +646,7 @@ def _candidates_input(
     name, data = stored
     if space is None:
         st.info(f"Fix the bounds in the sidebar to read the candidates of {name}.")
-        return None, "expected valid bounds in the sidebar; fix the bounds first"
+        return None, INVALID_BOUNDS
     candidates, error, space_mismatch = _read_candidates(name, data, space)
     if candidates is None:
         st.error(error)
@@ -797,7 +796,7 @@ def _existing_points_input(
             )
         else:
             st.info("Fix the bounds in the sidebar to enter existing points.")
-        return None, "expected valid bounds in the sidebar; fix the bounds first"
+        return None, INVALID_BOUNDS
 
     _read_pending_upload(keys, space)
     mismatch = _resolve_space_mismatch(keys, space)
@@ -1318,19 +1317,27 @@ def _config_widgets(method: str, prefix: str) -> dict[str, object]:
     values: dict[str, object] = {}
     for field in state.config_fields(method):
         key = f"{prefix}:{method}:{field.name}"
+        help_text = field.help or None
         if field.kind == "bool":
             values[field.name] = st.checkbox(
-                field.name, value=bool(field.default), key=key
+                field.name, value=bool(field.default), help=help_text, key=key
             )
         elif field.kind in ("int", "optional_int"):
             automatic = field.kind == "optional_int" and st.checkbox(
-                "Auto", value=field.default is None, key=f"{key}:auto"
+                "Auto",
+                value=field.default is None,
+                help=(
+                    "Choose swap_iterations automatically from the number of "
+                    "points and dimensions."
+                ),
+                key=f"{key}:auto",
             )
             number = st.number_input(
                 field.name,
                 min_value=1,
                 value=1000 if field.default is None else int(field.default),
                 step=1,
+                help=help_text,
                 key=key,
                 disabled=automatic,
             )
@@ -1341,6 +1348,7 @@ def _config_widgets(method: str, prefix: str) -> dict[str, object]:
                 field.name,
                 labels,
                 index=labels.index(field.default_label),
+                help=help_text,
                 key=key,
             )
             values[field.name] = field.choice_from_label(label)
@@ -1412,9 +1420,9 @@ def _show_augmented(result: augmentation.AugmentResult) -> None:
         design,
         prefix=AUGMENT_PLOT_PREFIX,
         roles=charts.design_roles(design),
-        colours=(
-            "Colours: existing points blue, new points red; histogram bars are "
-            "stacked by role."
+        colors=(
+            "Colors: existing points in blue, new points in red; histogram "
+            "bars are stacked by role."
         ),
         scatter_shapes=SCATTER_SHAPES_CAPTION,
     )
@@ -1468,17 +1476,18 @@ def _show_selection(result: selection.SelectResult) -> None:
         f"({chosen.config.criterion}{existing})"
     )
     if pool is not None:
-        region = (
-            "lie in the whole space (no constraints)"
-            if pool.constraint_text is None
-            else "satisfy the constraints"
-        )
-        st.caption(
-            f"Pool: {pool.n_accepted} of {pool.n_evaluated} evaluated points of a "
-            f"scrambled Sobol' sequence {region} (feasible fraction "
-            f"{pool.feasible_fraction:.3g}); the first {pool.points.shape[0]} "
-            f"form the pool; seed {pool.seed}."
-        )
+        if pool.constraint_text is None:
+            st.caption(
+                f"Generated {pool.points.shape[0]} candidates in the full space "
+                f"(seed {pool.seed})."
+            )
+        else:
+            st.caption(
+                f"Generated {pool.points.shape[0]} candidates "
+                f"({pool.n_accepted:,} of {pool.n_evaluated:,} tested points "
+                f"feasible, {100 * pool.feasible_fraction:.3g}%; "
+                f"seed {pool.seed})."
+            )
     st.caption(
         "Rows in selection order; index is the 0-based row number of each "
         "selected point in the "
@@ -1491,20 +1500,20 @@ def _show_selection(result: selection.SelectResult) -> None:
     )
 
     combined = result.combined
-    colours = (
-        "Colours: existing points blue, selected points red"
+    colors = (
+        "Colors: existing points in blue, selected points in red"
         if chosen.n_existing
-        else "Colours: selected points red"
+        else "Colors: selected points in red"
     )
     _show_charts(
         combined,
         prefix=SELECT_PLOT_PREFIX,
         roles=combined.roles(),
         background=result.unselected,
-        colours=f"{colours}.",
-        background_colours=(
-            f"{colours}, unselected candidates small faint grey dots (scatter "
-            "plots only). Histograms, strata and distances count the "
+        colors=f"{colors}.",
+        background_colors=(
+            f"{colors}; unselected candidates are faint gray dots in scatter "
+            "plots. Histograms, strata, and distances include only "
             + (
                 "existing and selected points."
                 if chosen.n_existing
@@ -1558,15 +1567,15 @@ def _show_charts(
     prefix: str,
     roles: list[str] | None = None,
     background: npt.NDArray[np.float64] | None = None,
-    colours: str = "",
-    background_colours: str = "",
+    colors: str = "",
+    background_colors: str = "",
     scatter_shapes: str = "",
 ) -> None:
     """Show the charts of a point set; widget keys start with ``prefix``.
 
     ``background`` points are drawn faintly in the scatter plots only.
-    ``colours`` explains the colours when the charts show several roles, and
-    ``background_colours`` replaces it when background points are drawn.
+    ``colors`` explains the colors when the charts show several roles, and
+    ``background_colors`` replaces it when background points are drawn.
     ``scatter_shapes`` is appended to that caption only when scatter plots
     are drawn (at least two dimensions shown).
     """
@@ -1618,24 +1627,23 @@ def _show_charts(
         )
         if len(options.dimensions) >= 2 and summary.shown_points < summary.n_points:
             st.caption(
-                f"Scatter plots: showing {summary.shown_points} of "
-                f"{summary.n_points} points (fixed pseudorandom subset). Histograms "
-                "and statistics use all points."
+                f"Showing {summary.shown_points} of {summary.n_points} points "
+                "in scatter plots for responsiveness; histograms and metrics "
+                "use all points."
             )
         if (
             len(options.dimensions) >= 2
             and summary.shown_background < summary.n_background
         ):
             st.caption(
-                f"Scatter plots: showing {summary.shown_background} of "
-                f"{summary.n_background} unselected candidates (fixed "
-                "pseudorandom subset)."
+                f"Showing {summary.shown_background} of {summary.n_background} "
+                "unselected candidates in scatter plots for responsiveness."
             )
         shapes = f" {scatter_shapes}" if scatter_shapes and len(dimensions) > 1 else ""
-        if summary.shown_background and background_colours:
-            st.caption(background_colours + shapes)
-        elif colours and roles is not None and len(set(roles)) > 1:
-            st.caption(colours + shapes)
+        if summary.shown_background and background_colors:
+            st.caption(background_colors + shapes)
+        elif colors and roles is not None and len(set(roles)) > 1:
+            st.caption(colors + shapes)
         st.vega_lite_chart(
             charts.scatter_matrix_spec(
                 design, options, roles=roles, background=background
@@ -1644,7 +1652,7 @@ def _show_charts(
             key=f"{prefix}plot_matrix",
         )
         if not summary.one_bin_per_point:
-            st.markdown(f"**Occupancy of the {design.n_samples} strata**")
+            st.markdown(f"**Strata coverage ({design.n_samples} equal intervals)**")
             st.dataframe(
                 charts.strata_table(design, dimensions, roles=roles),
                 hide_index=True,
@@ -1655,13 +1663,11 @@ def _show_charts(
 
     spec = charts.nearest_neighbor_spec(design, roles=roles)
     if spec is not None:
-        st.markdown("**Nearest-neighbour distances**")
+        st.markdown("**Nearest-neighbor distances**")
         st.caption(
-            "Distance in the unit cube from each point to its nearest other "
-            "point. A narrow distribution means similar local spacing, not full "
-            "coverage: evenly spaced clusters can leave large holes, which "
-            "`covering_radius` in the quality report measures. A tail towards "
-            "zero shows clustered points."
+            "Distance in the unit cube from each point to its nearest "
+            "neighbor. A tail toward zero indicates clustered points; check "
+            "`covering_radius` in the quality report for empty gaps."
         )
         st.vega_lite_chart(spec, width="content", key=f"{prefix}plot_nn")
 
@@ -1689,7 +1695,13 @@ def _show_comparison(result: comparison.Comparison) -> None:
     focus = st.selectbox(
         "Focus",
         list(comparison.FOCUS_METRICS),
-        help="Metrics used for the Pareto front and the mean rank.",
+        help=(
+            "Choose which metrics drive the overall assessment. "
+            "Pareto (✓) marks methods that no other method dominates (at least "
+            "as good on every focus metric and strictly better on at least "
+            "one); mean rank averages each method's rank across the focus "
+            "metrics (1 is best)."
+        ),
         key=COMPARE_FOCUS_WIDGET,
     )
     st.session_state[COMPARE_FOCUS_KEY] = focus
@@ -1700,18 +1712,14 @@ def _show_comparison(result: comparison.Comparison) -> None:
         key="compare_metrics",
     )
     spread = (
-        f"Metrics are means over the {n_repeats} repeats ± their sample standard "
-        "deviation; "
+        f"Values are means over {n_repeats} repeats ± standard deviation. "
         if n_repeats > 1
         else ""
     )
-    time_text = "the mean " if n_repeats > 1 else "the "
     st.caption(
-        "↓ lower is better, ↑ higher is better. "
-        f"{spread}{comparison.BEST_MARK} marks the best value of each metric "
-        "among the methods; None means the metric is undefined for the design. "
-        f"Time is {time_text}wall-clock sampling time (for display only; a "
-        "cached result keeps its first time)."
+        f"↓ lower is better, ↑ higher is better. {spread}"
+        f"{comparison.BEST_MARK} marks the best value per metric; `None` means "
+        "undefined. Wall-clock time is for reference only."
     )
     partial = [
         f"`{metric}` for {summary.method}"
@@ -1720,33 +1728,29 @@ def _show_comparison(result: comparison.Comparison) -> None:
     ]
     if partial:
         st.caption(
-            "Undefined for the method because some repeats are undefined (or "
-            "both inf and -inf occur): " + ", ".join(partial) + "."
+            "Undefined because one or more repeats were undefined: "
+            + ", ".join(partial)
+            + "."
         )
     focus_metrics = ", ".join(f"`{metric}`" for metric in assessment.metrics)
     if assessment.assessed:
         assessed = (
-            f"{comparison.PARETO_COLUMN} {comparison.PARETO_MARK} marks the methods "
-            "that no other method dominates on the metrics of the focus "
-            f"({focus_metrics}): no other method is at least as good on every "
-            "one of them and better on at least one. "
-            f"{comparison.MEAN_RANK_COLUMN} averages the rank "
-            "of each method (1 is best, ties share their average rank) over "
-            f"those metrics, and {comparison.BEST_MARK} marks the best. "
+            f"Assessment uses {focus_metrics} "
+            f"({comparison.PARETO_MARK} Pareto-optimal, "
+            f"{comparison.BEST_MARK} best mean rank). "
         )
     else:
-        assessed = "No metric of the focus is defined for every method. "
+        assessed = "No focus metric is defined for every method. "
     excluded = (
-        "Left out because undefined for some method: "
+        "Excluded (undefined for some method): "
         + ", ".join(f"`{metric}`" for metric in assessment.excluded)
         + ". "
         if assessment.excluded
         else ""
     )
     st.caption(
-        f"{assessed}{excluded}The assessment uses the mean metrics, not the "
-        "time, and is relative to the compared methods only; no method is best "
-        "for every purpose."
+        f"{assessed}{excluded}Rankings are relative to the compared methods "
+        "only and exclude timing; no single method is best for every problem."
     )
 
     st.subheader("Distribution")
@@ -1780,8 +1784,8 @@ def _show_comparison(result: comparison.Comparison) -> None:
         shown = charts.comparison_shown_points(first.n_samples, len(designs))
         if shown < first.n_samples:
             st.caption(
-                f"Scatter plots: showing {shown} of {first.n_samples} points of "
-                "each design (fixed pseudorandom subset). Metrics use all points."
+                f"Showing {shown} of {first.n_samples} points per design in "
+                "scatter plots for responsiveness; metrics use all points."
             )
     st.vega_lite_chart(
         charts.comparison_spec(

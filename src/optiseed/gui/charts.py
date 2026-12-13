@@ -18,15 +18,15 @@ therefore carry pre-aggregated bars with explicit edges and counts.
 Every record carries a ``role`` field. All points of a generated design have
 the role :data:`DESIGN_ROLE`; the points of an augmented design have the roles
 of :func:`design_roles`. Only when more than one role is present, the charts
-colour points and bars by role (:data:`ROLE_COLORS`) and the scatter cells
+color points and bars by role (:data:`ROLE_COLORS`) and the scatter cells
 also set the marker shape (:data:`ROLE_SHAPES`) and size
-(:data:`ROLE_SIZE_FACTORS`) by role, with one legend for colour and shape.
+(:data:`ROLE_SIZE_FACTORS`) by role, with one legend for color and shape.
 
 The charts accept any :class:`PointSet` (points in a space), such as a
 :class:`optiseed.api.Design`. The scatter-plot matrix can also draw
 *background* points (for example the unselected candidates of a selection)
 faintly and small behind the point set, with the role :data:`CANDIDATE_ROLE`;
-they are not counted in the histograms, the strata or the nearest-neighbour distances.
+they are not counted in the histograms, the strata, or the nearest-neighbor distances.
 
 Examples
 --------
@@ -78,8 +78,8 @@ ROLE_COLORS: Final[dict[str, str]] = {
     SELECTED_ROLE: "#e45756",
     CANDIDATE_ROLE: "#9a9a9a",
 }
-"""Colour of each known role: existing points blue, new and selected points
-red, candidates grey (drawn faintly and small)."""
+"""Color of each known role: existing points blue, new and selected points
+red, candidates gray (drawn faintly and small)."""
 
 ROLE_SHAPES: Final[dict[str, str]] = {EXISTING_ROLE: "square"}
 """Marker shape of the roles that are not drawn as circles in the scatter
@@ -118,7 +118,7 @@ MAX_DIMENSIONS: Final[int] = 6
 """Maximum number of dimensions shown in the scatter-plot matrix at once."""
 
 NN_MAX_BINS: Final[int] = 30
-"""Maximum number of bins of the nearest-neighbour distance histogram."""
+"""Maximum number of bins of the nearest-neighbor distance histogram."""
 
 SCATTER_MARK_BUDGET: Final[int] = 30_000
 """Approximate maximum number of points drawn over all scatter cells."""
@@ -902,7 +902,7 @@ def scatter_matrix_spec(
     histograms always count all points.
 
     Every axis spans the bounds (or ``[0, 1]`` in unit-cube coordinates). X
-    axes are labelled on the bottom row and y axes on the first column only,
+    axes are labeled on the bottom row and y axes on the first column only,
     with fixed extents so that the columns align; the histogram counts are on
     a right-hand axis of each diagonal cell (left on the first column).
 
@@ -914,7 +914,7 @@ def scatter_matrix_spec(
         Dimensions to show, coordinates, and cell size.
     roles : sequence of str or None, default None
         Role of each point. With more than one role present, points and bars
-        are coloured by role, and the points also take the shape and size of
+        are colored by role, and the points also take the shape and size of
         their role (existing points are larger squares, candidates smaller
         circles).
     background : array_like or None, default None
@@ -1074,7 +1074,7 @@ def nearest_neighbor_distances(
             "expected points of shape (n_samples, n_dim) with n_samples >= 2, "
             f"got {array.shape}"
         )
-    # The nearest of k=2 neighbours is the point itself (or a duplicate of
+    # The nearest of k=2 neighbors is the point itself (or a duplicate of
     # it, at distance 0 too); the second is its nearest other point.
     distances, _ = KDTree(array).query(array, k=2)
     result: npt.NDArray[np.float64] = np.asarray(distances[:, 1], dtype=np.float64)
@@ -1086,11 +1086,11 @@ def nearest_neighbor_spec(
     *,
     roles: Sequence[str] | None = None,
 ) -> Spec | None:
-    """Return a histogram of nearest-neighbour distances in the unit cube.
+    """Return a histogram of nearest-neighbor distances in the unit cube.
 
     For every point, the Euclidean distance to its nearest other point is
     computed in unit-cube coordinates. A narrow distribution means the points
-    have similar local spacing; a long tail towards zero shows clustered
+    have similar local spacing; a long tail toward zero shows clustered
     points. A narrow distribution does not imply full coverage (evenly
     spaced clusters can leave large holes): the covering radius of the
     quality report measures that.
@@ -1100,7 +1100,7 @@ def nearest_neighbor_spec(
     design : PointSet
         Generated design, or another point set.
     roles : sequence of str or None, default None
-        Role of each point; bars are coloured by role when more than one role
+        Role of each point; bars are colored by role when more than one role
         is present.
 
     Returns
@@ -1132,7 +1132,7 @@ def nearest_neighbor_spec(
             "field": "distance",
             "type": "quantitative",
             "bin": {"maxbins": NN_MAX_BINS, "extent": [0.0, float(distances.max())]},
-            "title": "nearest-neighbour distance (unit cube)",
+            "title": "nearest-neighbor distance (unit cube)",
         },
         "y": {"aggregate": "count", "type": "quantitative", "title": "points"},
     }
@@ -1375,7 +1375,7 @@ def _color_encoding(roles: Sequence[str]) -> Spec | None:
         "type": "nominal",
         "title": "points",
         "scale": {"domain": present, "range": colors},
-        # Fixed symbols: the legend shows colour and shape only.
+        # Fixed symbols: the legend shows color and shape only.
         "legend": {
             "orient": "top",
             "symbolSize": _LEGEND_SYMBOL_SIZE,
@@ -1422,8 +1422,8 @@ def _x_axis(title: str | None) -> Spec:
     return {"title": title, "labelOverlap": True, "titleLimit": _TITLE_LIMIT}
 
 
-def _y_axis(title: str | None, labelled: bool, *, orient: str = "left") -> Spec:
-    if not labelled:
+def _y_axis(title: str | None, labeled: bool, *, orient: str = "left") -> Spec:
+    if not labeled:
         return {
             "title": None,
             "labels": False,
@@ -1531,7 +1531,7 @@ def _scatter_cell(
     if color is not None:
         encoding["color"] = color
         # Filled point marks take a shape and a size per role; the shape
-        # legend has the colour legend's field, title and domain, so
+        # legend has the color legend's field, title and domain, so
         # Vega-Lite merges the two into one.
         domain = color["scale"]["domain"]
         encoding["shape"] = {
@@ -1564,7 +1564,7 @@ def _scatter_cell(
     cell: Spec = {}
     if color is not None or opacity is not None:
         # Size and opacity use a prefixed copy of the role, with a domain
-        # distinct from the colour and shape domain: Vega-Lite merges legends
+        # distinct from the color and shape domain: Vega-Lite merges legends
         # with equal domains, and would otherwise draw the legend symbols
         # with the size and opacity of each role (the faint, small candidate
         # symbol all but disappears).

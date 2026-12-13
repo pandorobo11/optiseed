@@ -25,9 +25,8 @@ class Space:
         finite ``lower < upper``. Array-like input is accepted and copied to a
         read-only ``float64`` array.
     names : tuple of str, optional
-        One unique, non-empty name per dimension, encodable as UTF-8
-        (no unpaired surrogates). When empty (the default),
-        the names ``("x0", "x1", ...)`` are generated.
+        One unique, non-empty UTF-8 name per dimension. When omitted or empty,
+        defaults to ``("x0", "x1", ...)``.
 
     Raises
     ------

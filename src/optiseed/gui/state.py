@@ -823,6 +823,42 @@ def parse_method(method: str) -> api.Method:
     raise ValueError(f"unknown method {method!r}; expected one of {api.list_methods()}")
 
 
+CONFIG_FIELD_HELP: Final[Mapping[tuple[str, str], str]] = {
+    ("sobol", "scramble"): (
+        "Randomize the Sobol' sequence while keeping its even coverage. "
+        "Turn off for the deterministic base sequence."
+    ),
+    ("lhs", "optimization"): (
+        "Choose 'random-cd' to improve uniformity by swapping coordinates, "
+        "or 'None' for a basic Latin hypercube."
+    ),
+    ("lhs", "scramble"): (
+        "Place each point randomly within its interval. "
+        "Turn off to place points at interval centers."
+    ),
+    ("gfp", "candidate_ratio"): (
+        "Number of random candidates generated per design point. "
+        "Higher values can increase spacing at higher cost."
+    ),
+    ("best-candidate", "candidates_per_point"): (
+        "Multiplier for fresh candidates evaluated per new point. "
+        "Higher values can improve spacing but slow down large designs."
+    ),
+    ("maxpro", "swap_iterations"): (
+        "Number of coordinate-swap steps in stage 1. "
+        "Leave Auto checked to scale automatically with problem size."
+    ),
+    ("maxpro", "continuous"): (
+        "Run continuous L-BFGS-B refinement after stage 1. "
+        "Turn off to speed up large designs."
+    ),
+    ("maxpro", "max_iterations"): (
+        "Maximum number of L-BFGS-B iterations when continuous refinement is enabled."
+    ),
+}
+"""Tooltip help text for each ``(method, field_name)`` config widget."""
+
+
 @dataclass(frozen=True)
 class ConfigField:
     """Description of one config field and the widget that edits it.
@@ -839,6 +875,8 @@ class ConfigField:
         Default value of the field.
     choices : tuple, optional
         Allowed values of a ``"choice"`` field; empty for other kinds.
+    help : str, default ""
+        Short user-facing description shown as the widget tooltip.
 
     Examples
     --------
@@ -855,6 +893,7 @@ class ConfigField:
     kind: FieldKind
     default: ConfigValue
     choices: tuple[ConfigValue, ...] = ()
+    help: str = ""
 
     @property
     def labels(self) -> tuple[str, ...]:
@@ -929,21 +968,31 @@ def config_fields(method: str) -> tuple[ConfigField, ...]:
     >>> [(f.name, f.kind, f.default) for f in config_fields("maxpro")]
     [('swap_iterations', 'optional_int', None), ('continuous', 'bool', True), ('max_iterations', 'int', 200)]
     """  # noqa: E501
-    default = api.make_config(parse_method(method))
+    parsed = parse_method(method)
+    default = api.make_config(parsed)
     hints = typing.get_type_hints(type(default))
     fields: list[ConfigField] = []
     for field in dataclasses.fields(default):
         value = getattr(default, field.name)
         hint = hints[field.name]
+        help_text = CONFIG_FIELD_HELP.get((parsed, field.name), "")
         if hint is bool:
-            fields.append(ConfigField(field.name, "bool", value))
+            fields.append(ConfigField(field.name, "bool", value, help=help_text))
         elif hint is int:
-            fields.append(ConfigField(field.name, "int", value))
+            fields.append(ConfigField(field.name, "int", value, help=help_text))
         elif hint == int | None:
-            fields.append(ConfigField(field.name, "optional_int", value))
+            fields.append(
+                ConfigField(field.name, "optional_int", value, help=help_text)
+            )
         else:
             fields.append(
-                ConfigField(field.name, "choice", value, _literal_choices(hint))
+                ConfigField(
+                    field.name,
+                    "choice",
+                    value,
+                    _literal_choices(hint),
+                    help=help_text,
+                )
             )
     return tuple(fields)
 

@@ -25,32 +25,41 @@ def feasible_candidates(
     seed: int | None = None,
     config: FeasibleConfig | None = None,
 ) -> FeasibleCandidates:
-    """Collect the first feasible rows of a scrambled Sobol sequence.
+    """Generate feasible candidate points inside a constrained region.
+
+    Draws points from a scrambled Sobol' sequence in bounded batches and keeps
+    the first ``n_feasible`` points that satisfy ``constraint``.
 
     Parameters
     ----------
     space : Space
-        Search space.
+        Search space to sample from.
     constraint : str, ConstraintExpression or callable
-        Expression or vectorized function taking real coordinates of shape
-        ``(m, space.n_dim)`` and returning a boolean array of shape ``(m,)``.
-        For reproducibility, use a deterministic predicate acting row by row.
+        Constraint expression or vectorized callable taking real coordinates
+        of shape ``(m, space.n_dim)`` and returning a boolean array of shape
+        ``(m,)``. For reproducible results, use a deterministic row-by-row
+        function.
     n_feasible : int
-        Positive pool size. Start with ten times the desired selection size.
+        Number of feasible candidates to collect. A good starting point is
+        about ten times the number of points you plan to select.
     seed : int, optional
-        Seed for scrambling. None draws and records an effective seed.
+        Seed for scrambling the Sobol' sequence. ``None`` draws and records a
+        fresh effective seed.
     config : FeasibleConfig, optional
-        Evaluation budget.
+        Evaluation budget; ``None`` uses ``FeasibleConfig()`` (up to ``2**20``
+        candidates).
 
     Returns
     -------
     FeasibleCandidates
-        Exactly ``n_feasible`` rows and statistics for all evaluated batches.
+        Exactly ``n_feasible`` feasible points, along with the effective seed
+        and evaluation counts for all tested batches.
 
     Raises
     ------
     ValueError
-        If inputs are invalid or the evaluation budget is exhausted.
+        If any input is invalid or the evaluation budget is reached before
+        ``n_feasible`` feasible points are found.
 
     Examples
     --------

@@ -220,11 +220,9 @@ def augment(
     ------
     ValueError
         If the method is unknown or cannot augment, the config does not
-        belong to the method, or ``existing``, ``n_new``, ``space`` or
-        ``seed`` is invalid; also if, after ten additional candidate draws,
-        not enough candidates remain that do not coincide with an existing
-        or already added point (for example, when the bounds are so narrow
-        that few distinct coordinates are representable).
+        belong to the method, ``existing``, ``n_new``, ``space``, or ``seed``
+        is invalid, or enough distinct points cannot be found (for example,
+        when the bounds are extremely narrow).
     RuntimeError
         If the installed optiseed version cannot be determined.
 
@@ -316,29 +314,21 @@ def select(
     Notes
     -----
     Selection is deterministic and uses no seed. With ``"maximin"``, each
-    point is the candidate farthest (unit-cube Euclidean distance) from its
-    nearest existing or already selected point. With ``"maxpro"``, each point
-    is the candidate that adds the least to the MaxPro criterion of the
-    existing and selected points. Without existing points, the first point
-    is the candidate nearest to the centre of the unit cube.
+    step picks the candidate farthest (by Euclidean distance in the unit
+    cube) from its nearest existing or already selected point. With
+    ``"maxpro"``, each step picks the candidate that adds the least to the
+    MaxPro criterion of the existing and selected points. When no existing
+    points are given, the first point is the candidate nearest to the center
+    of the unit cube.
 
-    MaxPro treats a dimension as a discrete numeric factor, with the term
-    ``(|x_ik - x_jk| + 1/m_k)^2`` of Joseph, Gul and Ba (2020), eq. (9), when
-    its unit-cube values repeat among the distinct rows of the candidates
-    and the existing points; ``m_k`` is its number of distinct values there,
-    so existing points off the candidate grid add levels. Other dimensions
-    keep the original continuous term. This inference is a heuristic and is
-    discontinuous: one incidental repeated value makes the whole dimension
-    discrete. A shared level is penalized but not forbidden, so the selected
-    points need not use distinct levels even when unused levels are left.
-    (An explicit per-dimension override may be added in the future.)
+    For ``"maxpro"``, any dimension whose values repeat among the distinct rows
+    of the candidates and existing points (such as a discrete grid)
+    automatically uses the discrete numeric factor term of Joseph, Gul, and Ba
+    (2020), so sharing a level is penalized without causing division by zero.
+    Dimensions without repeated values use the continuous MaxPro term.
 
-    Ties go to the smallest candidate index. Scores within ``1e-9`` count as
-    ties so that rounding does not decide between mathematically equal
-    candidates: the tolerance is relative on the *squared* distances for the
-    centre and for ``"maximin"``, and absolute on the logarithm of the MaxPro
-    score (relative on the score) for ``"maxpro"``. Comparisons right at the
-    tolerance are not guaranteed to agree across platforms.
+    Ties (including scores that differ only by floating-point rounding) are
+    broken by candidate order, favoring the smaller candidate index.
 
     Examples
     --------

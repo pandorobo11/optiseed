@@ -6,7 +6,7 @@ The covering radius of a design :math:`D = \{p_1, \dots, p_n\}` is
 
     h(D) = \max_{x \in [0, 1]^d} \min_{1 \le i \le n} \lVert x - p_i \rVert_2,
 
-the radius of the largest empty ball centred in the cube, also called the fill
+the radius of the largest empty ball centered in the cube, also called the fill
 distance or the minimax-distance criterion (Johnson, Moore and Ylvisaker,
 1990; Pronzato and Müller, 2012). Lower is better.
 

@@ -45,12 +45,11 @@ CRITERIA: Final[tuple[api.SelectCriterion, ...]] = typing.get_args(api.SelectCri
 
 CRITERION_HELP: Final[dict[str, str]] = {
     "maximin": (
-        "Farthest-first: each point is the candidate farthest from its nearest "
-        "existing or already selected point."
+        "Picks each point to be as far as possible from all existing and "
+        "already selected points."
     ),
     "maxpro": (
-        "Each point is the candidate that adds the least to the MaxPro "
-        "criterion, spreading the points in every projection."
+        "Spreads points evenly across all projections onto subsets of dimensions."
     ),
 }
 """One-line description of each selection criterion."""

@@ -3,25 +3,35 @@ Sobol' sequence
 
 Method name ``"sobol"``, config :class:`~optiseed.api.SobolConfig`.
 
-Algorithm
----------
+How it works
+------------
 
-The Sobol' sequence is a low-discrepancy sequence built from binary generator
-matrices, one per dimension. ``optiseed`` takes the first ``n`` points of the
-sequence from :class:`scipy.stats.qmc.Sobol`.
+The Sobol' sequence is a low-discrepancy sequence that fills the search space
+more evenly than plain random sampling. ``optiseed`` takes the first ``n``
+points from :class:`scipy.stats.qmc.Sobol` and scales them to your space.
 
-With ``scramble=True`` (the default), SciPy applies a random linear matrix
-scramble (LMS) and a digital random shift, both drawn from the generator of
-the effective seed. With ``scramble=False`` the sequence is deterministic and
-starts at the origin, so the seed has no effect.
-
-The balance properties of Sobol' points hold for prefixes whose length is a
-power of two. Other values of ``n`` are allowed, but the prefix is then less
-evenly balanced. SciPy's warning about this is suppressed and documented here
-instead.
+Use ``"sobol"`` when you want a very fast, uniform design—especially when the
+number of points ``n`` is a power of two (such as 8, 16, 32, or 64) or when
+you plan to extend the design later by calling :func:`~optiseed.api.sample`
+again with the same seed and a larger ``n`` (see :doc:`../augment`).
 
 .. raw:: html
    :file: _diagrams/sobol.html
+
+Options and trade-offs
+----------------------
+
+``scramble`` (default ``True``)
+   Randomizes the sequence using the effective seed while preserving its
+   low-discrepancy balance. With ``scramble=False``, the sequence is completely
+   deterministic and starts at the lower corner (the origin in the unit cube),
+   so ``seed`` has no effect.
+
+**Power-of-two sample sizes.** Sobol' sequences achieve their best balance when
+``n`` is a power of two. Non-power-of-two sample sizes are supported (up to
+SciPy's ``2**30`` sequence limit), though they are slightly less evenly
+balanced. If you need an arbitrary sample size with
+even coverage along every dimension, consider :doc:`lhs`.
 
 Example
 -------

@@ -388,7 +388,7 @@ def test_marker_style_applied_to_scatter_cells() -> None:
     assert mark["opacity"] == style["opacity"]
 
 
-def test_colour_by_role_only_with_several_roles() -> None:
+def test_color_by_role_only_with_several_roles() -> None:
     design = _design(4)
     roles = ["existing", "design", "design", "design"]
     spec = charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1)), roles=roles)
@@ -460,6 +460,7 @@ def test_nearest_neighbor_spec_uses_unit_cube_distances() -> None:
     np.testing.assert_allclose(values, expected, rtol=1e-9)
     x = spec["encoding"]["x"]
     assert x["field"] == "distance"
+    assert x["title"] == "nearest-neighbor distance (unit cube)"
     assert x["bin"]["maxbins"] == charts.NN_MAX_BINS
     assert x["bin"]["extent"] == [0.0, max(values)]
     assert spec["encoding"]["y"]["aggregate"] == "count"
@@ -646,7 +647,7 @@ def test_design_roles() -> None:
     assert charts.design_roles(_design(2)) == [charts.DESIGN_ROLE] * 2
 
 
-def test_role_colours_and_legend_of_augmented_design() -> None:
+def test_role_colors_and_legend_of_augmented_design() -> None:
     design = _augmented()
     roles = charts.design_roles(design)
     spec = charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1)), roles=roles)
@@ -671,7 +672,7 @@ def test_role_colours_and_legend_of_augmented_design() -> None:
     assert nn["encoding"]["color"]["scale"]["domain"] == ["existing", "new"]
 
 
-def test_unknown_roles_get_fallback_colours() -> None:
+def test_unknown_roles_get_fallback_colors() -> None:
     design = _design(3)
     roles = ["first", "second", "existing"]
     spec = charts.nearest_neighbor_spec(design, roles=roles)
@@ -890,7 +891,7 @@ def test_one_dimension_shows_no_background() -> None:
     assert (summary.n_background, summary.shown_background) == (2, 0)
 
 
-# --- role markers (colour, shape, size) -------------------------------------
+# --- role markers (color, shape, size) --------------------------------------
 
 
 def test_existing_points_are_larger_blue_squares() -> None:
@@ -914,7 +915,7 @@ def test_existing_points_are_larger_blue_squares() -> None:
     existing_size, new_size = encoding["size"]["scale"]["range"]
     assert new_size == marker["size"]
     assert existing_size > new_size
-    # One merged legend: shape shares the colour legend's field and title.
+    # One merged legend: shape shares the color legend's field and title.
     assert encoding["shape"]["field"] == encoding["color"]["field"] == "role"
     assert encoding["shape"]["title"] == encoding["color"]["title"]
     assert encoding["shape"]["legend"] == encoding["color"]["legend"]
@@ -930,7 +931,7 @@ def test_existing_points_are_larger_blue_squares() -> None:
         "symbolSize": 80.0,
         "symbolOpacity": 1,
     }
-    # The histogram bars keep the role colours but take no shape.
+    # The histogram bars keep the role colors but take no shape.
     histogram = _cells(spec)[0][0]["encoding"]
     assert histogram["color"]["scale"]["range"] == ["#1f6fd1", "#e45756"]
     assert "shape" not in histogram
@@ -938,7 +939,7 @@ def test_existing_points_are_larger_blue_squares() -> None:
     assert [r["role"] for r in spec["data"]["values"]] == roles
 
 
-def test_candidates_are_small_faint_grey_circles() -> None:
+def test_candidates_are_small_faint_gray_circles() -> None:
     space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]), ("a", "b"))
     combined = api.sample(5, space, "sobol", seed=0)
     roles = ["existing"] * 2 + ["selected"] * 3
@@ -1035,7 +1036,7 @@ def test_emphasis_domain_is_separate_from_the_legend_domain() -> None:
     assert encoding["shape"]["scale"]["domain"] == legend_domain
     for channel in ("size", "opacity"):
         assert not set(encoding[channel]["scale"]["domain"]) & set(legend_domain)
-    # The one legend (colour and shape) draws fixed, opaque symbols.
+    # The one legend (color and shape) draws fixed, opaque symbols.
     for channel in ("color", "shape"):
         legend = encoding[channel]["legend"]
         assert legend["symbolSize"] == 80.0

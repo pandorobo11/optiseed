@@ -31,11 +31,11 @@ METHODS: Final[tuple[Method, ...]] = (
 """All method names, in their canonical order."""
 
 AUGMENT_METHODS: Final[tuple[Method, ...]] = ("gfp", "best-candidate", "maxpro")
-"""Methods that can add points to an arbitrary existing point set.
+"""Methods that can add points around an arbitrary existing point set.
 
-Sobol' and Latin hypercube designs owe their quality to a global structure
-(a digital net, one point per stratum) that points added around an arbitrary
-set cannot keep.
+Sobol' and Latin hypercube designs rely on a global structure (a digital net
+or one point per equal interval) that cannot be preserved around arbitrary
+existing points.
 """
 
 LHSOptimization = Literal["random-cd"]
@@ -44,12 +44,12 @@ LHSOptimization = Literal["random-cd"]
 
 @dataclass(frozen=True)
 class SobolConfig:
-    """Configuration of the Sobol' sequence.
+    """Configuration for the Sobol' sequence.
 
     Parameters
     ----------
     scramble : bool, default True
-        Apply SciPy's linear matrix scrambling and digital random shift.
+        Apply SciPy's linear matrix scrambling and random digital shift.
 
     Examples
     --------
@@ -65,16 +65,16 @@ class SobolConfig:
 
 @dataclass(frozen=True)
 class LHSConfig:
-    """Configuration of Latin hypercube sampling.
+    """Configuration for Latin hypercube sampling.
 
     Parameters
     ----------
     optimization : {"random-cd", None}, default "random-cd"
-        Passed to :class:`scipy.stats.qmc.LatinHypercube`. ``None`` disables
-        optimization.
+        Optimization passed to :class:`scipy.stats.qmc.LatinHypercube`.
+        ``None`` disables optimization.
     scramble : bool, default True
-        Place each point uniformly within its cell; ``False`` places points at
-        cell centers.
+        Place each point uniformly at random within its interval; ``False``
+        places points at interval centers.
 
     Examples
     --------
@@ -98,12 +98,14 @@ class LHSConfig:
 
 @dataclass(frozen=True)
 class GFPConfig:
-    """Configuration of greedy farthest point sampling.
+    """Configuration for greedy farthest point sampling.
 
     Parameters
     ----------
     candidate_ratio : int, default 10
-        Exactly ``candidate_ratio * n_samples`` uniform candidates are drawn.
+        Multiplier for the uniform candidate pool: draws
+        ``candidate_ratio * n_samples`` candidates when sampling (or
+        ``candidate_ratio * n_new`` when augmenting).
 
     Examples
     --------
@@ -123,13 +125,13 @@ class GFPConfig:
 
 @dataclass(frozen=True)
 class BestCandidateConfig:
-    """Configuration of Mitchell's best candidate sampling.
+    """Configuration for Mitchell's best candidate sampling.
 
     Parameters
     ----------
     candidates_per_point : int, default 10
-        The k-th point is chosen from ``candidates_per_point * (k - 1)`` fresh
-        uniform candidates.
+        Choose the ``k``-th point from ``candidates_per_point * (k - 1)``
+        fresh uniform candidates.
 
     Examples
     --------
@@ -154,18 +156,17 @@ _MAXPRO_MAX_SWAPS: Final = 60000
 
 @dataclass(frozen=True)
 class MaxProConfig:
-    """Configuration of maximum projection (MaxPro) designs.
+    """Configuration for maximum projection (MaxPro) designs.
 
     Parameters
     ----------
     swap_iterations : int or None, default None
-        Number of simulated annealing swap attempts (stage 1). A positive
-        integer sets the budget directly. With ``None``, the budget is
-        ``min(max(10 * n_free * n_dim, 1000), 60000)``, where ``n_free``
-        is the number of points being placed and ``n_dim`` is the number of
-        dimensions. Sampling uses ``n_samples`` and augmentation uses
-        ``n_new`` for ``n_free``. The returned design records the resolved
-        integer.
+        Number of simulated annealing swap attempts (stage 1). Pass a positive
+        integer to set the budget directly. With ``None``, the budget is
+        ``min(max(10 * n_free * n_dim, 1000), 60000)``, where ``n_free`` is
+        the number of newly placed points (``n_samples`` for sampling,
+        ``n_new`` for augmentation) and ``n_dim`` is the number of dimensions.
+        The returned design records the resolved integer.
     continuous : bool, default True
         Run the continuous L-BFGS-B refinement (stage 2).
     max_iterations : int, default 200
@@ -231,16 +232,16 @@ SELECT_CRITERIA: Final[tuple[SelectCriterion, ...]] = ("maximin", "maxpro")
 
 @dataclass(frozen=True)
 class SelectConfig:
-    """Configuration of the selection of points from a candidate set.
+    """Configuration for selecting points from a candidate set.
 
     Parameters
     ----------
     criterion : {"maximin", "maxpro"}, default "maximin"
-        ``"maximin"`` selects by farthest-first traversal: each point is the
+        ``"maximin"`` uses farthest-first selection: each point is the
         candidate farthest from its nearest existing or already selected
-        point. ``"maxpro"`` selects each point to minimize the MaxPro
-        criterion of the existing and selected points, with discrete factor
-        terms for dimensions whose candidate values repeat (a grid).
+        point. ``"maxpro"`` picks each point to minimize the MaxPro criterion
+        of the existing and selected points, automatically using discrete
+        factor terms for dimensions with repeated values (such as grids).
 
     Raises
     ------

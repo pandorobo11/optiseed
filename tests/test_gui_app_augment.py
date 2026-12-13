@@ -117,15 +117,16 @@ def test_csv_upload_then_augment_matches_api() -> None:
         "Download all points (CSV)",
         "Download new points (CSV)",
     }
-    # The scatter matrix and histograms colour the two roles.
+    # The scatter matrix and histograms color the two roles.
     specs = [json.loads(chart.proto.spec) for chart in tab.get("vega_lite_chart")]
     cell = specs[0]["vconcat"][1]["hconcat"][0]
     assert cell["encoding"]["color"]["scale"]["domain"] == ["existing", "new"]
     assert specs[1]["encoding"]["color"]["field"] == "role"
     assert cell["encoding"]["shape"]["scale"]["range"] == ["square", "circle"]
     assert (
-        "Colours: existing points blue, new points red; histogram bars are "
-        "stacked by role. In the scatter plots, existing points are squares."
+        "Colors: existing points in blue, new points in red; histogram bars "
+        "are stacked by role. In the scatter plots, existing points are "
+        "squares."
     ) in [c.value for c in tab.caption]
 
 
@@ -470,7 +471,7 @@ def test_invalid_bounds_disable_the_points_input() -> None:
     assert "Fix the bounds in the sidebar" in " ".join(_infos(app))
     assert len(_tab(app).data_editor) == 0
     app.button(key="augment_run").click().run()
-    assert "fix the bounds first" in _errors(app)[0]
+    assert "Fix the bounds in the sidebar first." in _errors(app)[0]
     # The points are kept for when the bounds are valid again.
     app.text_area(key="space:text").input(BOUNDS_TEXT).run()
     assert "3 existing point(s)." in [c.value for c in _tab(app).caption]

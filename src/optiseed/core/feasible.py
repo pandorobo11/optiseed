@@ -17,13 +17,13 @@ from optiseed.core.validation import (
 
 @dataclass(frozen=True)
 class FeasibleConfig:
-    """Limit work when generating feasible candidates.
+    """Evaluation limit for generating feasible candidates.
 
     Parameters
     ----------
     max_candidates : int, optional
-        Maximum rows to evaluate, from 1 through the Sobol engine limit of
-        ``2**30``. Defaults to ``2**20``.
+        Maximum number of Sobol' points to test, from 1 up to ``2**30``.
+        Defaults to ``2**20``.
 
     Examples
     --------
@@ -42,22 +42,24 @@ class FeasibleConfig:
 
 @dataclass(frozen=True, eq=False)
 class FeasibleCandidates:
-    """Feasible rows in scrambled Sobol order.
+    """Feasible candidate points collected in scrambled Sobol' order.
 
     Parameters
     ----------
     points : numpy.ndarray
-        Returned rows in real coordinates, copied to a read-only float64 array.
+        Feasible points in real coordinates, copied to a read-only
+        ``float64`` array.
     space : Space
         Search space.
     seed : int
-        Effective seed.
+        Effective seed used to scramble the Sobol' sequence.
     n_evaluated : int
-        Total rows tested, including the complete last batch.
+        Total candidate points tested, including the complete final batch.
     n_accepted : int
-        Total passing rows before truncation.
+        Total feasible points found before truncating to ``n_feasible``.
     constraint_text : str or None
-        Original expression, or None for a custom callable.
+        Original constraint expression, or ``None`` if a Python callable was
+        passed.
 
     Examples
     --------
@@ -99,7 +101,7 @@ class FeasibleCandidates:
 
     @property
     def feasible_fraction(self) -> float:
-        """Fraction of all evaluated rows satisfying the constraint.
+        """Fraction of evaluated candidates that satisfied the constraint.
 
         Returns
         -------

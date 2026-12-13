@@ -456,6 +456,7 @@ def test_placeholder_parses_in_its_space() -> None:
 
 
 def test_sources() -> None:
+    assert candidates.UPLOAD == "Upload CSV or JSON"
     assert candidates.SOURCES == (candidates.GENERATE, candidates.UPLOAD)
     assert candidates.DEFAULT_MAX_CANDIDATES == api.FeasibleConfig().max_candidates
     api.FeasibleConfig(max_candidates=candidates.MAX_MAX_CANDIDATES)

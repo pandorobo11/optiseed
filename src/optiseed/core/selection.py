@@ -43,9 +43,9 @@ class Selection:
     -----
     Selections are immutable and compare equal when all fields are equal
     (arrays via :func:`numpy.array_equal`). They are unhashable. There is no
-    JSON format: a selection is reproduced by calling
+    JSON format: a selection can be reproduced by calling
     :func:`optiseed.api.select` again with the same candidates, existing
-    points, space and config, since selection uses no randomness.
+    points, space, and config, since selection uses no randomness.
 
     Examples
     --------

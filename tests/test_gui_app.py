@@ -252,7 +252,7 @@ def test_page_shows_report_plot_and_downloads() -> None:
     assert len(_generate_tab(app).get("download_button")) == 2
     assert len(app.info) == 0
 
-    # Scatter-plot matrix and nearest-neighbour histogram.
+    # Scatter-plot matrix and nearest-neighbor histogram.
     assert len(_chart_specs(app)) == 2
     assert [len(row) for row in _matrix_rows(app)] == [1, 2, 3]
     # At most six dimensions: all shown, without a dimension picker.
@@ -291,7 +291,7 @@ def test_one_dimensional_design_shows_only_histograms() -> None:
     rows = _matrix_rows(app)
     assert len(rows) == 1 and len(rows[0]) == 1
     assert rows[0][0]["mark"]["type"] == "rect"
-    assert len(_chart_specs(app)) == 2  # plus the nearest-neighbour histogram
+    assert len(_chart_specs(app)) == 2  # plus the nearest-neighbor histogram
 
 
 def test_single_point_skips_nearest_neighbor_histogram() -> None:
@@ -326,7 +326,7 @@ def test_many_dimensions_let_the_user_pick_plotted_dimensions() -> None:
     assert [info.value for info in app.info] == [
         "Choose at least one dimension to plot."
     ]
-    assert len(_chart_specs(app)) == 1  # nearest-neighbour histogram only
+    assert len(_chart_specs(app)) == 1  # nearest-neighbor histogram only
 
 
 def test_many_points_show_strata_table_and_scatter_subset(
@@ -343,7 +343,7 @@ def test_many_points_show_strata_table_and_scatter_subset(
     assert bars[0]["end"] - bars[0]["start"] == pytest.approx(10.0 / 101)
     captions = [caption.value for caption in app.caption]
     assert any("101 equal-width bins" in text for text in captions)
-    assert "Scatter plots: showing 100 of 120 points" in " ".join(captions)
+    assert "Showing 100 of 120 points in scatter plots" in " ".join(captions)
     # Points, strata occupancy, quality report (dataframes have no test key).
     assert len(_generate_tab(app).dataframe) == 3
     strata = _generate_tab(app).dataframe[1].value
@@ -646,7 +646,7 @@ def test_documentation_links_follow_selected_method(
         "docs:method": DOCS_URL + "methods/sobol.html",
         "docs:augment:method": DOCS_URL + "methods/gfp.html",
         "docs:select": DOCS_URL + "select.html",
-        "docs:select:constraints": DOCS_URL + "select.html",
+        "docs:select:constraints": DOCS_URL + "constraints.html",
     }
     app.selectbox(key="method").set_value("best-candidate").run()
     assert _link_buttons(app)["docs:method"] == (
@@ -944,7 +944,7 @@ def test_comparison_shows_scatter_subset_caption(
     _fill_comparison(app, seed="1", methods=["sobol", "lhs"], n_samples=16)
     _compare(app)
     captions = " ".join(caption.value for caption in _compare_tab(app).caption)
-    assert "showing 10 of 16 points" in captions
+    assert "Showing 10 of 16 points" in captions
 
 
 @pytest.mark.parametrize(
@@ -1165,9 +1165,9 @@ def test_repeated_comparison_shows_means_assessment_and_downloads(
     assert {column: list(table[column]) for column in table.columns} == expected
     assert all("±" in value for value in table["covering_radius ↓"])
     captions = " ".join(caption.value for caption in tab.caption)
-    assert "means over the 3 repeats" in captions
+    assert "means over 3 repeats" in captions
     assert "designs of repeat 1" in captions
-    assert "no method is best for every purpose" in captions
+    assert "no single method is best for every problem" in captions
 
     downloads = {b.proto.label: b for b in tab.get("download_button")}
     metrics = _download_bytes(media, downloads["Metrics (CSV)"])
@@ -1224,11 +1224,9 @@ def test_comparison_caption_names_excluded_and_partial_metrics(
     app.number_input(key="compare:repeats").set_value(2).run()
     _compare(app)
     captions = " ".join(caption.value for caption in _compare_tab(app).caption)
-    assert "Undefined for the method because some repeats are undefined" in captions
+    assert "Undefined because one or more repeats were undefined" in captions
     assert "`maxpro_criterion` for sobol" in captions
-    assert "Left out because undefined for some method: `maxpro_criterion`" in (
-        captions
-    )
+    assert "Excluded (undefined for some method): `maxpro_criterion`" in captions
 
     # A one-dimensional space has no projection_2d_min_distance; without
     # maxpro_criterion either, the Projection focus has nothing to assess.
@@ -1241,7 +1239,7 @@ def test_comparison_caption_names_excluded_and_partial_metrics(
     _compare(app)
     app.selectbox(key="compare:focus").set_value("Projection").run()
     captions = " ".join(caption.value for caption in _compare_tab(app).caption)
-    assert "No metric of the focus is defined for every method" in captions
+    assert "No focus metric is defined for every method" in captions
     assert "mean rank" not in _compare_tab(app).dataframe[0].value.columns
 
 

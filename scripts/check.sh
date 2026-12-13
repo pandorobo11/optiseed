@@ -43,8 +43,8 @@ run_step "Ruff lint" uv run ruff check .
 run_step "Verify formatting" uv run ruff format --check .
 run_step "Mypy" uv run mypy
 run_step "Normal test suite and coverage gates" bash scripts/check-coverage.sh
-run_step "Build HTML documentation" \
-    uv run sphinx-build -E -a -W --keep-going -b html docs docs/_build/html
+run_step "Check documentation translations" uv run python scripts/check-translations.py
+run_step "Build HTML documentation" bash scripts/build-docs.sh -E -a
 run_step "Run documentation doctests" \
     uv run sphinx-build -E -a -W --keep-going -b doctest docs docs/_build/doctest
 run_step "Verify lock file" uv lock --check

@@ -16,8 +16,7 @@ any number of points (not only powers of two). ``optiseed`` generates the
 design using :class:`scipy.stats.qmc.LatinHypercube` with the generator built
 from the effective seed.
 
-.. raw:: html
-   :file: _diagrams/lhs.html
+.. diagram:: lhs
 
 Options and trade-offs
 ----------------------

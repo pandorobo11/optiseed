@@ -15,8 +15,7 @@ number of points ``n`` is a power of two (such as 8, 16, 32, or 64) or when
 you plan to extend the design later by calling :func:`~optiseed.api.sample`
 again with the same seed and a larger ``n`` (see :doc:`../augment`).
 
-.. raw:: html
-   :file: _diagrams/sobol.html
+.. diagram:: sobol
 
 Options and trade-offs
 ----------------------

@@ -42,7 +42,9 @@ class CustomBuildHook(BuildHookInterface):  # type: ignore[type-arg]
         output = TemporaryDirectory(prefix="optiseed-docs-html-")
         try:
             source_root = Path(source.name)
-            ignore = shutil.ignore_patterns("_build", "_autosummary", "__pycache__")
+            ignore = shutil.ignore_patterns(
+                "_build", "_autosummary", "__pycache__", "*.mo"
+            )
             shutil.copytree(project_root / "docs", source_root / "docs", ignore=ignore)
             shutil.copytree(project_root / "src", source_root / "src", ignore=ignore)
             shutil.copy2(
@@ -54,26 +56,32 @@ class CustomBuildHook(BuildHookInterface):  # type: ignore[type-arg]
             if existing := environment.get("PYTHONPATH"):
                 python_path.append(existing)
             environment["PYTHONPATH"] = os.pathsep.join(python_path)
-            subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "sphinx",
-                    "-W",
-                    "--keep-going",
-                    "-q",
-                    "-b",
-                    "html",
-                    # Doctrees outside the output keep them out of the wheel.
-                    "-d",
-                    str(source_root / "doctrees"),
-                    str(source_root / "docs"),
-                    output.name,
-                ],
-                cwd=source_root,
-                env=environment,
-                check=True,
-            )
+            for language, output_dir, doctree_name in (
+                ("en", Path(output.name), "doctrees-en"),
+                ("ja", Path(output.name) / "ja", "doctrees-ja"),
+            ):
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "sphinx",
+                        "-W",
+                        "--keep-going",
+                        "-q",
+                        "-b",
+                        "html",
+                        "-D",
+                        f"language={language}",
+                        # Doctrees outside the output keep them out of the wheel.
+                        "-d",
+                        str(source_root / doctree_name),
+                        str(source_root / "docs"),
+                        str(output_dir),
+                    ],
+                    cwd=source_root,
+                    env=environment,
+                    check=True,
+                )
         except BaseException:
             output.cleanup()
             source.cleanup()

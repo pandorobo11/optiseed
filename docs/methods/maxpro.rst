@@ -24,8 +24,7 @@ Use ``"maxpro"`` when you have several parameters and suspect only a subset of
 them strongly affect your objective, so every 1-D, 2-D, and higher projection
 matters.
 
-.. raw:: html
-   :file: _diagrams/maxpro-projection.html
+.. diagram:: maxpro-projection
 
 How it works
 ------------
@@ -41,8 +40,7 @@ How it works
    within :math:`[0, 1]` for up to ``max_iterations`` iterations. The refined
    result is kept only if it improves :math:`\psi`.
 
-.. raw:: html
-   :file: _diagrams/maxpro-stages.html
+.. diagram:: maxpro-stages
 
 Because each stage keeps only improvements over the best design found so far,
 the returned design is never worse than the initial Latin hypercube. For

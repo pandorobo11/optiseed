@@ -21,8 +21,7 @@ grows as more points are placed, helping later points find remaining gaps. Use
 ``"best-candidate"`` when maximizing spacing between points is your top
 priority and your design has up to about 1,000 points.
 
-.. raw:: html
-   :file: _diagrams/best-candidate.html
+.. diagram:: best-candidate
 
 Options and trade-offs
 ----------------------

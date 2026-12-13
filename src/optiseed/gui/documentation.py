@@ -33,8 +33,8 @@ DOCUMENTATION_TOPICS: dict[str, str] = {
 }
 """Topic label -> page path relative to the manual's root."""
 
-BUILD_COMMAND = "uv run --group docs sphinx-build -W -b html docs docs/_build/html"
-"""Command that renders the manual in a source checkout."""
+BUILD_COMMAND = "scripts/build-docs.sh"
+"""Command that renders the English and Japanese manuals in a source checkout."""
 
 MAX_PORT = 65535
 """Largest TCP port number."""

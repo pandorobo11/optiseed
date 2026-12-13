@@ -168,9 +168,19 @@ def _check_installed(python: Path, *, cwd: Path) -> None:
         # The rendered manual is bundled for optiseed-gui (hatch_build.py),
         # and the GUI's lookup finds it.
         docs = package_path.parent / "_docs"
-        for page in ("index.html", "methods/lhs.html", "gui.html", "api.html"):
+        for page in (
+            "index.html",
+            "methods/lhs.html",
+            "gui.html",
+            "api.html",
+            "ja/index.html",
+            "ja/methods/lhs.html",
+            "ja/gui.html",
+            "ja/api.html",
+        ):
             assert (docs / page).is_file(), page
         assert not (docs / ".doctrees").exists()
+        assert not (docs / "ja" / ".doctrees").exists()
         from optiseed.gui.launcher import find_documentation_directory
         assert find_documentation_directory(environ={{}}) == docs.resolve()
 

@@ -13,11 +13,13 @@ def _documentation_files() -> list[Path]:
         for path in docs.rglob("*")
         if path.is_file() and "_build" not in path.relative_to(docs).parts
     ]
-    return [ROOT / "README.md", *sorted(files)]
+    return [ROOT / "README.md", ROOT / "README.ja.md", *sorted(files)]
 
 
 def test_documentation_files_are_found() -> None:
     files = _documentation_files()
+    assert ROOT / "README.md" in files
+    assert ROOT / "README.ja.md" in files
     assert ROOT / "docs" / "conf.py" in files
     assert ROOT / "docs" / "index.rst" in files
 

@@ -1,5 +1,7 @@
 # optiseed
 
+日本語: [README.ja.md](README.ja.md)
+
 Space-filling initial designs (seeds) for optimization algorithms such as
 Bayesian optimization, CMA-ES, and genetic algorithms.
 

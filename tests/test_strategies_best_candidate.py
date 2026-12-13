@@ -102,7 +102,7 @@ def test_tree_matches_chunked_distances(
 
 
 def test_tree_preserves_distinct_squared_scores_and_first_tie() -> None:
-    # The last two candidates tie, one ulp above the first squared score.
+    # The second and third candidates tie, one ulp above the first squared score.
     # All three Euclidean distances round to 0.5.
     candidates = np.zeros((512, 2))
     candidates[:3] = [[0.5, 0.0], [0.5, 2.0**-27], [2.0**-27, 0.5]]

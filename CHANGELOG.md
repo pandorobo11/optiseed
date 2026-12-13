@@ -203,6 +203,14 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- GFP sampling and augmentation and maximin selection now reuse a distance
+  buffer to speed up farthest-first traversal. In eight or more dimensions,
+  rounding differences in squared distances can change the order of nearly
+  tied candidates, even with the same seed.
+- Quality evaluation uses bounded distance blocks or nearest-neighbour
+  searches for large designs, accelerates covering radius estimation in
+  higher dimensions and avoids repeated validation of normalized points.
+  Sampled points are unchanged. Distances can differ by rounding error.
 - Best Candidate uses a KDTree to speed up sampling and augmentation in
   up to five dimensions once at least 512 points have been placed.
 - GUI charts: clearer markers for existing points and candidates. Existing

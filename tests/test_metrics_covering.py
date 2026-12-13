@@ -2,11 +2,13 @@
 
 import itertools
 import math
+import tracemalloc
 from collections.abc import Iterator
 
 import numpy as np
 import numpy.typing as npt
 import pytest
+from scipy.spatial import KDTree
 from scipy.spatial.distance import cdist
 from scipy.stats import qmc
 
@@ -194,3 +196,42 @@ def test_scrambled_sobol_designs_do_not_coincide_with_probes(seed: int) -> None:
 def test_rejects_invalid_points(points: object, match: str) -> None:
     with pytest.raises(ValueError, match=match):
         covering_radius(points)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("n_dim", [10, 20])
+def test_blocked_radius_matches_tree(n_dim: int) -> None:
+    points = np.random.default_rng(12).random((1031, n_dim))
+    tree = KDTree(points)
+    expected = np.max(tree.query(_documented_probes(n_dim))[0])
+    np.testing.assert_allclose(covering_radius(points), expected, rtol=1e-15)
+
+
+def test_blocked_radius_refines_near_coincidences(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Every dot-product distance can round to zero or noise. The nearest
+    # design points lie in the short final tile, including an exact tie.
+    monkeypatch.setattr(covering, "PROBE_COUNT", 16)
+    probes = next(covering._probe_batches(11))
+    points = np.vstack((np.zeros((1024, 11)), probes, probes[-1]))
+    assert covering_radius(points) == 0.0
+    points[-3, 0] += 2.0**-40
+    assert covering_radius(points) == 2.0**-40
+
+
+def test_large_design_bounds_distance_storage(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Even this short probe batch would need 97 MiB for an unblocked product.
+    monkeypatch.setattr(covering, "PROBE_COUNT", 128)
+    points = np.random.default_rng(9).random((100_000, 11))
+    started = not tracemalloc.is_tracing()
+    if started:
+        tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        before, _ = tracemalloc.get_traced_memory()
+        covering_radius(points)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        if started:
+            tracemalloc.stop()
+    assert peak - before < 32 * 1024**2

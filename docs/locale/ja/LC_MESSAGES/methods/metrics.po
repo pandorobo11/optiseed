@@ -61,7 +61,7 @@ msgid "MaxPro criterion (``maxpro_criterion``)"
 msgstr "MaxPro 基準（ ``maxpro_criterion`` ）"
 
 msgid "The maximum projection score :math:`\\psi` from :doc:`maxpro`, measuring how well points stay separated across *every* subset of dimensions. **Lower is better.** Returns ``inf`` if any two points share an exact coordinate in any dimension, and ``None`` for a single point."
-msgstr ":doc:`maxpro` で定義される最大射影スコア :math:`\\psi` であり、 *あらゆる* 次元の部分空間にわたって点同士がどれだけ十分に離れているかを測ります。 **小さいほど良い指標です。** いずれかの次元で 2 点が厳密に同じ座標を共有する場合は ``inf`` 、点が 1 つしかない場合は ``None`` を返します。"
+msgstr ":doc:`maxpro` で定義される最大射影スコア :math:`\\psi` であり、 *あらゆる* 座標軸の組み合わせからなる部分空間にわたって点同士がどれだけ十分に離れているかを測ります。 **小さいほど良い指標です。** いずれかの次元で 2 点が厳密に同じ座標を共有する場合は ``inf`` 、点が 1 つしかない場合は ``None`` を返します。"
 
 msgid "Example"
 msgstr "使用例"

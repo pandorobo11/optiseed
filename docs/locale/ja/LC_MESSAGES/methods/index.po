@@ -72,4 +72,4 @@ msgid ":class:`~optiseed.api.MaxProConfig`"
 msgstr ":class:`~optiseed.api.MaxProConfig`"
 
 msgid "Maximum projection design that keeps points well spread across every subset of dimensions; slowest method, strongest projections."
-msgstr "あらゆる次元の部分空間への射影でも点が十分に分散する最大射影計画。計算時間は最も長いものの、射影特性が最も優れています。"
+msgstr "あらゆる座標軸の組み合わせからなる部分空間への射影でも点が十分に分散する最大射影計画。計算時間は最も長いものの、射影特性が最も優れています。"

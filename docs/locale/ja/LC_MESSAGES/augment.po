@@ -33,7 +33,7 @@ msgid "``\"gfp\"``"
 msgstr "``\"gfp\"``"
 
 msgid "Draws a pool of ``candidate_ratio * n_new`` random candidates and repeatedly picks the candidate farthest from its nearest existing or already added point."
-msgstr "``candidate_ratio * n_new`` 個のランダムな候補プールを生成し、既存点および追加済みの点のうち最も近い点からの距離が最大となる候補点を繰り返し選択します。"
+msgstr "``candidate_ratio * n_new`` 個のランダムな候補点からなるプールを生成し、既存点および追加済みの点のうち最も近い点からの距離が最大となる候補点を繰り返し選択します。"
 
 msgid "``\"best-candidate\"``"
 msgstr "``\"best-candidate\"``"
@@ -48,7 +48,7 @@ msgid "Minimizes the MaxPro criterion over the new points while holding the exis
 msgstr "既存点を固定したまま、新しい点について MaxPro 基準を最小化します。既存点同士のペアは目的関数に影響しないため、格子上にある既存点（座標を共有する点）でも問題なく動作します。最初に新しい点を貪欲に配置し、続けて第 1 段階のアニーリング（焼きなまし法）によるスワップ（ ``swap_iterations`` ）と、オプションの第 2 段階の連続最適化（ ``continuous`` 、 ``max_iterations`` ）を実行し、スコアが改善した場合のみ各段階の結果を採用します（ :doc:`methods/maxpro` を参照）。"
 
 msgid "New points never duplicate existing points or each other (and for ``\"maxpro\"``, never share a coordinate with them). If ``optiseed`` cannot find enough distinct points after extra draws—for example, when bounds are so narrow that very few floating-point coordinates exist—``augment`` raises :class:`ValueError`."
-msgstr "新しい点が既存点や他の新しい点と重複することはありません（ ``\"maxpro\"`` ではいずれの座標値も共有しません）。範囲が極端に狭く表現可能な浮動小数点座標がほとんど存在しない場合など、追加の試行を行っても十分な数の相異なる点を見つけられないときは、 ``augment`` は :class:`ValueError` を送出します。"
+msgstr "新しい点が既存点や他の新しい点と重複することはありません（ ``\"maxpro\"`` ではいずれの座標値も共有しません）。範囲が極端に狭く表現可能な浮動小数点座標がほとんど存在しない場合など、 ``optiseed`` が追加の試行を行っても十分な数の相異なる点を見つけられないときは、 ``augment`` は :class:`ValueError` を送出します。"
 
 msgid "Why not Sobol' or Latin hypercube?"
 msgstr "Sobol' や LHS に対応していない理由"

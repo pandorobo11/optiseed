@@ -47,6 +47,7 @@ translations must follow these terms for consistency.
 | covering radius | 被覆半径 | Use 被覆半径 for `covering_radius` (fill distance). |
 | minimum distance | 最小距離 | Use 最小距離 for `min_distance`. |
 | projection | 射影 | Use 射影 for `projection` (e.g. 2次元射影最小距離 for `projection_2d_min_distance`). |
+| subset of dimensions | 座標軸の組み合わせからなる部分空間 | For coordinate-aligned projections (e.g. MaxPro); avoid 「任意の次元の部分空間」, which suggests arbitrary rotated subspaces. |
 | nearest-neighbor distance | 最近傍距離 | Use 最近傍距離 for nearest-neighbor distance. |
 | reproducibility | 再現性 | Use 再現性 for determinism and exact reload/regeneration behavior. |
 | stratification / stratum (strata) | 層化 / 層（区間） | Use 層化 for stratification and 層 for strata (e.g. 層被覆). |

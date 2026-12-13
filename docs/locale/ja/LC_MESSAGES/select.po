@@ -63,7 +63,7 @@ msgid "``\"maxpro\"``"
 msgstr "``\"maxpro\"``"
 
 msgid "At each step, picks the candidate that adds the least to the MaxPro criterion of the existing and selected points. This keeps points well separated across every subset of dimensions, not only in the full space (see :doc:`methods/maxpro`)."
-msgstr "各ステップで、既存点および選択済みの点からなる MaxPro 基準の増加量が最小となる候補点を選びます。これにより、全体空間だけでなくあらゆる次元の部分空間への射影でも点同士が十分に離れます（ :doc:`methods/maxpro` を参照）。"
+msgstr "各ステップで、既存点および選択済みの点からなる MaxPro 基準の増加量が最小となる候補点を選びます。これにより、全体空間だけでなくあらゆる座標軸の組み合わせからなる部分空間への射影でも点同士が十分に離れます（ :doc:`methods/maxpro` を参照）。"
 
 msgid "MaxPro on grids"
 msgstr "格子上での MaxPro"

@@ -67,5 +67,5 @@
 </div>
 </div>
 <div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt" cx="8" cy="8" r="4.5"/></svg><span>点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt-hi" cx="8" cy="8" r="4.5"/></svg><span>スワップ後の点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="ghost" cx="8" cy="8" r="4.5"/></svg><span>スワップ前の位置</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="rug" d="M8,2V14"/></svg><span>軸への射影</span></span></div>
-<figcaption>1 枚目: 6 点のラテン超方格。各軸を 6 つの等幅な層に分割し、どの層にもちょうど 1 点が入るため、各軸への射影（目盛り）が均等に広がります。2 枚目: <code>random-cd</code> は 1 つの列内で 2 つの値をスワップします（ここではこのシードに対する SciPy の最初の採用ステップと同等な <em>x</em>₂ 方向のスワップを示しています）。強調された 2 点は同じ列に沿って移動するため、各行・各列に 1 点という性質は保たれます。中心化乖離度が下がるため、このスワップは採用されます。3 枚目: それ以上改善するスワップがなくなった後の結果（<code>sample(6, space, "lhs", seed=72)</code>）。</figcaption>
+<figcaption>1 枚目: 6 点のラテン超方格。各軸を 6 つの等幅な層に分割し、どの層にもちょうど 1 点が入るため、各軸への射影（目盛り）が均等に広がります。2 枚目: <code>random-cd</code> は 1 つの列内で 2 つの値をスワップします（ここではこのシードに対する SciPy の最初の採用ステップと同等な <em>x</em>₂ 方向のスワップを示しています）。強調された 2 点はそれぞれ元の列に沿って移動するため、各行・各列に 1 点という性質は保たれます。中心化乖離度が下がるため、このスワップは採用されます。3 枚目: それ以上改善するスワップがなくなった後の結果（<code>sample(6, space, "lhs", seed=72)</code>）。</figcaption>
 </figure>

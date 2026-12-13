@@ -36,7 +36,7 @@ msgid "**What matters most?** Pick the matching group:"
 msgstr "**最も重視する点は何ですか？** 該当するグループを選んでください。"
 
 msgid "**Projections.** Optimization problems often have many parameters where only a few actually drive the objective. ``\"maxpro\"`` keeps points well separated across every subset of dimensions, so the design stays effective no matter which parameters turn out to matter. It is the slowest method—a few seconds for 1,000 points (see the table below)."
-msgstr "**射影特性。** 最適化問題では、多数のパラメータのうち実際にはごく一部しか目的関数に効かないことがよくあります。 ``\"maxpro\"`` はあらゆる次元の部分空間への射影でも点同士を十分に離すため、どのパラメータが重要であっても有効な計画になります。計算時間は最も長く、1,000 点で数秒程度かかります（下表参照）。"
+msgstr "**射影特性。** 最適化問題では、多数のパラメータのうち実際にはごく一部しか目的関数に効かないことがよくあります。 ``\"maxpro\"`` はあらゆる座標軸の組み合わせからなる部分空間への射影でも点同士を十分に離すため、どのパラメータが重要であっても有効な計画になります。計算時間は最も長く、1,000 点で数秒程度かかります（下表参照）。"
 
 msgid "**Spacing.** ``\"best-candidate\"`` and ``\"gfp\"`` give the largest minimum distance and smallest empty gaps, though they are less uniform and weaker in low-dimensional projections. Use ``\"best-candidate\"`` up to about 1,000 points; its runtime grows quickly with ``n``, so switch to ``\"gfp\"`` for larger designs or when speed matters."
 msgstr "**点間距離（間隔）。** ``\"best-candidate\"`` と ``\"gfp\"`` は最大の最小距離と最小の空き領域を実現しますが、均等性はやや低く低次元射影は弱めです。約 1,000 点までは ``\"best-candidate\"`` が適しています。点数 ``n`` とともに計算時間が急増するため、それ以上の規模や速度重視の場合は ``\"gfp\"`` に切り替えてください。"
@@ -120,7 +120,7 @@ msgid "``\"maxpro\"``"
 msgstr "``\"maxpro\"``"
 
 msgid "Best projection spread across all subsets of dimensions."
-msgstr "あらゆる次元の部分空間への射影で最も優れた分散性。"
+msgstr "あらゆる座標軸の組み合わせからなる部分空間への射影で最も優れた分散性。"
 
 msgid "Slowest method; minimum distance and discrepancy sit between the other two groups."
 msgstr "最も低速。最小距離と乖離度は他の 2 グループの中間。"

@@ -31,7 +31,7 @@ msgstr ""
 "    \\frac{1}{\\prod_{k=1}^{p} (x_{ik} - x_{jk})^2} \\right]^{1/p}."
 
 msgid "Minimizing :math:`\\psi` keeps points well separated not only in the full space but also when projected onto any subset of dimensions: if two points get close in even one coordinate, the product in the denominator shrinks and the score rises sharply. If two points share an exact coordinate, :math:`\\psi` is infinite."
-msgstr ":math:`\\psi` を最小化すると、全体空間だけでなく任意の次元の部分空間に射影した場合でも点同士が十分に離れます。1 つでも座標値が近い次元があると分母の積が小さくなりスコアが急増するためです。2 点がいずれかの次元で厳密に同じ座標を共有する場合、 :math:`\\psi` は無限大になります。"
+msgstr ":math:`\\psi` を最小化すると、全体空間だけでなく任意の座標軸の組み合わせからなる部分空間に射影した場合でも点同士が十分に離れます。1 つでも座標値が近い次元があると分母の積が小さくなりスコアが急増するためです。2 点がいずれかの次元で厳密に同じ座標を共有する場合、 :math:`\\psi` は無限大になります。"
 
 msgid "Use ``\"maxpro\"`` when you have several parameters and suspect only a subset of them strongly affect your objective, so every 1-D, 2-D, and higher projection matters."
 msgstr "多数のパラメータのうち一部のみが目的関数に強く影響する可能性があり、すべての 1 次元・2 次元および高次元への射影が重要な場合に ``\"maxpro\"`` を使用してください。"

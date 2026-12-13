@@ -33,10 +33,13 @@ Options and trade-offs
    larger pools tend to push points toward the boundary and raise centered
    discrepancy.
 
-**Runtime scaling.** Because both the number of candidates per step and the
-number of distance checks grow with ``n``, runtime increases rapidly with the
-number of points (roughly as :math:`n^3`). For designs above about 1,000
-points, lower ``candidates_per_point`` to ``3``–``5`` or switch to :doc:`gfp`.
+**Runtime scaling.** In up to five dimensions, Best Candidate uses a KDTree
+for nearest-neighbor searches once 512 points have been placed, including
+any existing points. For large designs in these dimensions, runtime typically
+grows roughly as :math:`n^2 \log n`. In higher dimensions, checking every
+candidate against every placed point costs about :math:`n^3` overall.
+To reduce runtime, lower ``candidates_per_point`` to ``3``–``5`` or switch to
+:doc:`gfp`.
 
 Example
 -------

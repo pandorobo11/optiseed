@@ -1206,6 +1206,40 @@ def report_table(report: api.QualityReport) -> dict[str, list[str]]:
     }
 
 
+def rename_columns[T](table: Mapping[str, T], names: Mapping[str, str]) -> dict[str, T]:
+    """Return a table of columns with some columns renamed, for display.
+
+    Parameters
+    ----------
+    table : Mapping of str to column
+        Columns by name, in display order.
+    names : Mapping of str to str
+        New name of each column to rename; other columns keep their names.
+
+    Returns
+    -------
+    dict
+        The same columns in the same order, under their new names.
+
+    Raises
+    ------
+    ValueError
+        If two columns would get the same name.
+
+    Examples
+    --------
+    >>> rename_columns({"metric": ["a"], "value": ["1"]}, {"metric": "指標"})
+    {'指標': ['a'], 'value': ['1']}
+    """
+    renamed = {names.get(column, column): values for column, values in table.items()}
+    if len(renamed) != len(table):
+        raise ValueError(
+            f"expected distinct column names, got {list(renamed)} for "
+            f"columns {list(table)}"
+        )
+    return renamed
+
+
 def design_json(design: api.Design) -> bytes:
     """Serialize a design exactly as :func:`optiseed.api.save_design` writes it.
 

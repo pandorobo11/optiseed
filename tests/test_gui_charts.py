@@ -1091,3 +1091,88 @@ def test_chart_text_sets_titles() -> None:
         default["encoding"]["x"]["title"] == charts.DEFAULT_CHART_TEXT.nearest_neighbor
     )
     assert charts.DEFAULT_CHART_TEXT == charts.ChartText()
+
+
+JAPANESE_ROLES = {
+    charts.DESIGN_ROLE: "計画",
+    charts.EXISTING_ROLE: "既存点",
+    charts.NEW_ROLE: "新しい点",
+    charts.SELECTED_ROLE: "選択した点",
+    charts.CANDIDATE_ROLE: "候補点",
+}
+
+
+def test_role_label_expression() -> None:
+    assert charts.role_label_expression("datum.role", {}) is None
+    assert charts.role_label_expression("datum.role", {"new": "new"}) is None
+    expression = charts.role_label_expression(
+        "datum.label", {"new": "new", "existing": "既存点", 'a"b': "c\\d"}
+    )
+    assert expression == (
+        'datum.label === "existing" ? "既存点" : '
+        'datum.label === "a\\"b" ? "c\\\\d" : datum.label'
+    )
+
+
+def test_role_labels_change_only_legends_and_tooltips() -> None:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    design = api.sample(6, space, "lhs", seed=0)
+    roles = ["existing"] * 2 + ["new"] * 4
+    options = charts.MatrixOptions(dimensions=(0, 1))
+    text = charts.ChartText(roles=JAPANESE_ROLES)
+    background = np.array([[0.5, 0.5], [0.25, 1.5]])
+    plain = charts.scatter_matrix_spec(
+        design, options, roles=roles, background=background
+    )
+    labeled = charts.scatter_matrix_spec(
+        design, options, roles=roles, background=background, text=text
+    )
+    expression = charts.role_label_expression("datum.label", JAPANESE_ROLES)
+    histogram = labeled["vconcat"][0]["hconcat"][0]
+    scatter = labeled["vconcat"][1]["hconcat"][0]
+    # The data and the color, shape, size and opacity scales keep role ids.
+    assert histogram["data"] == plain["vconcat"][0]["hconcat"][0]["data"]
+    assert (
+        scatter["encoding"]["color"]["scale"]
+        == (plain["vconcat"][1]["hconcat"][0]["encoding"]["color"]["scale"])
+    )
+    assert scatter["encoding"]["color"]["legend"]["labelExpr"] == expression
+    assert scatter["encoding"]["shape"]["legend"]["labelExpr"] == expression
+    assert histogram["transform"] == [
+        {
+            "calculate": charts.role_label_expression("datum.role", JAPANESE_ROLES),
+            "as": "role_label",
+        }
+    ]
+    assert histogram["encoding"]["tooltip"][-1]["field"] == "role_label"
+    altair.VConcatChart.from_dict(labeled)  # raises on an invalid spec
+
+    nearest = charts.nearest_neighbor_spec(design, roles=roles, text=text)
+    assert nearest is not None
+    assert nearest["encoding"]["color"]["legend"]["labelExpr"] == expression
+    assert [item.get("field") for item in nearest["encoding"]["tooltip"]] == [
+        "distance",
+        None,
+        "role_label",
+    ]
+    assert nearest["encoding"]["tooltip"][0]["bin"] == nearest["encoding"]["x"]["bin"]
+    altair.Chart.from_dict(nearest)
+
+    # Without labels (or with one role), the specs are those of the default.
+    assert (
+        "labelExpr"
+        not in plain["vconcat"][1]["hconcat"][0]["encoding"]["color"]["legend"]
+    )
+    assert "transform" not in plain["vconcat"][0]["hconcat"][0]
+    single = charts.nearest_neighbor_spec(design, text=text)
+    assert single == charts.nearest_neighbor_spec(design)
+    english = charts.ChartText(roles={role: role for role in JAPANESE_ROLES})
+    assert (
+        charts.scatter_matrix_spec(
+            design, options, roles=roles, background=background, text=english
+        )
+        == plain
+    )
+    assert charts.nearest_neighbor_spec(design, roles=roles, text=english) == (
+        charts.nearest_neighbor_spec(design, roles=roles)
+    )

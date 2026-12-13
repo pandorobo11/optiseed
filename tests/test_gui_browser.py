@@ -12,6 +12,8 @@ Playwright is available (it is not a project dependency)::
         pytest -m browser --no-cov tests/test_gui_browser.py
 """
 
+# ruff: noqa: RUF001 (Japanese text uses full-width parentheses)
+
 from __future__ import annotations
 
 import os
@@ -230,3 +232,93 @@ def test_back_button_restores_the_language(page: Any, url: str) -> None:
     assert "lang=en" in page.url
     assert _checked(page, "language") == "English"
     assert page.get_by_role("tab", name="Generate", exact=True).count()
+
+
+EXISTING_CSV = "width,height\n-4,110\n0,150\n3.5,190\n"
+
+
+def _panel_text(page: Any) -> str:
+    return str(page.get_by_role("tabpanel").filter(visible=True).inner_text())
+
+
+def _choose(page: Any, key: str, option: str) -> None:
+    page.locator(_key(key)).click()
+    page.get_by_role("option", name=option, exact=True).click()
+    _settle(page)
+
+
+def _press(page: Any, key: str) -> None:
+    page.locator(_key(key)).get_by_role("button").click()
+    _settle(page)
+
+
+def test_language_changes_keep_every_tab_result(
+    page: Any, url: str, tmp_path: Path
+) -> None:
+    existing = tmp_path / "existing.csv"
+    existing.write_text(EXISTING_CSV)
+    page.goto(f"{url}/?lang=ja")
+    _settle(page)
+    _click(page, "space:mode", "テキスト")
+    _fill(page, "space:text", BOUNDS_TEXT)
+    _fill(page, "seed", "7")
+
+    _open_tab(page, "手法の比較")
+    _press(page, "compare_run")
+    _choose(page, "compare:focus", "被覆")
+    assert "16 点、5 手法" in _heading(page)
+
+    _open_tab(page, "追加配置")
+    page.locator(f"{_key('augment:upload')} input[type=file]").set_input_files(
+        str(existing)
+    )
+    _settle(page)
+    _press(page, "augment_run")
+    assert _heading(page) == "19 点: 既存点 3 + 新しい点 16（gfp）"
+
+    _open_tab(page, "選択")
+    constraints = page.locator(f"{_key('select:constraints')} textarea")
+    constraints.fill("width + height <= 160")
+    constraints.press("Control+Enter")
+    _settle(page)
+    _press(page, "select_run")
+    assert _heading(page).startswith("生成した候補点 160 個から 16 点を選択")
+
+    for delay, language in ((0, "English"), (60, "日本語"), (200, "English")):
+        selector = page.locator(_key("language"))
+        other = "日本語" if language == "English" else "English"
+        selector.get_by_text(other, exact=True).click()
+        page.wait_for_timeout(delay)
+        selector.get_by_text(language, exact=True).click()
+        _settle(page)
+        english = language == "English"
+        stale = "Inputs changed" if english else "入力が変更されました"
+
+        _open_tab(page, "Compare methods" if english else "手法の比較")
+        assert _heading(page).startswith(
+            "16 points, 5 method(s)" if english else "16 点、5 手法"
+        )
+        assert stale not in _panel_text(page)
+        focus = page.locator(_key("compare:focus"))
+        shown = focus.inner_text() + " ".join(
+            focus.locator("input").evaluate_all("(inputs) => inputs.map(i => i.value)")
+        )
+        assert ("Coverage" if english else "被覆") in shown
+
+        _open_tab(page, "Augment" if english else "追加配置")
+        assert _heading(page) == (
+            "19 points: 3 existing + 16 new (gfp)"
+            if english
+            else "19 点: 既存点 3 + 新しい点 16（gfp）"
+        )
+        assert stale not in _panel_text(page)
+        assert page.locator(_key("augment:upload")).get_by_text("existing.csv").count()
+
+        _open_tab(page, "Select" if english else "選択")
+        assert stale not in _panel_text(page)
+        assert constraints.input_value() == "width + height <= 160"
+        assert _heading(page).startswith(
+            "16 of 160 generated candidates selected"
+            if english
+            else "生成した候補点 160 個から 16 点を選択"
+        )

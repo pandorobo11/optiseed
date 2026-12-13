@@ -43,8 +43,9 @@ Examples
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any, Final, Protocol
 
 import numpy as np
@@ -103,6 +104,9 @@ _EMPHASIS_FIELD: Final[str] = "emphasis"
 opacity."""
 
 _EMPHASIS_PREFIX: Final[str] = "emphasis:"
+
+_ROLE_LABEL_FIELD: Final[str] = "role_label"
+"""Field computed for tooltips that show a role's label (see ChartText.roles)."""
 
 _LEGEND_SYMBOL_SIZE: Final[float] = 80.0
 
@@ -188,8 +192,9 @@ class ChartText:
     """Titles of the chart axes, legends and tooltips, in the page's language.
 
     The defaults are the English titles; the GUI passes the titles of the
-    selected language. Dimension names and roles are data and are never
-    translated here.
+    selected language. Dimension names are never translated. Roles stay
+    role ids in the data; ``roles`` only changes how the legends and
+    tooltips show them.
 
     Parameters
     ----------
@@ -206,6 +211,9 @@ class ChartText:
         Tooltip title of a histogram bar's role.
     nearest_neighbor : str, default "nearest-neighbor distance (unit cube)"
         Title of the nearest-neighbor distance axis.
+    roles : Mapping of str to str, default {}
+        Label of a role in the legends and tooltips; a role without a label,
+        or labeled with itself, is shown as it is.
 
     Examples
     --------
@@ -213,6 +221,8 @@ class ChartText:
     'points'
     >>> ChartText(points="点").count
     'count'
+    >>> ChartText(roles={"new": "新しい点"}).roles["new"]
+    '新しい点'
     """
 
     count: str = "count"
@@ -221,6 +231,7 @@ class ChartText:
     end: str = "to"
     role: str = "role"
     nearest_neighbor: str = "nearest-neighbor distance (unit cube)"
+    roles: Mapping[str, str] = field(default_factory=dict)
 
 
 DEFAULT_CHART_TEXT: Final[ChartText] = ChartText()
@@ -1188,9 +1199,25 @@ def nearest_neighbor_spec(
         "y": {"aggregate": "count", "type": "quantitative", "title": text.points},
     }
     color = _color_encoding(all_roles, text)
+    spec: Spec = {}
     if color is not None:
         encoding["color"] = color
+        label = role_label_expression("datum.role", text.roles)
+        if label is not None:
+            # Spelled out, so that the tooltip shows the role's label.
+            spec["transform"] = [{"calculate": label, "as": _ROLE_LABEL_FIELD}]
+            encoding["tooltip"] = [
+                {
+                    "field": "distance",
+                    "type": "quantitative",
+                    "bin": encoding["x"]["bin"],
+                    "title": text.nearest_neighbor,
+                },
+                {"aggregate": "count", "type": "quantitative", "title": text.points},
+                {"field": _ROLE_LABEL_FIELD, "type": "nominal", "title": text.role},
+            ]
     return {
+        **spec,
         "data": {"values": records},
         "mark": {"type": "bar", "tooltip": True},
         "encoding": encoding,
@@ -1425,18 +1452,56 @@ def _color_encoding(roles: Sequence[str], text: ChartText) -> Spec | None:
         ROLE_COLORS.get(role, _FALLBACK_COLORS[position % len(_FALLBACK_COLORS)])
         for position, role in enumerate(present)
     ]
+    # Fixed symbols: the legend shows color and shape only.
+    legend: Spec = {
+        "orient": "top",
+        "symbolSize": _LEGEND_SYMBOL_SIZE,
+        "symbolOpacity": 1,
+    }
+    label = role_label_expression("datum.label", text.roles)
+    if label is not None:
+        legend["labelExpr"] = label
     return {
         "field": "role",
         "type": "nominal",
         "title": text.points,
         "scale": {"domain": present, "range": colors},
-        # Fixed symbols: the legend shows color and shape only.
-        "legend": {
-            "orient": "top",
-            "symbolSize": _LEGEND_SYMBOL_SIZE,
-            "symbolOpacity": 1,
-        },
+        "legend": legend,
     }
+
+
+def role_label_expression(value: str, labels: Mapping[str, str]) -> str | None:
+    """Return a Vega expression showing a role id as its label.
+
+    Parameters
+    ----------
+    value : str
+        Vega expression of the role id, such as ``"datum.role"``.
+    labels : Mapping of str to str
+        Label of each role id (:attr:`ChartText.roles`).
+
+    Returns
+    -------
+    str or None
+        An expression evaluating to the label of the role, or to the role
+        itself when it has no label; ``None`` when no role has a label
+        other than itself.
+
+    Examples
+    --------
+    >>> print(role_label_expression("datum.role", {"new": "new"}))
+    None
+    >>> role_label_expression("datum.role", {"new": "新しい点"})
+    'datum.role === "new" ? "新しい点" : datum.role'
+    """
+    expression = value
+    for role, label in reversed(list(labels.items())):
+        if label != role:
+            expression = (
+                f"{value} === {json.dumps(role, ensure_ascii=False)} ? "
+                f"{json.dumps(label, ensure_ascii=False)} : {expression}"
+            )
+    return None if expression == value else expression
 
 
 def _emphasis_domain(roles: Sequence[str]) -> list[str]:
@@ -1542,6 +1607,11 @@ def _histogram_cell(
             {"field": "role", "type": "nominal", "title": text.role},
         ],
     }
+    cell: Spec = {}
+    label = role_label_expression("datum.role", text.roles)
+    if label is not None:
+        cell["transform"] = [{"calculate": label, "as": _ROLE_LABEL_FIELD}]
+        encoding["tooltip"][-1]["field"] = _ROLE_LABEL_FIELD
     if color is not None:
         encoding["color"] = color
     mark: Spec = {"type": "rect"}
@@ -1549,6 +1619,7 @@ def _histogram_cell(
         # Thin separators only where a bin is wide enough to keep its fill.
         mark.update({"stroke": "white", "strokeWidth": 0.5})
     return {
+        **cell,
         "data": {"values": records},
         "mark": mark,
         "encoding": encoding,

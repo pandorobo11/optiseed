@@ -25,9 +25,9 @@ the language at launch, use ``--lang``:
 
 or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``.
 Otherwise the page follows the browser's language (Japanese for a Japanese
-browser, English for any other). Method names, table column names, downloaded
-files, and library error messages stay in English. ``optiseed-gui --help``
-lists the options.
+browser, English for any other). Method names, metric and dimension names, the
+``index`` and ``role`` columns, downloaded files, and library error messages
+stay in English. ``optiseed-gui --help`` lists the options.
 
 .. figure:: _static/gui/generate.png
    :alt: The optiseed GUI: the sidebar with the number of points, a bounds table with the dimensions temperature, pressure, and time, and the seed; the Generate tab with a 30-point MaxPro design, its points table, and its scatter-plot matrix.
@@ -210,8 +210,10 @@ locally so that links in the app open the relevant pages in a new browser tab:
 - **About selection** and **Constraint syntax** in the **Select** tab open
   :doc:`select` and :doc:`constraints`.
 
-In a source checkout where the HTML manual has not been built yet, the sidebar
-shows the Sphinx build command instead.
+The links open the manual in the page's language; the Python API reference
+is available in English only, so it opens in English for both languages. In a
+source checkout where the HTML manual has not been built yet, the sidebar shows
+the Sphinx build command instead.
 
 .. note::
 

@@ -23,8 +23,8 @@ msgstr "追加のフラグはそのまま ``streamlit run`` に渡されます�
 msgid "The page is available in English and Japanese. Switch it at any time with **Language / 言語** at the top of the sidebar; your inputs and results are kept, and the page shows the **Generate** tab. The choice is added to the page URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it, and the browser's Back and Forward buttons return to the previous language. To choose the language at launch, use ``--lang``:"
 msgstr "画面は英語と日本語に対応しています。サイドバー上部の **Language / 言語** でいつでも切り替えられ、入力内容と結果はそのまま保持されます（切り替え後は **Generate** タブが表示されます）。選択はページの URL に ``?lang=en`` または ``?lang=ja`` として追加されるため、ページを再読み込みしても維持され、ブラウザーの「戻る」「進む」で前の言語に戻ります。起動時に言語を指定するには ``--lang`` を使います:"
 
-msgid "or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``. Otherwise the page follows the browser's language (Japanese for a Japanese browser, English for any other). Method names, table column names, downloaded files, and library error messages stay in English. ``optiseed-gui --help`` lists the options."
-msgstr "または環境変数 ``OPTISEED_GUI_LANGUAGE`` に ``en`` か ``ja`` を設定します。どちらも指定しない場合は、ブラウザーの言語に従います（日本語のブラウザーでは日本語、それ以外では英語）。手法名、表の列名、ダウンロードされるファイル、ライブラリのエラーメッセージは英語のままです。オプションの一覧は ``optiseed-gui --help`` で確認できます。"
+msgid "or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``. Otherwise the page follows the browser's language (Japanese for a Japanese browser, English for any other). Method names, metric and dimension names, the ``index`` and ``role`` columns, downloaded files, and library error messages stay in English. ``optiseed-gui --help`` lists the options."
+msgstr "または環境変数 ``OPTISEED_GUI_LANGUAGE`` に ``en`` か ``ja`` を設定します。どちらも指定しない場合は、ブラウザーの言語に従います（日本語のブラウザーでは日本語、それ以外では英語）。手法名、品質指標名と次元名、 ``index`` 列と ``role`` 列、ダウンロードされるファイル、ライブラリのエラーメッセージは英語のままです。オプションの一覧は ``optiseed-gui --help`` で確認できます。"
 
 msgid "The optiseed GUI: the sidebar with the number of points, a bounds table with the dimensions temperature, pressure, and time, and the seed; the Generate tab with a 30-point MaxPro design, its points table, and its scatter-plot matrix."
 msgstr "optiseed GUI の画面: 点数、次元 temperature・pressure・time の範囲テーブル、シードを備えたサイドバーと、30 点の MaxPro 計画・点テーブル・散布図行列を表示する Generate タブ。"
@@ -185,8 +185,8 @@ msgstr "**About** *method* リンクは選択中の手法の解説ページを�
 msgid "**About selection** and **Constraint syntax** in the **Select** tab open :doc:`select` and :doc:`constraints`."
 msgstr "**Select** タブ内の **About selection** と **Constraint syntax** は、それぞれ :doc:`select` と :doc:`constraints` を開きます。"
 
-msgid "In a source checkout where the HTML manual has not been built yet, the sidebar shows the Sphinx build command instead."
-msgstr "HTML マニュアルがまだビルドされていないソースチェックアウト環境では、代わりにサイドバーへビルドコマンドが表示されます。"
+msgid "The links open the manual in the page's language; the Python API reference is available in English only, so it opens in English for both languages. In a source checkout where the HTML manual has not been built yet, the sidebar shows the Sphinx build command instead."
+msgstr "リンクは画面の言語のマニュアルを開きます。Python API リファレンスは英語版のみのため、どちらの言語でも英語版を開きます。HTML マニュアルがまだビルドされていないソースチェックアウト環境では、代わりにサイドバーへビルドコマンドが表示されます。"
 
 msgid "The built-in manual is served on ``127.0.0.1`` on the machine running ``optiseed-gui``. If you access the GUI remotely (for example with ``--server.address 0.0.0.0``), those local links will not resolve from the remote browser."
 msgstr "内蔵マニュアルは ``optiseed-gui`` を実行しているマシンの ``127.0.0.1`` 上で配信されます。リモートから GUI にアクセスした場合（例: ``--server.address 0.0.0.0`` ）、これらのローカルリンクはリモートブラウザからは開けません。"

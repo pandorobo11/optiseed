@@ -71,6 +71,9 @@ SYNTAX_HELP: Final[str] = (
 )
 """Short description of the constraint syntax, shown as the text area's help."""
 
+PLACEHOLDER_COMMENT: Final[str] = "one condition per line; every line must hold"
+"""Comment line of :func:`constraint_placeholder` (English)."""
+
 _RESERVED: Final[frozenset[str]] = frozenset(
     {"abs", "sqrt", "exp", "log", "sin", "cos", "tan", "min", "max", "pi", "e"}
 )
@@ -111,13 +114,17 @@ def quote_name(name: str, column: int) -> str:
     return "`" + name.replace("`", "``") + "`"
 
 
-def constraint_placeholder(space: api.Space) -> str:
+def constraint_placeholder(
+    space: api.Space, *, comment: str = PLACEHOLDER_COMMENT
+) -> str:
     """Return an example constraint in the names of a space.
 
     Parameters
     ----------
     space : Space
         Search space of the sidebar.
+    comment : str, default PLACEHOLDER_COMMENT
+        Text of the comment line, in the page's language.
 
     Returns
     -------
@@ -142,7 +149,7 @@ def constraint_placeholder(space: api.Space) -> str:
         first = quote_name(space.names[0], 0)
         second = quote_name(space.names[1], 1)
         condition = f"{first} + {second} <= {_rounded(centers[0] + centers[1])}"
-    return f"{condition}\n# one condition per line; every line must hold"
+    return f"{condition}\n# {comment}"
 
 
 def _rounded(value: float) -> str:

@@ -5,10 +5,11 @@ import re
 import string
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from optiseed import api
-from optiseed.gui import app, i18n, state
+from optiseed.gui import app, candidates, charts, comparison, i18n, selection, state
 from optiseed.gui.i18n import en, ja
 
 GUI_DIRECTORY = Path(i18n.__file__).resolve().parents[1]
@@ -162,3 +163,77 @@ def test_resolve_language_priority(sources: dict[str, object], expected: str) ->
 def test_language_names() -> None:
     assert i18n.LANGUAGE_NAMES == {"en": "English", "ja": "日本語"}
     assert i18n.LANGUAGES[0] == i18n.DEFAULT_LANGUAGE == "en"
+
+
+@pytest.mark.parametrize("widget", sorted(app.OPTION_LABELS))
+@pytest.mark.parametrize("language", i18n.LANGUAGES)
+def test_option_labels_round_trip(widget: str, language: i18n.Language) -> None:
+    labels = app.OPTION_LABELS[widget]
+    shown = [i18n.translate(language, key) for key in labels.values()]
+    # Two options never share an id or a label, in this language or across
+    # languages (a stale label of the other language maps back to its id).
+    assert len(set(labels)) == len(labels)
+    assert len(set(shown)) == len(shown)
+    pairs = {
+        (i18n.translate(other, key), option)
+        for other in i18n.LANGUAGES
+        for option, key in labels.items()
+    }
+    every_label = dict(pairs)
+    assert len(every_label) == len(pairs)
+    for option, label in zip(labels, shown, strict=True):
+        assert app.option_id(option, labels) == option
+        assert app.option_id(label, labels) == option
+        assert every_label[label] == option
+        # A label is never another option's id.
+        assert label not in set(labels) - {option}
+
+
+def test_option_label_mappings_cover_their_widgets() -> None:
+    assert list(app.OPTION_LABELS.values()) == [
+        app.COORDINATE_LABELS,
+        app.BOUNDS_MODE_LABELS,
+        app.SOURCE_LABELS,
+        app.FOCUS_LABELS,
+    ]
+    assert tuple(app.BOUNDS_MODE_LABELS) == state.BOUNDS_MODES
+    assert tuple(app.SOURCE_LABELS) == candidates.SOURCES
+    assert tuple(app.FOCUS_LABELS) == tuple(comparison.FOCUS_METRICS)
+
+
+def test_english_catalog_matches_library_text() -> None:
+    # The English page shows the text the modules define for other callers.
+    for criterion in selection.CRITERIA:
+        key = app.CRITERION_HELP_KEYS[criterion]
+        assert en.MESSAGES[key] == selection.CRITERION_HELP[criterion]
+    assert set(app.CRITERION_HELP_KEYS) == set(selection.CRITERIA)
+    assert en.MESSAGES["select.constraints.help"] == candidates.SYNTAX_HELP
+    assert (
+        en.MESSAGES["select.constraints.placeholder"] == candidates.PLACEHOLDER_COMMENT
+    )
+
+
+def test_role_and_column_labels() -> None:
+    assert set(app.ROLE_LABELS) == {
+        charts.DESIGN_ROLE,
+        charts.EXISTING_ROLE,
+        charts.NEW_ROLE,
+        charts.SELECTED_ROLE,
+        charts.CANDIDATE_ROLE,
+    }
+    # English labels are the role ids, so the English charts are unchanged.
+    for role, key in app.ROLE_LABELS.items():
+        assert en.MESSAGES[key] == role
+    for columns in (app.REPORT_COLUMNS, app.METRICS_COLUMNS, app.STRATA_COLUMNS):
+        for column, key in columns.items():
+            assert en.MESSAGES[key] == column
+            assert ja.MESSAGES[key] != column
+    space = api.Space(np.array([[0.0, 1.0]]), ("a",))
+    design = api.augment([[0.5]], 2, space, "gfp", seed=0)
+    strata = charts.strata_table(design, [0], roles=charts.design_roles(design))
+    assert set(strata) == set(app.STRATA_COLUMNS) | {
+        "with existing",
+        "with new",
+    }
+    report = state.report_table(api.evaluate(design))
+    assert set(report) == set(app.REPORT_COLUMNS)

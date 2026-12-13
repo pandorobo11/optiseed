@@ -453,6 +453,12 @@ def test_placeholder_parses_in_its_space() -> None:
     assert candidates.constraint_placeholder(spaces[3]).splitlines()[0] == (
         "`pi` + `x``y` <= 0.5"
     )
+    assert candidates.constraint_placeholder(spaces[2]).splitlines()[1] == (
+        "# one condition per line; every line must hold"
+    )
+    translated = candidates.constraint_placeholder(spaces[2], comment="1 行に 1 条件")
+    assert translated.splitlines()[1] == "# 1 行に 1 条件"
+    assert candidates.parse_constraint(translated, spaces[2]) is not None
 
 
 def test_sources() -> None:

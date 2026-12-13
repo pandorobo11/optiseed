@@ -157,12 +157,302 @@ MESSAGES: Final[dict[str, str]] = {
     "chart.to": "終点",
     "chart.role": "役割",
     "chart.nearest_neighbor": "最近傍距離（単位超立方体）",
-    # Option labels of other tabs (their text is translated separately).
-    "select.source.generate": "探索空間内に生成",
-    "select.source.upload": "CSV または JSON をアップロード",
+    # Legend and tooltip labels of the point roles (charts.*_ROLE).
+    "chart.role.design": "計画",
+    "chart.role.existing": "既存点",
+    "chart.role.new": "新しい点",
+    "chart.role.selected": "選択した点",
+    "chart.role.candidate": "候補点",
+    # Display column headers of the result tables (not of downloaded files).
+    "table.metric": "指標",
+    "table.value": "値",
+    "table.method": "手法",
+    "table.mean_rank": "平均順位",
+    "table.pareto": "パレート",
+    "table.time": "時間 [秒]",
+    "table.dimension": "次元",
+    "table.strata": "層の数",
+    "table.one_point": "1 点の層",
+    "table.empty": "空の層",
+    "table.several_points": "複数点の層",
+    "table.with_role": "{role}を含む層",
+    # Manual links.
+    "docs.manual": "マニュアル",
+    "docs.not_built": (
+        "マニュアルはまだビルドされていません。リポジトリのルートでビルドし、"
+        "optiseed-gui を再起動してください:"
+    ),
+    "docs.about_method": "{method} について",
+    "docs.topic.home": "ホーム",
+    "docs.topic.getting_started": "はじめに",
+    "docs.topic.gui": "グラフィカルインターフェース",
+    "docs.topic.methods": "手法と品質指標",
+    "docs.topic.choosing": "手法の選び方",
+    "docs.topic.method": "手法: {method}",
+    "docs.topic.metrics": "品質指標",
+    "docs.topic.augment": "既存点への追加配置",
+    "docs.topic.constraints": "制約付き計画",
+    "docs.topic.select": "候補点からの選択",
+    "docs.topic.reproducibility": "再現性",
+    "docs.topic.cli": "コマンドライン",
+    "docs.topic.api": "Python API（英語）",
+    # Shared result captions.
+    "common.scatter_shapes": "散布図では既存点を四角で表示します。",
+    "common.load_space": "{name} の探索空間をサイドバーに読み込む",
+    # Existing-points input (Augment and Select tabs).
+    "points.upload": "点の CSV または計画の JSON を読み込む",
+    "points.upload.help": (
+        "ヘッダー行がサイドバーの探索空間の次元名と一致する点の CSV（optiseed "
+        "が書き出す形式）、またはサイドバーと同じ探索空間で optiseed が保存した"
+        "計画の JSON です。読み込むと下の表を置き換えます。"
+    ),
+    "points.fix_bounds.pending": (
+        "{name} を読み込んで既存点を入力するには、サイドバーの範囲を修正してください。"
+    ),
+    "points.fix_bounds": "既存点を入力するには、サイドバーの範囲を修正してください。",
+    "points.column_mismatch": (
+        "既存点は {n_columns} 列ですが、サイドバーの探索空間は {n_dim} 次元です。"
+        "探索空間を元に戻すか、既存点をクリアしてください。"
+    ),
+    "points.clear_all": "既存点をクリア",
+    "points.clear": "クリア",
+    "points.count": "既存点 {n} 点。",
+    "points.not_loaded": (
+        "{name} は読み込まれていません。修正したファイルをアップロードするか、"
+        "ファイルを削除するか、現在の表を維持してください。"
+    ),
+    "points.not_loaded.mismatch": (
+        "{name} は読み込まれていません。その探索空間を読み込むか、別のファイルを"
+        "アップロードするか、ファイルを削除するか、現在の表を維持してください。"
+    ),
+    "points.keep": "現在の表を維持",
+    "points.loaded": "{name} から {n} 点を読み込みました。",
+    # Compare methods tab.
+    "compare.caption": (
+        "選択したすべての手法で、サイドバーの点の数・探索空間・シードを使って"
+        "サンプリングし、品質指標を比較します。"
+    ),
+    "compare.methods": "手法",
+    "compare.config": "設定: {method}",
+    "compare.repeats": "反復回数",
+    "compare.repeats.help": (
+        "各手法をこの数のシードでサンプリングし、品質指標を平均します。"
+        "1 回目はサイドバーのシードを使い、残りはそこから派生したシードを"
+        "すべての手法で共通に使います。"
+    ),
+    "compare.button": "比較",
+    "compare.progress": (
+        "{method} でサンプリングしています（{count} 件中 {step} 件目{repeat}）..."
+    ),
+    "compare.progress.repeat": "、{repeats} 回中 {repeat} 回目",
+    "compare.spinner": "手法を比較しています...",
+    "compare.empty": "手法を選んで「比較」を押してください。",
+    "compare.stale": (
+        "入力が変更されました。現在の入力で手法を比較するには「比較」を押してください。"
+    ),
+    "compare.subheader": "{n_samples} 点、{n_methods} 手法{repeats}",
+    "compare.subheader.repeats": "、{n_repeats} 回反復",
+    "compare.seed_drawn": "（自動で選ばれ、すべての手法で共通）",
+    "compare.repeat_seeds": "2〜{n_repeats} 回目のシード（派生）: {seeds}",
+    "compare.focus": "重視する指標",
+    "compare.focus.help": (
+        "総合評価に使う品質指標を選びます。パレート（✓）は、ほかのどの手法にも"
+        "優越されない手法を示します（優越とは、重視するすべての指標で同等以上、"
+        "かつ少なくとも 1 つで真に優れていることです）。平均順位は、重視する"
+        "指標での各手法の順位の平均です（1 が最良）。"
+    ),
     "compare.focus.all": "すべての指標",
     "compare.focus.coverage": "被覆",
     "compare.focus.projection": "射影",
     "compare.focus.uniformity": "一様性",
+    "compare.legend": (
+        "↓ は小さいほど良く、↑ は大きいほど良い指標です。{spread}{best} は"
+        "各指標の最良値を示し、`None` は未定義を表します。実行時間は参考値です。"
+    ),
+    "compare.spread": "値は {n_repeats} 回の反復の平均 ± 標準偏差です。",
+    "compare.partial": ("1 回以上の反復で未定義だったため未定義: {items}。"),
+    "compare.partial.item": "{method} の `{metric}`",
+    "compare.assessed": (
+        "評価には {metrics} を使います（{pareto} はパレート最適、{best} は"
+        "平均順位が最良）。"
+    ),
+    "compare.not_assessed": "すべての手法で定義される重視指標がありません。",
+    "compare.excluded": "除外（一部の手法で未定義）: {metrics}。",
+    "compare.ranking": (
+        "{assessed}{excluded}順位は比較した手法の間での相対的なもので、実行時間"
+        "は含みません。どの問題でも最良となる手法はありません。"
+    ),
+    "compare.plots_repeat": (
+        "グラフには 1 回目の反復（シード {seed}）の計画を表示しています。"
+    ),
+    "compare.histograms": "手法ごとの、範囲全体での {name} のヒストグラムです。",
+    "compare.shown_points": (
+        "応答性のため、散布図には各計画 {total} 点のうち {shown} 点を表示して"
+        "います。品質指標はすべての点を使います。"
+    ),
+    "compare.downloads": "ダウンロード",
+    "compare.downloads.caption": (
+        "品質指標（CSV）は手法と反復ごとに 1 行、サマリー（CSV）は平均・標準偏差"
+        "・評価です。計画と点（ZIP にも含まれます）は 1 回目の反復"
+        "（シード {seed}）のものです。"
+    ),
+    "compare.download.metrics": "品質指標（CSV）",
+    "compare.download.summary": "サマリー（CSV）",
+    "compare.download.zip": "すべて（ZIP）",
+    "compare.download.design": "{method} の計画（JSON）",
+    "compare.download.points": "{method} の点（CSV）",
+    # Augment tab.
+    "augment.caption": (
+        "既存点を変えずに、その周りに空間充填性の高い新しい点を追加配置します。"
+        "サイドバーの範囲とシードを使います。"
+    ),
+    "augment.existing": "**既存点**",
+    "augment.n_new": "新しい点の数",
+    "augment.method.help": (
+        "Sobol' と Latin hypercube の計画は全体の構造に依存するため、"
+        "任意の点の周りへの追加配置には使えません。"
+    ),
+    "augment.button": "追加配置",
+    "augment.spinner": "点を追加しています...",
+    "augment.empty": "既存点を入力して「追加配置」を押してください。",
+    "augment.stale": (
+        "入力が変更されました。現在の入力で点を追加するには「追加配置」を"
+        "押してください。"
+    ),
+    "augment.subheader": (
+        "{n_samples} 点: 既存点 {n_existing} + 新しい点 {n_new}（{method}）"
+    ),
+    "augment.colors": (
+        "色: 既存点は青、新しい点は赤です。ヒストグラムの棒は役割ごとに"
+        "積み上げています。"
+    ),
+    "augment.quality": "既存点と新しい点を合わせた計画の品質です。",
+    "augment.download.json": "計画をダウンロード（JSON）",
+    "augment.download.all": "すべての点をダウンロード（CSV）",
+    "augment.download.new": "新しい点をダウンロード（CSV）",
+    # Select tab.
+    "select.caption": (
+        "サイドバーの探索空間で生成した候補プール（制約は任意）またはアップロード"
+        "したファイルから、空間充填性の高い点を選択します。選択は決定的で、"
+        "下の専用の点の数を使います。"
+    ),
+    "select.docs": "選択について",
+    "select.source": "候補点",
+    "select.source.help": (
+        "探索空間内に生成: サイドバーの探索空間でスクランブルした Sobol' 列から"
+        "実行可能な点をサンプリングします。アップロード: 点の CSV または計画の"
+        " JSON から候補点を読み込みます（生成に切り替えるとアップロードした"
+        "ファイルは消去されます）。"
+    ),
+    "select.source.generate": "探索空間内に生成",
+    "select.source.upload": "CSV または JSON をアップロード",
+    "select.constraints": "制約（任意）",
+    "select.constraints.help": (
+        "1 行に 1 つの条件を入力します。すべての条件を満たす必要があります。"
+        "次元はサイドバーの名前（空白や記号を含む名前は "
+        "`` `temperature [K]` `` のようにバッククォートで囲みます）か、0 始まりの"
+        "番号（`x[0]`、`x[1]`、...）で参照します。使える演算子: `+`、`-`、"
+        "`*`、`/`、`**`、比較 `<`、`<=`、`>`、`>=`（`0 <= a - b <= 3` のような"
+        "連鎖を含む）、`and`、`or`、`not`、括弧。関数: `abs`、`sqrt`、`exp`、"
+        "`log`、`sin`、`cos`、`tan`、`min(...)`、`max(...)`。定数: `pi` と `e`。"
+        "`#` 以降はコメントです。"
+    ),
+    "select.constraints.caption": (
+        "1 行に 1 条件で、すべてを満たす必要があります。例: "
+        "`a + 10*b <= 100`、`0 <= a - b <= 3`、`sqrt(a) < 2 or b > 1`。"
+        "空白を含む名前はバッククォートで囲み、`x[i]` は i 列目、`#` 以降は"
+        "コメントです。完全な文法はヘルプアイコンで確認できます。"
+    ),
+    "select.constraints.placeholder": "1 行に 1 条件。すべての行を満たす必要があります",
+    "select.constraints.docs": "制約の文法",
+    "select.candidates.upload": "候補点の CSV または計画の JSON を読み込む",
+    "select.candidates.upload.help": (
+        "ヘッダー行がサイドバーの探索空間の次元名と一致する点の CSV（optiseed "
+        "が書き出す形式）、またはサイドバーと同じ探索空間で optiseed が保存した"
+        "計画の JSON です。各行が候補点で、ファイルの順に 0 から番号が付きます。"
+    ),
+    "select.candidates.fix_bounds": (
+        "{name} の候補点を読み込むには、サイドバーの範囲を修正してください。"
+    ),
+    "select.candidates.count": "{name} から候補点 {n} 個。",
+    "select.existing": "**既存点**（任意）",
+    "select.existing.caption": (
+        "すでに選んだ点です。選択はこれらの点から離れた点を選び、品質レポートには"
+        "これらの点も含めます。候補点である必要も、制約を満たす必要もありません。"
+    ),
+    "select.n": "選択する点の数",
+    "select.ratio": "選択する点 1 つあたりの候補点の数",
+    "select.ratio.help": (
+        "生成する候補プールの大きさを、選択する点の数の倍数で指定します。"
+        "10 程度が適しています。大きすぎると maximin の選択が境界に偏ります。"
+    ),
+    "select.pool": (
+        "候補プール: サイドバーのシードで生成する候補点 {n} 個（空欄の場合は"
+        "「選択」のたびに新しいシード）。"
+    ),
+    "select.budget": "生成の上限",
+    "select.max_candidates": "評価する点の最大数",
+    "select.max_candidates.help": (
+        "生成をあきらめるまでに試す候補点の最大数です。制約を満たす領域が"
+        "探索空間のごく一部しかない場合は増やしてください。"
+    ),
+    "select.criterion": "基準",
+    "select.criterion.maximin": (
+        "各点を、すべての既存点と選択済みの点からできるだけ離れるように選びます。"
+    ),
+    "select.criterion.maxpro": (
+        "座標軸の組み合わせからなるすべての部分空間への射影で、点が均等に広がる"
+        "ようにします。"
+    ),
+    "select.filtered": (
+        "アップロードした候補点 {n_uploaded} 個のうち {n_feasible} 個が制約を"
+        "満たします。"
+    ),
+    "select.button": "選択",
+    "select.spinner.generate": "候補点を生成して点を選択しています...",
+    "select.spinner.upload": "点を選択しています...",
+    "select.empty.generate": "入力を設定して「選択」を押してください。",
+    "select.empty.upload": "候補点をアップロードして「選択」を押してください。",
+    "select.stale": (
+        "入力が変更されました。現在の入力で点を選択するには「選択」を押してください。"
+    ),
+    "select.subheader": (
+        "{kind} {n_candidates} 個から {n_samples} 点を選択（{criterion}{existing}）"
+    ),
+    "select.subheader.generated": "生成した候補点",
+    "select.subheader.filtered": (
+        "アップロードした {n_uploaded} 個のうち制約を満たす候補点"
+    ),
+    "select.subheader.uploaded": "候補点",
+    "select.subheader.existing": "、既存点 {n_existing} 点を考慮",
+    "select.pool.full": "探索空間全体で候補点を {n} 個生成しました（シード {seed}）。",
+    "select.pool.constrained": (
+        "候補点を {n} 個生成しました（試した {n_evaluated} 点のうち "
+        "{n_accepted} 点が実行可能、実行可能率 {percent}%、シード {seed}）。"
+    ),
+    "select.rows.pool": (
+        "行は選択した順です。index は、選択した各点の候補プールのダウンロード"
+        "での 0 始まりの行番号です。"
+    ),
+    "select.rows.file": (
+        "行は選択した順です。index は、選択した各点の候補点ファイルでの"
+        " 0 始まりの行番号です。"
+    ),
+    "select.colors": "色: 選択した点は赤です。",
+    "select.colors.existing": "色: 既存点は青、選択した点は赤です。",
+    "select.colors.background": (
+        "色: 選択した点は赤です。選択されなかった候補点は散布図に薄い灰色の"
+        "点で表示します。ヒストグラム、層、距離は選択した点だけを含みます。"
+    ),
+    "select.colors.background.existing": (
+        "色: 既存点は青、選択した点は赤です。選択されなかった候補点は散布図に"
+        "薄い灰色の点で表示します。ヒストグラム、層、距離は既存点と選択した点"
+        "だけを含みます。"
+    ),
+    "select.quality": "既存点と選択した点を合わせた品質です。",
+    "select.download.selected": "選択した点をダウンロード（CSV）",
+    "select.download.indices": "選択した index をダウンロード（CSV）",
+    "select.download.all": "既存点と選択した点をダウンロード（CSV）",
+    "select.download.pool": "候補プールをダウンロード（CSV）",
 }
 """Japanese text of every GUI message key."""

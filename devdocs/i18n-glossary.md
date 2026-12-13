@@ -47,6 +47,7 @@ translations must follow these terms for consistency.
 | covering radius | 被覆半径 | Use 被覆半径 for `covering_radius` (fill distance). |
 | minimum distance | 最小距離 | Use 最小距離 for `min_distance`. |
 | projection | 射影 | Use 射影 for `projection` (e.g. 2次元射影最小距離 for `projection_2d_min_distance`). |
+| subset of dimensions | 座標軸の組み合わせからなる部分空間 | For coordinate-aligned projections (e.g. MaxPro); avoid 「任意の次元の部分空間」, which suggests arbitrary rotated subspaces. |
 | nearest-neighbor distance | 最近傍距離 | Use 最近傍距離 for nearest-neighbor distance. |
 | reproducibility | 再現性 | Use 再現性 for determinism and exact reload/regeneration behavior. |
 | stratification / stratum (strata) | 層化 / 層（区間） | Use 層化 for stratification and 層 for strata (e.g. 層被覆). |
@@ -54,3 +55,10 @@ translations must follow these terms for consistency.
 | scatter-plot matrix | 散布図行列 | Used for pairwise scatter plots with diagonal histograms. |
 | annealing (simulated annealing) | アニーリング（焼きなまし法） | Used in MaxPro optimization description. |
 | scrambling | スクランブリング | Used for scrambled Sobol' / LHS sequences. |
+| low-discrepancy sequence | 低乖離度列 | Used for Sobol' sequence descriptions. |
+| Latin hypercube | ラテン超方格 | Used for LHS / MaxPro initial designs. |
+| continuous refinement | 連続最適化 | Used for MaxPro Stage 2 (L-BFGS-B). |
+| discrete grid | 離散格子 | Used for discrete candidate grids in `select` / `constraints`. |
+| probe points | プローブ点 | Fixed points used to estimate `covering_radius`. |
+| fill distance | 充填距離 | Synonym for `covering_radius`. |
+| swap | スワップ | Used for column-value exchanges in LHS (`random-cd`) and MaxPro Stage 1. |

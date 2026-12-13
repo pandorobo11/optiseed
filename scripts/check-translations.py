@@ -41,6 +41,17 @@ REQUIRED_PAGES: tuple[str, ...] = (
     "gui",
     "cli",
     "reproducibility",
+    "augment",
+    "constraints",
+    "select",
+    "methods/index",
+    "methods/choosing",
+    "methods/sobol",
+    "methods/lhs",
+    "methods/gfp",
+    "methods/best-candidate",
+    "methods/maxpro",
+    "methods/metrics",
 )
 
 

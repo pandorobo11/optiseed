@@ -1,0 +1,117 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Selecting from candidates"
+msgstr "候補集合からの選択"
+
+msgid ":func:`~optiseed.api.select` picks ``n_samples`` space-filling points from a finite list of candidates that you provide. Use it whenever only specific points are allowed or available:"
+msgstr ":func:`~optiseed.api.select` は、ユーザーから与えられた有限個の候補点リストから ``n_samples`` 個の空間充填点を選択します。特定の点のみが許容または利用可能な場合に使用します。"
+
+msgid "**Constrained regions:** Generate feasible points inside a constraint with :func:`~optiseed.api.feasible_candidates` and pick a well-spaced subset (see :doc:`constraints`)."
+msgstr "**制約領域:** :func:`~optiseed.api.feasible_candidates` で制約を満たす実行可能候補点を生成し、間隔の整った部分集合を選択します（ :doc:`constraints` を参照）。"
+
+msgid "**Discrete grids:** Parameters limited to discrete values (such as layer counts or standard component sizes) naturally form a grid of candidates."
+msgstr "**離散格子:** 層数や標準部品サイズのように離散値のみをとるパラメータは、自然に候補点の格子を形成します。"
+
+msgid "**Candidate pools:** Pick which precomputed simulations, stored materials, or available test setups to evaluate first."
+msgstr "**候補プール:** 事前計算済みのシミュレーション、保管済みの材料、利用可能な試験条件などの中から、最初に評価する対象を選択します。"
+
+msgid "If you already have completed experiments, pass them as ``existing``. They steer new picks away from already-covered areas and are not included in the returned selection."
+msgstr "すでに完了した実験がある場合は、それらを ``existing`` として渡してください。既存点はすでに被覆された領域を避けて新しい点を選ぶための指標となり、返される選択結果には含まれません。"
+
+msgid "Both ``candidates`` and ``existing`` must be finite 2-D arrays inside the bounds of ``space`` (``existing`` points do not need to appear in ``candidates``). You can load candidates from a CSV file with :func:`~optiseed.api.load_points`."
+msgstr "``candidates`` と ``existing`` はいずれも ``space`` の範囲内に収まる有限値の 2 次元配列である必要があります（ ``existing`` の点が ``candidates`` に含まれている必要はありません）。候補点は :func:`~optiseed.api.load_points` で CSV ファイルから読み込むこともできます。"
+
+msgid "The returned :class:`~optiseed.api.Selection` stores:"
+msgstr "返される :class:`~optiseed.api.Selection` には以下が格納されます。"
+
+msgid "``indices``: the 0-based row indices into ``candidates`` in selection order,"
+msgstr "``indices`` : 選択順に並んだ ``candidates`` の 0 始まり行インデックス"
+
+msgid "``points``: the selected coordinates (``candidates[indices]``),"
+msgstr "``points`` : 選択された点の座標（ ``candidates[indices]`` ）"
+
+msgid "``space``, ``config``, and ``n_existing``."
+msgstr "``space`` 、 ``config`` 、および ``n_existing``"
+
+msgid "To evaluate the quality of existing and selected points together, stack them and call :func:`~optiseed.api.evaluate_points`:"
+msgstr "既存点と選択点を合わせた品質を評価するには、両者を結合して :func:`~optiseed.api.evaluate_points` を呼び出します。"
+
+msgid "Selection criteria"
+msgstr "選択基準"
+
+msgid "Choose the criterion with :class:`~optiseed.api.SelectConfig`. Both criteria scale all dimensions to the unit cube first so parameters with different ranges count equally."
+msgstr "基準は :class:`~optiseed.api.SelectConfig` で指定します。いずれの基準も、範囲の異なるパラメータが均等に扱われるよう、まずすべての次元を単位超立方体へスケーリングします。"
+
+msgid "``\"maximin\"`` (default)"
+msgstr "``\"maximin\"`` （デフォルト）"
+
+msgid "At each step, picks the candidate farthest (in Euclidean distance) from its nearest existing or already-selected point. This greedily maximizes the minimum spacing between points—the same rule as :doc:`methods/gfp` applied to your candidate set."
+msgstr "各ステップで、既存点および選択済みの点のうち最も近い点からのユークリッド距離が最大となる候補点を選びます。これは点間の最小間隔を貪欲に最大化するルールであり、 :doc:`methods/gfp` と同じ考え方を任意の候補集合に適用したものです。"
+
+msgid "``\"maxpro\"``"
+msgstr "``\"maxpro\"``"
+
+msgid "At each step, picks the candidate that adds the least to the MaxPro criterion of the existing and selected points. This keeps points well separated across every subset of dimensions, not only in the full space (see :doc:`methods/maxpro`)."
+msgstr "各ステップで、既存点および選択済みの点からなる MaxPro 基準の増加量が最小となる候補点を選びます。これにより、全体空間だけでなくあらゆる座標軸の組み合わせからなる部分空間への射影でも点同士が十分に離れます（ :doc:`methods/maxpro` を参照）。"
+
+msgid "MaxPro on grids"
+msgstr "格子上での MaxPro"
+
+msgid "Standard MaxPro becomes infinite whenever two points share an exact coordinate, which happens constantly on discrete grids. To handle grids cleanly, ``select`` automatically detects dimensions that have repeated coordinate values among the distinct rows of your candidates and any existing points, and applies the discrete-factor MaxPro extension of Joseph, Gul, and Ba (2020). Sharing a level is still penalized—pushing selections to spread across levels—without scoring as infinite or forcing every level to be distinct. Dimensions without repeated values use the standard continuous MaxPro formula."
+msgstr "標準の MaxPro 基準は、2 点が同じ座標値を共有すると無限大になりますが、離散格子ではこれが常に発生します。格子を適切に扱うため、 ``select`` は重複を除いた候補点および既存点の中で座標値が繰り返される次元を自動的に検出し、Joseph, Gul, and Ba (2020) による離散因子向け MaxPro 拡張を適用します。同じ水準を共有することには依然としてペナルティが課され水準全体への分散が促されますが、スコアが無限大になったり全点の水準を異ならせることを強制したりはしません。重複する値がない次元には標準の連続 MaxPro 式が用いられます。"
+
+msgid "Determinism and duplicates"
+msgstr "決定論性と重複の扱い"
+
+msgid "Selection is completely deterministic and uses no random numbers or seed: the same inputs always produce the same result (under the same NumPy and SciPy versions)."
+msgstr "選択処理は完全に決定論的であり、乱数もシードも使用しません。同一の入力からは（同じ NumPy・SciPy バージョン下で）常に同じ結果が得られます。"
+
+msgid "When no ``existing`` points are provided, the first selected point is the candidate closest to the center of the unit cube."
+msgstr "``existing`` が指定されていない場合、最初に選ばれる点は単位超立方体の中心に最も近い候補点です。"
+
+msgid "Ties go to the candidate with the earlier row index."
+msgstr "同点の場合は、行インデックスが小さい候補点が選ばれます。"
+
+msgid "Duplicate candidates and candidates equal to an ``existing`` point are skipped automatically (for duplicate candidates, only the first occurrence can be chosen). If fewer than ``n_samples`` distinct selectable candidates remain, :class:`ValueError` is raised."
+msgstr "重複する候補点および ``existing`` と一致する候補点は自動的にスキップされます（重複する候補点については最初に出現した行のみが選択対象となります）。選択可能な相異なる候補点が ``n_samples`` 未満しか残らない場合は :class:`ValueError` が送出されます。"
+
+msgid "Performance"
+msgstr "性能"
+
+msgid "Both criteria maintain a running score per candidate rather than building a full pairwise distance matrix, so memory usage stays modest even for large candidate pools—for example, selecting from 100,000 candidates in ten dimensions uses only a few tens of megabytes."
+msgstr "いずれの基準も全ペアの距離行列を構築せず候補点ごとのスコアを逐次更新するため、大規模な候補プールでもメモリ消費量は抑えられます。たとえば 10 次元・100,000 点の候補から選択する場合でも、使用メモリは数十 MB 程度です。"
+
+msgid "Command line"
+msgstr "コマンドライン"
+
+msgid "``--out`` writes the selected points as CSV, and ``--indices-out`` writes their 0-based row indices from the input CSV. See :doc:`cli` for all options."
+msgstr "``--out`` は選択された点を CSV として書き出し、 ``--indices-out`` は入力 CSV における 0 始まりの行インデックスを書き出します。すべてのオプションについては :doc:`cli` を参照してください。"
+
+msgid "Graphical interface"
+msgstr "グラフィカルインターフェース"
+
+msgid "The **Select** tab of the GUI (:doc:`gui`) lets you either generate candidates in the space (with optional constraints from :doc:`constraints`) or upload a CSV or design JSON, pass optional existing points, inspect plots and quality metrics, and download the selected points, indices, and candidate pool."
+msgstr "GUI（ :doc:`gui` ）の **Select** タブでは、探索空間内で候補点を生成する（ :doc:`constraints` の制約を任意に指定可能）か、CSV または計画 JSON をアップロードし、任意の既存点を指定してプロットや品質指標を確認し、選択された点・インデックス・候補プールをダウンロードできます。"
+
+msgid "References"
+msgstr "参考文献"
+
+msgid "Gonzalez, T. F. (1985). Clustering to minimize the maximum intercluster distance. *Theoretical Computer Science*, 38, 293–306."
+msgstr "Gonzalez, T. F. (1985). Clustering to minimize the maximum intercluster distance. *Theoretical Computer Science*, 38, 293–306."
+
+msgid "Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380."
+msgstr "Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380."
+
+msgid "Joseph, V. R., Gul, E., & Ba, S. (2020). Designing computer experiments with multiple types of factors: the MaxPro approach. *Journal of Quality Technology*, 52(4), 343–354."
+msgstr "Joseph, V. R., Gul, E., & Ba, S. (2020). Designing computer experiments with multiple types of factors: the MaxPro approach. *Journal of Quality Technology*, 52(4), 343–354."

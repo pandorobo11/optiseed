@@ -1,0 +1,50 @@
+<figure class="osd" id="diagram-metric-maxpro">
+<div class="osd-panels osd-c3">
+<div class="osd-panel">
+  <div class="osd-ptitle">両座標ともに異なる</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="距離 0.5 の 2 点。座標差はともに約 0.35 でペア項は 64">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <rect class="box-hi" x="70" y="77.3" width="70.7" height="70.7"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <line class="seg-hi" x1="70" y1="148" x2="140.7" y2="77.3"/>
+  <circle class="pt-hi" cx="70" cy="148" r="4.2"/>
+  <circle class="pt-hi" cx="140.7" cy="77.3" r="4.2"/>
+  <text class="t-hi t-small" x="105.4" y="164" text-anchor="middle">Δx₁ ≈ 0.35</text>
+  <text class="t-hi t-small" x="146.7" y="116.6">Δx₂ ≈ 0.35</text>
+</svg>
+  <div class="osd-pnote">距離 0.50・面積 0.125・項 1/(Δx₁Δx₂)² = <strong>64</strong></div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">x₁ がほぼ一致</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="距離 0.5 の 2 点。座標差は 0.03 と約 0.50 でペア項は約 4,461">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <rect class="cell-bad" x="118" y="58.2" width="6" height="99.8"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <line class="seg-bad" x1="118" y1="158" x2="124" y2="58.2"/>
+  <circle class="pt-bad" cx="118" cy="158" r="4.2"/>
+  <circle class="pt-bad" cx="124" cy="58.2" r="4.2"/>
+  <text class="t-bad t-small" x="121" y="174" text-anchor="middle">Δx₁ = 0.03</text>
+  <text class="t-bad t-small" x="134" y="112.1">Δx₂ ≈ 0.50</text>
+</svg>
+  <div class="osd-pnote">距離 0.50・面積 ≈ 0.0150・項 1/(Δx₁Δx₂)² ≈ <strong>4,461</strong></div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">x₁ が完全に一致</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="距離 0.5 の 2 点。座標差は 0.00 と 0.50 でペア項は無限大">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <line class="seg-bad" x1="126" y1="158" x2="126" y2="58"/>
+  <circle class="pt-bad" cx="126" cy="158" r="4.2"/>
+  <circle class="pt-bad" cx="126" cy="58" r="4.2"/>
+  <text class="t-bad t-small" x="126" y="174" text-anchor="middle">Δx₁ = 0.00</text>
+  <text class="t-bad t-small" x="136" y="112">Δx₂ = 0.50</text>
+</svg>
+  <div class="osd-pnote">距離 0.50・面積 0.000・項 1/(Δx₁Δx₂)² = <strong>∞</strong></div>
+</div>
+</div>
+<div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><rect class="box-hi" x="2" y="2" width="12" height="12"/></svg><span>ペアが張る矩形</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><rect class="cell-bad" x="2" y="2" width="12" height="12"/></svg><span>細長い矩形: 項が大きい</span></span></div>
+<figcaption>各点ペアは <em>ψ</em> に 1&nbsp;/&nbsp;∏<sub><em>k</em></sub>(Δ<em>x</em><sub><em>k</em></sub>)² を寄与します。これは 2 点が張る矩形の面積（<em>p</em> 次元では体積）の二乗の逆数です。3 つのペアはいずれも距離 0.5 なので最小距離では区別できませんが、一方の座標がほぼ一致するペアは細長い矩形を張り、寄与項が約 70 倍大きくなります。座標が完全に一致すると <em>ψ</em> は無限大になります。</figcaption>
+</figure>

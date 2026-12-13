@@ -1,0 +1,85 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Quality metrics"
+msgstr "品質指標"
+
+msgid ":func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points` return a :class:`~optiseed.api.QualityReport` with five space-filling metrics. Before computing any metric, ``optiseed`` scales each dimension from its bounds to ``[0, 1]`` (the unit cube) using :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`, so the results do not depend on the units or scales of your parameters."
+msgstr ":func:`~optiseed.api.evaluate` および :func:`~optiseed.api.evaluate_points` は、5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します。いずれの指標を計算する前にも、 ``optiseed`` は :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>` を用いて各次元をその範囲から ``[0, 1]`` （単位超立方体）へスケーリングするため、結果はパラメータの単位やスケールに依存しません。"
+
+msgid "Centered discrepancy (``centered_discrepancy``)"
+msgstr "中心化乖離度（ ``centered_discrepancy`` ）"
+
+msgid "Measures how evenly the points are spread compared to a perfectly uniform distribution across all dimensions and subspaces (Hickernell, 1998). **Lower is better.** Computed with ``scipy.stats.qmc.discrepancy(points, method=\"CD\")``."
+msgstr "すべての次元および部分空間において、点集合が完全な一様分布と比較してどれだけ均一に広がっているかを測ります（Hickernell, 1998）。 **小さいほど良い指標です。** ``scipy.stats.qmc.discrepancy(points, method=\"CD\")`` によって計算されます。"
+
+msgid "SciPy's ``\"CD\"`` returns the *squared* centered L2 discrepancy, and its scale depends on the number of dimensions. Only compare ``centered_discrepancy`` between designs with the same dimension."
+msgstr "SciPy の ``\"CD\"`` は *二乗された* 中心化 L2 乖離度を返し、そのスケールは次元数に依存します。 ``centered_discrepancy`` は必ず同じ次元数の計画同士で比較してください。"
+
+msgid "Minimum distance (``min_distance``)"
+msgstr "最小距離（ ``min_distance`` ）"
+
+msgid "The smallest Euclidean distance between any two points in the design. **Higher is better.** It is ``0.0`` if two points coincide and ``None`` when there is only a single point. Larger values mean no two experiments waste budget right next to each other."
+msgstr "計画内の任意の 2 点間のユークリッド距離の最小値です。 **大きいほど良い指標です。** 2 点が一致する場合は ``0.0`` 、点が 1 つしかない場合は ``None`` になります。値が大きいほど、近接した位置で無駄な重複実験を行うリスクが減ります。"
+
+msgid "Covering radius (``covering_radius``)"
+msgstr "被覆半径（ ``covering_radius`` ）"
+
+msgid "Measures the largest empty gap left unexplored in the unit cube (also called the fill distance or minimax-distance criterion):"
+msgstr "単位超立方体内に未探索のまま残された最大の空き領域の大きさを測ります（充填距離またはミニマックス距離基準とも呼ばれます）。"
+
+#, python-brace-format
+msgid "h(D) = \\max_{x \\in [0, 1]^d} \\min_{1 \\le i \\le n} \\lVert x - p_i \\rVert_2."
+msgstr "h(D) = \\max_{x \\in [0, 1]^d} \\min_{1 \\le i \\le n} \\lVert x - p_i \\rVert_2."
+
+msgid "Intuitively, it is the radius of the largest empty ball centered inside the unit cube that contains no design point. **Lower is better.** Unlike ``min_distance`` (which rewards keeping points apart), ``covering_radius`` penalizes big unexplored holes—which matters when seeding an optimizer. It is defined even for a single point."
+msgstr "直感的には、単位超立方体内に中心を持ち計画点を 1 つも含まない最大の空球の半径です。 **小さいほど良い指標です。** 点同士を離すことを評価する ``min_distance`` とは異なり、 ``covering_radius`` は大きな未探索の穴にペナルティを与えるため、最適化器の初期計画において重要です。1 点のみの計画でも定義されます。"
+
+msgid "``optiseed`` computes a deterministic lower-bound estimate of the covering radius by checking distances from a fixed set of probe points in the unit cube. The estimate is accurate in low dimensions (and exact whenever the farthest point is a corner in low dimensions), but becomes less accurate as the number of dimensions grows because any finite probe set covers a high-dimensional cube more sparsely. Only compare ``covering_radius`` between designs of the same dimension."
+msgstr "``optiseed`` は、単位超立方体内の固定されたプローブ点集合からの距離を調べることで、被覆半径の決定論的な下界推定値を計算します。低次元では高精度であり（低次元で最遠点が角にある場合は厳密値と一致します）、高次元になるにつれて有限個のプローブ点集合による超立方体の被覆が疎になるため精度は低下します。 ``covering_radius`` は必ず同じ次元数の計画同士で比較してください。"
+
+msgid "Because the estimate is a deterministic lower bound based on fixed probe points, the true covering radius is always at least the reported value."
+msgstr "この推定値は固定プローブ点に基づく決定論的な下界であるため、真の被覆半径は常に報告値以上になります。"
+
+msgid "Minimum distance over 2-D projections (``projection_2d_min_distance``)"
+msgstr "2 次元射影最小距離（ ``projection_2d_min_distance`` ）"
+
+msgid "The smallest distance between any two points after projecting the design onto every pair of dimensions. **Higher is better.** It catches points that look far apart in the full space but nearly overlap when you look at just two parameters. Returns ``None`` when ``n_dim < 2`` or for a single point."
+msgstr "計画をすべての 2 次元の組に射影したときの、任意の 2 点間の最小距離です。 **大きいほど良い指標です。** 全体空間では離れて見えても、2 つのパラメータだけを見るとほぼ重なってしまうような点を検出します。 ``n_dim < 2`` の場合または点が 1 つしかない場合は ``None`` を返します。"
+
+msgid "MaxPro criterion (``maxpro_criterion``)"
+msgstr "MaxPro 基準（ ``maxpro_criterion`` ）"
+
+msgid "The maximum projection score :math:`\\psi` from :doc:`maxpro`, measuring how well points stay separated across *every* subset of dimensions. **Lower is better.** Returns ``inf`` if any two points share an exact coordinate in any dimension, and ``None`` for a single point."
+msgstr ":doc:`maxpro` で定義される最大射影スコア :math:`\\psi` であり、 *あらゆる* 座標軸の組み合わせからなる部分空間にわたって点同士がどれだけ十分に離れているかを測ります。 **小さいほど良い指標です。** いずれかの次元で 2 点が厳密に同じ座標を共有する場合は ``inf`` 、点が 1 つしかない場合は ``None`` を返します。"
+
+msgid "Example"
+msgstr "使用例"
+
+msgid "References"
+msgstr "参考文献"
+
+msgid "Hickernell, F. J. (1998). A generalized discrepancy and quadrature error bound. *Mathematics of Computation*, 67(221), 299–322."
+msgstr "Hickernell, F. J. (1998). A generalized discrepancy and quadrature error bound. *Mathematics of Computation*, 67(221), 299–322."
+
+msgid "Fang, K. T., Lin, D. K. J., Winker, P., & Zhang, Y. (2000). Uniform design: Theory and application. *Technometrics*, 42(3), 237–248."
+msgstr "Fang, K. T., Lin, D. K. J., Winker, P., & Zhang, Y. (2000). Uniform design: Theory and application. *Technometrics*, 42(3), 237–248."
+
+msgid "Johnson, M. E., Moore, L. M., & Ylvisaker, D. (1990). Minimax and maximin distance designs. *Journal of Statistical Planning and Inference*, 26(2), 131–148."
+msgstr "Johnson, M. E., Moore, L. M., & Ylvisaker, D. (1990). Minimax and maximin distance designs. *Journal of Statistical Planning and Inference*, 26(2), 131–148."
+
+msgid "Pronzato, L., & Müller, W. G. (2012). Design of computer experiments: space filling and beyond. *Statistics and Computing*, 22(3), 681–701."
+msgstr "Pronzato, L., & Müller, W. G. (2012). Design of computer experiments: space filling and beyond. *Statistics and Computing*, 22(3), 681–701."
+
+msgid "Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380."
+msgstr "Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380."

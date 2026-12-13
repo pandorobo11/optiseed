@@ -37,7 +37,7 @@ def _no_documentation_url(monkeypatch: pytest.MonkeyPatch) -> None:
 def _app(bounds: str = BOUNDS_TEXT, seed: str = "7") -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
-    app.segmented_control(key="space:mode").set_value("Text").run()
+    app.segmented_control(key="space:mode").set_value("text").run()
     app.text_area(key="space:text").input(bounds)
     app.text_input(key="seed").input(seed)
     app.number_input(key="augment:n_new").set_value(N_NEW).run()
@@ -152,7 +152,7 @@ def test_blank_seed_shows_effective_seed() -> None:
     assert f"Effective seed: `{design.seed}`" in markdown
     assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=design.seed)
     # A blank seed stays current although every press draws a new one.
-    app.radio(key="augment:plot_coordinates").set_value("Unit cube").run()
+    app.radio(key="augment:plot_coordinates").set_value("unit-cube").run()
     assert _outputs(app) == (2, 3)
     assert not any(STALE in info for info in _infos(app))
 
@@ -187,7 +187,7 @@ def test_design_upload_with_other_space_offers_to_load_it() -> None:
     app.button(key="augment:load_space").click().run()
     assert not app.exception
     assert _errors(app) == []
-    assert app.segmented_control(key="space:mode").value == "Table"
+    assert app.segmented_control(key="space:mode").value == "table"
     assert app.session_state["augment:rows"] == {
         "d0": previous.points[:, 0].tolist(),
         "d1": previous.points[:, 1].tolist(),

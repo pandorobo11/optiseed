@@ -195,3 +195,80 @@ def test_is_within_rejects_paths_on_other_drives(
 
     monkeypatch.setattr(os.path, "commonpath", raise_value_error)
     assert not launcher._is_within("D:/docs/index.html", "C:/docs")
+
+
+@pytest.mark.parametrize(
+    ("args", "language", "rest"),
+    [
+        ([], None, []),
+        (["--server.port", "8502"], None, ["--server.port", "8502"]),
+        (["--lang", "ja"], "ja", []),
+        (
+            ["--lang=en", "--server.headless", "true"],
+            "en",
+            ["--server.headless", "true"],
+        ),
+        (["--server.port", "1", "--lang", " JA "], "ja", ["--server.port", "1"]),
+        (["--lang", "ja", "--lang=en"], "en", []),
+        (["--language", "ja"], None, ["--language", "ja"]),
+        # Arguments after -- belong to the page.
+        (["--", "--lang", "ja"], None, ["--", "--lang", "ja"]),
+        (["--lang=ja", "--", "--lang=en"], "ja", ["--", "--lang=en"]),
+        (["--lang", "ja", "--", "--lang"], "ja", ["--", "--lang"]),
+    ],
+)
+def test_parse_language_option(
+    args: list[str], language: str | None, rest: list[str]
+) -> None:
+    assert launcher.parse_language_option(args) == (language, rest)
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--lang"], "after --lang, got nothing"),
+        (["--lang", "fr"], "one of en, ja, got 'fr'"),
+        (["--lang="], "one of en, ja, got ''"),
+    ],
+)
+def test_parse_language_option_rejects_invalid_values(
+    args: list[str], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        launcher.parse_language_option(args)
+
+
+def test_normalize_help_spells_out_help_before_the_page_arguments() -> None:
+    assert launcher.normalize_help(["--lang", "ja", "-h"]) == [
+        "--lang",
+        "ja",
+        "--help",
+    ]
+    assert launcher.normalize_help(["--help", "--", "-h"]) == ["--help", "--", "-h"]
+    assert launcher.normalize_help(["--server.port", "8502"]) == [
+        "--server.port",
+        "8502",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (["-h"], True),
+        (["--lang", "ja", "--help"], True),
+        (["--help", "--", "x"], True),
+        ([], False),
+        (["--", "-h"], False),
+        (["--", "--help"], False),
+    ],
+)
+def test_wants_help_ignores_the_page_arguments(args: list[str], expected: bool) -> None:
+    assert launcher.wants_help(args) is expected
+
+
+def test_help_text_describes_language_option() -> None:
+    assert launcher.wants_help(["-h"]) and launcher.wants_help(["x", "--help"])
+    assert not launcher.wants_help(["--server.port", "8502"])
+    assert "--lang {en,ja}" in launcher.HELP_TEXT
+    assert "OPTISEED_GUI_LANGUAGE" in launcher.HELP_TEXT
+    assert "Language / 言語" in launcher.HELP_TEXT

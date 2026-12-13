@@ -12,6 +12,23 @@ Any extra flags are forwarded to ``streamlit run``, for example
 ``optiseed-gui --server.port 8502``. The library and the ``optiseed`` CLI
 work without the ``gui`` extra installed.
 
+The page is available in English and Japanese. Switch it at any time with
+**Language / 言語** at the top of the sidebar; your inputs and results are
+kept, and the page shows the **Generate** tab. The choice is added to the page
+URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it, and the
+browser's Back and Forward buttons return to the previous language. To choose
+the language at launch, use ``--lang``:
+
+.. code-block:: console
+
+   optiseed-gui --lang ja
+
+or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``.
+Otherwise the page follows the browser's language (Japanese for a Japanese
+browser, English for any other). Method names, table column names, downloaded
+files, and library error messages stay in English. ``optiseed-gui --help``
+lists the options.
+
 .. figure:: _static/gui/generate.png
    :alt: The optiseed GUI: the sidebar with the number of points, a bounds table with the dimensions temperature, pressure, and time, and the seed; the Generate tab with a 30-point MaxPro design, its points table, and its scatter-plot matrix.
    :width: 100%

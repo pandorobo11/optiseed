@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 import optiseed.gui
-from optiseed.gui import APP_PATH, launcher, main
+from optiseed.gui import APP_PATH, i18n, launcher, main
 
 
 def test_main_without_streamlit_raises_runtime_error(
@@ -125,3 +125,70 @@ def test_app_module_imports_without_streamlit(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.delitem(sys.modules, "optiseed.gui.app", raising=False)
     module = importlib.import_module("optiseed.gui.app")
     assert callable(module.render)
+
+
+def _fake_streamlit(
+    monkeypatch: pytest.MonkeyPatch, argv: list[str]
+) -> list[tuple[list[str], str | None]]:
+    pytest.importorskip("streamlit")
+    from streamlit.web import cli
+
+    monkeypatch.setattr(launcher, "find_documentation_directory", lambda: None)
+    seen: list[tuple[list[str], str | None]] = []
+
+    def fake_main() -> int:
+        seen.append((list(sys.argv), os.environ.get(i18n.LANGUAGE_ENV)))
+        return 0
+
+    monkeypatch.setattr(cli, "main", fake_main)
+    monkeypatch.setattr(sys, "argv", ["optiseed-gui", *argv])
+    return seen
+
+
+def test_main_passes_language_to_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = _fake_streamlit(monkeypatch, ["--lang", "ja", "--server.port", "8502"])
+    with pytest.raises(SystemExit):
+        main()
+    assert seen == [
+        (["streamlit", "run", str(APP_PATH), "--server.port", "8502"], "ja")
+    ]
+    assert i18n.LANGUAGE_ENV not in os.environ
+
+
+def test_main_restores_previous_language(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(i18n.LANGUAGE_ENV, "en")
+    seen = _fake_streamlit(monkeypatch, ["--lang=ja"])
+    with pytest.raises(SystemExit):
+        main()
+    assert seen[0][1] == "ja"
+    assert os.environ[i18n.LANGUAGE_ENV] == "en"
+
+
+def test_main_keeps_language_environment_without_option(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(i18n.LANGUAGE_ENV, "ja")
+    seen = _fake_streamlit(monkeypatch, [])
+    with pytest.raises(SystemExit):
+        main()
+    assert seen == [(["streamlit", "run", str(APP_PATH)], "ja")]
+    assert os.environ[i18n.LANGUAGE_ENV] == "ja"
+
+
+def test_main_rejects_invalid_language(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = _fake_streamlit(monkeypatch, ["--lang", "fr"])
+    with pytest.raises(SystemExit, match=r"optiseed-gui: error: .*got 'fr'"):
+        main()
+    assert seen == []
+
+
+@pytest.mark.parametrize("option", ["--help", "-h"])
+def test_main_help_describes_language_option(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], option: str
+) -> None:
+    seen = _fake_streamlit(monkeypatch, [option])
+    with pytest.raises(SystemExit):
+        main()
+    assert "--lang {en,ja}" in capsys.readouterr().out
+    # Streamlit's own help follows; `streamlit run` only knows --help.
+    assert seen == [(["streamlit", "run", str(APP_PATH), "--help"], None)]

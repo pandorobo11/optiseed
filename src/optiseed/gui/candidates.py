@@ -38,14 +38,17 @@ import numpy.typing as npt
 from optiseed import api
 from optiseed.gui import state
 
-GENERATE: Final[str] = "Generate in the space"
-"""Source option: generate a candidate pool in the sidebar space."""
+GENERATE: Final[str] = "generate"
+"""Source option id: generate a candidate pool in the sidebar space.
 
-UPLOAD: Final[str] = "Upload CSV or JSON"
-"""Source option: read the candidates from an uploaded file."""
+Option ids are language independent; the page shows a translated label.
+"""
+
+UPLOAD: Final[str] = "upload"
+"""Source option id: read the candidates from an uploaded file."""
 
 SOURCES: Final[tuple[str, ...]] = (GENERATE, UPLOAD)
-"""Candidate source options of the Select tab, default first."""
+"""Candidate source option ids of the Select tab, default first."""
 
 DEFAULT_CANDIDATE_RATIO: Final[int] = 10
 """Default number of generated candidates per point to select."""

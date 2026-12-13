@@ -368,14 +368,14 @@ def test_uniform_rows_rejects_invalid_n_dim(n_dim: Any) -> None:
 def test_bounds_input_uses_selected_mode_only() -> None:
     rows: dict[str, list[object]] = {"name": ["a"], "lower": [0.0], "upper": [1.0]}
     text = "b, -1, 1\nc, 2, 3"
-    assert state.BoundsInput("Table", text="not parsed", rows=rows).to_space() == (
+    assert state.BoundsInput("table", text="not parsed", rows=rows).to_space() == (
         api.Space(np.array([[0.0, 1.0]]), ("a",))
     )
-    assert state.BoundsInput("Text", text=text, rows={"x": []}).to_space() == (
+    assert state.BoundsInput("text", text=text, rows={"x": []}).to_space() == (
         state.parse_space(text)
     )
     with pytest.raises(ValueError, match="at least one row"):
-        state.BoundsInput("Table").to_space()
+        state.BoundsInput("table").to_space()
 
 
 def test_bounds_input_rejects_unknown_mode() -> None:

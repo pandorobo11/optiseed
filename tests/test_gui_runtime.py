@@ -185,3 +185,26 @@ def test_refinement_cost_grows_through_the_fallback_range() -> None:
     assert costs == sorted(costs)
     assert costs[0] == costs[1] == runtime.REFINE_SECONDS
     assert costs[3] == costs[4] == runtime.REFINE_LOG_SECONDS
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [(0.2, (1, "s")), (6.4, (6, "s")), (89.4, (89, "s")), (90.0, (2, "min"))],
+)
+def test_rounded_duration(seconds: float, expected: tuple[int, str]) -> None:
+    assert runtime.rounded_duration(seconds) == expected
+
+
+def test_slow_estimate_matches_warning() -> None:
+    assert runtime.maxpro_slow_estimate(200, 6, {}) is None
+    assert runtime.maxpro_slow_estimate(1000, 6, {"max_iterations": 0}) is None
+    estimate = runtime.maxpro_slow_estimate(1000, 6, {})
+    assert estimate is not None and estimate.continuous
+    assert estimate.seconds == runtime.estimate_maxpro_seconds(
+        1000, 6, api.MaxProConfig()
+    )
+    message = runtime.maxpro_warning(1000, 6, {})
+    assert message is not None
+    assert runtime.format_seconds(estimate.seconds) in message
+    slow = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False}, repeats=2)
+    assert slow is not None and not slow.continuous

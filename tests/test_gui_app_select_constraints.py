@@ -18,7 +18,7 @@ from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
 from optiseed import api
-from optiseed.gui import APP_PATH, candidates, selection, state
+from optiseed.gui import APP_PATH, candidates, i18n, selection, state
 from optiseed.gui import app as gui_app
 from optiseed.gui.launcher import DOCS_URL_ENV
 
@@ -62,7 +62,7 @@ def _all(points: npt.NDArray[np.float64]) -> npt.NDArray[np.bool_]:
 def _app(seed: str = str(SEED)) -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
-    app.segmented_control(key="space:mode").set_value("Text").run()
+    app.segmented_control(key="space:mode").set_value("text").run()
     app.text_area(key="space:text").input(BOUNDS_TEXT)
     app.text_input(key="seed").input(seed)
     app.number_input(key="select:n").set_value(N_SELECT).run()
@@ -396,14 +396,14 @@ def test_constraint_with_invalid_bounds() -> None:
     assert not app.exception
     assert _errors(app) == []
     app.button(key="select_run").click().run()
-    assert _errors(app) == [gui_app.INVALID_BOUNDS]
+    assert _errors(app) == [i18n.translate("en", gui_app.INVALID_BOUNDS)]
 
 
 def test_generate_and_augment_tabs_point_to_select() -> None:
     app = _app()
     for index in (0, 2):
         captions = [c.value for c in app.tabs[index].caption]
-        assert gui_app.CONSTRAINED_HINT in captions
+        assert i18n.translate("en", gui_app.CONSTRAINED_HINT) in captions
 
 
 def _upload_grid(app: AppTest, points: npt.NDArray[np.float64] = GRID) -> None:
@@ -428,7 +428,7 @@ def test_source_round_trip_drops_the_uploaded_file() -> None:
     assert not any("candidate(s) from grid.csv" in c for c in _captions(app))
     app.button(key="select_run").click().run()
     assert "select_result" not in app.session_state
-    assert _errors(app) == [gui_app.NO_CANDIDATES]
+    assert _errors(app) == [i18n.translate("en", gui_app.NO_CANDIDATES)]
 
 
 def test_comment_edit_makes_the_result_stale() -> None:

@@ -12,8 +12,10 @@ importing this module works without the ``gui`` extra.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -25,6 +27,7 @@ from optiseed.gui import (
     charts,
     comparison,
     documentation,
+    i18n,
     runtime,
     selection,
     state,
@@ -74,18 +77,59 @@ CANDIDATES_READ_KEY = "select:candidates:read"
 # was generated from (see candidates.reuse_pool).
 SELECT_POOL_KEY = "select:pool"
 
-# Caption of the Generate and Augment tabs pointing to the Select tab for
-# constrained regions.
-CONSTRAINED_HINT = (
-    "Need constraints? Use the Select tab to generate points inside a "
-    "constrained region."
-)
+# Widget key of the sidebar language selector. Its value (an i18n.Language)
+# is the page's language; see _resolve_language.
+LANGUAGE_KEY = "language"
 
-# Error of Select without candidates (not shown until Select is pressed).
-NO_CANDIDATES = "Upload a candidates file (CSV or design JSON) first."
+# Session-state keys of the language the page was last shown in and of the
+# last value of the ?lang= query parameter that the page saw or wrote (None
+# when absent); see _resolve_language.
+SHOWN_LANGUAGE_KEY = "i18n:shown_language"
+QUERY_LANGUAGE_KEY = "i18n:query_language"
 
-# Error when a tab requires valid sidebar bounds.
-INVALID_BOUNDS = "Fix the bounds in the sidebar first."
+# Session-state key of the widgets whose options are shown in the page's
+# language by a format_func (see _labels): widget key -> option id -> message
+# key. The browser keeps (and sends back) the label it shows, which can be the
+# label of another language for a while after a language change; see
+# _sync_option_values.
+FORMATTED_WIDGETS_KEY = "i18n:formatted_widgets"
+
+# Session-state key of the last valid option id of each such widget.
+OPTION_VALUES_KEY = "i18n:option_values"
+
+# Message keys of the caption of the Generate and Augment tabs pointing to the
+# Select tab for constrained regions, of the error of Select without
+# candidates (not shown until Select is pressed), and of the error when a tab
+# requires valid sidebar bounds.
+CONSTRAINED_HINT = "common.constrained_hint"
+NO_CANDIDATES = "common.no_candidates"
+INVALID_BOUNDS = "common.invalid_bounds"
+
+# Option ids of the plot coordinates and their message keys.
+REAL_COORDINATES = "real"
+UNIT_CUBE_COORDINATES = "unit-cube"
+COORDINATE_LABELS: Mapping[str, str] = {
+    REAL_COORDINATES: "plot.coordinates.real",
+    UNIT_CUBE_COORDINATES: "plot.coordinates.unit_cube",
+}
+
+# Message keys of the bounds modes (state.BOUNDS_MODES), of the candidate
+# sources (candidates.SOURCES) and of the comparison focuses
+# (comparison.FOCUS_METRICS); the option values themselves are ids.
+BOUNDS_MODE_LABELS: Mapping[str, str] = {
+    "table": "sidebar.bounds.mode.table",
+    "text": "sidebar.bounds.mode.text",
+}
+SOURCE_LABELS: Mapping[str, str] = {
+    candidates.GENERATE: "select.source.generate",
+    candidates.UPLOAD: "select.source.upload",
+}
+FOCUS_LABELS: Mapping[str, str] = {
+    "All metrics": "compare.focus.all",
+    "Coverage": "compare.focus.coverage",
+    "Projection": "compare.focus.projection",
+    "Uniformity": "compare.focus.uniformity",
+}
 
 # Key prefix of the sidebar space input.
 SPACE_PREFIX = "space"
@@ -115,20 +159,31 @@ class SharedInputs:
 def render() -> None:
     """Render the page: shared inputs in the sidebar and one tab per workflow.
 
-    The sidebar links the manual, which opens in a new browser tab, or says
-    how to build it when no rendered manual is served.
+    The page is shown in the language chosen by :func:`_resolve_language`;
+    the sidebar's language selector switches it without changing any other
+    input. The sidebar links the manual, which opens in a new browser tab, or
+    says how to build it when no rendered manual is served.
     """
     import streamlit as st
 
+    _resolve_language()
     st.set_page_config(page_title="optiseed", layout="wide")
     st.title("optiseed")
-    st.caption("Space-filling initial designs for optimization algorithms.")
+    st.caption(t("page.caption"))
 
     with st.sidebar:
+        st.radio(
+            t("language.label"),
+            i18n.LANGUAGES,
+            format_func=lambda language: i18n.LANGUAGE_NAMES[language],
+            horizontal=True,
+            key=LANGUAGE_KEY,
+            on_change=_on_language_change,
+        )
         documentation.render_home_link()
-        st.header("Settings")
+        st.header(t("sidebar.header"))
         n_samples = st.number_input(
-            "Number of points",
+            t("sidebar.n_samples"),
             min_value=1,
             value=state.DEFAULT_N_SAMPLES,
             step=1,
@@ -136,30 +191,242 @@ def render() -> None:
         )
         bounds = space_input(SPACE_PREFIX)
         seed_text = st.text_input(
-            "Seed",
+            t("sidebar.seed"),
             value="",
-            help="Integer from 0 to 2^63 - 1. Leave blank to draw a fresh seed.",
+            help=t("sidebar.seed.help"),
             key="seed",
         )
     inputs = SharedInputs(int(n_samples), bounds, seed_text)
 
-    tabs = st.tabs([label for label, _ in TABS])
+    # The tabs do not track their state: a tracked tab change would rerun
+    # the script and so stop a computation in progress (Streamlit stops the
+    # running script for every rerun), discarding its result. The browser
+    # therefore shows the first tab after a language change renames them.
+    tabs = st.tabs([t(label) for label, _ in TABS])
     for tab, (_, render_tab) in zip(tabs, TABS, strict=True):
         with tab:
             render_tab(inputs)
 
 
+def _browser_locale() -> str | None:
+    """Return the browser's locale (``st.context.locale``), if known."""
+    import streamlit as st
+
+    locale = getattr(st.context, "locale", None)
+    return locale if isinstance(locale, str) else None
+
+
+def _resolve_language() -> i18n.Language:
+    """Decide the page's language and store it as the selector's value.
+
+    The selector's own value wins; before it has one (on the first run of a
+    session), the ``?lang=`` query parameter, ``OPTISEED_GUI_LANGUAGE`` (set
+    by ``optiseed-gui --lang``) and the browser locale are tried in that
+    order, and invalid values are ignored (see
+    :func:`optiseed.gui.i18n.resolve_language`). A query parameter that
+    differs from the one the page last saw or wrote was changed outside the
+    page, by the browser's Back or Forward buttons, and chooses the language
+    again as on a first run, so the URL and the page agree.
+
+    When the language differs from the one the page was last shown in, the
+    inputs are carried over (see :func:`_carry_inputs_over`); otherwise the
+    option values sent back by the browser are checked (see
+    :func:`_sync_option_values`). Both happen before any widget is created.
+    """
+    import streamlit as st
+
+    query = st.query_params.get(i18n.LANGUAGE_QUERY_PARAMETER)
+    selected = st.session_state.get(LANGUAGE_KEY)
+    if (
+        QUERY_LANGUAGE_KEY in st.session_state
+        and st.session_state[QUERY_LANGUAGE_KEY] != query
+    ):
+        selected = None
+    st.session_state[QUERY_LANGUAGE_KEY] = query
+    language = i18n.resolve_language(
+        selected=selected,
+        query=query,
+        environment=os.environ.get(i18n.LANGUAGE_ENV),
+        locale=_browser_locale(),
+    )
+    # Set before the selector is created, so it shows this language.
+    st.session_state[LANGUAGE_KEY] = language
+    shown = st.session_state.get(SHOWN_LANGUAGE_KEY)
+    st.session_state[SHOWN_LANGUAGE_KEY] = language
+    if shown is not None and shown != language:
+        _carry_inputs_over()
+    else:
+        _sync_option_values()
+    return language
+
+
+def _on_language_change() -> None:
+    """Make the ``?lang=`` query parameter follow the selector.
+
+    A reload of the page, or a shared link, then keeps the language. The
+    inputs are carried over by :func:`_resolve_language`.
+    """
+    import streamlit as st
+
+    language = _language()
+    st.query_params[i18n.LANGUAGE_QUERY_PARAMETER] = language
+    st.session_state[QUERY_LANGUAGE_KEY] = language
+
+
+def _carry_inputs_over() -> None:
+    """Carry the inputs over to a new language.
+
+    The values of the widgets with translated option labels are sent to the
+    browser again, as it would otherwise keep showing, and send back, the
+    label of the old language. The bounds table editor is recreated with its
+    translated help, so its pending edits are folded into its base rows.
+    """
+    import streamlit as st
+
+    _sync_option_values(resend=True)
+    keys = _SpaceKeys(SPACE_PREFIX)
+    if st.session_state.get(keys.mode) == "table":
+        _fold_table_edits(keys)
+
+
+def _sync_option_values(*, resend: bool = False) -> None:
+    """Keep the option id of each widget with translated option labels.
+
+    The browser sends back the label it shows. Until it has shown a language
+    change, which a quick second change or another input can overtake, that
+    is the label of another language, which Streamlit would replace with the
+    widget's default. A label of either language is mapped back to its
+    option id, and any other value is replaced with the widget's last valid
+    option id, so a stale label never changes an input. With ``resend``,
+    every value is sent to the browser again.
+    """
+    import streamlit as st
+
+    widgets = st.session_state.get(FORMATTED_WIDGETS_KEY)
+    if not isinstance(widgets, dict):
+        return
+    values = st.session_state.setdefault(OPTION_VALUES_KEY, {})
+    for key in sorted(widgets):
+        if key not in st.session_state:
+            continue
+        value = st.session_state[key]
+        option = option_id(value, widgets[key])
+        if option is None:
+            option = values.get(key)
+            if option is None:
+                continue
+        values[key] = option
+        if resend or option != value:
+            st.session_state[key] = option
+
+
+def option_id(value: object, labels: Mapping[str, str]) -> str | None:
+    """Return the option id that ``value`` stands for, or None.
+
+    Parameters
+    ----------
+    value : object
+        A widget value: an option id or an option label of any language.
+    labels : Mapping[str, str]
+        Message key of the label of each option id.
+
+    Returns
+    -------
+    str or None
+        The option id, or None if ``value`` is neither an id nor a label.
+
+    Examples
+    --------
+    >>> option_id("Unit cube", COORDINATE_LABELS)
+    'unit-cube'
+    >>> option_id("実座標", COORDINATE_LABELS)
+    'real'
+    >>> print(option_id("Imaginary", COORDINATE_LABELS))
+    None
+    """
+    if not isinstance(value, str):
+        return None
+    if value in labels:
+        return value
+    for language in i18n.LANGUAGES:
+        for option, key in labels.items():
+            if i18n.translate(language, key) == value:
+                return option
+    return None
+
+
+def _language() -> i18n.Language:
+    """Return the page's language, as stored by :func:`_resolve_language`."""
+    import streamlit as st
+
+    return i18n.resolve_language(selected=st.session_state.get(LANGUAGE_KEY))
+
+
+def t(key: str, **values: object) -> str:
+    """Return the message ``key`` in the page's language.
+
+    Raises
+    ------
+    KeyError
+        If the catalog has no ``key`` (a programming error).
+    """
+    return i18n.translate(_language(), key, **values)
+
+
+def _labels(keys: Mapping[str, str], widget: str) -> Callable[[str], str]:
+    """Return a widget ``format_func`` showing option ids in the page's language.
+
+    ``keys`` maps each option id to its message key, and ``widget`` is the
+    widget's key, whose value :func:`_sync_option_values` keeps. The
+    language is fixed when the function is made, so that formatting an option
+    later (outside the script run, as Streamlit's test harness does) gives the
+    same label.
+    """
+    import streamlit as st
+
+    formatted = st.session_state.get(FORMATTED_WIDGETS_KEY)
+    if not isinstance(formatted, dict):
+        formatted = {}
+        st.session_state[FORMATTED_WIDGETS_KEY] = formatted
+    formatted[widget] = keys
+    language = _language()
+
+    def label(option: str) -> str:
+        return i18n.translate(language, keys[option])
+
+    return label
+
+
+def _show_error(message: str) -> None:
+    """Show an error message, such as a library ``ValueError`` (in English)."""
+    import streamlit as st
+
+    st.error(t("common.error", message=message))
+
+
+def _chart_text() -> charts.ChartText:
+    """Return the chart titles in the page's language."""
+    return charts.ChartText(
+        count=t("chart.count"),
+        points=t("chart.points"),
+        start=t("chart.from"),
+        end=t("chart.to"),
+        role=t("chart.role"),
+        nearest_neighbor=t("chart.nearest_neighbor"),
+    )
+
+
 def _generate_tab(inputs: SharedInputs) -> None:
     import streamlit as st
 
-    st.caption(CONSTRAINED_HINT)
-    method = st.selectbox("Method", api.list_methods(), key="method")
+    st.caption(t(CONSTRAINED_HINT))
+    method = st.selectbox(t("common.method"), api.list_methods(), key="method")
     documentation.render_method_link(method)
-    with st.expander("Config", expanded=True):
+    with st.expander(t("common.config"), expanded=True):
         config_values = _config_widgets(method, GENERATE_CONFIG_PREFIX)
     if method == "maxpro":
         _maxpro_runtime_warning(inputs.n_samples, inputs.bounds, config_values)
-    generate = st.button("Generate", type="primary", key="generate")
+    generate = st.button(t("generate.button"), type="primary", key="generate")
 
     if generate:
         try:
@@ -170,19 +437,19 @@ def _generate_tab(inputs: SharedInputs) -> None:
                 config_values=config_values,
                 seed_text=inputs.seed_text,
             )
-            with st.spinner("Generating..."):
+            with st.spinner(t("generate.spinner")):
                 st.session_state[DESIGN_KEY] = request.run()
         except ValueError as error:
             # Do not leave the previous design (and its downloads) next to
             # the error, as if it belonged to the inputs that failed.
             st.session_state.pop(DESIGN_KEY, None)
-            st.error(str(error))
+            _show_error(str(error))
 
     design = st.session_state.get(DESIGN_KEY)
     if isinstance(design, api.Design):
         _show_design(design)
     else:
-        st.info("Set the inputs and press Generate.")
+        st.info(t("generate.empty"))
 
 
 def _compare_tab(inputs: SharedInputs) -> None:
@@ -272,7 +539,7 @@ def _compare_tab(inputs: SharedInputs) -> None:
             st.session_state[COMPARISON_KEY] = computed
             st.session_state[COMPARISON_REQUEST_KEY] = request
         except ValueError as error:
-            st.error(str(error))
+            _show_error(str(error))
         finally:
             if progress is not None:
                 progress.empty()
@@ -299,7 +566,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
         "Add new space-filling points around points you already have, keeping "
         "existing points unchanged. Uses the sidebar bounds and seed."
     )
-    st.caption(CONSTRAINED_HINT)
+    st.caption(t(CONSTRAINED_HINT))
     space: api.Space | None = None
     try:
         space = inputs.bounds.to_space()
@@ -328,7 +595,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
         ),
     )
     documentation.render_method_link(method, key="docs:augment:method")
-    with st.expander("Config", expanded=True):
+    with st.expander(t("common.config"), expanded=True):
         config_values = _config_widgets(method, AUGMENT_CONFIG_PREFIX)
     if method == "maxpro" and space is not None:
         _maxpro_runtime_warning(
@@ -344,7 +611,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
     # With valid bounds, the points input has already shown its error.
     shown_error = points_error if space is not None else ""
     if space is None:
-        input_error = INVALID_BOUNDS
+        input_error = t(INVALID_BOUNDS)
     elif existing is not None:
         try:
             current = augmentation.build_augment_request(
@@ -370,7 +637,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
             st.session_state[AUGMENT_REQUEST_KEY] = current
         except ValueError as error:
             if str(error) != shown_error:
-                st.error(str(error))
+                _show_error(str(error))
 
     result = st.session_state.get(AUGMENT_RESULT_KEY)
     stored = st.session_state.get(AUGMENT_REQUEST_KEY)
@@ -403,6 +670,7 @@ def _select_tab(inputs: SharedInputs) -> None:
     source = st.radio(
         "Candidates",
         candidates.SOURCES,
+        format_func=_labels(SOURCE_LABELS, "select:source"),
         horizontal=True,
         key="select:source",
         help=(
@@ -488,12 +756,12 @@ def _select_tab(inputs: SharedInputs) -> None:
     input_error = constraint_error or candidates_error or points_error
     # With valid bounds, the inputs have already shown their errors.
     shown_errors = (
-        {constraint_error, candidates_error, points_error} - {"", NO_CANDIDATES}
+        {constraint_error, candidates_error, points_error} - {"", t(NO_CANDIDATES)}
         if space is not None
         else set()
     )
     if space is None:
-        input_error = INVALID_BOUNDS
+        input_error = t(INVALID_BOUNDS)
     elif not input_error and existing is not None:
         try:
             pool = (
@@ -550,7 +818,7 @@ def _select_tab(inputs: SharedInputs) -> None:
             st.session_state[SELECT_REQUEST_KEY] = current
         except ValueError as error:
             if str(error) not in shown_errors:
-                st.error(str(error))
+                _show_error(str(error))
 
     stored_result = st.session_state.get(SELECT_RESULT_KEY)
     stored = st.session_state.get(SELECT_REQUEST_KEY)
@@ -604,16 +872,17 @@ def _constraint_input(
     try:
         return text, candidates.parse_constraint(text, space), ""
     except ValueError as error:
-        st.error(str(error))
+        _show_error(str(error))
         return text, None, str(error)
 
 
-# Tabs of the main area: label and render function, in display order.
+# Tabs of the main area: label message key and render function, in display
+# order.
 TABS: tuple[tuple[str, Callable[[SharedInputs], None]], ...] = (
-    ("Generate", _generate_tab),
-    ("Compare methods", _compare_tab),
-    ("Augment", _augment_tab),
-    ("Select", _select_tab),
+    ("tab.generate", _generate_tab),
+    ("tab.compare", _compare_tab),
+    ("tab.augment", _augment_tab),
+    ("tab.select", _select_tab),
 )
 
 
@@ -642,14 +911,14 @@ def _candidates_input(
     )
     stored = st.session_state.get(CANDIDATES_FILE_KEY)
     if not isinstance(stored, tuple):
-        return None, NO_CANDIDATES
+        return None, t(NO_CANDIDATES)
     name, data = stored
     if space is None:
         st.info(f"Fix the bounds in the sidebar to read the candidates of {name}.")
-        return None, INVALID_BOUNDS
+        return None, t(INVALID_BOUNDS)
     candidates, error, space_mismatch = _read_candidates(name, data, space)
     if candidates is None:
-        st.error(error)
+        _show_error(error)
         if space_mismatch:
             st.button(
                 f"Load the space of {name} into the sidebar",
@@ -796,7 +1065,7 @@ def _existing_points_input(
             )
         else:
             st.info("Fix the bounds in the sidebar to enter existing points.")
-        return None, INVALID_BOUNDS
+        return None, t(INVALID_BOUNDS)
 
     _read_pending_upload(keys, space)
     mismatch = _resolve_space_mismatch(keys, space)
@@ -857,7 +1126,7 @@ def _existing_points_input(
     try:
         points = augmentation.parse_point_rows(state.table_rows(value), space.names)
     except ValueError as error:
-        st.error(str(error))
+        _show_error(str(error))
         return None, str(error)
     controls[0].caption(f"{points.shape[0]} existing point(s).")
     if failure:
@@ -961,7 +1230,7 @@ def _show_failed_upload(keys: _PointsKeys) -> str:
     if not isinstance(failed, tuple):
         return ""
     name, error = failed
-    st.error(error)
+    _show_error(error)
     _offer_keep_points(
         keys,
         f"{name} was not loaded. Upload a corrected file or remove it, or keep "
@@ -1019,7 +1288,7 @@ def _resolve_space_mismatch(keys: _PointsKeys, space: api.Space) -> str:
         points = augmentation.read_points_file(name, data, space)
     except augmentation.SpaceMismatchError as error:
         message = str(error)
-        st.error(message)
+        _show_error(message)
         st.button(
             f"Load the space of {name} into the sidebar",
             on_click=_load_design_space,
@@ -1062,7 +1331,7 @@ def _load_design_space(name: str, data: bytes, points: _PointsKeys | None) -> No
     _set_table(keys, state.space_rows(space))
     st.session_state[keys.message] = (
         "success",
-        f"Loaded {space.n_dim} dimension(s) from {name}.",
+        t("sidebar.bounds.loaded", n_dim=space.n_dim, name=name),
     )
 
 
@@ -1082,7 +1351,7 @@ def _show_points_message(keys: _PointsKeys) -> None:
     messages = st.session_state.pop(keys.message, None)
     for kind, text in messages if isinstance(messages, list) else []:
         if kind == "error":
-            st.error(text)
+            _show_error(text)
         elif kind == "info":
             st.info(text)
         else:
@@ -1118,7 +1387,9 @@ def space_input(prefix: str) -> state.BoundsInput:
         ),
     )
     st.session_state.setdefault(keys.version, 0)
-    st.session_state.setdefault(keys.mode, state.BOUNDS_MODES[0])
+    if st.session_state.get(keys.mode) not in state.BOUNDS_MODES:
+        # A session can hold a mode label of an earlier version.
+        st.session_state[keys.mode] = state.BOUNDS_MODES[0]
     # Re-assigning keeps a widget value in session state while the widget is
     # hidden (Streamlit drops the state of widgets that are not rendered).
     st.session_state[keys.text] = st.session_state.get(
@@ -1126,25 +1397,23 @@ def space_input(prefix: str) -> state.BoundsInput:
     )
 
     mode = st.segmented_control(
-        "Bounds",
+        t("sidebar.bounds"),
         state.BOUNDS_MODES,
+        format_func=_labels(BOUNDS_MODE_LABELS, keys.mode),
         required=True,
         key=keys.mode,
         on_change=_on_mode_change,
         args=(keys,),
-        help="Edit the bounds as a table, or as text to paste many dimensions.",
+        help=t("sidebar.bounds.help"),
     )
-    if mode == "Text":
+    if mode == "text":
         text = st.text_area(
-            "Bounds text",
-            help=(
-                "One dimension per line: 'lower, upper' or 'name, lower, upper'. "
-                "Give a name on every line or on none."
-            ),
+            t("sidebar.bounds.text"),
+            help=t("sidebar.bounds.text.help"),
             key=keys.text,
             label_visibility="collapsed",
         )
-        bounds = state.BoundsInput("Text", text=text)
+        bounds = state.BoundsInput("text", text=text)
     else:
         value = st.data_editor(
             st.session_state[keys.rows],
@@ -1154,7 +1423,7 @@ def space_input(prefix: str) -> state.BoundsInput:
             column_order=state.BOUNDS_COLUMNS,
             column_config={
                 "name": st.column_config.TextColumn(
-                    "name", help="Optional; give a name on every row or on none."
+                    "name", help=t("sidebar.bounds.name.help")
                 ),
                 "lower": st.column_config.NumberColumn("lower", format="%g"),
                 "upper": st.column_config.NumberColumn("upper", format="%g"),
@@ -1163,24 +1432,35 @@ def space_input(prefix: str) -> state.BoundsInput:
         try:
             rows = state.table_rows(value)
         except ValueError as error:
-            st.error(str(error))
+            _show_error(str(error))
             rows = {}
-        bounds = state.BoundsInput("Table", rows=rows)
+        bounds = state.BoundsInput("table", rows=rows)
 
-    with st.expander("Fill or load the table"):
-        st.number_input("Dimensions", min_value=1, value=2, step=1, key=keys.fill_n_dim)
+    with st.expander(t("sidebar.bounds.fill")):
+        st.number_input(
+            t("sidebar.bounds.fill.n_dim"),
+            min_value=1,
+            value=2,
+            step=1,
+            key=keys.fill_n_dim,
+        )
         columns = st.columns(2)
-        columns[0].number_input("Lower", value=0.0, format="%g", key=keys.fill_lower)
-        columns[1].number_input("Upper", value=1.0, format="%g", key=keys.fill_upper)
-        st.button("Fill table", on_click=_fill_table, args=(keys,), key=keys.fill)
+        columns[0].number_input(
+            t("sidebar.bounds.fill.lower"), value=0.0, format="%g", key=keys.fill_lower
+        )
+        columns[1].number_input(
+            t("sidebar.bounds.fill.upper"), value=1.0, format="%g", key=keys.fill_upper
+        )
+        st.button(
+            t("sidebar.bounds.fill.button"),
+            on_click=_fill_table,
+            args=(keys,),
+            key=keys.fill,
+        )
         st.file_uploader(
-            "Load space or design JSON",
+            t("sidebar.bounds.upload"),
             type=["json"],
-            help=(
-                'A space file such as {"bounds": [[0, 1], [-5, 5]], '
-                '"names": ["a", "b"]} (as for the command line\'s --space), '
-                "or a design JSON saved by optiseed."
-            ),
+            help=t("sidebar.bounds.upload.help"),
             key=keys.upload,
             on_change=_load_table,
             args=(keys,),
@@ -1189,7 +1469,7 @@ def space_input(prefix: str) -> state.BoundsInput:
     if isinstance(message, tuple):
         kind, text = message
         if kind == "error":
-            st.error(text)
+            _show_error(text)
         else:
             st.success(text)
     return bounds
@@ -1220,7 +1500,7 @@ def _set_table(keys: _SpaceKeys, rows: state.BoundsRows) -> None:
     import streamlit as st
 
     _store_rows(keys, rows)
-    st.session_state[keys.mode] = "Table"
+    st.session_state[keys.mode] = "table"
 
 
 def _store_rows(keys: _SpaceKeys, rows: state.BoundsRows) -> None:
@@ -1241,8 +1521,18 @@ def _on_mode_change(keys: _SpaceKeys) -> None:
     """
     import streamlit as st
 
-    if st.session_state.get(keys.mode) == "Table":
-        return
+    if st.session_state.get(keys.mode) != "table":
+        _fold_table_edits(keys)
+
+
+def _fold_table_edits(keys: _SpaceKeys) -> None:
+    """Make the table editor's base rows include its edits, in a fresh editor.
+
+    An error in the edits is queued as the input's message, and the edits are
+    left as they are.
+    """
+    import streamlit as st
+
     version = st.session_state.get(keys.version, 0)
     try:
         rows = state.apply_table_edits(
@@ -1284,7 +1574,7 @@ def _load_table(keys: _SpaceKeys) -> None:
     _set_table(keys, state.space_rows(space))
     st.session_state[keys.message] = (
         "success",
-        f"Loaded {space.n_dim} dimension(s) from {uploaded.name}.",
+        t("sidebar.bounds.loaded", n_dim=space.n_dim, name=uploaded.name),
     )
 
 
@@ -1304,11 +1594,19 @@ def _maxpro_runtime_warning(
     except ValueError:
         # The sidebar shows the bounds error.
         return
-    message = runtime.maxpro_warning(
+    estimate = runtime.maxpro_slow_estimate(
         n_new, n_dim, config_values, n_existing=n_existing, repeats=repeats
     )
-    if message is not None:
-        st.warning(message)
+    if estimate is None:
+        return
+    amount, unit = runtime.rounded_duration(estimate.seconds)
+    duration = t("runtime.seconds" if unit == "s" else "runtime.minutes", n=amount)
+    advice = t(
+        "runtime.advice.continuous"
+        if estimate.continuous
+        else "runtime.advice.discrete"
+    )
+    st.warning(t("runtime.maxpro_warning", duration=duration, advice=advice))
 
 
 def _config_widgets(method: str, prefix: str) -> dict[str, object]:
@@ -1317,19 +1615,16 @@ def _config_widgets(method: str, prefix: str) -> dict[str, object]:
     values: dict[str, object] = {}
     for field in state.config_fields(method):
         key = f"{prefix}:{method}:{field.name}"
-        help_text = field.help or None
+        help_text = t(config_help_key(method, field.name))
         if field.kind == "bool":
             values[field.name] = st.checkbox(
                 field.name, value=bool(field.default), help=help_text, key=key
             )
         elif field.kind in ("int", "optional_int"):
             automatic = field.kind == "optional_int" and st.checkbox(
-                "Auto",
+                t("config.auto"),
                 value=field.default is None,
-                help=(
-                    "Choose swap_iterations automatically from the number of "
-                    "points and dimensions."
-                ),
+                help=t("config.auto.help"),
                 key=f"{key}:auto",
             )
             number = st.number_input(
@@ -1355,29 +1650,54 @@ def _config_widgets(method: str, prefix: str) -> dict[str, object]:
     return values
 
 
+def config_help_key(method: str, field: str) -> str:
+    """Return the message key of the help text of a method config field.
+
+    Parameters
+    ----------
+    method : str
+        Method name, such as ``"lhs"``.
+    field : str
+        Config field name, such as ``"scramble"``.
+
+    Returns
+    -------
+    str
+        ``"config.<method>.<field>.help"``.
+
+    Examples
+    --------
+    >>> config_help_key("lhs", "scramble")
+    'config.lhs.scramble.help'
+    """
+    return f"config.{method}.{field}.help"
+
+
 def _show_design(design: api.Design) -> None:
     import streamlit as st
 
-    st.subheader(f"{design.n_samples} points ({design.method})")
-    st.markdown(f"Effective seed: `{design.seed}`")
-    st.caption(f"Config: `{design.config!r}`")
+    st.subheader(
+        t("generate.subheader", n_samples=design.n_samples, method=design.method)
+    )
+    st.markdown(t("common.effective_seed", seed=design.seed))
+    st.caption(t("common.config_repr", config=repr(design.config)))
     st.dataframe(state.points_table(design), key="points")
 
     _show_charts(design, prefix="")
 
-    st.subheader("Quality")
+    st.subheader(t("common.quality"))
     st.dataframe(state.report_table(_design_report(design)), key="report")
 
     columns = st.columns(2)
     columns[0].download_button(
-        "Download design (JSON)",
+        t("generate.download_json"),
         state.design_json(design),
         file_name="design.json",
         mime="application/json",
         key="download_json",
     )
     columns[1].download_button(
-        "Download points (CSV)",
+        t("generate.download_csv"),
         state.points_csv(design),
         file_name="points.csv",
         mime="text/csv",
@@ -1581,19 +1901,14 @@ def _show_charts(
     """
     import streamlit as st
 
-    st.subheader("Distribution")
+    st.subheader(t("plot.distribution"))
     names = design.space.names
     all_dimensions = list(range(design.space.n_dim))
     controls = st.columns(2)
-    coordinates = controls[0].radio(
-        "Coordinates",
-        ["Real", "Unit cube"],
-        horizontal=True,
-        key=f"{prefix}plot_coordinates",
-    )
+    coordinates = _coordinates_radio(controls[0], f"{prefix}plot_coordinates")
     if len(all_dimensions) > charts.MAX_DIMENSIONS:
         selected = controls[1].multiselect(
-            "Dimensions",
+            t("plot.dimensions"),
             all_dimensions,
             default=list(charts.default_dimensions(len(all_dimensions))),
             format_func=lambda index: names[index],
@@ -1606,38 +1921,38 @@ def _show_charts(
 
     if dimensions:
         options = charts.MatrixOptions(
-            dimensions=dimensions, unit_cube=coordinates == "Unit cube"
+            dimensions=dimensions, unit_cube=coordinates == UNIT_CUBE_COORDINATES
         )
         summary = charts.matrix_summary(
             design, options, roles=roles, background=background
         )
         if summary.one_bin_per_point:
-            bins = (
-                f"{summary.histogram_bins} equal-width bins over the bounds, one "
-                "per point (a Latin hypercube has one point per bin)"
-            )
+            bins = t("plot.bins.one_per_point", bins=summary.histogram_bins)
         else:
-            bins = (
-                f"{summary.histogram_bins} equal-width bins over the bounds; the "
-                f"table below counts the {design.n_samples} equal strata exactly"
+            bins = t(
+                "plot.bins.strata",
+                bins=summary.histogram_bins,
+                n_samples=design.n_samples,
             )
-        st.caption(
-            "Lower triangle: scatter plots of each pair of dimensions. "
-            f"Diagonal: histograms with {bins}."
-        )
+        st.caption(t("plot.matrix_caption", bins=bins))
         if len(options.dimensions) >= 2 and summary.shown_points < summary.n_points:
             st.caption(
-                f"Showing {summary.shown_points} of {summary.n_points} points "
-                "in scatter plots for responsiveness; histograms and metrics "
-                "use all points."
+                t(
+                    "plot.shown_points",
+                    shown=summary.shown_points,
+                    total=summary.n_points,
+                )
             )
         if (
             len(options.dimensions) >= 2
             and summary.shown_background < summary.n_background
         ):
             st.caption(
-                f"Showing {summary.shown_background} of {summary.n_background} "
-                "unselected candidates in scatter plots for responsiveness."
+                t(
+                    "plot.shown_background",
+                    shown=summary.shown_background,
+                    total=summary.n_background,
+                )
             )
         shapes = f" {scatter_shapes}" if scatter_shapes and len(dimensions) > 1 else ""
         if summary.shown_background and background_colors:
@@ -1646,30 +1961,42 @@ def _show_charts(
             st.caption(colors + shapes)
         st.vega_lite_chart(
             charts.scatter_matrix_spec(
-                design, options, roles=roles, background=background
+                design,
+                options,
+                roles=roles,
+                background=background,
+                text=_chart_text(),
             ),
             width="content",
             key=f"{prefix}plot_matrix",
         )
         if not summary.one_bin_per_point:
-            st.markdown(f"**Strata coverage ({design.n_samples} equal intervals)**")
+            st.markdown(t("plot.strata", n_samples=design.n_samples))
             st.dataframe(
                 charts.strata_table(design, dimensions, roles=roles),
                 hide_index=True,
                 key=f"{prefix}plot_strata",
             )
     else:
-        st.info("Choose at least one dimension to plot.")
+        st.info(t("plot.no_dimensions"))
 
-    spec = charts.nearest_neighbor_spec(design, roles=roles)
+    spec = charts.nearest_neighbor_spec(design, roles=roles, text=_chart_text())
     if spec is not None:
-        st.markdown("**Nearest-neighbor distances**")
-        st.caption(
-            "Distance in the unit cube from each point to its nearest "
-            "neighbor. A tail toward zero indicates clustered points; check "
-            "`covering_radius` in the quality report for empty gaps."
-        )
+        st.markdown(t("plot.nearest_neighbor"))
+        st.caption(t("plot.nearest_neighbor.caption"))
         st.vega_lite_chart(spec, width="content", key=f"{prefix}plot_nn")
+
+
+def _coordinates_radio(container: Any, key: str) -> str:
+    """Render the coordinates choice in ``container``; return its option id."""
+    coordinates = container.radio(
+        t("plot.coordinates"),
+        tuple(COORDINATE_LABELS),
+        format_func=_labels(COORDINATE_LABELS, key),
+        horizontal=True,
+        key=key,
+    )
+    return str(coordinates)
 
 
 def _show_comparison(result: comparison.Comparison) -> None:
@@ -1695,6 +2022,7 @@ def _show_comparison(result: comparison.Comparison) -> None:
     focus = st.selectbox(
         "Focus",
         list(comparison.FOCUS_METRICS),
+        format_func=_labels(FOCUS_LABELS, COMPARE_FOCUS_WIDGET),
         help=(
             "Choose which metrics drive the overall assessment. "
             "Pareto (✓) marks methods that no other method dominates (at least "
@@ -1757,12 +2085,7 @@ def _show_comparison(result: comparison.Comparison) -> None:
     space = first.space
     names = space.names
     controls = st.columns(3)
-    coordinates = controls[0].radio(
-        "Coordinates",
-        ["Real", "Unit cube"],
-        horizontal=True,
-        key="compare:coordinates",
-    )
+    coordinates = _coordinates_radio(controls[0], "compare:coordinates")
     if space.n_dim == 1:
         dimensions: tuple[int, ...] = (0,)
     else:
@@ -1789,7 +2112,10 @@ def _show_comparison(result: comparison.Comparison) -> None:
             )
     st.vega_lite_chart(
         charts.comparison_spec(
-            designs, dimensions, unit_cube=coordinates == "Unit cube"
+            designs,
+            dimensions,
+            unit_cube=coordinates == UNIT_CUBE_COORDINATES,
+            text=_chart_text(),
         ),
         width="content",
         key="compare_plot",

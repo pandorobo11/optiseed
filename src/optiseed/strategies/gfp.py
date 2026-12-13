@@ -21,7 +21,7 @@ from optiseed.strategies._candidates import (
 from optiseed.strategies._greedy import (
     OutputCoordinates,
     farthest_first_augment,
-    farthest_first_continue,
+    farthest_first_from_index,
 )
 
 
@@ -56,12 +56,7 @@ def farthest_first_order(
     >>> farthest_first_order(np.array([[0.0], [0.1], [1.0], [0.5]]), 3, 0)
     array([0, 2, 3])
     """
-    nearest = np.full(candidates.shape[0], np.inf)
-    nearest[first_index] = -np.inf
-    squared = np.sum((candidates - candidates[first_index]) ** 2, axis=1)
-    np.minimum(nearest, squared, out=nearest)
-    rest = farthest_first_continue(candidates, n_select - 1, nearest)
-    return np.concatenate((np.array([first_index], dtype=np.intp), rest))
+    return farthest_first_from_index(candidates, n_select, first_index)
 
 
 def sample_unit(

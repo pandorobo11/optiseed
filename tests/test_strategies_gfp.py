@@ -58,6 +58,13 @@ def test_farthest_first_order_single_selection() -> None:
     assert farthest_first_order(candidates, 1, 1).tolist() == [1]
 
 
+def test_farthest_first_order_strided_duplicates_and_ties() -> None:
+    candidates = np.repeat([[0.0], [1.0], [0.5], [0.0], [0.5]], 16, axis=1)[:, ::2]
+    assert not candidates.flags.c_contiguous
+    # The ends tie, then both remaining rows have zero nearest distance.
+    assert farthest_first_order(candidates, 5, 4).tolist() == [4, 0, 1, 2, 3]
+
+
 def test_selected_points_follow_farthest_first_order() -> None:
     candidates = np.random.default_rng(3).random((12, 2))
     points = sample_unit(

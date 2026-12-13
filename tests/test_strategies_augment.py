@@ -195,6 +195,22 @@ def test_farthest_first_continue_zero_selects_nothing() -> None:
     assert order.tolist() == []
 
 
+def test_farthest_first_continue_can_resume_after_last_update() -> None:
+    candidates = np.array([[0.0], [0.25], [0.875], [1.0]])
+    nearest = np.array([-np.inf, 0.25**2, 0.875**2, 1.0])
+    assert farthest_first_continue(candidates, 1, nearest).tolist() == [3]
+    np.testing.assert_array_equal(nearest, [-np.inf, 0.25**2, 0.125**2, -np.inf])
+    assert farthest_first_continue(candidates, 1, nearest).tolist() == [1]
+
+
+def test_farthest_first_augment_updates_distances_after_redraw() -> None:
+    # Only one distinct choice in the initial batch. After the redraw,
+    # picking 0.5 must lower the distance of 0.375 below that of 0.75.
+    pool = np.array([[0.0], [1.0], [1.0], [0.0], [0.5], [0.375], [0.75]])
+    new = farthest_first_augment(np.array([[0.0]]), 4, _pool(pool), 1)
+    assert new.ravel().tolist() == [1.0, 0.5, 0.75, 0.375]
+
+
 def test_farthest_first_augment_skips_coincident_candidates_and_redraws() -> None:
     fixed = np.array([[0.25, 0.25]])
     # Every first-batch candidate repeats the fixed point or the first pick.

@@ -242,8 +242,31 @@ def _panel_text(page: Any) -> str:
 
 
 def _choose(page: Any, key: str, option: str) -> None:
-    page.locator(_key(key)).click()
-    page.get_by_role("option", name=option, exact=True).click()
+    """Choose ``option`` in the select box with widget key ``key``.
+
+    The select box can still move while the page lays out the result of the
+    previous rerun, which closes an open option list or makes a click miss
+    it. Bring it into view on a settled page and open the list again until
+    the option is shown.
+    """
+    field = page.locator(_key(key))
+    choice = page.get_by_role("option", name=option, exact=True)
+    for _ in range(4):
+        _settle(page)
+        field.scroll_into_view_if_needed()
+        page.wait_for_timeout(200)
+        field.click()
+        try:
+            choice.wait_for(state="visible", timeout=5_000)
+        except Exception:  # retried; the final attempt below reraises
+            page.keyboard.press("Escape")
+            continue
+        choice.click()
+        _settle(page)
+        return
+    _settle(page)
+    field.click()
+    choice.click(timeout=10_000)
     _settle(page)
 
 
@@ -281,11 +304,8 @@ def test_language_changes_keep_every_tab_result(
     constraints.fill("width + height <= 160")
     constraints.press("Control+Enter")
     _settle(page)
+    _choose(page, "select:criterion", "maxpro")
     criterion = page.locator(f"{_key('select:criterion')} input")
-    criterion.click()
-    criterion.press("ArrowDown")
-    page.get_by_role("option", name="maxpro", exact=True).click()
-    _settle(page)
     assert criterion.input_value() == "maxpro"
     _press(page, "select_run")
     assert _heading(page).startswith("生成した候補点 160 個から 16 点を選択")

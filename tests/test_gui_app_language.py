@@ -473,6 +473,26 @@ def test_stale_option_labels_keep_inputs(source: str, coordinates: str) -> None:
     assert app.session_state["select_result"].selection.indices.shape == (2,)
 
 
+def test_stale_labels_of_the_previous_language_choose_their_option() -> None:
+    # A click in the English page that reaches the script only after the
+    # change to Japanese sends English labels of options other than the
+    # current ones; they choose those options, not only the labels of the
+    # language now shown.
+    app = _app()
+    _fill_and_generate(app)
+    assert app.radio(key="plot_coordinates").value == "real"
+    assert app.radio(key="select:source").value == "generate"
+
+    _switch(app, "ja")
+    _StaleWidget(app.radio(key="plot_coordinates"), "Unit cube")
+    _StaleWidget(app.radio(key="select:source"), "Upload CSV or JSON")
+    app.run()
+    assert not app.exception
+    _assert_language(app, "ja")
+    assert app.radio(key="plot_coordinates").value == "unit-cube"
+    assert app.radio(key="select:source").value == "upload"
+
+
 def test_back_and_forward_follow_the_query_parameter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

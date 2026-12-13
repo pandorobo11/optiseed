@@ -168,12 +168,18 @@ from 150 candidates generated with seed 42 in the region
 `temperature + 10 * pressure <= 100` (**Select**, **Generate in the space**). The light theme, a 1600-pixel-wide window and device scale
 factor 2 are used, and each image is clipped to the inputs and the first
 chart and reduced to 256 colours. The script writes `generate.png`,
-`compare.png`, `augment.png` and `select.png`, overwriting
+`compare.png`, `augment.png` and `select.png` in English and
+`generate.ja.png`, `compare.ja.png`, `augment.ja.png` and `select.ja.png` in
+Japanese (opened with `?lang=ja` and the `ja-JP` browser locale), overwriting
 the previous ones, and stops with an error when the page shows an exception
-or an error message. Keep each image below about 300 KB. Three images are
-byte-identical between captures; `compare.png` shows measured timings and so
-differs in its timing column each time, so commit it only when the GUI
-changed.
+or an error message. Widget labels come from the GUI's message catalogs, so
+the script follows label changes in either language. `--language en` or
+`--language ja` captures one language only. The Japanese manual shows the
+`.ja.png` images through Sphinx's `figure_language_filename`; the English
+manual and the README show the English ones. Keep each image below about
+300 KB. Apart from the `compare` images, which show measured timings and so
+differ in their timing column each time, the images are byte-identical
+between captures; commit the `compare` images only when the GUI changed.
 
 ## Dependency audit
 

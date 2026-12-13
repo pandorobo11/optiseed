@@ -2,19 +2,23 @@
 
 This is a development tool, not part of the package. It starts the optiseed
 GUI headless on a free local port, drives it with Playwright using fixed
-inputs, and writes one optimized PNG per screen to ``docs/_static/gui/``.
-Recapture after every visible change of the GUI.
+inputs, and writes one optimized PNG per screen and language to
+``docs/_static/gui/``: ``<screen>.png`` in English and ``<screen>.ja.png`` in
+Japanese (the Japanese manual picks the latter through Sphinx's
+``figure_language_filename``). Recapture after every visible change of the
+GUI.
 
 Run it from the repository root (Playwright and Pillow are not project
 dependencies; ``uv run --with`` provides them for this run only)::
 
     uv sync --all-groups --all-extras --locked
-    uv run sphinx-build -W -b html docs docs/_build/html
+    scripts/build-docs.sh
     uv run --with playwright playwright install chromium
     uv run --with playwright --with pillow python devdocs/capture_gui_screenshots.py
 
 The manual must be built first: the GUI then shows its documentation links
-instead of the build hint. The fixed inputs are a
+instead of the build hint. ``--language en`` or ``--language ja`` captures
+one language only. The fixed inputs are a
 three-dimensional space (``temperature`` 20-80, ``pressure`` 1-5, ``time``
 10-60), seed 42, the light theme and a 1600-pixel-wide window at device
 scale factor 2. The script stops with an error when the page shows an
@@ -41,10 +45,17 @@ from PIL import Image
 from playwright.sync_api import Locator, Page, sync_playwright
 
 import optiseed
+from optiseed.gui import i18n
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs" / "_static" / "gui"
-DOCS_INDEX = ROOT / "docs" / "_build" / "html" / "index.html"
+DOCS_INDEXES = (
+    ROOT / "docs" / "_build" / "html" / "index.html",
+    ROOT / "docs" / "_build" / "html" / "ja" / "index.html",
+)
+# Browser locale per language; the ?lang= query parameter sets the page's
+# language, and the locale keeps number formatting consistent with it.
+LOCALES: dict[str, str] = {"en": "en-US", "ja": "ja-JP"}
 
 WIDTH = 1600
 SIDEBAR_WIDTH = 380
@@ -262,8 +273,12 @@ def save(
     print(f"wrote {path.relative_to(ROOT)} ({path.stat().st_size // 1024} KiB)")
 
 
-def capture(page: Page, url: str, data: Path) -> None:
-    page.goto(url)
+def capture(page: Page, url: str, data: Path, language: i18n.Language) -> None:
+    def t(key: str) -> str:
+        return i18n.translate(language, key)
+
+    suffix = "" if language == "en" else f".{language}"
+    page.goto(f"{url}/?{i18n.LANGUAGE_QUERY_PARAMETER}={language}")
     settle(page)
     # A wider sidebar shows the whole bounds table.
     page.add_style_tag(
@@ -276,59 +291,59 @@ def capture(page: Page, url: str, data: Path) -> None:
     page.wait_for_timeout(500)
 
     side = sidebar(page)
-    side.get_by_text("Fill or load the table").click()
-    upload(side, "Load space or design JSON", data / "space.json")
+    side.get_by_text(t("sidebar.bounds.fill")).click()
+    upload(side, t("sidebar.bounds.upload"), data / "space.json")
     settle(page)
-    collapse(side, "Fill or load the table")
-    fill(side, "Number of points", "30")
-    fill(side, "Seed", SEED)
+    collapse(side, t("sidebar.bounds.fill"))
+    fill(side, t("sidebar.n_samples"), "30")
+    fill(side, t("sidebar.seed"), SEED)
     settle(page)
 
     # Generate: MaxPro with 30 points.
-    panel = open_tab(page, "Generate")
-    choose(page, panel, "Method", "maxpro")
+    panel = open_tab(page, t("tab.generate"))
+    choose(page, panel, t("common.method"), "maxpro")
     settle(page)
-    press(page, panel, "Generate")
-    collapse(panel, "Config")
-    save(page, "generate.png", panel.get_by_test_id("stVegaLiteChart").first)
+    press(page, panel, t("generate.button"))
+    collapse(panel, t("common.config"))
+    save(page, f"generate{suffix}.png", panel.get_by_test_id("stVegaLiteChart").first)
 
     # Compare methods: every method, same inputs.
-    panel = open_tab(page, "Compare methods")
-    press(page, panel, "Compare")
+    panel = open_tab(page, t("tab.compare"))
+    press(page, panel, t("compare.button"))
     save(
         page,
-        "compare.png",
+        f"compare{suffix}.png",
         panel.get_by_test_id("stVegaLiteChart").first,
         main_only=True,
     )
 
     # Augment: 14 new MaxPro points around 6 existing ones.
-    panel = open_tab(page, "Augment")
-    upload(panel, "Load points CSV or design JSON", data / "existing.csv")
+    panel = open_tab(page, t("tab.augment"))
+    upload(panel, t("points.upload"), data / "existing.csv")
     settle(page)
-    fill(panel, "Number of new points", "14")
-    choose(page, panel, "Method", "maxpro")
+    fill(panel, t("augment.n_new"), "14")
+    choose(page, panel, t("common.method"), "maxpro")
     settle(page)
-    press(page, panel, "Augment")
-    collapse(panel, "Config")
+    press(page, panel, t("augment.button"))
+    collapse(panel, t("common.config"))
     save(
         page,
-        "augment.png",
+        f"augment{suffix}.png",
         panel.get_by_test_id("stVegaLiteChart").first,
         main_only=True,
     )
 
     # Select: 15 points from 150 candidates generated in a constrained region
     # (Generate in the space is the default source; the seed is the sidebar's).
-    panel = open_tab(page, "Select")
-    fill_area(panel, "Constraints (optional)", CONSTRAINT)
+    panel = open_tab(page, t("tab.select"))
+    fill_area(panel, t("select.constraints"), CONSTRAINT)
     settle(page)
-    fill(panel, "Number of points to select", "15")
+    fill(panel, t("select.n"), "15")
     settle(page)
-    press(page, panel, "Select")
+    press(page, panel, t("select.button"))
     save(
         page,
-        "select.png",
+        f"select{suffix}.png",
         panel.get_by_test_id("stVegaLiteChart").first,
         main_only=True,
     )
@@ -336,12 +351,18 @@ def capture(page: Page, url: str, data: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.parse_args()
-    if not DOCS_INDEX.is_file():
-        raise SystemExit(
-            "build the manual first: "
-            "uv run sphinx-build -W -b html docs docs/_build/html"
-        )
+    parser.add_argument(
+        "--language",
+        choices=i18n.LANGUAGES,
+        action="append",
+        help="language to capture (repeatable; default: every language)",
+    )
+    arguments = parser.parse_args()
+    languages: tuple[i18n.Language, ...] = tuple(
+        arguments.language or i18n.LANGUAGES
+    )
+    if not all(index.is_file() for index in DOCS_INDEXES):
+        raise SystemExit("build the manual first: scripts/build-docs.sh")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="optiseed-screens-") as directory:
         data = Path(directory)
@@ -352,14 +373,20 @@ def main() -> None:
         with running_app() as url, sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             try:
-                page = browser.new_page(
-                    viewport={"width": WIDTH, "height": HEIGHT},
-                    device_scale_factor=SCALE,
-                    color_scheme="light",
-                    locale="en-US",
-                    timezone_id="UTC",
-                )
-                capture(page, url, data)
+                for language in languages:
+                    # A fresh context per language: no session state carries
+                    # over between captures.
+                    context = browser.new_context(
+                        viewport={"width": WIDTH, "height": HEIGHT},
+                        device_scale_factor=SCALE,
+                        color_scheme="light",
+                        locale=LOCALES[language],
+                        timezone_id="UTC",
+                    )
+                    try:
+                        capture(context.new_page(), url, data, language)
+                    finally:
+                        context.close()
             finally:
                 browser.close()
 

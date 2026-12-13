@@ -1,0 +1,129 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Constrained designs"
+msgstr "制約付き計画"
+
+msgid "When parts of your search box are not allowed—for example, due to safety limits, physical rules, or budget trade-offs like ``x1 + 10*x2 <= 100``—use a two-step workflow:"
+msgstr "安全限界、物理法則、あるいは ``x1 + 10*x2 <= 100`` のような予算上のトレードオフなどにより探索領域の一部が使用できない場合は、次の 2 段階のワークフローを使用します。"
+
+msgid "Generate a pool of feasible candidates in original units with :func:`~optiseed.api.feasible_candidates`."
+msgstr ":func:`~optiseed.api.feasible_candidates` を用いて、元の座標単位で実行可能候補点のプールを生成します。"
+
+msgid "Pick a well-spaced subset from that pool with :func:`~optiseed.api.select` (see :doc:`select`)."
+msgstr ":func:`~optiseed.api.select` を用いて、そのプールから間隔の整った部分集合を選択します（ :doc:`select` を参照）。"
+
+msgid "Generating an initial constrained design"
+msgstr "制約付き初期計画の生成"
+
+msgid "Write constraints in the real units of your :class:`~optiseed.api.Space` and pass them directly to :func:`~optiseed.api.feasible_candidates`:"
+msgstr ":class:`~optiseed.api.Space` の実座標単位で制約を記述し、 :func:`~optiseed.api.feasible_candidates` に直接渡します。"
+
+msgid "To add new points around completed experiments inside the constrained region, pass those points as ``existing`` to :func:`~optiseed.api.select`. Only the newly selected points are returned; ``existing`` points guide placement and are not filtered by the constraint:"
+msgstr "制約領域内で完了済みの実験の周囲に新しい点を追加したい場合は、それらの点を ``existing`` として :func:`~optiseed.api.select` に渡します。返されるのは新しく選択された点のみであり、 ``existing`` の点は配置の指標として使われ、制約によるフィルタリングは行われません。"
+
+msgid "Using a custom Python function"
+msgstr "カスタム Python 関数の使用"
+
+msgid "For rules that are easier to write in Python than as text expressions—such as calling a simulation helper or checking complex geometry—pass a vectorized callable to :func:`~optiseed.api.feasible_candidates`. The callable receives a read-only NumPy array of shape ``(m, n_dim)`` in original units and must return a 1-D boolean NumPy array of shape ``(m,)``:"
+msgstr "シミュレーション補助関数の呼び出しや複雑な幾何条件の判定など、テキスト式よりも Python で記述しやすい制約については、ベクトル化された呼び出し可能オブジェクトを :func:`~optiseed.api.feasible_candidates` に渡します。この関数は元の座標単位の読み取り専用 NumPy 配列（形状 ``(m, n_dim)`` ）を受け取り、形状 ``(m,)`` の 1 次元ブール NumPy 配列を返す必要があります。"
+
+msgid "Filtering your own candidates"
+msgstr "既存の候補集合のフィルタリング"
+
+msgid "If you already have a candidate set (for example, a discrete grid or a CSV of available experiments), compile a text constraint with :func:`~optiseed.api.parse_constraint` and call it on your array to get a boolean mask:"
+msgstr "離散格子や利用可能な実験条件の CSV など、すでに候補集合をお持ちの場合は、 :func:`~optiseed.api.parse_constraint` でテキスト制約をコンパイルし、配列に対して呼び出すことでブールマスクを取得できます。"
+
+msgid "Expression syntax"
+msgstr "制約式の構文"
+
+msgid "Write one condition per line—every condition must be satisfied for a point to be feasible. Blank lines and comments starting with ``#`` are ignored. Expressions follow standard Python operator precedence."
+msgstr "1 行に 1 つの条件を記述します。点が実行可能となるにはすべての条件を満たす必要があります。空行および ``#`` で始まるコメントは無視されます。式は標準的な Python の演算子優先順位に従います。"
+
+msgid "Construct"
+msgstr "構文要素"
+
+msgid "Examples"
+msgstr "例"
+
+msgid "Dimension names and zero-based positions"
+msgstr "次元名および 0 始まりの位置指定"
+
+msgid "``x1``, :code:`\\`temperature [K]\\``, ``x[0]``"
+msgstr "``x1``, :code:`\\`temperature [K]\\``, ``x[0]``"
+
+msgid "Numbers and constants"
+msgstr "数値および定数"
+
+msgid "``2``, ``1.5e-3``, ``pi``, ``e``"
+msgstr "``2``, ``1.5e-3``, ``pi``, ``e``"
+
+msgid "Arithmetic and unary signs"
+msgstr "算術演算および単項符号"
+
+msgid "``-x1 + 2*x2``, ``(+x1 - x2)**2 / 4``"
+msgstr "``-x1 + 2*x2``, ``(+x1 - x2)**2 / 4``"
+
+msgid "Comparisons (including chains)"
+msgstr "比較演算（連鎖比較を含む）"
+
+msgid "``0 <= x1 - x2 <= 3``, ``x1 > 0``, ``x2 < 5``, ``x2 >= 1``"
+msgstr "``0 <= x1 - x2 <= 3``, ``x1 > 0``, ``x2 < 5``, ``x2 >= 1``"
+
+msgid "Boolean operators"
+msgstr "論理演算子"
+
+msgid "``x1 < 60 and (x2 > 2 or not x1 > 40)``"
+msgstr "``x1 < 60 and (x2 > 2 or not x1 > 40)``"
+
+msgid "Single-argument math functions"
+msgstr "1 引数の数学関数"
+
+msgid "``abs``, ``sqrt``, ``exp``, ``log``, ``sin``, ``cos``, ``tan``"
+msgstr "``abs``, ``sqrt``, ``exp``, ``log``, ``sin``, ``cos``, ``tan``"
+
+msgid "Elementwise minimum and maximum (two or more arguments)"
+msgstr "要素ごとの最小値・最大値（2 引数以上）"
+
+msgid "``min(x1, x2)``, ``max(x1, x2, 0)``"
+msgstr "``min(x1, x2)``, ``max(x1, x2, 0)``"
+
+msgid "**Naming dimensions:** Use Python-style dimension names directly. Wrap names that contain spaces, punctuation, or clash with keywords/constants/functions in backticks (double any literal backtick inside). For example, ``pi`` is the mathematical constant, while :code:`\\`pi\\`` refers to a dimension named ``pi``. Positional ``x[i]`` always selects dimension ``i`` (using an integer literal), while bare ``x`` refers to a dimension named ``x``."
+msgstr "**次元名の記述:** Python 識別子として有効な次元名はそのまま記述できます。空白や記号を含む名前、あるいはキーワード・定数・関数名と衝突する名前はバッククォートで囲んでください（内部にリテラルのバッククォートがある場合は 2 つ重ねます）。たとえば ``pi`` は数学定数を指しますが、 :code:`\\`pi\\`` は ``pi`` という名前の次元を参照します。位置指定の ``x[i]`` は常に次元 ``i`` （整数リテラル）を選択し、単独の ``x`` は ``x`` という名前の次元を参照します。"
+
+msgid "**Equality constraints:** Exact equality (``==``) is not supported because continuous samples almost never hit an exact number. Instead, write a meaningful tolerance band such as ``abs(x1 - 10*x2) <= 0.5``."
+msgstr "**等式制約:** 連続サンプリングでは厳密な等式を満たす点がほとんど生成されないため、厳密な等号（ ``==`` ）はサポートしていません。代わりに ``abs(x1 - 10*x2) <= 0.5`` のように実用的な許容幅で記述してください。"
+
+msgid "**No short-circuiting and NaN handling:** Every sub-expression is evaluated for every candidate point (unlike Python's short-circuiting ``and``/``or``). If any intermediate result is ``NaN`` (for example ``sqrt`` or ``log`` of a negative number), that point is rejected as infeasible even when another branch is true—for instance, ``x0 < 0 or sqrt(x0) > 0`` rejects ``x0 = -1``."
+msgstr "**短絡評価なしと NaN の扱い:** Python の ``and`` / ``or`` のような短絡評価は行われず、すべての候補点に対してすべての部分式が評価されます。負の数の ``sqrt`` や ``log`` など、途中結果のいずれかが ``NaN`` になった場合、別の分岐が真であってもその点は実行不能として除外されます（たとえば ``x0 < 0 or sqrt(x0) > 0`` では ``x0 = -1`` が除外されます）。"
+
+msgid "Pool size and evaluation budget"
+msgstr "プールサイズと評価上限"
+
+msgid "**Pool size:** Start with about ``10 * n`` feasible candidates for selecting ``n`` points (matching ``gfp``'s default ``candidate_ratio=10``). Much larger pools can push ``\"maximin\"`` selections toward the boundary of the region and reduce uniformity."
+msgstr "**プールサイズ:** ``n`` 点を選択する場合、まずは約 ``10 * n`` 個の実行可能候補点から始めることを推奨します（ ``gfp`` のデフォルト ``candidate_ratio=10`` と同じ比率です）。プールを大きくしすぎると、 ``\"maximin\"`` による選択が領域の境界付近に偏り、均等性が低下する場合があります。"
+
+msgid "**Small feasible regions:** :func:`~optiseed.api.feasible_candidates` filters points from a scrambled Sobol' sequence up to a default budget of ``2**20`` evaluated points. If your feasible region occupies a tiny fraction of the box, raise the budget with ``config=optiseed.FeasibleConfig(max_candidates=2**22)``. If the budget runs out before enough feasible points are found, ``ValueError`` is raised with the count and observed feasible fraction."
+msgstr "**実行可能領域が狭い場合:** :func:`~optiseed.api.feasible_candidates` は、スクランブルされた Sobol' 列からデフォルトで最大 ``2**20`` 点まで評価してフィルタリングします。探索空間に対して実行可能領域がごく小さい場合は、 ``config=optiseed.FeasibleConfig(max_candidates=2**22)`` のように評価上限を引き上げてください。十分な実行可能候補点が見つかる前に上限に達すると、見つかった点数と観測された実行可能率を添えて ``ValueError`` が送出されます。"
+
+msgid "**Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates` records the effective seed in ``pool.seed``. Passing that seed back to :func:`~optiseed.api.feasible_candidates` reproduces the same candidate pool (see :doc:`reproducibility`)."
+msgstr "**再現性:** 返される :class:`~optiseed.api.FeasibleCandidates` は実効シードを ``pool.seed`` に記録します。そのシードを :func:`~optiseed.api.feasible_candidates` に再度渡すことで、同じ候補プールを再現できます（ :doc:`reproducibility` を参照）。"
+
+msgid "GUI and command line"
+msgstr "GUI とコマンドライン"
+
+msgid "**Graphical interface:** The **Select** tab in the GUI (:doc:`gui`) lets you enter constraints directly using the syntax above, generate feasible candidates, select initial or augmented points, and inspect the selected points overlaid on the feasible candidates in the plots."
+msgstr "**グラフィカルインターフェース:** GUI（ :doc:`gui` ）の **Select** タブでは、上記の構文で制約を直接入力して実行可能候補点を生成し、初期計画または追加配置の点を選択して、実行可能候補点と重ね合わせたプロットで確認できます。"
+
+msgid "**Command line:** Generate and save a feasible pool in Python with :func:`~optiseed.api.feasible_candidates` and :func:`~optiseed.api.save_points`, then run ``optiseed select`` from the terminal (see :doc:`cli`)."
+msgstr "**コマンドライン:** Python で :func:`~optiseed.api.feasible_candidates` と :func:`~optiseed.api.save_points` を用いて実行可能候補プールを生成・保存し、ターミナルから ``optiseed select`` を実行します（ :doc:`cli` を参照）。"

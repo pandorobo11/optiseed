@@ -1,0 +1,91 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Maximum projection designs"
+msgstr "MaxPro（最大射影計画）"
+
+msgid "Method name ``\"maxpro\"``, config :class:`~optiseed.api.MaxProConfig`."
+msgstr "手法名 ``\"maxpro\"`` 、設定 :class:`~optiseed.api.MaxProConfig` 。"
+
+msgid "What it optimizes"
+msgstr "最適化の対象"
+
+msgid "For :math:`n` points :math:`x_1, \\dots, x_n` in :math:`p` dimensions, the maximum projection (MaxPro) criterion of Joseph, Gul, and Ba (2015) is"
+msgstr ":math:`p` 次元空間内の :math:`n` 個の点 :math:`x_1, \\dots, x_n` に対する、Joseph, Gul, and Ba (2015) の最大射影（MaxPro）基準は次のように定義されます。"
+
+msgid ""
+"\\psi(D) = \\left[ \\frac{1}{\\binom{n}{2}} \\sum_{i<j}\n"
+"    \\frac{1}{\\prod_{k=1}^{p} (x_{ik} - x_{jk})^2} \\right]^{1/p}."
+msgstr ""
+"\\psi(D) = \\left[ \\frac{1}{\\binom{n}{2}} \\sum_{i<j}\n"
+"    \\frac{1}{\\prod_{k=1}^{p} (x_{ik} - x_{jk})^2} \\right]^{1/p}."
+
+msgid "Minimizing :math:`\\psi` keeps points well separated not only in the full space but also when projected onto any subset of dimensions: if two points get close in even one coordinate, the product in the denominator shrinks and the score rises sharply. If two points share an exact coordinate, :math:`\\psi` is infinite."
+msgstr ":math:`\\psi` を最小化すると、全体空間だけでなく任意の次元の部分空間に射影した場合でも点同士が十分に離れます。1 つでも座標値が近い次元があると分母の積が小さくなりスコアが急増するためです。2 点がいずれかの次元で厳密に同じ座標を共有する場合、 :math:`\\psi` は無限大になります。"
+
+msgid "Use ``\"maxpro\"`` when you have several parameters and suspect only a subset of them strongly affect your objective, so every 1-D, 2-D, and higher projection matters."
+msgstr "多数のパラメータのうち一部のみが目的関数に強く影響する可能性があり、すべての 1 次元・2 次元および高次元への射影が重要な場合に ``\"maxpro\"`` を使用してください。"
+
+msgid "How it works"
+msgstr "仕組み"
+
+msgid "``\"maxpro\"`` optimizes the design in two stages:"
+msgstr "``\"maxpro\"`` は 2 段階で計画を最適化します。"
+
+msgid "**Latin hypercube annealing.** Starting from a scrambled Latin hypercube, the algorithm runs ``swap_iterations`` simulated-annealing steps. Each step swaps two values within a randomly chosen column—preserving the Latin hypercube structure—and keeps track of the best design seen."
+msgstr "**ラテン超方格のアニーリング。** スクランブルされたラテン超方格を初期解とし、 ``swap_iterations`` 回の焼きなまし法（アニーリング）ステップを実行します。各ステップではランダムに選んだ列の 2 つの値をスワップし（ラテン超方格構造を保ったまま）、これまでに見つかった最良の計画を記録します。"
+
+msgid "**Continuous refinement** (when ``continuous=True``, the default). Starting from the Stage 1 result, SciPy's L-BFGS-B optimizer refines all coordinates within :math:`[0, 1]` for up to ``max_iterations`` iterations. The refined result is kept only if it improves :math:`\\psi`."
+msgstr "**連続最適化** （デフォルトの ``continuous=True`` のとき）。第 1 段階の結果を初期値として、SciPy の L-BFGS-B 最適化器で最大 ``max_iterations`` 反復まで :math:`[0, 1]` 内の全座標を微調整します。微調整の結果は :math:`\\psi` が改善した場合のみ採用されます。"
+
+msgid "Because each stage keeps only improvements over the best design found so far, the returned design is never worse than the initial Latin hypercube. For ``n = 1``, there are no point pairs to compare, so both stages are skipped and a single point is returned."
+msgstr "各段階ではそれまでの最良計画より改善された結果のみを採用するため、返される計画が初期のラテン超方格より悪化することはありません。 ``n = 1`` のときは比較する点ペアが存在しないため、両段階ともスキップされ 1 点のみが返されます。"
+
+msgid "Options and tuning"
+msgstr "オプションとチューニング"
+
+msgid "``swap_iterations`` (default ``None``)"
+msgstr "``swap_iterations`` （デフォルト ``None`` ）"
+
+msgid "Number of simulated-annealing swaps in Stage 1. When left as ``None``, ``optiseed`` chooses an automatic budget based on the design size: ``min(max(10 * n_free * n_dim, 1000), 60000)``, where ``n_free`` is the number of points being generated (or added during augmentation) and ``n_dim`` is the number of dimensions. The resolved integer is recorded in ``design.config``."
+msgstr "第 1 段階で行うアニーリングのスワップ回数です。 ``None`` のままにすると、 ``optiseed`` は計画の規模に応じて自動的に回数 ``min(max(10 * n_free * n_dim, 1000), 60000)`` を決定します（ ``n_free`` は生成または追加配置する点数、 ``n_dim`` は次元数です）。確定した整数値は ``design.config`` に記録されます。"
+
+msgid "``continuous`` (default ``True``)"
+msgstr "``continuous`` （デフォルト ``True`` ）"
+
+msgid "Whether to run Stage 2 continuous refinement."
+msgstr "第 2 段階の連続最適化を実行するかどうかを指定します。"
+
+msgid "``max_iterations`` (default ``200``)"
+msgstr "``max_iterations`` （デフォルト ``200`` ）"
+
+msgid "Maximum number of L-BFGS-B iterations in Stage 2."
+msgstr "第 2 段階における L-BFGS-B の最大反復回数です。"
+
+msgid "**Trading speed for quality:**"
+msgstr "**速度と品質のトレードオフ:**"
+
+msgid "**Faster runs on large designs:** For thousands of points, Stage 2 continuous refinement can become slow. Try setting ``continuous=False`` first, or lower ``max_iterations``."
+msgstr "**大規模な計画を高速化したい場合:** 数千点規模の計画では第 2 段階の連続最適化に時間がかかることがあります。まず ``continuous=False`` を試すか、 ``max_iterations`` を小さくしてください。"
+
+msgid "**Higher quality when runtime allows:** Increase ``swap_iterations`` to roughly ``25``–``50 * n_free * n_dim`` (explicit values may exceed the automatic cap of ``60000``) and raise ``max_iterations`` (for example, ``600``)."
+msgstr "**計算時間に余裕があり品質を高めたい場合:** ``swap_iterations`` をおよそ ``25`` 〜 ``50 * n_free * n_dim`` に増やし（明示的に指定する場合は自動上限の ``60000`` を超える値も指定できます）、 ``max_iterations`` も引き上げてください（例: ``600`` ）。"
+
+msgid "Example"
+msgstr "使用例"
+
+msgid "Reference"
+msgstr "参考文献"
+
+msgid "Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380."
+msgstr "Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380."

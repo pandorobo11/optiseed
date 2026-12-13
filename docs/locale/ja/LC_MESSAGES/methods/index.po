@@ -1,0 +1,75 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Sampling methods"
+msgstr "サンプリング手法"
+
+msgid "Every sampling method generates points in the unit cube :math:`[0, 1]^d` and then scales them to your search space with :meth:`Space.from_unit_cube <optiseed.api.Space.from_unit_cube>`. Distances are Euclidean, and all randomness in a call comes from one PCG64 generator built from the effective seed (see :doc:`../reproducibility`)."
+msgstr "すべてのサンプリング手法は、まず単位超立方体 :math:`[0, 1]^d` 内に点を生成し、 :meth:`Space.from_unit_cube <optiseed.api.Space.from_unit_cube>` によって探索空間へスケーリングします。距離にはユークリッド距離を用い、1 回の呼び出しにおけるすべての乱数処理は実効シードから構築された単一の PCG64 生成器によって行われます（ :doc:`../reproducibility` を参照）。"
+
+msgid "Not sure which method to use? Start with :doc:`choosing` for a flowchart and a side-by-side comparison, or read :doc:`metrics` to see how designs are scored."
+msgstr "どの手法を選べばよいか迷った場合は、フローチャートと比較表をまとめた :doc:`choosing` からご覧ください。計画の評価方法については :doc:`metrics` を参照してください。"
+
+msgid "Method"
+msgstr "手法"
+
+msgid "Config"
+msgstr "設定"
+
+msgid "Summary"
+msgstr "概要"
+
+msgid "``\"sobol\"``"
+msgstr "``\"sobol\"``"
+
+msgid ":class:`~optiseed.api.SobolConfig`"
+msgstr ":class:`~optiseed.api.SobolConfig`"
+
+msgid "Fast low-discrepancy sequence; best balanced when ``n`` is a power of two (8, 16, 32, ...)."
+msgstr "高速な低乖離度列。 ``n`` が 2 のべき乗（8, 16, 32, ...）のときに最も均等性が高くなります。"
+
+msgid "``\"lhs\"``"
+msgstr "``\"lhs\"``"
+
+msgid ":class:`~optiseed.api.LHSConfig`"
+msgstr ":class:`~optiseed.api.LHSConfig`"
+
+msgid "Places one point in each of ``n`` equal intervals along every dimension; optionally optimized for low centered discrepancy (``random-cd``)."
+msgstr "各次元を ``n`` 個の等幅な層に分割し、各層に 1 点を配置します。オプションで中心化乖離度を低減する最適化（ ``random-cd`` ）も利用できます。"
+
+msgid "``\"gfp\"``"
+msgstr "``\"gfp\"``"
+
+msgid ":class:`~optiseed.api.GFPConfig`"
+msgstr ":class:`~optiseed.api.GFPConfig`"
+
+msgid "Picks points greedily from a random candidate pool to maximize spacing; fast with large minimum distance."
+msgstr "ランダムな候補プールから間隔を最大化するように貪欲に点を選択します。高速で最小距離が大きい計画を生成します。"
+
+msgid "``\"best-candidate\"``"
+msgstr "``\"best-candidate\"``"
+
+msgid ":class:`~optiseed.api.BestCandidateConfig`"
+msgstr ":class:`~optiseed.api.BestCandidateConfig`"
+
+msgid "Mitchell's best-candidate algorithm using fresh random candidates for each point; very large minimum distance."
+msgstr "各点ごとに新たなランダム候補点を生成する Mitchell の Best Candidate アルゴリズム。非常に大きな最小距離が得られます。"
+
+msgid "``\"maxpro\"``"
+msgstr "``\"maxpro\"``"
+
+msgid ":class:`~optiseed.api.MaxProConfig`"
+msgstr ":class:`~optiseed.api.MaxProConfig`"
+
+msgid "Maximum projection design that keeps points well spread across every subset of dimensions; slowest method, strongest projections."
+msgstr "あらゆる次元の部分空間への射影でも点が十分に分散する最大射影計画。計算時間は最も長いものの、射影特性が最も優れています。"

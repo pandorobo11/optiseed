@@ -1,0 +1,246 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Choosing a method"
+msgstr "手法の選び方"
+
+msgid "This page helps you pick a method for your problem. The flowchart covers the most common cases, and the tables below summarize each method's strengths, trade-offs, and measured quality. If two methods both look suitable, generate both and compare them on your own space with :func:`~optiseed.api.evaluate` or the GUI's **Compare methods** tab (:doc:`../gui`)."
+msgstr "このページでは、問題に適した手法を選ぶための指針を紹介します。フローチャートでは代表的なケースを整理し、続く表では各手法の長所・トレードオフおよび実測した品質指標をまとめています。2 つの手法がどちらも適しているように見える場合は、両方を生成して :func:`~optiseed.api.evaluate` や GUI の **Compare methods** タブ（ :doc:`../gui` ）でご自身の探索空間上で比較してください。"
+
+msgid "Flowchart"
+msgstr "フローチャート"
+
+msgid "Answer two quick questions to choose the right workflow, then pick the column that matches what matters most to you."
+msgstr "2 つの簡単な質問に答えて適切なワークフローを選び、次に最も重視する観点に合う列を選択してください。"
+
+msgid "In plain words:"
+msgstr "文章でまとめると次のようになります。"
+
+msgid "**Is part of the box not allowed?** If you have constraints (such as ``x0 + x1 <= 1``), generate feasible points with :func:`~optiseed.api.feasible_candidates` and pick a subset with :func:`~optiseed.api.select` (see :doc:`../constraints`). If you already have a discrete grid or fixed list of candidates, call :func:`~optiseed.api.select` directly (see :doc:`../select`). Pass any completed experiments as ``existing``. Check this first: ``sample`` and ``augment`` place points anywhere in the box and ignore constraints."
+msgstr "**探索空間の一部が使用不可ですか？** ``x0 + x1 <= 1`` のような制約がある場合は、 :func:`~optiseed.api.feasible_candidates` で実行可能候補点を生成し、 :func:`~optiseed.api.select` で部分集合を選択します（ :doc:`../constraints` を参照）。離散格子や固定の候補点リストがすでにある場合は、直接 :func:`~optiseed.api.select` を呼び出してください（ :doc:`../select` を参照）。完了済みの実験は ``existing`` として渡します。 ``sample`` と ``augment`` は制約を考慮せず直方体内のどこにでも点を配置するため、まずこの条件を確認してください。"
+
+msgid "**Do you already have points?** If so, use :func:`~optiseed.api.augment` (:doc:`../augment`) to keep them and fill the space around them. It supports ``\"maxpro\"``, ``\"best-candidate\"``, and ``\"gfp\"``. Otherwise use :func:`~optiseed.api.sample`."
+msgstr "**すでに点をお持ちですか？** 既存点がある場合は、 :func:`~optiseed.api.augment` （ :doc:`../augment` ）を使って既存点を保持したまま周囲の空間を埋めます。対応手法は ``\"maxpro\"`` 、 ``\"best-candidate\"`` 、 ``\"gfp\"`` です。既存点がない場合は :func:`~optiseed.api.sample` を使用します。"
+
+msgid "**What matters most?** Pick the matching group:"
+msgstr "**最も重視する点は何ですか？** 該当するグループを選んでください。"
+
+msgid "**Projections.** Optimization problems often have many parameters where only a few actually drive the objective. ``\"maxpro\"`` keeps points well separated across every subset of dimensions, so the design stays effective no matter which parameters turn out to matter. It is the slowest method—a few seconds for 1,000 points (see the table below)."
+msgstr "**射影特性。** 最適化問題では、多数のパラメータのうち実際にはごく一部しか目的関数に効かないことがよくあります。 ``\"maxpro\"`` はあらゆる次元の部分空間への射影でも点同士を十分に離すため、どのパラメータが重要であっても有効な計画になります。計算時間は最も長く、1,000 点で数秒程度かかります（下表参照）。"
+
+msgid "**Spacing.** ``\"best-candidate\"`` and ``\"gfp\"`` give the largest minimum distance and smallest empty gaps, though they are less uniform and weaker in low-dimensional projections. Use ``\"best-candidate\"`` up to about 1,000 points; its runtime grows quickly with ``n``, so switch to ``\"gfp\"`` for larger designs or when speed matters."
+msgstr "**点間距離（間隔）。** ``\"best-candidate\"`` と ``\"gfp\"`` は最大の最小距離と最小の空き領域を実現しますが、均等性はやや低く低次元射影は弱めです。約 1,000 点までは ``\"best-candidate\"`` が適しています。点数 ``n`` とともに計算時間が急増するため、それ以上の規模や速度重視の場合は ``\"gfp\"`` に切り替えてください。"
+
+msgid "**Uniformity, or not sure yet** (``sample`` only). ``\"sobol\"`` and ``\"lhs\"`` are both fast and uniform. Sobol' points are best balanced when ``n`` is a power of two (such as 16, 32, or 64), while ``\"lhs\"`` covers every dimension evenly for any ``n``."
+msgstr "**均等性、または迷っている場合** （ ``sample`` のみ）。 ``\"sobol\"`` と ``\"lhs\"`` はいずれも高速で均一です。Sobol' 列は ``n`` が 2 のべき乗（16、32、64 など）のときに最も均等性が高く、 ``\"lhs\"`` は任意の ``n`` で各次元を均等に被覆します。"
+
+msgid "Comparison"
+msgstr "手法の比較"
+
+msgid "Method"
+msgstr "手法"
+
+msgid "Strengths"
+msgstr "長所"
+
+msgid "Trade-offs"
+msgstr "トレードオフ"
+
+msgid "Time (1,000 points)"
+msgstr "実行時間（1,000 点）"
+
+msgid "Supports ``augment``"
+msgstr "``augment`` 対応"
+
+msgid "``\"sobol\"``"
+msgstr "``\"sobol\"``"
+
+msgid "Very uniform (low discrepancy); good projections; nearly instant."
+msgstr "非常に均一（低乖離度）。射影特性も良好で、ほぼ瞬時に完了。"
+
+msgid "Best balanced when ``n`` is a power of two; smaller minimum distance."
+msgstr "``n`` が 2 のべき乗のときに最も均等。最小距離は小さめ。"
+
+msgid "< 0.01 s"
+msgstr "< 0.01 秒"
+
+msgid "No"
+msgstr "非対応"
+
+msgid "``\"lhs\"``"
+msgstr "``\"lhs\"``"
+
+msgid "Evenly covers every dimension for any ``n``; low discrepancy."
+msgstr "任意の ``n`` で各次元を均等に被覆。低乖離度。"
+
+msgid "Smaller minimum distance; does not directly optimize 2-D projections."
+msgstr "最小距離は小さめ。2 次元射影を直接最適化するわけではない。"
+
+msgid "0.9 s"
+msgstr "0.9 秒"
+
+msgid "``\"gfp\"``"
+msgstr "``\"gfp\"``"
+
+msgid "Large minimum distance and small empty gaps; fast."
+msgstr "最小距離が大きく、空き領域が小さい。高速。"
+
+msgid "Points tend to drift toward the boundary; higher discrepancy and weaker projections."
+msgstr "点が境界付近に偏りやすく、乖離度が高めで射影特性も弱め。"
+
+msgid "0.1 s"
+msgstr "0.1 秒"
+
+msgid "Yes"
+msgstr "対応"
+
+msgid "``\"best-candidate\"``"
+msgstr "``\"best-candidate\"``"
+
+msgid "Largest minimum distance and smallest empty gaps in the benchmark below."
+msgstr "以下のベンチマークで最大の最小距離と最小の空き領域。"
+
+msgid "Same boundary drift as ``\"gfp\"`` with higher discrepancy; runtime grows quickly with ``n``."
+msgstr "``\"gfp\"`` と同様に境界への偏りがあり乖離度が高い。 ``n`` の増加に伴い実行時間が急増。"
+
+msgid "4.6 s"
+msgstr "4.6 秒"
+
+msgid "``\"maxpro\"``"
+msgstr "``\"maxpro\"``"
+
+msgid "Best projection spread across all subsets of dimensions."
+msgstr "あらゆる次元の部分空間への射影で最も優れた分散性。"
+
+msgid "Slowest method; minimum distance and discrepancy sit between the other two groups."
+msgstr "最も低速。最小距離と乖離度は他の 2 グループの中間。"
+
+msgid "5.7 s"
+msgstr "5.7 秒"
+
+msgid "Times are for 1,000 points in six dimensions with default configs (mean of three seeds on Apple Silicon). ``\"maxpro\"`` runtime varies with the seed and machine; see :doc:`maxpro` for how to trade speed against quality."
+msgstr "実行時間は 6 次元・1,000 点・デフォルト設定での測定値です（Apple Silicon 上で 3 シードの平均）。 ``\"maxpro\"`` の実行時間はシードやマシンによって変動します。速度と品質の調整方法については :doc:`maxpro` を参照してください。"
+
+msgid "Measured quality"
+msgstr "実測品質の比較"
+
+msgid "Mean over seeds 0 to 4 for 64 points in six dimensions with default configs (see :doc:`metrics` for what each metric measures). The best value in each column is in bold."
+msgstr "6 次元・64 点・デフォルト設定におけるシード 0〜4 の平均値です（各品質指標の定義は :doc:`metrics` を参照）。各列の最良値を太字で示しています。"
+
+msgid "Minimum distance (higher is better)"
+msgstr "最小距離（大きいほど良い）"
+
+msgid "Covering radius (lower)"
+msgstr "被覆半径（小さいほど良い）"
+
+msgid "Centered discrepancy (lower)"
+msgstr "中心化乖離度（小さいほど良い）"
+
+msgid "2-D projection min distance (higher)"
+msgstr "2 次元射影最小距離（大きいほど良い）"
+
+msgid "MaxPro criterion (lower)"
+msgstr "MaxPro 基準（小さいほど良い）"
+
+msgid "0.305"
+msgstr "0.305"
+
+msgid "0.871"
+msgstr "0.871"
+
+msgid "0.00534"
+msgstr "0.00534"
+
+msgid "0.0138"
+msgstr "0.0138"
+
+msgid "76.0"
+msgstr "76.0"
+
+msgid "0.310"
+msgstr "0.310"
+
+msgid "0.880"
+msgstr "0.880"
+
+msgid "**0.00432**"
+msgstr "**0.00432**"
+
+msgid "0.0120"
+msgstr "0.0120"
+
+msgid "75.4"
+msgstr "75.4"
+
+msgid "0.581"
+msgstr "0.581"
+
+msgid "0.848"
+msgstr "0.848"
+
+msgid "0.0641"
+msgstr "0.0641"
+
+msgid "0.00208"
+msgstr "0.00208"
+
+msgid "310"
+msgstr "310"
+
+msgid "**0.623**"
+msgstr "**0.623**"
+
+msgid "**0.801**"
+msgstr "**0.801**"
+
+msgid "0.0935"
+msgstr "0.0935"
+
+msgid "0.00237"
+msgstr "0.00237"
+
+msgid "335"
+msgstr "335"
+
+msgid "0.383"
+msgstr "0.383"
+
+msgid "0.882"
+msgstr "0.882"
+
+msgid "0.0220"
+msgstr "0.0220"
+
+msgid "**0.0192**"
+msgstr "**0.0192**"
+
+msgid "**34.4**"
+msgstr "**34.4**"
+
+msgid "Notice how the methods fall into three clear groups:"
+msgstr "各手法が明確に 3 つのグループに分かれることが分かります。"
+
+msgid "``\"sobol\"`` and ``\"lhs\"`` are the most uniform overall."
+msgstr "``\"sobol\"`` と ``\"lhs\"`` は全体として最も均一です。"
+
+msgid "``\"gfp\"`` and ``\"best-candidate\"`` push points farthest apart and leave the smallest empty gaps, but have much higher centered discrepancy and closer points in 2-D projections."
+msgstr "``\"gfp\"`` と ``\"best-candidate\"`` は点間距離を最も大きく保ち空き領域を最小にしますが、中心化乖離度がはるかに高く、2 次元射影では近接する点が生じやすくなります。"
+
+msgid "``\"maxpro\"`` has the best projections and sits between the other two groups on minimum distance and uniformity."
+msgstr "``\"maxpro\"`` は射影特性が最も優れており、最小距離と均等性は他の 2 グループの中間に位置します。"
+
+msgid "No single method wins on every metric, and the gaps depend on the dimension and number of points—for instance, with 128 points in ten dimensions, the centered discrepancy of ``\"best-candidate\"`` was 26 times that of ``\"sobol\"``."
+msgstr "すべての品質指標で 1 位になる単一の手法は存在せず、その差は次元数や点数によって変わります。たとえば 10 次元・128 点の場合、 ``\"best-candidate\"`` の中心化乖離度は ``\"sobol\"`` の 26 倍になりました。"
+
+msgid "To reproduce the table on your own machine (exact values depend on NumPy and SciPy versions):"
+msgstr "ご自身の環境でこの表を再現するには以下を実行します（厳密な数値は NumPy と SciPy のバージョンに依存します）。"

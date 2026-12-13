@@ -54,3 +54,10 @@ translations must follow these terms for consistency.
 | scatter-plot matrix | 散布図行列 | Used for pairwise scatter plots with diagonal histograms. |
 | annealing (simulated annealing) | アニーリング（焼きなまし法） | Used in MaxPro optimization description. |
 | scrambling | スクランブリング | Used for scrambled Sobol' / LHS sequences. |
+| low-discrepancy sequence | 低乖離度列 | Used for Sobol' sequence descriptions. |
+| Latin hypercube | ラテン超方格 | Used for LHS / MaxPro initial designs. |
+| continuous refinement | 連続最適化 | Used for MaxPro Stage 2 (L-BFGS-B). |
+| discrete grid | 離散格子 | Used for discrete candidate grids in `select` / `constraints`. |
+| probe points | プローブ点 | Fixed points used to estimate `covering_radius`. |
+| fill distance | 充填距離 | Synonym for `covering_radius`. |
+| swap | スワップ | Used for column-value exchanges in LHS (`random-cd`) and MaxPro Stage 1. |

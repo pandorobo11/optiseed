@@ -3,6 +3,7 @@
 import dataclasses
 import doctest
 import math
+from fractions import Fraction
 from typing import Any
 
 import altair
@@ -91,22 +92,26 @@ def test_histogram_bin_count(n_samples: int, cell_size: int, expected: int) -> N
 
 @pytest.mark.parametrize("cell_size", [80, 97, 202, 220, 308, 320])
 def test_histogram_bin_count_properties(cell_size: int) -> None:
+    # An independent, exact reference: the target's square is an integer
+    # (n, min(n, 5)**2 or cap**2), so the log distance of a divisor d is
+    # compared as the ratio max(d**2, t2) / min(d**2, t2) in exact fractions.
     cap = cell_size // charts.MIN_BIN_WIDTH
-    # The factor is inclusive (24 / 1.5 = 16 is within it).
-    window = np.log(charts.BIN_SNAP_FACTOR) + 1e-12
+    window = Fraction(charts.BIN_SNAP_FACTOR).limit_denominator() ** 2
     for n in range(1, 3001):
         bins = charts.histogram_bin_count(n, cell_size)
-        target = min(max(np.sqrt(n), min(n, 5)), cap)
+        t2 = min(max(n, min(n, 5) ** 2), cap**2)
         assert 1 <= bins <= cap
-        near = [
-            d
-            for d in range(1, cap + 1)
-            if n % d == 0 and abs(np.log(d / target)) <= window
-        ]
+
+        def ratio(d: int, t2: int = t2) -> Fraction:
+            return Fraction(max(d * d, t2), min(d * d, t2))
+
+        near = [d for d in range(1, cap + 1) if n % d == 0 and ratio(d) <= window]
         if near:
-            # A divisor: every bin covers a whole number of strata.
-            assert bins in near
+            # The closest divisor (the larger one on a tie): every bin covers
+            # a whole number of strata.
+            assert bins == min(near, key=lambda d: (ratio(d), -d))
         else:
+            target = min(max(np.sqrt(n), min(n, 5)), cap)
             assert bins == max(min(round(target), cap), 1)
 
 
@@ -442,8 +447,22 @@ def test_color_by_role_only_with_several_roles() -> None:
             if i == j:
                 assert cell["encoding"]["color"]["field"] == "bar"
                 assert cell["transform"] == [
-                    {"calculate": "'bar:' + datum.role", "as": "bar"}
+                    {"calculate": "'bar:' + datum.role", "as": "bar"},
+                    {
+                        "calculate": (
+                            '"role: " + datum.role + \', \' + "from: " + '
+                            "format(datum.start, '.4~g') + ', ' + \"to: \" + "
+                            "format(datum.end, '.4~g') + ', ' + \"points: \" + "
+                            "datum.count"
+                        ),
+                        "as": "description",
+                    },
                 ]
+                # Screen readers get the role, not the prefixed bar value.
+                assert cell["encoding"]["description"] == {
+                    "field": "description",
+                    "type": "nominal",
+                }
             else:
                 for channel in ("stroke", "fill", "shape"):
                     assert cell["encoding"][channel]["field"] == "role"
@@ -1250,6 +1269,14 @@ def test_role_labels_change_only_legends_and_tooltips() -> None:
             "as": "role_label",
         },
         {"calculate": "'bar:' + datum.role", "as": "bar"},
+        {
+            "calculate": (
+                '"role: " + datum.role_label + \', \' + "from: " + '
+                "format(datum.start, '.4~g') + ', ' + \"to: \" + "
+                "format(datum.end, '.4~g') + ', ' + \"points: \" + datum.count"
+            ),
+            "as": "description",
+        },
     ]
     assert histogram["encoding"]["tooltip"][-1]["field"] == "role_label"
     altair.VConcatChart.from_dict(labeled)  # raises on an invalid spec
@@ -1267,10 +1294,11 @@ def test_role_labels_change_only_legends_and_tooltips() -> None:
 
     # Without labels (or with one role), the specs are those of the default.
     assert "labelExpr" not in plain_scatter["encoding"]["stroke"]["legend"]
-    # Without labels, the histogram computes only the bar colors.
-    assert plain["vconcat"][0]["hconcat"][0]["transform"] == [
-        {"calculate": "'bar:' + datum.role", "as": "bar"}
-    ]
+    # Without labels, the histogram computes only the bar colors and the
+    # description, with the role ids.
+    plain_transform = plain["vconcat"][0]["hconcat"][0]["transform"]
+    assert [step["as"] for step in plain_transform] == ["bar", "description"]
+    assert "datum.role +" in plain_transform[1]["calculate"]
     single = charts.nearest_neighbor_spec(design, text=text)
     assert single == charts.nearest_neighbor_spec(design)
     english = charts.ChartText(roles={role: role for role in JAPANESE_ROLES})

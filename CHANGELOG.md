@@ -223,8 +223,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   swaps are accepted and thus the points generated for a fixed seed.
 - GUI charts: clearer markers for existing points and candidates. Existing
   points (**Augment**, **Select**) are now blue (`#1f6fd1`) and drawn as
-  slightly larger, opaque hollow squares in the scatter plots (also with
-  many points), instead of grey circles, so that they stay distinct from
+  opaque hollow squares (1.3 times the area of an unconstrained marker) in
+  the scatter plots, instead of grey circles, so that they stay distinct from
   the filled red circles in grayscale and when markers are small;
   the unselected candidates of **Select** are small, faint grey dots instead
   of faint blue circles; new and selected points stay red circles, now at
@@ -232,8 +232,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   hundreds of points. The
   scatter plots show one legend for colour, shape and fill, still only when
   more than one role is present, and the histogram bars of existing points
-  are blue. The **Generate** and **Compare methods** charts are unchanged, and
-  no sampled or selected point changes.
+  are blue. The scatter markers of **Generate** and **Compare methods** are
+  unchanged, and no sampled or selected point changes.
 - MaxPro's default swap budget scales with the number of points being placed
   and the number of dimensions. Fixed-seed points can change when the automatic
   budget differs from 1000. Pass `swap_iterations=1000` for the previous

@@ -130,6 +130,11 @@ scatter cells, for the bar colors (see :func:`_bar_color`)."""
 
 _BAR_PREFIX: Final[str] = "bar:"
 
+_DESCRIPTION_FIELD: Final[str] = "description"
+"""Field computed in the histograms with prefixed bar colors, for the
+accessibility description of each bar (which would otherwise show the
+prefixed role)."""
+
 _ROLE_LABEL_FIELD: Final[str] = "role_label"
 """Field computed for tooltips that show a role's label (see ChartText.roles)."""
 
@@ -1574,6 +1579,24 @@ def _bar_color(color: Spec) -> Spec:
     }
 
 
+def _bar_description(text: ChartText, role: str) -> str:
+    """Return a Vega expression describing a histogram bar for screen readers.
+
+    It replaces Vega-Lite's default description, which lists every encoded
+    field and so would show the prefixed role of :func:`_bar_color`.
+    """
+
+    def title(value: str) -> str:
+        return json.dumps(f"{value}: ", ensure_ascii=False)
+
+    return (
+        f"{title(text.role)} + {role} + "
+        f"', ' + {title(text.start)} + format(datum.start, '.4~g') + "
+        f"', ' + {title(text.end)} + format(datum.end, '.4~g') + "
+        f"', ' + {title(text.points)} + datum.count"
+    )
+
+
 def _emphasis_domain(roles: Sequence[str]) -> list[str]:
     return [f"{_EMPHASIS_PREFIX}{role}" for role in roles]
 
@@ -1687,9 +1710,20 @@ def _histogram_cell(
     if color is not None:
         encoding["color"] = color
         if color["field"] == _BAR_FIELD:
-            cell.setdefault("transform", []).append(
-                {"calculate": f"'{_BAR_PREFIX}' + datum.role", "as": _BAR_FIELD}
+            cell.setdefault("transform", []).extend(
+                [
+                    {"calculate": f"'{_BAR_PREFIX}' + datum.role", "as": _BAR_FIELD},
+                    {
+                        "calculate": _bar_description(
+                            text,
+                            # The translated role computed above, if any.
+                            f"datum.{_ROLE_LABEL_FIELD}" if label else "datum.role",
+                        ),
+                        "as": _DESCRIPTION_FIELD,
+                    },
+                ]
             )
+            encoding["description"] = {"field": _DESCRIPTION_FIELD, "type": "nominal"}
     # Thin separators: histogram_bin_count keeps every bin at least
     # MIN_BIN_WIDTH pixels wide, enough to keep its fill.
     mark: Spec = {"type": "rect", "stroke": "white", "strokeWidth": 0.5}

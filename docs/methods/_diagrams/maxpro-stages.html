@@ -1,0 +1,83 @@
+<figure class="osd" id="diagram-maxpro-stages">
+<div class="osd-panels osd-c3">
+<div class="osd-panel">
+  <div class="osd-ptitle">Start: Latin hypercube</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="Initial scrambled Latin hypercube of 8 points">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <path class="grid" d="M51,8V208M76,8V208M101,8V208M126,8V208M151,8V208M176,8V208M201,8V208M26,183H226M26,158H226M26,133H226M26,108H226M26,83H226M26,58H226M26,33H226"/>
+  <rect class="frame" style="fill:none" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <path class="rug" d="M128.4,211V219M51.1,211V219M181.3,211V219M109.5,211V219M36.5,211V219M208.4,211V219M80.6,211V219M153.8,211V219"/>
+  <path class="rug" d="M15,114H23M15,153.5H23M15,85.5H23M15,40.3H23M15,170.6H23M15,21.3H23M15,205.4H23M15,73.7H23"/>
+  <circle class="pt" cx="128.4" cy="114" r="4.2"/>
+  <circle class="pt" cx="51.1" cy="153.5" r="4.2"/>
+  <circle class="pt" cx="181.3" cy="85.5" r="4.2"/>
+  <circle class="pt" cx="109.5" cy="40.3" r="4.2"/>
+  <circle class="pt" cx="36.5" cy="170.6" r="4.2"/>
+  <circle class="pt" cx="208.4" cy="21.3" r="4.2"/>
+  <circle class="pt" cx="80.6" cy="205.4" r="4.2"/>
+  <circle class="pt" cx="153.8" cy="73.7" r="4.2"/>
+</svg>
+  <div class="osd-pnote"><em>ψ</em> = 41.2</div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">1. Annealing swaps</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="After simulated annealing of within-column swaps: still a Latin hypercube, spread better in the plane">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <path class="grid" d="M51,8V208M76,8V208M101,8V208M126,8V208M151,8V208M176,8V208M201,8V208M26,183H226M26,158H226M26,133H226M26,108H226M26,83H226M26,58H226M26,33H226"/>
+  <rect class="frame" style="fill:none" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <path class="rug" d="M109.5,211V219M128.4,211V219M181.3,211V219M51.1,211V219M208.4,211V219M36.5,211V219M80.6,211V219M153.8,211V219"/>
+  <path class="rug" d="M15,205.4H23M15,21.3H23M15,170.6H23M15,153.5H23M15,73.7H23M15,40.3H23M15,85.5H23M15,114H23"/>
+  <circle class="pt" cx="109.5" cy="205.4" r="4.2"/>
+  <circle class="pt" cx="128.4" cy="21.3" r="4.2"/>
+  <circle class="pt" cx="181.3" cy="170.6" r="4.2"/>
+  <circle class="pt" cx="51.1" cy="153.5" r="4.2"/>
+  <circle class="pt" cx="208.4" cy="73.7" r="4.2"/>
+  <circle class="pt" cx="36.5" cy="40.3" r="4.2"/>
+  <circle class="pt" cx="80.6" cy="85.5" r="4.2"/>
+  <circle class="pt" cx="153.8" cy="114" r="4.2"/>
+</svg>
+  <div class="osd-pnote"><em>ψ</em> = 14.8; still one point per row and column</div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">2. L-BFGS-B refinement</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="After continuous refinement: points move off the grid cells to lower the criterion further">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <path class="grid" d="M51,8V208M76,8V208M101,8V208M126,8V208M151,8V208M176,8V208M201,8V208M26,183H226M26,158H226M26,133H226M26,108H226M26,83H226M26,58H226M26,33H226"/>
+  <rect class="frame" style="fill:none" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <defs><marker id="osd-mp-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <line class="arrow" x1="131.7" y1="16.9" x2="134.3" y2="13.2" marker-end="url(#osd-mp-arrow)"/>
+  <line class="arrow" x1="186.3" y1="173" x2="199.7" y2="179.1" marker-end="url(#osd-mp-arrow)"/>
+  <line class="arrow" x1="211.9" y1="69.5" x2="221.8" y2="57.5" marker-end="url(#osd-mp-arrow)"/>
+  <line class="arrow" x1="32.3" y1="36.8" x2="31" y2="35.6" marker-end="url(#osd-mp-arrow)"/>
+  <line class="arrow" x1="158.9" y1="116" x2="161.4" y2="116.9" marker-end="url(#osd-mp-arrow)"/>
+  <path class="rug" d="M112.9,211V219M138.2,211V219M205.6,211V219M48,211V219M226,211V219M26,211V219M84.5,211V219M167.4,211V219"/>
+  <path class="rug" d="M15,208H23M15,8H23M15,181.9H23M15,156.6H23M15,52.5H23M15,31.5H23M15,81.6H23M15,119.3H23"/>
+  <circle class="ghost" cx="109.5" cy="205.4" r="4.2"/>
+  <circle class="ghost" cx="128.4" cy="21.3" r="4.2"/>
+  <circle class="ghost" cx="181.3" cy="170.6" r="4.2"/>
+  <circle class="ghost" cx="51.1" cy="153.5" r="4.2"/>
+  <circle class="ghost" cx="208.4" cy="73.7" r="4.2"/>
+  <circle class="ghost" cx="36.5" cy="40.3" r="4.2"/>
+  <circle class="ghost" cx="80.6" cy="85.5" r="4.2"/>
+  <circle class="ghost" cx="153.8" cy="114" r="4.2"/>
+  <circle class="pt" cx="112.9" cy="208" r="4.2"/>
+  <circle class="pt" cx="138.2" cy="8" r="4.2"/>
+  <circle class="pt" cx="205.6" cy="181.9" r="4.2"/>
+  <circle class="pt" cx="48" cy="156.6" r="4.2"/>
+  <circle class="pt" cx="226" cy="52.5" r="4.2"/>
+  <circle class="pt" cx="26" cy="31.5" r="4.2"/>
+  <circle class="pt" cx="84.5" cy="81.6" r="4.2"/>
+  <circle class="pt" cx="167.4" cy="119.3" r="4.2"/>
+</svg>
+  <div class="osd-pnote"><em>ψ</em> = <strong>10.5</strong>; points leave the grid</div>
+</div>
+</div>
+<div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt" cx="8" cy="8" r="4.5"/></svg><span>point</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="ghost" cx="8" cy="8" r="4.5"/></svg><span>position after stage 1</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="rug" d="M8,2V14"/></svg><span>projection on an axis</span></span></div>
+<figcaption>The two stages for 8 points in two dimensions (<code>sample(8, space, "maxpro", seed=4)</code>, default config). Annealing only exchanges entries within a column, so the design remains a Latin hypercube; continuous refinement then moves every coordinate freely within [0, 1] (arrows from the dashed stage 1 positions).</figcaption>
+</figure>

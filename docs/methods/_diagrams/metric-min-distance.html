@@ -1,0 +1,27 @@
+<figure class="osd" id="diagram-metric-min-distance">
+<div class="osd-panels osd-c1">
+<div class="osd-panel">
+  <div class="osd-ptitle">Closest pair</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="8 points; the closest pair is 0.204 apart">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <clipPath id="osd-md-clip"><rect x="26" y="8" width="200" height="200"/></clipPath>
+  <g clip-path="url(#osd-md-clip)"><circle class="disc" cx="62.4" cy="45.1" r="20.4"/><circle class="disc" cx="169.6" cy="22.7" r="20.4"/><circle class="disc" cx="113.9" cy="207.5" r="20.4"/><circle class="disc" cx="222.8" cy="98.4" r="20.4"/><circle class="disc" cx="35.7" cy="153.5" r="20.4"/><circle class="disc" cx="188.4" cy="167.1" r="20.4"/><circle class="disc" cx="149.3" cy="117.4" r="20.4"/><circle class="disc" cx="82.8" cy="80.5" r="20.4"/></g>
+  <line class="seg-hi" x1="62.4" y1="45.1" x2="82.8" y2="80.5"/>
+  <circle class="pt" cx="169.6" cy="22.7" r="4.2"/>
+  <circle class="pt" cx="113.9" cy="207.5" r="4.2"/>
+  <circle class="pt" cx="222.8" cy="98.4" r="4.2"/>
+  <circle class="pt" cx="35.7" cy="153.5" r="4.2"/>
+  <circle class="pt" cx="188.4" cy="167.1" r="4.2"/>
+  <circle class="pt" cx="149.3" cy="117.4" r="4.2"/>
+  <circle class="pt-hi" cx="62.4" cy="45.1" r="4.2"/>
+  <circle class="pt-hi" cx="82.8" cy="80.5" r="4.2"/>
+  <text class="t-hi" x="91.7" y="55.8" text-anchor="middle"><tspan class="t-sym">d</tspan><tspan class="t-small" dy="3">min</tspan></text>
+</svg>
+  <div class="osd-pnote">min distance <strong>0.204</strong></div>
+</div>
+</div>
+<div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt-hi" cx="8" cy="8" r="4.5"/></svg><span>closest pair</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="disc" cx="8" cy="8" r="6.5"/></svg><span>disc of radius <em>d</em><sub>min</sub>/2</span></span></div>
+<figcaption>The minimum distance is the length of the shortest segment between two points (highlighted). Equivalently, discs of radius <em>d</em><sub>min</sub>/2 around the points never overlap, and the closest pair's discs touch. Eight points from <code>sample(8, space, "lhs", seed=246)</code>, also used for the covering radius below.</figcaption>
+</figure>

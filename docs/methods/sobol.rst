@@ -20,6 +20,9 @@ power of two. Other values of ``n`` are allowed, but the prefix is then less
 evenly balanced. SciPy's warning about this is suppressed and documented here
 instead.
 
+.. raw:: html
+   :file: _diagrams/sobol.html
+
 Example
 -------
 

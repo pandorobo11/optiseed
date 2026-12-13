@@ -1,0 +1,276 @@
+<figure class="osd" id="diagram-gfp">
+<div class="osd-panels osd-c3">
+<div class="osd-panel">
+  <div class="osd-ptitle">1. Draw a pool once</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="A fixed pool of 60 uniform candidates; one of them, chosen at random, is the first point">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <circle class="cand" cx="78.3" cy="148.3" r="2.6"/>
+  <circle class="cand" cx="188.8" cy="189.6" r="2.6"/>
+  <circle class="cand" cx="146" cy="62.3" r="2.6"/>
+  <circle class="cand" cx="63.6" cy="197" r="2.6"/>
+  <circle class="cand" cx="81" cy="76.5" r="2.6"/>
+  <circle class="cand" cx="138.5" cy="178" r="2.6"/>
+  <circle class="cand" cx="112.5" cy="74.1" r="2.6"/>
+  <circle class="cand" cx="110.6" cy="81.4" r="2.6"/>
+  <circle class="cand" cx="219.5" cy="71.4" r="2.6"/>
+  <circle class="cand" cx="104.3" cy="170.5" r="2.6"/>
+  <circle class="cand" cx="95.2" cy="105.8" r="2.6"/>
+  <circle class="cand" cx="204.2" cy="52.9" r="2.6"/>
+  <circle class="cand" cx="89.6" cy="23.2" r="2.6"/>
+  <circle class="cand" cx="120.2" cy="69.2" r="2.6"/>
+  <circle class="cand" cx="47.4" cy="187.1" r="2.6"/>
+  <circle class="cand" cx="66.4" cy="31.1" r="2.6"/>
+  <circle class="cand" cx="162" cy="38.2" r="2.6"/>
+  <circle class="cand" cx="154.9" cy="126.7" r="2.6"/>
+  <circle class="cand" cx="129.3" cy="89.3" r="2.6"/>
+  <circle class="cand" cx="198.4" cy="120.4" r="2.6"/>
+  <circle class="cand" cx="204.4" cy="85.3" r="2.6"/>
+  <circle class="cand" cx="191.9" cy="108.4" r="2.6"/>
+  <circle class="cand" cx="164.5" cy="140.2" r="2.6"/>
+  <circle class="cand" cx="130.6" cy="164.8" r="2.6"/>
+  <circle class="cand" cx="46.1" cy="200.3" r="2.6"/>
+  <circle class="cand" cx="166.4" cy="116.7" r="2.6"/>
+  <circle class="cand" cx="205.5" cy="41" r="2.6"/>
+  <circle class="cand" cx="103" cy="13.3" r="2.6"/>
+  <circle class="cand" cx="144.4" cy="54.8" r="2.6"/>
+  <circle class="cand" cx="107.4" cy="168.8" r="2.6"/>
+  <circle class="cand" cx="60.4" cy="171.8" r="2.6"/>
+  <circle class="cand" cx="146.8" cy="185.5" r="2.6"/>
+  <circle class="cand" cx="30" cy="41.4" r="2.6"/>
+  <circle class="cand" cx="45.9" cy="117.9" r="2.6"/>
+  <circle class="cand" cx="123.7" cy="83.9" r="2.6"/>
+  <circle class="cand" cx="126.8" cy="20.5" r="2.6"/>
+  <circle class="cand" cx="176.1" cy="93.1" r="2.6"/>
+  <circle class="cand" cx="149.5" cy="106.7" r="2.6"/>
+  <circle class="cand" cx="219" cy="162.7" r="2.6"/>
+  <circle class="cand" cx="163.8" cy="97" r="2.6"/>
+  <circle class="cand" cx="34.4" cy="148.8" r="2.6"/>
+  <circle class="cand" cx="211.4" cy="51.1" r="2.6"/>
+  <circle class="cand" cx="28.6" cy="148.7" r="2.6"/>
+  <circle class="cand" cx="28" cy="42.5" r="2.6"/>
+  <circle class="cand" cx="48.1" cy="196.5" r="2.6"/>
+  <circle class="cand" cx="222.4" cy="118.8" r="2.6"/>
+  <circle class="cand" cx="89.7" cy="198.2" r="2.6"/>
+  <circle class="cand" cx="103.9" cy="134.8" r="2.6"/>
+  <circle class="cand" cx="130.7" cy="206.6" r="2.6"/>
+  <circle class="cand" cx="55.6" cy="166" r="2.6"/>
+  <circle class="cand" cx="114.1" cy="147.5" r="2.6"/>
+  <circle class="cand" cx="148.7" cy="150.9" r="2.6"/>
+  <circle class="cand" cx="207.9" cy="15.6" r="2.6"/>
+  <circle class="cand" cx="37.9" cy="166.2" r="2.6"/>
+  <circle class="cand" cx="138.6" cy="53.9" r="2.6"/>
+  <circle class="cand" cx="38.8" cy="171" r="2.6"/>
+  <circle class="cand" cx="117.3" cy="74.3" r="2.6"/>
+  <circle class="cand" cx="206.7" cy="34.6" r="2.6"/>
+  <circle class="cand" cx="184.8" cy="197.5" r="2.6"/>
+  <circle class="cand" cx="221.3" cy="85.1" r="2.6"/>
+  <circle class="pt" cx="206.7" cy="34.6" r="4.2"/>
+  <circle class="halo" cx="206.7" cy="34.6" r="7.5"/>
+</svg>
+  <div class="osd-pnote">60 candidates = <code>candidate_ratio</code> × n; the first point is a random candidate</div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">2. Take the farthest</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="Each candidate is linked to its nearest selected point; the candidate with the longest link is chosen next">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <clipPath id="osd-gfp-clip"><rect x="26" y="8" width="200" height="200"/></clipPath>
+  <line class="link" x1="78.3" y1="148.3" x2="46.1" y2="200.3"/>
+  <line class="link" x1="146" y1="62.3" x2="206.7" y2="34.6"/>
+  <line class="link" x1="63.6" y1="197" x2="46.1" y2="200.3"/>
+  <line class="link" x1="81" y1="76.5" x2="30" y2="41.4"/>
+  <line class="link" x1="138.5" y1="178" x2="188.8" y2="189.6"/>
+  <line class="link" x1="112.5" y1="74.1" x2="30" y2="41.4"/>
+  <line class="link" x1="110.6" y1="81.4" x2="30" y2="41.4"/>
+  <line class="link" x1="219.5" y1="71.4" x2="206.7" y2="34.6"/>
+  <line class="link" x1="104.3" y1="170.5" x2="46.1" y2="200.3"/>
+  <line class="link" x1="95.2" y1="105.8" x2="30" y2="41.4"/>
+  <line class="link" x1="204.2" y1="52.9" x2="206.7" y2="34.6"/>
+  <line class="link" x1="89.6" y1="23.2" x2="30" y2="41.4"/>
+  <line class="link" x1="120.2" y1="69.2" x2="206.7" y2="34.6"/>
+  <line class="link" x1="47.4" y1="187.1" x2="46.1" y2="200.3"/>
+  <line class="link" x1="66.4" y1="31.1" x2="30" y2="41.4"/>
+  <line class="link" x1="162" y1="38.2" x2="206.7" y2="34.6"/>
+  <line class="link" x1="154.9" y1="126.7" x2="188.8" y2="189.6"/>
+  <line class="link" x1="129.3" y1="89.3" x2="206.7" y2="34.6"/>
+  <line class="link" x1="198.4" y1="120.4" x2="188.8" y2="189.6"/>
+  <line class="link" x1="204.4" y1="85.3" x2="206.7" y2="34.6"/>
+  <line class="link" x1="191.9" y1="108.4" x2="206.7" y2="34.6"/>
+  <line class="link" x1="164.5" y1="140.2" x2="188.8" y2="189.6"/>
+  <line class="link" x1="130.6" y1="164.8" x2="188.8" y2="189.6"/>
+  <line class="link" x1="166.4" y1="116.7" x2="188.8" y2="189.6"/>
+  <line class="link" x1="205.5" y1="41" x2="206.7" y2="34.6"/>
+  <line class="link" x1="103" y1="13.3" x2="30" y2="41.4"/>
+  <line class="link" x1="144.4" y1="54.8" x2="206.7" y2="34.6"/>
+  <line class="link" x1="107.4" y1="168.8" x2="46.1" y2="200.3"/>
+  <line class="link" x1="60.4" y1="171.8" x2="46.1" y2="200.3"/>
+  <line class="link" x1="146.8" y1="185.5" x2="188.8" y2="189.6"/>
+  <line class="link" x1="45.9" y1="117.9" x2="30" y2="41.4"/>
+  <line class="link" x1="126.8" y1="20.5" x2="206.7" y2="34.6"/>
+  <line class="link" x1="176.1" y1="93.1" x2="206.7" y2="34.6"/>
+  <line class="link" x1="149.5" y1="106.7" x2="188.8" y2="189.6"/>
+  <line class="link" x1="219" y1="162.7" x2="188.8" y2="189.6"/>
+  <line class="link" x1="163.8" y1="97" x2="206.7" y2="34.6"/>
+  <line class="link" x1="34.4" y1="148.8" x2="46.1" y2="200.3"/>
+  <line class="link" x1="211.4" y1="51.1" x2="206.7" y2="34.6"/>
+  <line class="link" x1="28.6" y1="148.7" x2="46.1" y2="200.3"/>
+  <line class="link" x1="28" y1="42.5" x2="30" y2="41.4"/>
+  <line class="link" x1="48.1" y1="196.5" x2="46.1" y2="200.3"/>
+  <line class="link" x1="222.4" y1="118.8" x2="188.8" y2="189.6"/>
+  <line class="link" x1="89.7" y1="198.2" x2="46.1" y2="200.3"/>
+  <line class="link" x1="103.9" y1="134.8" x2="46.1" y2="200.3"/>
+  <line class="link" x1="130.7" y1="206.6" x2="188.8" y2="189.6"/>
+  <line class="link" x1="55.6" y1="166" x2="46.1" y2="200.3"/>
+  <line class="link" x1="114.1" y1="147.5" x2="188.8" y2="189.6"/>
+  <line class="link" x1="148.7" y1="150.9" x2="188.8" y2="189.6"/>
+  <line class="link" x1="207.9" y1="15.6" x2="206.7" y2="34.6"/>
+  <line class="link" x1="37.9" y1="166.2" x2="46.1" y2="200.3"/>
+  <line class="link" x1="138.6" y1="53.9" x2="206.7" y2="34.6"/>
+  <line class="link" x1="38.8" y1="171" x2="46.1" y2="200.3"/>
+  <line class="link" x1="117.3" y1="74.3" x2="30" y2="41.4"/>
+  <line class="link" x1="184.8" y1="197.5" x2="188.8" y2="189.6"/>
+  <line class="link" x1="221.3" y1="85.1" x2="206.7" y2="34.6"/>
+  <g clip-path="url(#osd-gfp-clip)"><circle class="ring-hi" cx="123.7" cy="83.9" r="96.5"/></g>
+  <line class="seg-hi" x1="123.7" y1="83.9" x2="206.7" y2="34.6"/>
+  <circle class="cand" cx="78.3" cy="148.3" r="2.6"/>
+  <circle class="cand" cx="146" cy="62.3" r="2.6"/>
+  <circle class="cand" cx="63.6" cy="197" r="2.6"/>
+  <circle class="cand" cx="81" cy="76.5" r="2.6"/>
+  <circle class="cand" cx="138.5" cy="178" r="2.6"/>
+  <circle class="cand" cx="112.5" cy="74.1" r="2.6"/>
+  <circle class="cand" cx="110.6" cy="81.4" r="2.6"/>
+  <circle class="cand" cx="219.5" cy="71.4" r="2.6"/>
+  <circle class="cand" cx="104.3" cy="170.5" r="2.6"/>
+  <circle class="cand" cx="95.2" cy="105.8" r="2.6"/>
+  <circle class="cand" cx="204.2" cy="52.9" r="2.6"/>
+  <circle class="cand" cx="89.6" cy="23.2" r="2.6"/>
+  <circle class="cand" cx="120.2" cy="69.2" r="2.6"/>
+  <circle class="cand" cx="47.4" cy="187.1" r="2.6"/>
+  <circle class="cand" cx="66.4" cy="31.1" r="2.6"/>
+  <circle class="cand" cx="162" cy="38.2" r="2.6"/>
+  <circle class="cand" cx="154.9" cy="126.7" r="2.6"/>
+  <circle class="cand" cx="129.3" cy="89.3" r="2.6"/>
+  <circle class="cand" cx="198.4" cy="120.4" r="2.6"/>
+  <circle class="cand" cx="204.4" cy="85.3" r="2.6"/>
+  <circle class="cand" cx="191.9" cy="108.4" r="2.6"/>
+  <circle class="cand" cx="164.5" cy="140.2" r="2.6"/>
+  <circle class="cand" cx="130.6" cy="164.8" r="2.6"/>
+  <circle class="cand" cx="166.4" cy="116.7" r="2.6"/>
+  <circle class="cand" cx="205.5" cy="41" r="2.6"/>
+  <circle class="cand" cx="103" cy="13.3" r="2.6"/>
+  <circle class="cand" cx="144.4" cy="54.8" r="2.6"/>
+  <circle class="cand" cx="107.4" cy="168.8" r="2.6"/>
+  <circle class="cand" cx="60.4" cy="171.8" r="2.6"/>
+  <circle class="cand" cx="146.8" cy="185.5" r="2.6"/>
+  <circle class="cand" cx="45.9" cy="117.9" r="2.6"/>
+  <circle class="cand" cx="123.7" cy="83.9" r="2.6"/>
+  <circle class="cand" cx="126.8" cy="20.5" r="2.6"/>
+  <circle class="cand" cx="176.1" cy="93.1" r="2.6"/>
+  <circle class="cand" cx="149.5" cy="106.7" r="2.6"/>
+  <circle class="cand" cx="219" cy="162.7" r="2.6"/>
+  <circle class="cand" cx="163.8" cy="97" r="2.6"/>
+  <circle class="cand" cx="34.4" cy="148.8" r="2.6"/>
+  <circle class="cand" cx="211.4" cy="51.1" r="2.6"/>
+  <circle class="cand" cx="28.6" cy="148.7" r="2.6"/>
+  <circle class="cand" cx="28" cy="42.5" r="2.6"/>
+  <circle class="cand" cx="48.1" cy="196.5" r="2.6"/>
+  <circle class="cand" cx="222.4" cy="118.8" r="2.6"/>
+  <circle class="cand" cx="89.7" cy="198.2" r="2.6"/>
+  <circle class="cand" cx="103.9" cy="134.8" r="2.6"/>
+  <circle class="cand" cx="130.7" cy="206.6" r="2.6"/>
+  <circle class="cand" cx="55.6" cy="166" r="2.6"/>
+  <circle class="cand" cx="114.1" cy="147.5" r="2.6"/>
+  <circle class="cand" cx="148.7" cy="150.9" r="2.6"/>
+  <circle class="cand" cx="207.9" cy="15.6" r="2.6"/>
+  <circle class="cand" cx="37.9" cy="166.2" r="2.6"/>
+  <circle class="cand" cx="138.6" cy="53.9" r="2.6"/>
+  <circle class="cand" cx="38.8" cy="171" r="2.6"/>
+  <circle class="cand" cx="117.3" cy="74.3" r="2.6"/>
+  <circle class="cand" cx="184.8" cy="197.5" r="2.6"/>
+  <circle class="cand" cx="221.3" cy="85.1" r="2.6"/>
+  <circle class="pt" cx="206.7" cy="34.6" r="4.2"/>
+  <circle class="pt" cx="46.1" cy="200.3" r="4.2"/>
+  <circle class="pt" cx="30" cy="41.4" r="4.2"/>
+  <circle class="pt" cx="188.8" cy="189.6" r="4.2"/>
+  <circle class="pt-hi" cx="123.7" cy="83.9" r="4.2"/>
+  <circle class="halo" cx="123.7" cy="83.9" r="7.5"/>
+  <text class="t-hi t-sym" x="169.8" y="71" text-anchor="middle">d</text>
+</svg>
+  <div class="osd-pnote">each candidate keeps the distance to its nearest selected point; the largest wins</div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">3. Repeat up to n</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="The final design: 6 of the 60 candidates, spread over the square">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <circle class="cand" cx="78.3" cy="148.3" r="2.6"/>
+  <circle class="cand" cx="146" cy="62.3" r="2.6"/>
+  <circle class="cand" cx="63.6" cy="197" r="2.6"/>
+  <circle class="cand" cx="81" cy="76.5" r="2.6"/>
+  <circle class="cand" cx="138.5" cy="178" r="2.6"/>
+  <circle class="cand" cx="112.5" cy="74.1" r="2.6"/>
+  <circle class="cand" cx="110.6" cy="81.4" r="2.6"/>
+  <circle class="cand" cx="219.5" cy="71.4" r="2.6"/>
+  <circle class="cand" cx="104.3" cy="170.5" r="2.6"/>
+  <circle class="cand" cx="95.2" cy="105.8" r="2.6"/>
+  <circle class="cand" cx="204.2" cy="52.9" r="2.6"/>
+  <circle class="cand" cx="89.6" cy="23.2" r="2.6"/>
+  <circle class="cand" cx="120.2" cy="69.2" r="2.6"/>
+  <circle class="cand" cx="47.4" cy="187.1" r="2.6"/>
+  <circle class="cand" cx="66.4" cy="31.1" r="2.6"/>
+  <circle class="cand" cx="162" cy="38.2" r="2.6"/>
+  <circle class="cand" cx="154.9" cy="126.7" r="2.6"/>
+  <circle class="cand" cx="129.3" cy="89.3" r="2.6"/>
+  <circle class="cand" cx="198.4" cy="120.4" r="2.6"/>
+  <circle class="cand" cx="204.4" cy="85.3" r="2.6"/>
+  <circle class="cand" cx="191.9" cy="108.4" r="2.6"/>
+  <circle class="cand" cx="164.5" cy="140.2" r="2.6"/>
+  <circle class="cand" cx="130.6" cy="164.8" r="2.6"/>
+  <circle class="cand" cx="166.4" cy="116.7" r="2.6"/>
+  <circle class="cand" cx="205.5" cy="41" r="2.6"/>
+  <circle class="cand" cx="103" cy="13.3" r="2.6"/>
+  <circle class="cand" cx="144.4" cy="54.8" r="2.6"/>
+  <circle class="cand" cx="107.4" cy="168.8" r="2.6"/>
+  <circle class="cand" cx="60.4" cy="171.8" r="2.6"/>
+  <circle class="cand" cx="146.8" cy="185.5" r="2.6"/>
+  <circle class="cand" cx="45.9" cy="117.9" r="2.6"/>
+  <circle class="cand" cx="126.8" cy="20.5" r="2.6"/>
+  <circle class="cand" cx="176.1" cy="93.1" r="2.6"/>
+  <circle class="cand" cx="149.5" cy="106.7" r="2.6"/>
+  <circle class="cand" cx="219" cy="162.7" r="2.6"/>
+  <circle class="cand" cx="163.8" cy="97" r="2.6"/>
+  <circle class="cand" cx="34.4" cy="148.8" r="2.6"/>
+  <circle class="cand" cx="211.4" cy="51.1" r="2.6"/>
+  <circle class="cand" cx="28.6" cy="148.7" r="2.6"/>
+  <circle class="cand" cx="28" cy="42.5" r="2.6"/>
+  <circle class="cand" cx="48.1" cy="196.5" r="2.6"/>
+  <circle class="cand" cx="89.7" cy="198.2" r="2.6"/>
+  <circle class="cand" cx="103.9" cy="134.8" r="2.6"/>
+  <circle class="cand" cx="130.7" cy="206.6" r="2.6"/>
+  <circle class="cand" cx="55.6" cy="166" r="2.6"/>
+  <circle class="cand" cx="114.1" cy="147.5" r="2.6"/>
+  <circle class="cand" cx="148.7" cy="150.9" r="2.6"/>
+  <circle class="cand" cx="207.9" cy="15.6" r="2.6"/>
+  <circle class="cand" cx="37.9" cy="166.2" r="2.6"/>
+  <circle class="cand" cx="138.6" cy="53.9" r="2.6"/>
+  <circle class="cand" cx="38.8" cy="171" r="2.6"/>
+  <circle class="cand" cx="117.3" cy="74.3" r="2.6"/>
+  <circle class="cand" cx="184.8" cy="197.5" r="2.6"/>
+  <circle class="cand" cx="221.3" cy="85.1" r="2.6"/>
+  <circle class="pt" cx="206.7" cy="34.6" r="4.2"/>
+  <circle class="pt" cx="46.1" cy="200.3" r="4.2"/>
+  <circle class="pt" cx="30" cy="41.4" r="4.2"/>
+  <circle class="pt" cx="188.8" cy="189.6" r="4.2"/>
+  <circle class="pt" cx="123.7" cy="83.9" r="4.2"/>
+  <circle class="pt" cx="222.4" cy="118.8" r="4.2"/>
+</svg>
+  <div class="osd-pnote">each candidate is selected at most once</div>
+</div>
+</div>
+<div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="cand" cx="8" cy="8" r="3"/></svg><span>candidate</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt" cx="8" cy="8" r="4.5"/></svg><span>selected point</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt-hi" cx="8" cy="8" r="4.5"/></svg><span>chosen next</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="seg-hi" d="M2,13L14,3"/></svg><span>nearest distance <em>d</em></span></span></div>
+<figcaption>Greedy farthest point with 6 points in two dimensions (<code>sample(6, space, "gfp", seed=2)</code>). The pool is drawn once; after each choice only the nearest distances of the remaining candidates are updated. The dashed circle around the chosen candidate has radius <em>d</em>, its distance to the nearest selected point, and contains no selected point.</figcaption>
+</figure>

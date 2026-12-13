@@ -1,0 +1,71 @@
+<figure class="osd" id="diagram-lhs">
+<div class="osd-panels osd-c3">
+<div class="osd-panel">
+  <div class="osd-ptitle">One per row and column</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="A 6-point Latin hypercube: each of the 6 columns and 6 rows holds one point">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <rect class="band" x="26" y="108" width="200" height="33.3"/>
+  <rect class="band" x="192.7" y="8" width="33.3" height="200"/>
+  <path class="grid" d="M59.3,8V208M92.7,8V208M126,8V208M159.3,8V208M192.7,8V208M26,174.7H226M26,141.3H226M26,108H226M26,74.7H226M26,41.3H226"/>
+  <rect class="frame" style="fill:none" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <path class="rug" d="M44.6,211V219M133.6,211V219M214.6,211V219M117.2,211V219M71.4,211V219M172.9,211V219"/>
+  <path class="rug" d="M15,23.9H23M15,153.9H23M15,137.8H23M15,79.2H23M15,54.5H23M15,194.5H23"/>
+  <circle class="pt" cx="44.6" cy="23.9" r="4.2"/>
+  <circle class="pt" cx="133.6" cy="153.9" r="4.2"/>
+  <circle class="pt" cx="214.6" cy="137.8" r="4.2"/>
+  <circle class="pt" cx="117.2" cy="79.2" r="4.2"/>
+  <circle class="pt" cx="71.4" cy="54.5" r="4.2"/>
+  <circle class="pt" cx="172.9" cy="194.5" r="4.2"/>
+  <circle class="halo" cx="214.6" cy="137.8" r="7.5"/>
+</svg>
+  <div class="osd-pnote">the ticks on each axis fall in different intervals</div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">Swap two x₂ entries</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="Two points exchange their x2 coordinates; every row and column still holds one point">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <path class="grid" d="M59.3,8V208M92.7,8V208M126,8V208M159.3,8V208M192.7,8V208M26,174.7H226M26,141.3H226M26,108H226M26,74.7H226M26,41.3H226"/>
+  <rect class="frame" style="fill:none" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <defs><marker id="osd-lhs-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <line class="arrow" x1="44.6" y1="29.9" x2="44.6" y2="187.5" marker-end="url(#osd-lhs-arrow)"/>
+  <line class="arrow" x1="172.9" y1="188.5" x2="172.9" y2="30.9" marker-end="url(#osd-lhs-arrow)"/>
+  <path class="rug" d="M44.6,211V219M133.6,211V219M214.6,211V219M117.2,211V219M71.4,211V219M172.9,211V219"/>
+  <path class="rug" d="M15,194.5H23M15,153.9H23M15,137.8H23M15,79.2H23M15,54.5H23M15,23.9H23"/>
+  <circle class="ghost" cx="44.6" cy="23.9" r="4.2"/>
+  <circle class="ghost" cx="172.9" cy="194.5" r="4.2"/>
+  <circle class="pt" cx="133.6" cy="153.9" r="4.2"/>
+  <circle class="pt" cx="214.6" cy="137.8" r="4.2"/>
+  <circle class="pt" cx="117.2" cy="79.2" r="4.2"/>
+  <circle class="pt" cx="71.4" cy="54.5" r="4.2"/>
+  <circle class="pt-hi" cx="44.6" cy="194.5" r="4.2"/>
+  <circle class="pt-hi" cx="172.9" cy="23.9" r="4.2"/>
+</svg>
+  <div class="osd-pnote">centered discrepancy 0.0179 → <strong>0.0111</strong></div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">After <code>random-cd</code></div>
+<svg viewBox="0 0 236 236" role="img" aria-label="The Latin hypercube after random-cd: still one point per row and column, spread more evenly">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <path class="grid" d="M59.3,8V208M92.7,8V208M126,8V208M159.3,8V208M192.7,8V208M26,174.7H226M26,141.3H226M26,108H226M26,74.7H226M26,41.3H226"/>
+  <rect class="frame" style="fill:none" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <path class="rug" d="M172.9,211V219M44.6,211V219M214.6,211V219M117.2,211V219M71.4,211V219M133.6,211V219"/>
+  <path class="rug" d="M15,23.9H23M15,153.9H23M15,137.8H23M15,79.2H23M15,54.5H23M15,194.5H23"/>
+  <circle class="pt" cx="172.9" cy="23.9" r="4.2"/>
+  <circle class="pt" cx="44.6" cy="153.9" r="4.2"/>
+  <circle class="pt" cx="214.6" cy="137.8" r="4.2"/>
+  <circle class="pt" cx="117.2" cy="79.2" r="4.2"/>
+  <circle class="pt" cx="71.4" cy="54.5" r="4.2"/>
+  <circle class="pt" cx="133.6" cy="194.5" r="4.2"/>
+</svg>
+  <div class="osd-pnote">centered discrepancy <strong>0.0102</strong></div>
+</div>
+</div>
+<div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt" cx="8" cy="8" r="4.5"/></svg><span>point</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt-hi" cx="8" cy="8" r="4.5"/></svg><span>swapped point</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="ghost" cx="8" cy="8" r="4.5"/></svg><span>position before the swap</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="rug" d="M8,2V14"/></svg><span>projection on an axis</span></span></div>
+<figcaption>First panel: a Latin hypercube of 6 points. Each axis is cut into 6 equal intervals and every interval holds exactly one point, so the projection onto each axis (ticks) is evenly spread. Second panel: <code>random-cd</code> swaps two entries of one column (shown here in <em>x</em>₂, an equivalent swap to SciPy's first accepted step for this seed); the two points (highlighted) move along their columns, so every row and column still holds one point. The swap is kept because it lowers the centered discrepancy. Third panel: the result once no further swap helps (<code>sample(6, space, "lhs", seed=72)</code>).</figcaption>
+</figure>

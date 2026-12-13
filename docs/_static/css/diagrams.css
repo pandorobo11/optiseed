@@ -1,0 +1,271 @@
+/*
+ * Conceptual diagrams on the method and metric pages (docs/methods/_diagrams).
+ *
+ * Every color is a PyData Sphinx Theme variable, so the diagrams follow the
+ * light and dark themes. The visual language is shared by all diagrams:
+ *   design points      filled, --pst-color-primary
+ *   the point or pair a panel is about   --pst-color-secondary
+ *   a defect (gap, collision, empty cell)  --pst-color-danger
+ *   candidates         hollow, --pst-color-text-muted
+ */
+
+.osd {
+  container-type: inline-size;
+  margin: 1.25rem 0 1.75rem;
+}
+
+.osd-panels {
+  display: grid;
+  grid-template-columns: repeat(var(--osd-cols), minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+  max-width: calc(var(--osd-cols) * 250px + (var(--osd-cols) - 1) * 1.25rem);
+  margin: 0 auto;
+}
+
+.osd-c1 { --osd-cols: 1; }
+.osd-c2 { --osd-cols: 2; }
+.osd-c3 { --osd-cols: 3; }
+.osd-c4 { --osd-cols: 4; }
+
+@container (max-width: 719px) {
+  .osd-c4 { --osd-cols: 2; }
+}
+
+@container (max-width: 559px) {
+  .osd-c3 { --osd-cols: 1; }
+}
+
+@container (max-width: 419px) {
+  .osd-c2,
+  .osd-c4 { --osd-cols: 1; }
+}
+
+/* Each panel spans three rows of the figure grid (title, drawing, note), so
+   drawings line up even when a title wraps onto two lines. */
+.osd-panel {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  justify-items: center;
+  min-width: 0;
+  max-width: 280px;
+  width: 100%;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.osd-ptitle {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--pst-color-text-base);
+  align-self: end;
+  margin-bottom: 0.35rem;
+}
+
+.osd-pnote {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--pst-color-text-muted);
+  margin-top: 0.2rem;
+  max-width: 250px;
+}
+
+.osd-pnote strong {
+  color: var(--pst-color-text-base);
+  font-weight: 600;
+}
+
+.osd svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.osd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 1.1rem;
+  margin: 0.85rem auto 0;
+  font-size: 0.8rem;
+  color: var(--pst-color-text-muted);
+}
+
+.osd-legend .osd-li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.osd-legend svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.osd figcaption {
+  max-width: 44rem;
+  margin: 0.75rem auto 0;
+  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--pst-color-text-muted);
+}
+
+/* SVG primitives. */
+.osd svg text {
+  font-family: var(--pst-font-family-base);
+  font-size: 12px;
+  fill: var(--pst-color-text-base);
+}
+
+.osd svg .t-mut { fill: var(--pst-color-text-muted); }
+.osd svg .t-hi { fill: var(--pst-color-secondary); font-weight: 600; }
+.osd svg .t-bad { fill: var(--pst-color-danger); font-weight: 600; }
+.osd svg .t-sym { font-style: italic; }
+.osd svg .t-small { font-size: 10.5px; }
+
+.osd .frame {
+  fill: var(--pst-color-background);
+  stroke: var(--pst-color-text-muted);
+  stroke-width: 1.2;
+}
+
+.osd .grid {
+  fill: none;
+  stroke: var(--pst-color-border);
+  stroke-width: 0.9;
+}
+
+.osd .pt {
+  fill: var(--pst-color-primary);
+  stroke: var(--pst-color-background);
+  stroke-width: 1;
+}
+
+.osd .pt-hi {
+  fill: var(--pst-color-secondary);
+  stroke: var(--pst-color-background);
+  stroke-width: 1;
+}
+
+.osd .pt-bad {
+  fill: var(--pst-color-danger);
+  stroke: var(--pst-color-background);
+  stroke-width: 1;
+}
+
+.osd .cand {
+  fill: var(--pst-color-background);
+  stroke: var(--pst-color-text-muted);
+  stroke-width: 1;
+}
+
+.osd .ghost {
+  fill: none;
+  stroke: var(--pst-color-text-muted);
+  stroke-width: 1.2;
+  stroke-dasharray: 2.5 2;
+}
+
+.osd .halo {
+  fill: none;
+  stroke: var(--pst-color-secondary);
+  stroke-width: 1.6;
+}
+
+.osd .link {
+  stroke: var(--pst-color-text-muted);
+  stroke-width: 0.8;
+  opacity: 0.45;
+}
+
+.osd .proj {
+  stroke: var(--pst-color-text-muted);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 3;
+  opacity: 0.6;
+}
+
+.osd .seg-hi {
+  stroke: var(--pst-color-secondary);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.osd .seg-bad {
+  stroke: var(--pst-color-danger);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.osd .arrow {
+  fill: none;
+  stroke: var(--pst-color-secondary);
+  stroke-width: 1.6;
+}
+
+.osd .arrow-head { fill: var(--pst-color-secondary); }
+
+.osd .ring-hi {
+  fill: var(--pst-color-secondary-bg);
+  fill-opacity: 0.45;
+  stroke: var(--pst-color-secondary);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.osd .ring-bad {
+  fill: var(--pst-color-danger-bg);
+  fill-opacity: 0.55;
+  stroke: var(--pst-color-danger);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+}
+
+.osd .disc {
+  fill: var(--pst-color-primary-bg);
+  fill-opacity: 0.55;
+  stroke: var(--pst-color-primary);
+  stroke-width: 0.8;
+  opacity: 0.9;
+}
+
+.osd .band {
+  fill: var(--pst-color-primary-bg);
+  fill-opacity: 0.7;
+}
+
+.osd .box-hi {
+  fill: var(--pst-color-secondary-bg);
+  fill-opacity: 0.5;
+  stroke: var(--pst-color-secondary);
+  stroke-width: 1.4;
+}
+
+.osd .cell-bad {
+  fill: var(--pst-color-danger-bg);
+  fill-opacity: 0.7;
+  stroke: var(--pst-color-danger);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 2;
+}
+
+.osd .rug {
+  stroke: var(--pst-color-primary);
+  stroke-width: 1.6;
+}
+
+.osd .rug-bad {
+  stroke: var(--pst-color-danger);
+  stroke-width: 2.6;
+}
+
+.osd .axis-lbl {
+  font-style: italic;
+  fill: var(--pst-color-text-muted);
+}

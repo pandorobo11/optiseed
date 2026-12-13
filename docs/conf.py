@@ -52,5 +52,10 @@ from optiseed.api import *
 
 html_theme = "pydata_sphinx_theme"
 html_title = f"optiseed {release}"
+# Styles of the conceptual diagrams in docs/methods/_diagrams. Only the css
+# folder is a static path, so the GUI screenshots in _static/gui (included
+# with ``figure``) are not copied into the build a second time.
+html_static_path = ["_static/css"]
+html_css_files = ["diagrams.css"]
 
 exclude_patterns = ["_build"]

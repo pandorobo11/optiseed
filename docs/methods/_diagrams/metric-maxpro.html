@@ -1,0 +1,50 @@
+<figure class="osd" id="diagram-metric-maxpro">
+<div class="osd-panels osd-c3">
+<div class="osd-panel">
+  <div class="osd-ptitle">Differ in both coordinates</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="Two points 0.5 apart with coordinate differences about 0.35 and 0.35; pair term 64">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <rect class="box-hi" x="70" y="77.3" width="70.7" height="70.7"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <line class="seg-hi" x1="70" y1="148" x2="140.7" y2="77.3"/>
+  <circle class="pt-hi" cx="70" cy="148" r="4.2"/>
+  <circle class="pt-hi" cx="140.7" cy="77.3" r="4.2"/>
+  <text class="t-hi t-small" x="105.4" y="164" text-anchor="middle">Δx₁ ≈ 0.35</text>
+  <text class="t-hi t-small" x="146.7" y="116.6">Δx₂ ≈ 0.35</text>
+</svg>
+  <div class="osd-pnote">distance 0.50; area 0.125; term 1/(Δx₁Δx₂)² = <strong>64</strong></div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">Nearly share x₁</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="Two points 0.5 apart with coordinate differences 0.03 and about 0.50; pair term about 4,461">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <rect class="cell-bad" x="118" y="58.2" width="6" height="99.8"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <line class="seg-bad" x1="118" y1="158" x2="124" y2="58.2"/>
+  <circle class="pt-bad" cx="118" cy="158" r="4.2"/>
+  <circle class="pt-bad" cx="124" cy="58.2" r="4.2"/>
+  <text class="t-bad t-small" x="121" y="174" text-anchor="middle">Δx₁ = 0.03</text>
+  <text class="t-bad t-small" x="134" y="112.1">Δx₂ ≈ 0.50</text>
+</svg>
+  <div class="osd-pnote">distance 0.50; area ≈ 0.0150; term 1/(Δx₁Δx₂)² ≈ <strong>4,461</strong></div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">Share x₁ exactly</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="Two points 0.5 apart with coordinate differences 0.00 and 0.50; pair term ∞">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <line class="seg-bad" x1="126" y1="158" x2="126" y2="58"/>
+  <circle class="pt-bad" cx="126" cy="158" r="4.2"/>
+  <circle class="pt-bad" cx="126" cy="58" r="4.2"/>
+  <text class="t-bad t-small" x="126" y="174" text-anchor="middle">Δx₁ = 0.00</text>
+  <text class="t-bad t-small" x="136" y="112">Δx₂ = 0.50</text>
+</svg>
+  <div class="osd-pnote">distance 0.50; area 0.000; term 1/(Δx₁Δx₂)² = <strong>∞</strong></div>
+</div>
+</div>
+<div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><rect class="box-hi" x="2" y="2" width="12" height="12"/></svg><span>box spanned by the pair</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><rect class="cell-bad" x="2" y="2" width="12" height="12"/></svg><span>thin box: large term</span></span></div>
+<figcaption>Each pair of points contributes 1&nbsp;/&nbsp;∏<sub><em>k</em></sub>(Δ<em>x</em><sub><em>k</em></sub>)² to <em>ψ</em>: one over the squared area (in <em>p</em> dimensions, volume) of the box the pair spans. All three pairs are 0.5 apart, so the minimum distance does not tell them apart, but a pair that nearly shares one coordinate spans a thin box and its term is about 70 times larger; a shared coordinate makes <em>ψ</em> infinite.</figcaption>
+</figure>

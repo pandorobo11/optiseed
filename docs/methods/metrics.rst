@@ -20,9 +20,15 @@ Centered discrepancy (``centered_discrepancy``)
       possible designs have different values in different dimensions. Only
       compare it between point sets of the same dimension.
 
+   .. raw:: html
+      :file: _diagrams/metric-cd.html
+
 Minimum distance (``min_distance``)
    The smallest Euclidean distance between two points. Higher is better;
    ``0`` when two points coincide and ``None`` for a single point.
+
+   .. raw:: html
+      :file: _diagrams/metric-min-distance.html
 
 Covering radius (``covering_radius``)
    The covering radius, also called the fill distance or the minimax-distance
@@ -38,6 +44,9 @@ Covering radius (``covering_radius``)
    ``min_distance`` rewards points that are far apart; the covering radius
    instead penalizes large regions that no point explores, which matters
    when the design seeds an optimizer.
+
+   .. raw:: html
+      :file: _diagrams/metric-covering-radius.html
 
    The maximum over the cube is estimated deterministically: the
    nearest-design-point distance is evaluated with a
@@ -74,9 +83,15 @@ Minimum distance over 2-D projections (``projection_2d_min_distance``)
    full space but nearly coincide in some pair of coordinates. ``None`` when
    ``n_dim < 2`` or for a single point.
 
+   .. raw:: html
+      :file: _diagrams/metric-projection.html
+
 MaxPro criterion (``maxpro_criterion``)
    :math:`\psi` of eq. (5) in :doc:`maxpro`. Lower is better; ``inf`` when two
    points share a coordinate and ``None`` for a single point.
+
+   .. raw:: html
+      :file: _diagrams/metric-maxpro.html
 
 Example
 -------

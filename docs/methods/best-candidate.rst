@@ -17,6 +17,9 @@ Unlike :doc:`gfp`, the candidates are drawn anew for every point, and their
 number grows with the number of points already placed, so that later points
 still find gaps. This is Mitchell's best-candidate algorithm.
 
+.. raw:: html
+   :file: _diagrams/best-candidate.html
+
 Start with the default ``candidates_per_point=10``. For small designs, try
 20 to 30 when maximizing the minimum distance matters. Larger candidate
 pools tend to move points toward the boundary. For designs above about

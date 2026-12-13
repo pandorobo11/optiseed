@@ -505,10 +505,10 @@ def maxpro_greedy_augment(
 
     over the fixed points ``F`` and the points ``S`` selected so far, which
     is the sequential rule of ``MaxProAugment`` in the R package ``MaxPro``.
-    Scores are kept in the log domain and updated with
-    :func:`numpy.logaddexp` after each selection; ties go to the smallest
-    candidate index. A candidate that shares a coordinate with a fixed or
-    selected point scores ``inf`` and is never selected (this includes
+    Scores are updated after each selection, switching to log space on
+    underflow or overflow. Ties go to the smallest candidate index. A
+    candidate that shares a coordinate with a fixed or selected point
+    scores ``inf`` and is never selected (this includes
     coinciding with it); neither is one that shares a coordinate with such a
     point after mapping to the returned coordinates of ``output``. When
     every remaining candidate is excluded,
@@ -563,36 +563,75 @@ def maxpro_greedy_augment(
         n_select,
         by_coordinate=True,
     )
-    candidates = draw(batch * n_select)
-    log_scores = _log_scores(candidates, fixed)
-    available = np.ones(candidates.shape[0], dtype=bool)
-    order: list[int] = []
+    selected = np.empty((n_select, fixed.shape[1]))
+    count = 0
     redraws = 0
-    while len(order) < n_select:
-        indices = np.flatnonzero(available & np.isfinite(log_scores))
-        if indices.size == 0:
-            redraws = _check_redraws(redraws, len(order), n_select)
-            extra = draw(batch * (n_select - len(order)))
-            selected_points = np.concatenate((fixed, candidates[order]))
-            candidates = np.concatenate((candidates, extra))
-            log_scores = np.concatenate(
-                (log_scores, _log_scores(extra, selected_points))
-            )
-            available = np.concatenate((available, np.ones(extra.shape[0], dtype=bool)))
-            continue
-        selected = int(indices[np.argmin(log_scores[indices])])
-        available[selected] = False
-        if chosen.conflicts(candidates[selected]):
-            # Chosen points only accumulate, so the conflict is permanent.
-            continue
-        order.append(selected)
-        chosen.add(candidates[selected])
-        np.logaddexp(
-            log_scores,
-            _log_inverse_products(candidates, candidates[selected]),
-            out=log_scores,
+    while True:
+        # A redraw replaces an exhausted pool. Only accepted points survive.
+        candidates = np.asfortranarray(
+            draw(batch * (n_select - count)), dtype=np.float64
         )
-    return candidates[order]
+        scores = _AugmentScores(candidates)
+        for point in fixed:
+            scores.add(point)
+        for point in selected[:count]:
+            scores.add(point)
+
+        while True:
+            index = int(np.argmin(scores.values))
+            if not np.isfinite(scores.values[index]):
+                break
+            scores.values[index] = np.inf
+            candidate = candidates[index]
+            if chosen.conflicts(candidate):
+                # Chosen points only accumulate, so the conflict is permanent.
+                continue
+            selected[count] = candidate
+            count += 1
+            if count == n_select:
+                return selected
+            chosen.add(candidate)
+            scores.add(candidate)
+        redraws = _check_redraws(redraws, count, n_select)
+
+
+class _AugmentScores:
+    """Running MaxPro sums for one candidate pool, with permanent inf masks."""
+
+    def __init__(self, candidates: npt.NDArray[np.float64]) -> None:
+        self.values = np.zeros(len(candidates))
+        self._candidates = candidates
+        self._gaps = np.empty_like(candidates)
+        self._terms = np.empty_like(self.values)
+        self._log = False
+
+    def add(self, point: npt.NDArray[np.float64]) -> None:
+        """Accumulate one point, keeping the old sums intact until success."""
+        if not self._log:
+            try:
+                # Exact zero gaps give +inf on division. A nonzero gap or
+                # product rounding to zero raises *before* the reciprocal.
+                with np.errstate(under="raise", over="raise", divide="ignore"):
+                    np.subtract(self._candidates, point, out=self._gaps)
+                    np.square(self._gaps, out=self._gaps)
+                    np.prod(self._gaps, axis=1, out=self._terms)
+                    np.reciprocal(self._terms, out=self._terms)
+                    np.add(self.values, self._terms, out=self._terms)
+            except FloatingPointError:
+                # Zero initial sums become -inf and excluded rows stay +inf.
+                with np.errstate(divide="ignore"):
+                    np.log(self.values, out=self.values)
+                self._log = True
+            else:
+                self.values, self._terms = self._terms, self.values
+                return
+
+        with np.errstate(under="ignore"):
+            np.logaddexp(
+                self.values,
+                _log_inverse_products(self._candidates, point),
+                out=self.values,
+            )
 
 
 def farthest_first_select(
@@ -782,8 +821,7 @@ def _log_inverse_products(
 ) -> npt.NDArray[np.float64]:
     """Return ``log(1 / prod_k (|c_k - point_k| + o_k)^2)`` for every ``c``.
 
-    Without ``offsets`` all ``o_k`` are zero; that path is kept separate so
-    that augmentation results stay bit-for-bit unchanged.
+    Without ``offsets`` all ``o_k`` are zero.
     """
     differences = np.abs(candidates - point)
     if offsets is not None:

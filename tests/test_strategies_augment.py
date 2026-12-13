@@ -250,6 +250,44 @@ def test_maxpro_greedy_augment_matches_brute_force() -> None:
     assert np.array_equal(new, candidates[expected])
 
 
+def test_maxpro_greedy_augment_breaks_exact_ties_by_index() -> None:
+    pool = np.array([[0.25, 0.5], [0.5, 0.25]])
+    new = maxpro_greedy_augment(np.zeros((1, 2)), 2, _pool(pool), 1)
+    np.testing.assert_array_equal(new, pool)
+
+
+@pytest.mark.parametrize(
+    ("gap", "count"),
+    [
+        (1e-200, 1),  # The squared gap rounds to zero.
+        (2.0**-512, 1),  # Exact subnormal product, overflowing reciprocal.
+        (2.0**-511, 4),  # Four finite terms of 2**1022 overflow the sum.
+    ],
+)
+def test_maxpro_greedy_augment_distinguishes_overflow_from_collision(
+    gap: float, count: int
+) -> None:
+    # Both positive candidates have unrepresentable scores. Only the true
+    # zero is excluded, and the larger gap has the smaller score.
+    pool = np.array([[0.0], [gap * 0.875], [gap]])
+    with np.errstate(all="raise"):
+        new = maxpro_greedy_augment(np.zeros((count, 1)), 1, _pool(pool), 3)
+    np.testing.assert_array_equal(new, pool[[2]])
+
+
+@pytest.mark.parametrize("n_dim", [50, 100, 150])
+def test_maxpro_greedy_augment_underflow_after_first_pick(n_dim: int) -> None:
+    # The first pick is far from zero, but all its neighbours are so close
+    # that their products underflow. One shares a coordinate exactly.
+    values = np.array([1.0, 0.99999, 0.9999, 0.9998, 0.99995, 0.999999])
+    pool = np.repeat(values[:, None], n_dim, axis=1)
+    pool[3, 0] = 1.0
+    with np.errstate(all="raise"):
+        new = maxpro_greedy_augment(np.zeros((1, n_dim)), 3, _pool(pool), 2)
+    # The third pick is midway between the first two, requiring both terms.
+    np.testing.assert_array_equal(new, pool[[0, 2, 4]])
+
+
 def test_maxpro_greedy_augment_redraws_when_every_score_is_infinite() -> None:
     # Two candidates share x = 0.5 with the fixed point, and the other two of
     # the first batch share y = 0.3, so the second point needs a redraw, whose

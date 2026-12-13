@@ -234,6 +234,19 @@ def test_parse_language_option_rejects_invalid_values(
         launcher.parse_language_option(args)
 
 
+def test_normalize_help_spells_out_help_before_the_page_arguments() -> None:
+    assert launcher.normalize_help(["--lang", "ja", "-h"]) == [
+        "--lang",
+        "ja",
+        "--help",
+    ]
+    assert launcher.normalize_help(["--help", "--", "-h"]) == ["--help", "--", "-h"]
+    assert launcher.normalize_help(["--server.port", "8502"]) == [
+        "--server.port",
+        "8502",
+    ]
+
+
 def test_help_text_describes_language_option() -> None:
     assert launcher.wants_help(["-h"]) and launcher.wants_help(["x", "--help"])
     assert not launcher.wants_help(["--server.port", "8502"])

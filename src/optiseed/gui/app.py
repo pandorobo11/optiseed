@@ -81,6 +81,14 @@ SELECT_POOL_KEY = "select:pool"
 # is the page's language; see _resolve_language.
 LANGUAGE_KEY = "language"
 
+# Session-state key of the keys of the widgets whose options are shown in the
+# page's language by a format_func (see _labels). The browser keeps the shown
+# label of such a widget, so a language change sends each value again.
+FORMATTED_WIDGETS_KEY = "i18n:formatted_widgets"
+
+# Widget key of the tabs; its value is the active tab's label.
+TABS_KEY = "tabs"
+
 # Message keys of the caption of the Generate and Augment tabs pointing to the
 # Select tab for constrained regions, of the error of Select without
 # candidates (not shown until Select is pressed), and of the error when a tab
@@ -183,7 +191,10 @@ def render() -> None:
     inputs = SharedInputs(int(n_samples), bounds, seed_text)
 
     # The labels follow the language; the tabs are told apart by position.
-    tabs = st.tabs([t(label) for label, _ in TABS])
+    # Their state keeps the active tab across reruns and language changes.
+    labels = [t(label) for label, _ in TABS]
+    _restore_active_tab(labels)
+    tabs = st.tabs(labels, key=TABS_KEY, on_change="rerun")
     for tab, (_, render_tab) in zip(tabs, TABS, strict=True):
         with tab:
             render_tab(inputs)
@@ -220,10 +231,43 @@ def _resolve_language() -> i18n.Language:
 
 
 def _on_language_change() -> None:
-    """Keep the ``?lang=`` query parameter in sync, so a reload keeps it."""
+    """Carry the inputs over to the new language.
+
+    The ``?lang=`` query parameter follows the language, so a reload keeps it.
+    The bounds table editor is recreated with its translated help, so its
+    pending edits are folded into its base rows first. The values of the
+    widgets with translated option labels are sent to the browser again, as
+    it would otherwise send back the label of the old language, which is no
+    longer an option.
+    """
     import streamlit as st
 
     st.query_params[i18n.LANGUAGE_QUERY_PARAMETER] = _language()
+    keys = _SpaceKeys(SPACE_PREFIX)
+    if st.session_state.get(keys.mode) == "table":
+        _fold_table_edits(keys)
+    formatted = st.session_state.get(FORMATTED_WIDGETS_KEY)
+    for key in sorted(formatted) if isinstance(formatted, set) else []:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+
+
+def _restore_active_tab(labels: list[str]) -> None:
+    """Show the active tab again after a language change renamed it.
+
+    The tabs' state holds the active tab's label; a label of another language
+    is replaced with the label of the same tab in ``labels``, the tab labels in
+    the page's language.
+    """
+    import streamlit as st
+
+    active = st.session_state.get(TABS_KEY)
+    if active is None or active in labels:
+        return
+    for index, (key, _) in enumerate(TABS):
+        if any(active == i18n.translate(other, key) for other in i18n.LANGUAGES):
+            st.session_state[TABS_KEY] = labels[index]
+            return
 
 
 def _language() -> i18n.Language:
@@ -244,13 +288,22 @@ def t(key: str, **values: object) -> str:
     return i18n.translate(_language(), key, **values)
 
 
-def _labels(keys: Mapping[str, str]) -> Callable[[str], str]:
+def _labels(keys: Mapping[str, str], widget: str) -> Callable[[str], str]:
     """Return a widget ``format_func`` showing option ids in the page's language.
 
-    ``keys`` maps each option id to its message key. The language is fixed
-    when the function is made, so that formatting an option later (outside
-    the script run, as Streamlit's test harness does) gives the same label.
+    ``keys`` maps each option id to its message key, and ``widget`` is the
+    widget's key, whose value :func:`_on_language_change` sends again. The
+    language is fixed when the function is made, so that formatting an option
+    later (outside the script run, as Streamlit's test harness does) gives the
+    same label.
     """
+    import streamlit as st
+
+    formatted = st.session_state.get(FORMATTED_WIDGETS_KEY)
+    if not isinstance(formatted, set):
+        formatted = set()
+        st.session_state[FORMATTED_WIDGETS_KEY] = formatted
+    formatted.add(widget)
     language = _language()
 
     def label(option: str) -> str:
@@ -532,7 +585,7 @@ def _select_tab(inputs: SharedInputs) -> None:
     source = st.radio(
         "Candidates",
         candidates.SOURCES,
-        format_func=_labels(SOURCE_LABELS),
+        format_func=_labels(SOURCE_LABELS, "select:source"),
         horizontal=True,
         key="select:source",
         help=(
@@ -1261,7 +1314,7 @@ def space_input(prefix: str) -> state.BoundsInput:
     mode = st.segmented_control(
         t("sidebar.bounds"),
         state.BOUNDS_MODES,
-        format_func=_labels(BOUNDS_MODE_LABELS),
+        format_func=_labels(BOUNDS_MODE_LABELS, keys.mode),
         required=True,
         key=keys.mode,
         on_change=_on_mode_change,
@@ -1383,8 +1436,18 @@ def _on_mode_change(keys: _SpaceKeys) -> None:
     """
     import streamlit as st
 
-    if st.session_state.get(keys.mode) == "table":
-        return
+    if st.session_state.get(keys.mode) != "table":
+        _fold_table_edits(keys)
+
+
+def _fold_table_edits(keys: _SpaceKeys) -> None:
+    """Make the table editor's base rows include its edits, in a fresh editor.
+
+    An error in the edits is queued as the input's message, and the edits are
+    left as they are.
+    """
+    import streamlit as st
+
     version = st.session_state.get(keys.version, 0)
     try:
         rows = state.apply_table_edits(
@@ -1844,7 +1907,7 @@ def _coordinates_radio(container: Any, key: str) -> str:
     coordinates = container.radio(
         t("plot.coordinates"),
         tuple(COORDINATE_LABELS),
-        format_func=_labels(COORDINATE_LABELS),
+        format_func=_labels(COORDINATE_LABELS, key),
         horizontal=True,
         key=key,
     )
@@ -1874,7 +1937,7 @@ def _show_comparison(result: comparison.Comparison) -> None:
     focus = st.selectbox(
         "Focus",
         list(comparison.FOCUS_METRICS),
-        format_func=_labels(FOCUS_LABELS),
+        format_func=_labels(FOCUS_LABELS, COMPARE_FOCUS_WIDGET),
         help=(
             "Choose which metrics drive the overall assessment. "
             "Pareto (✓) marks methods that no other method dominates (at least "

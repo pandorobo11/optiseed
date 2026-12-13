@@ -182,12 +182,13 @@ def test_main_rejects_invalid_language(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen == []
 
 
+@pytest.mark.parametrize("option", ["--help", "-h"])
 def test_main_help_describes_language_option(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], option: str
 ) -> None:
-    seen = _fake_streamlit(monkeypatch, ["--help"])
+    seen = _fake_streamlit(monkeypatch, [option])
     with pytest.raises(SystemExit):
         main()
     assert "--lang {en,ja}" in capsys.readouterr().out
-    # Streamlit's own help follows.
+    # Streamlit's own help follows; `streamlit run` only knows --help.
     assert seen == [(["streamlit", "run", str(APP_PATH), "--help"], None)]

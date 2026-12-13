@@ -124,7 +124,7 @@ MESSAGES: Final[dict[str, str]] = {
     "plot.coordinates.unit_cube": "単位超立方体",
     "plot.dimensions": "次元",
     "plot.bins.one_per_point": (
-        "範囲を {bins} 個の等幅ビンに分割し、1 点に 1 ビンです"
+        "範囲を点の数と同じ {bins} 個の等幅ビンに分割します"
         "（Latin hypercube では各ビンに 1 点ずつ入ります）"
     ),
     "plot.bins.strata": (

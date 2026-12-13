@@ -138,6 +138,34 @@ def wants_help(args: list[str]) -> bool:
     return "-h" in args or "--help" in args
 
 
+def normalize_help(args: list[str]) -> list[str]:
+    """Return ``args`` with ``-h`` spelled ``--help``, as ``streamlit run`` needs.
+
+    ``streamlit run`` only knows ``--help`` and exits with an error for
+    ``-h``. Arguments after ``--`` belong to the page and are left as they are.
+
+    Parameters
+    ----------
+    args : list of str
+        Command-line arguments passed on to ``streamlit run``.
+
+    Returns
+    -------
+    list of str
+        The arguments, with every ``-h`` before ``--`` replaced by ``--help``.
+
+    Examples
+    --------
+    >>> normalize_help(["-h", "--", "-h"])
+    ['--help', '--', '-h']
+    """
+    end = args.index("--") if "--" in args else len(args)
+    return [
+        "--help" if argument == "-h" and position < end else argument
+        for position, argument in enumerate(args)
+    ]
+
+
 class _DocumentationHandler(SimpleHTTPRequestHandler):
     """Serve the manual's files, and nothing else.
 

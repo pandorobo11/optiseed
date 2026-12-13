@@ -2,6 +2,8 @@
 
 # ruff: noqa: RUF001 (Japanese text uses full-width parentheses)
 
+import csv
+import io
 import json
 from typing import Any
 
@@ -11,10 +13,11 @@ import pytest
 pytest.importorskip("streamlit")
 
 from streamlit.runtime.context import ContextProxy
-from streamlit.testing.v1 import AppTest
+from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
+from streamlit.testing.v1 import AppTest, app_test
 
 from optiseed import api
-from optiseed.gui import APP_PATH, i18n
+from optiseed.gui import APP_PATH, comparison, i18n
 from optiseed.gui.launcher import DOCS_URL_ENV
 
 TIMEOUT = 120.0
@@ -231,3 +234,152 @@ def test_bounds_file_message_in_japanese() -> None:
         "broken.json", b"{", "application/json"
     ).run()
     assert app.error[0].value.startswith("エラー: ")
+
+
+def _switch(app: AppTest, language: i18n.Language) -> None:
+    app.radio(key="language").set_value(language).run()
+    assert not app.exception
+    _assert_language(app, language)
+
+
+def _table_key(app: AppTest) -> str:
+    return f"space:table:{app.session_state['space:version']}"
+
+
+def test_language_change_keeps_pending_table_edits() -> None:
+    # The editor's translated help gives it a new identity in the browser,
+    # which drops its edits; they are folded into its base rows first.
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {0: {"name": "width", "upper": 9.0}},
+        "added_rows": [{"name": "angle", "lower": 0.0, "upper": 0.5}],
+        "deleted_rows": [1],
+    }
+    app.run()
+    version = app.session_state["space:version"]
+    _switch(app, "ja")
+    assert app.session_state["space:version"] == version + 1
+    assert app.session_state["space:rows"] == {
+        "name": ["width", "angle"],
+        "lower": [0.0, 0.0],
+        "upper": [9.0, 0.5],
+    }
+    app.text_input(key="seed").input("4")
+    app.button(key="generate").click().run()
+    space = api.Space(np.array([[0.0, 9.0], [0.0, 0.5]]), ("width", "angle"))
+    assert app.session_state["design"] == api.sample(16, space, "sobol", seed=4)
+
+    # Edits made in Japanese survive the switch back to English.
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {1: {"lower": 0.25}},
+        "added_rows": [{"name": "depth", "lower": 1.0, "upper": 2.0}],
+        "deleted_rows": [0],
+    }
+    app.run()
+    _switch(app, "en")
+    assert app.session_state["space:rows"] == {
+        "name": ["angle", "depth"],
+        "lower": [0.25, 1.0],
+        "upper": [0.5, 2.0],
+    }
+    app.button(key="generate").click().run()
+    space = api.Space(np.array([[0.25, 0.5], [1.0, 2.0]]), ("angle", "depth"))
+    assert app.session_state["design"] == api.sample(16, space, "sobol", seed=4)
+
+
+def test_language_change_reports_malformed_table_edits() -> None:
+    app = _app()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {5: {"upper": 2.0}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    version = app.session_state["space:version"]
+    app.radio(key="language").set_value("ja").run()
+    assert app.session_state["space:version"] == version
+    assert app.sidebar.error[0].value.startswith("エラー: ")
+
+
+def _resent(app: AppTest, element: Any) -> str:
+    """Return the label the browser is told to show, checking it is sent."""
+    assert element.proto.set_value
+    return str(element.proto.raw_value)
+
+
+def test_language_change_resends_translated_option_values() -> None:
+    # The browser keeps the label it showed and sends it back; after a
+    # language change that label is no longer an option, so the widget would
+    # fall back to its default on the next rerun. The values are sent again.
+    app = _app({"lang": "ja"})
+    _fill_and_generate(app)
+    app.radio(key="plot_coordinates").set_value("unit-cube").run()
+    app.radio(key="select:source").set_value("upload").run()
+    _switch(app, "en")
+    assert app.segmented_control(key="space:mode").proto.set_value
+    assert app.segmented_control(key="space:mode").value == "text"
+    assert _resent(app, app.radio(key="plot_coordinates")) == "Unit cube"
+    assert _resent(app, app.radio(key="select:source")) == "Upload CSV or JSON"
+    # The next rerun keeps them, and does not send them again.
+    app.number_input(key="n_samples").set_value(10).run()
+    assert app.radio(key="plot_coordinates").value == "unit-cube"
+    assert not app.radio(key="plot_coordinates").proto.set_value
+    assert app.radio(key="select:source").value == "upload"
+    assert app.segmented_control(key="space:mode").value == "text"
+
+
+def _download(media: list[MemoryMediaFileStorage], key: str, app: AppTest) -> bytes:
+    (button,) = [b for b in app.get("download_button") if b.key == key]
+    name = button.proto.url.rsplit("/", 1)[-1]
+    return bytes(media[-1].get_file(name).content)
+
+
+@pytest.fixture
+def media(monkeypatch: pytest.MonkeyPatch) -> list[MemoryMediaFileStorage]:
+    """Record the in-memory media storage of each run, to read downloads."""
+    storages: list[MemoryMediaFileStorage] = []
+
+    class Recording(MemoryMediaFileStorage):
+        def __init__(self, media_endpoint: str) -> None:
+            super().__init__(media_endpoint)
+            storages.append(self)
+
+    monkeypatch.setattr(app_test, "MemoryMediaFileStorage", Recording)
+    return storages
+
+
+def test_language_change_keeps_compare_focus(
+    media: list[MemoryMediaFileStorage],
+) -> None:
+    app = _app({"lang": "ja"})
+    app.text_input(key="seed").input("2")
+    app.multiselect(key="compare:methods").set_value(["sobol", "lhs"]).run()
+    app.button(key="compare_run").click().run()
+    result = app.session_state["comparison"]
+    focus = app.selectbox(key="compare:focus")
+    assert focus.options == ["すべての指標", "被覆", "射影", "一様性"]
+    focus.set_value("Uniformity").run()
+
+    _switch(app, "en")
+    assert _resent(app, app.selectbox(key="compare:focus")) == "Uniformity"
+    # The next rerun, such as a plot change, keeps the focus.
+    app.radio(key="compare:coordinates").set_value("unit-cube").run()
+    assert app.selectbox(key="compare:focus").value == "Uniformity"
+    summary = _download(media, "compare_download_summary", app)
+    assert summary == comparison.summary_csv(result, "Uniformity")
+    rows = list(csv.DictReader(io.StringIO(summary.decode())))
+    assert {row["focus"] for row in rows} == {"Uniformity"}
+
+
+def test_language_change_keeps_the_active_tab() -> None:
+    app = _app()
+    app.session_state["tabs"] = "Augment"
+    app.run()
+    _switch(app, "ja")
+    assert app.session_state["tabs"] == "追加配置"
+    _switch(app, "en")
+    assert app.session_state["tabs"] == "Augment"
+    # A label of no tab is left to Streamlit, which shows the first tab.
+    app.session_state["tabs"] = "Elsewhere"
+    app.run()
+    assert not app.exception
+    assert app.session_state["tabs"] == "Generate"

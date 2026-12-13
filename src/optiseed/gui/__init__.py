@@ -61,6 +61,7 @@ def main() -> None:
         raise SystemExit(f"optiseed-gui: error: {error}") from None
     if launcher.wants_help(arguments):
         print(launcher.HELP_TEXT)
+        arguments = launcher.normalize_help(arguments)
     directory = launcher.find_documentation_directory()
     server = (
         None if directory is None else launcher.start_documentation_server(directory)

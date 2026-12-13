@@ -23,8 +23,7 @@ between points and fast runtime—especially for large designs (above about
 1,000 points) or when adding points to an existing set with
 :func:`~optiseed.api.augment`.
 
-.. raw:: html
-   :file: _diagrams/gfp.html
+.. diagram:: gfp
 
 Options and trade-offs
 ----------------------

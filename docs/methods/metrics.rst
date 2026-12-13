@@ -20,8 +20,7 @@ Centered discrepancy (``centered_discrepancy``)
       scale depends on the number of dimensions. Only compare
       ``centered_discrepancy`` between designs with the same dimension.
 
-   .. raw:: html
-      :file: _diagrams/metric-cd.html
+   .. diagram:: metric-cd
 
 Minimum distance (``min_distance``)
    The smallest Euclidean distance between any two points in the design.
@@ -29,8 +28,7 @@ Minimum distance (``min_distance``)
    there is only a single point. Larger values mean no two experiments waste
    budget right next to each other.
 
-   .. raw:: html
-      :file: _diagrams/metric-min-distance.html
+   .. diagram:: metric-min-distance
 
 Covering radius (``covering_radius``)
    Measures the largest empty gap left unexplored in the unit cube (also called
@@ -46,8 +44,7 @@ Covering radius (``covering_radius``)
    penalizes big unexplored holes—which matters when seeding an optimizer. It
    is defined even for a single point.
 
-   .. raw:: html
-      :file: _diagrams/metric-covering-radius.html
+   .. diagram:: metric-covering-radius
 
    ``optiseed`` computes a deterministic lower-bound estimate of the covering
    radius by checking distances from a fixed set of probe points in the unit
@@ -68,8 +65,7 @@ Minimum distance over 2-D projections (``projection_2d_min_distance``)
    look far apart in the full space but nearly overlap when you look at just
    two parameters. Returns ``None`` when ``n_dim < 2`` or for a single point.
 
-   .. raw:: html
-      :file: _diagrams/metric-projection.html
+   .. diagram:: metric-projection
 
 MaxPro criterion (``maxpro_criterion``)
    The maximum projection score :math:`\psi` from :doc:`maxpro`, measuring
@@ -77,8 +73,7 @@ MaxPro criterion (``maxpro_criterion``)
    **Lower is better.** Returns ``inf`` if any two points share an exact
    coordinate in any dimension, and ``None`` for a single point.
 
-   .. raw:: html
-      :file: _diagrams/metric-maxpro.html
+   .. diagram:: metric-maxpro
 
 Example
 -------

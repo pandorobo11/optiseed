@@ -63,15 +63,55 @@ OPTISEED_TEST_ARTIFACT_DIRECTORY=dist uv run pytest -m package_artifact --no-cov
 
 ## Documentation
 
-Build the Sphinx manual locally from the repository root:
+Build both the English and Japanese Sphinx manuals locally from the repository
+root:
 
 ```console
-uv run --group docs sphinx-build -W -b html docs docs/_build/html
+scripts/build-docs.sh
 ```
+
+This renders English into `docs/_build/html` and Japanese into
+`docs/_build/html/ja` with `-W --keep-going` (extra flags such as `-E -a` are
+forwarded to `sphinx-build`).
 
 `optiseed-gui` serves `docs/_build/html` of the source checkout, so an
 editable install links the manual from the GUI once it has been built (set
 `OPTISEED_DOCS_DIR` to serve another directory).
+
+### Translation workflow
+
+The English reStructuredText files under `docs/` are the single source of
+truth. Japanese translations live in gettext catalogs under
+`docs/locale/ja/LC_MESSAGES/*.po` (compiled `.mo` files are generated at build
+time and ignored by Git). Follow the terminology and style conventions in
+[`devdocs/i18n-glossary.md`](devdocs/i18n-glossary.md).
+
+1. Refresh the `.po` catalogs from the current `.rst` sources:
+
+   ```console
+   uv run python scripts/check-translations.py --update
+   ```
+
+   The updater writes a fixed header and unwrapped messages, so running it
+   without source changes leaves the catalogs unchanged.
+
+2. Edit the updated `docs/locale/ja/LC_MESSAGES/*.po` files. Keep Sphinx
+   cross-references, code literals, method names (`Sobol'`, `LHS`, `GFP`,
+   `MaxPro`, `Best Candidate`), and schema/column names intact.
+3. Build both languages and verify there are no warnings:
+
+   ```console
+   scripts/build-docs.sh
+   ```
+
+4. Run the translation check (also executed by `scripts/check.sh` and CI). It
+   rejects missing, extra, untranslated (including whitespace-only), fuzzy
+   and obsolete entries, as well as `msgctxt` and plural entries, which the
+   Sphinx catalogs do not use:
+
+   ```console
+   uv run python scripts/check-translations.py
+   ```
 
 Wheels bundle the rendered manual as `optiseed/_docs`. The Hatchling build
 hook `hatch_build.py` runs for every non-editable wheel build (including a
@@ -100,7 +140,7 @@ it. From the repository root:
 
 ```console
 uv sync --all-groups --all-extras --locked
-uv run sphinx-build -W -b html docs docs/_build/html
+scripts/build-docs.sh
 uv run --with playwright playwright install chromium
 uv run --with playwright --with pillow python devdocs/capture_gui_screenshots.py
 ```

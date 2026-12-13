@@ -246,6 +246,17 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Documentation
 
+- Japanese documentation infrastructure and initial translations: Sphinx gettext
+  i18n (`docs/locale/ja/LC_MESSAGES/*.po`) building English at
+  `docs/_build/html/` and Japanese at `docs/_build/html/ja/` (both bundled in
+  wheels under `optiseed/_docs/`), a navbar language switcher using relative
+  links, a `.. diagram::` Sphinx directive (`docs/_ext/diagram.py`) with
+  per-language override and English fallback, `figure_language_filename` for
+  localized screenshots, a Japanese terminology glossary
+  (`devdocs/i18n-glossary.md`), `scripts/build-docs.sh`, and
+  `scripts/check-translations.py` enforced in `scripts/check.sh` and CI.
+  Translated `index`, `getting-started`, `gui`, `cli`, and `reproducibility`
+  into Japanese; `api` remains in English. Sampled points do not change.
 - Conceptual diagrams on all five method pages (`sobol`, `lhs`, `gfp`,
   `best-candidate`, `maxpro`, with two diagrams for MaxPro covering projection
   spread and its two-stage optimization) and for all five quality metrics on

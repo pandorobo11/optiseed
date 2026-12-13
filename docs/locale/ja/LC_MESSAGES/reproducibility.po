@@ -1,0 +1,76 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Reproducibility"
+msgstr "再現性"
+
+msgid "Seeds"
+msgstr "シード"
+
+#, python-brace-format
+msgid "Every randomized call accepts an integer ``seed`` with :math:`0 \\le \\text{seed} < 2^{63}` (``0`` is valid; booleans, negative values, and larger integers raise :class:`ValueError`). When you pass ``seed=None``, ``optiseed`` draws a fresh 63-bit integer from operating-system entropy (:class:`numpy.random.SeedSequence`) and records that *effective seed* on the returned result."
+msgstr "乱数を使用するすべての呼び出しは、 :math:`0 \\le \\text{seed} < 2^{63}` を満たす整数 ``seed`` を受け取ります（ ``0`` は有効です。真偽値、負の値、範囲を超える整数は :class:`ValueError` を送出します）。 ``seed=None`` を指定すると、 ``optiseed`` は OS のエントロピー（ :class:`numpy.random.SeedSequence` ）から新しい 63 ビット整数を生成し、その *実効シード* を戻り値に記録します。"
+
+msgid "All randomness within a single call—scrambling, candidate generation, and annealing—comes from one :class:`numpy.random.Generator` (PCG64) initialized with the effective seed."
+msgstr "1 回の呼び出しにおけるすべての乱数処理（スクランブリング、候補点生成、アニーリング）は、実効シードで初期化された単一の :class:`numpy.random.Generator` （PCG64）から生成されます。"
+
+msgid "How reproducibility works across workflows"
+msgstr "各ワークフローにおける再現性の仕組み"
+
+msgid ":func:`~optiseed.api.sample`: records the effective seed in ``design.seed``. Calling ``sample`` again with the same ``n_samples``, ``space``, ``method``, ``config``, and ``seed`` reproduces the design:"
+msgstr ":func:`~optiseed.api.sample` : 実効シードを ``design.seed`` に記録します。同じ ``n_samples`` 、 ``space`` 、 ``method`` 、 ``config`` 、 ``seed`` で再度 ``sample`` を呼び出すと、同じ計画が再現されます。"
+
+msgid ":func:`~optiseed.api.augment`: records ``design.seed`` and ``design.n_existing``. Pass the first ``design.n_existing`` points, the count of new points, and the recorded method, config, and seed to reproduce the augmented design (see :doc:`augment`)."
+msgstr ":func:`~optiseed.api.augment` : ``design.seed`` と ``design.n_existing`` を記録します。先頭 ``design.n_existing`` 個の既存点、追加点数、および記録された手法・設定・シードを渡すことで、追加配置された計画を再現できます（ :doc:`augment` を参照）。"
+
+msgid ":func:`~optiseed.api.feasible_candidates`: records the effective seed in ``pool.seed``. Reusing that seed with the same space, constraint, count, and config reproduces the candidate pool (see :doc:`constraints`)."
+msgstr ":func:`~optiseed.api.feasible_candidates` : 実効シードを ``pool.seed`` に記録します。同じ探索空間、制約、点数、設定でそのシードを再利用すると、同じ候補プールが再現されます（ :doc:`constraints` を参照）。"
+
+msgid ":func:`~optiseed.api.select`: completely deterministic and takes no seed; the same candidates, existing points, space, and config always produce the same selection (see :doc:`select`)."
+msgstr ":func:`~optiseed.api.select` : 完全に決定論的であり、シードは不要です。同じ候補集合、既存点、探索空間、設定からは常に同じ選択結果が得られます（ :doc:`select` を参照）。"
+
+msgid "The command line and the GUI call the exact same Python API functions, so entering the same seed gives identical results across all three interfaces."
+msgstr "コマンドラインと GUI は同一の Python API 関数を呼び出すため、同じシードを入力すれば 3 つのインターフェースすべてで同一の結果が得られます。"
+
+msgid "What is guaranteed"
+msgstr "保証される範囲"
+
+msgid "**Loading saved files is always exact.** Points loaded with :func:`~optiseed.api.load_design` or :func:`~optiseed.api.load_points` match the saved floating-point coordinates bit for bit on any platform."
+msgstr "**保存ファイルの読み込みは常に厳密に一致します。** :func:`~optiseed.api.load_design` または :func:`~optiseed.api.load_points` で読み込んだ点集合は、どのプラットフォーム上でも保存時の浮動小数点座標とビット単位で一致します。"
+
+msgid "**Regenerating from settings matches within the same environment.** Re-running with the recorded method, config, and seed reproduces the exact same points when using the same ``optiseed``, NumPy, and SciPy versions on the same platform. Exact bitwise agreement across different library versions or operating systems is not guaranteed, because NumPy's random stream policy and SciPy's optimizers (such as L-BFGS-B in :doc:`methods/maxpro` or ``random-cd`` in :doc:`methods/lhs`) can vary slightly across versions and platforms. Every :class:`~optiseed.api.Design` stores the ``optiseed``, NumPy, and SciPy versions in ``design.versions`` so you can check whether environments match."
+msgstr "**設定からの再生成は同一環境内で厳密に一致します。** 同じプラットフォーム上で同一バージョンの ``optiseed`` 、NumPy、SciPy を使用している場合、記録された手法・設定・シードで再実行するとまったく同じ点集合が再現されます。異なるライブラリバージョンや OS 間でのビット単位の一致は保証されません。NumPy の乱数ストリーム仕様や SciPy の最適化アルゴリズム（ :doc:`methods/maxpro` の L-BFGS-B や :doc:`methods/lhs` の ``random-cd`` など）がバージョンやプラットフォームによってわずかに異なる場合があるためです。すべての :class:`~optiseed.api.Design` は ``optiseed`` 、NumPy、SciPy のバージョンを ``design.versions`` に記録するため、環境が一致しているかを確認できます。"
+
+msgid "When exact coordinates matter—for example, for a published experiment or shared benchmark—keep the saved JSON or CSV file rather than relying solely on regeneration."
+msgstr "論文での実験や共有ベンチマークなど、厳密な座標が必要な場合は、再生成だけに頼らず保存した JSON または CSV ファイルを保管してください。"
+
+msgid "Saved file formats"
+msgstr "保存ファイル形式"
+
+msgid "``optiseed`` supports three plain-text file formats:"
+msgstr "``optiseed`` は 3 種類のプレーンテキスト形式をサポートしています。"
+
+msgid "**Design JSON** (:func:`~optiseed.api.save_design` / :func:`~optiseed.api.load_design`): stores the full design—points, search space, method, config, effective seed, ``n_existing`` (``0`` for :func:`~optiseed.api.sample`, positive for :func:`~optiseed.api.augment`), and package versions."
+msgstr "**計画 JSON** （ :func:`~optiseed.api.save_design` / :func:`~optiseed.api.load_design` ）: 計画全体（点集合、探索空間、手法、設定、実効シード、 ``n_existing`` （ :func:`~optiseed.api.sample` では ``0`` 、 :func:`~optiseed.api.augment` では正の整数）、およびパッケージバージョン）を保存します。"
+
+msgid "**Points CSV** (:func:`~optiseed.api.save_points` / :func:`~optiseed.api.load_points`): stores coordinates with a header row matching ``space.names`` at full floating-point precision."
+msgstr "**点集合 CSV** （ :func:`~optiseed.api.save_points` / :func:`~optiseed.api.load_points` ）: ``space.names`` に一致するヘッダー行とともに、座標を完全な浮動小数点精度で保存します。"
+
+msgid "**Space JSON** (:func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space`): stores ``\"bounds\"`` and optional ``\"names\"``, reusable across Python, the CLI ``--space`` flag, and the GUI."
+msgstr "**空間 JSON** （ :func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space` ）: ``\"bounds\"`` と任意の ``\"names\"`` を保存し、Python、CLI の ``--space`` オプション、GUI のいずれでも再利用できます。"
+
+msgid "Working with external CSV files"
+msgstr "外部 CSV ファイルの利用"
+
+msgid "A plain CSV file holds only coordinates (no method or seed), so it cannot be loaded as a :class:`~optiseed.api.Design`. Instead, load it with :func:`~optiseed.api.load_points` to score it with :func:`~optiseed.api.evaluate_points`, pass it to :func:`~optiseed.api.select` as candidates or existing points, or expand it with :func:`~optiseed.api.augment` (which returns a full :class:`~optiseed.api.Design` recording ``n_existing`` and the seed used for the new points)."
+msgstr "通常の CSV ファイルには座標のみが含まれ（手法やシードは含まれないため）、 :class:`~optiseed.api.Design` として読み込むことはできません。代わりに :func:`~optiseed.api.load_points` で読み込み、 :func:`~optiseed.api.evaluate_points` による品質評価、 :func:`~optiseed.api.select` の候補点や既存点としての利用、あるいは :func:`~optiseed.api.augment` による追加配置（ ``n_existing`` と新しい点に使用したシードを記録した完全な :class:`~optiseed.api.Design` を返します）に活用できます。"

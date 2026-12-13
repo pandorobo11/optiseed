@@ -1,9 +1,12 @@
 """Sphinx configuration for optiseed."""
 
+import sys
 import tomllib
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as package_version
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "_ext"))
 
 
 def _project_version() -> str:
@@ -22,6 +25,7 @@ release = _project_version()
 version = release
 
 extensions = [
+    "diagram",
     "numpydoc",
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
@@ -50,12 +54,24 @@ import numpy as np
 from optiseed.api import *
 """
 
+language = "en"
+locale_dirs = ["locale/"]
+gettext_compact = False
+gettext_uuid = False
+gettext_additional_targets: list[str] = []
+figure_language_filename = "{root}.{language}{ext}"
+
+templates_path = ["_templates"]
+
 html_theme = "pydata_sphinx_theme"
 html_title = f"optiseed {release}"
+html_theme_options = {
+    "navbar_end": ["language-switcher", "theme-switcher", "navbar-icon-links"],
+}
 # Styles of the conceptual diagrams in docs/methods/_diagrams. Only the css
 # folder is a static path, so the GUI screenshots in _static/gui (included
 # with ``figure``) are not copied into the build a second time.
 html_static_path = ["_static/css"]
 html_css_files = ["diagrams.css"]
 
-exclude_patterns = ["_build"]
+exclude_patterns = ["_build", "_ext"]

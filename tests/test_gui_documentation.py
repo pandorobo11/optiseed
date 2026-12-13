@@ -103,6 +103,8 @@ def test_method_page() -> None:
 
 
 def test_build_command_renders_into_checkout_directory() -> None:
-    assert documentation.BUILD_COMMAND.endswith("docs docs/_build/html")
-    # Sphinx is in the optional docs dependency group.
-    assert documentation.BUILD_COMMAND.startswith("uv run --group docs ")
+    script = Path(__file__).resolve().parents[1] / documentation.BUILD_COMMAND
+    assert script.is_file()
+    content = script.read_text(encoding="utf-8")
+    assert "docs/_build/html" in content
+    assert "docs/_build/html/ja" in content

@@ -1,0 +1,90 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Getting started"
+msgstr "はじめに"
+
+msgid "Installation"
+msgstr "インストール"
+
+msgid "``optiseed`` requires Python 3.12 or newer. The library and command-line tool depend only on NumPy and SciPy. The package is not published on PyPI; download the wheel from the repository's GitHub Releases page and install it:"
+msgstr "``optiseed`` には Python 3.12 以上が必要です。ライブラリおよびコマンドラインツールの依存関係は NumPy と SciPy のみです。パッケージは PyPI には公開されていないため、リポジトリの GitHub Releases ページから wheel をダウンロードしてインストールしてください。"
+
+msgid "To use the optional Streamlit GUI, install the ``gui`` extra:"
+msgstr "オプションの Streamlit GUI を使用する場合は、 ``gui`` extra を併せてインストールしてください。"
+
+msgid "Generating a design"
+msgstr "計画の生成"
+
+msgid "A design lives in a box-shaped search space defined by a :class:`~optiseed.api.Space`. Pass one ``(lower, upper)`` pair per dimension and optional dimension names:"
+msgstr "計画は :class:`~optiseed.api.Space` で定義される直方体状の探索空間上に生成されます。次元ごとに ``(lower, upper)`` の組と、必要に応じて次元名を渡します。"
+
+msgid ":func:`~optiseed.api.sample` returns a :class:`~optiseed.api.Design` holding the generated points together with the method, configuration, effective seed, and package versions:"
+msgstr ":func:`~optiseed.api.sample` は、生成された点集合とともに手法、設定、実効シード、パッケージバージョンを保持する :class:`~optiseed.api.Design` を返します。"
+
+msgid "If you omit ``seed``, ``optiseed`` draws a fresh seed from operating-system entropy and saves it on ``design.seed`` so you can regenerate the same design later:"
+msgstr "``seed`` を省略すると、 ``optiseed`` は OS のエントロピーから新しいシードを生成し、後から同じ計画を再生成できるよう ``design.seed`` に記録します。"
+
+msgid "Choosing and configuring a method"
+msgstr "手法の選択と設定"
+
+msgid "Call :func:`~optiseed.api.list_methods` to see all available sampling methods, or read :doc:`methods/choosing` for guidance on picking the right one for your problem. Each method has its own configuration dataclass, and leaving ``config=None`` uses sensible defaults. To override specific fields by name, use :func:`~optiseed.api.make_config`:"
+msgstr "利用可能なサンプリング手法の一覧は :func:`~optiseed.api.list_methods` で確認できます。問題に適した手法の選び方は :doc:`methods/choosing` を参照してください。各手法には専用の設定データクラスがあり、 ``config=None`` のままにすると妥当な既定値が使われます。特定のフィールドだけを名前で上書きするには :func:`~optiseed.api.make_config` を使用します。"
+
+msgid "Passing a config of the wrong type, an unknown method name, or an invalid value raises :class:`ValueError`:"
+msgstr "型の異なる設定、未知の手法名、または無効な値を渡すと :class:`ValueError` が送出されます。"
+
+msgid "Evaluating quality"
+msgstr "品質の評価"
+
+msgid ":func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport` with five space-filling metrics (see :doc:`methods/metrics`). Before computing metrics, ``optiseed`` scales every dimension from its bounds to ``[0, 1]`` (the unit cube) so that dimensions with very different ranges count equally:"
+msgstr ":func:`~optiseed.api.evaluate` は 5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します（ :doc:`methods/metrics` を参照）。品質指標を計算する前に、 ``optiseed`` はスケールの大きく異なる次元を対等に評価するため、各次元をその範囲から ``[0, 1]`` （単位超立方体）へ正規化します。"
+
+msgid "To evaluate points from another source—such as an existing CSV file—use :func:`~optiseed.api.evaluate_points`:"
+msgstr "既存の CSV ファイルなど、外部から取得した点集合を評価するには :func:`~optiseed.api.evaluate_points` を使用します。"
+
+msgid "Saving and loading"
+msgstr "保存と読み込み"
+
+msgid "``optiseed`` provides helpers to save and reload full designs (JSON), raw points (CSV with a header of dimension names), and search spaces (JSON):"
+msgstr "``optiseed`` は、計画全体（JSON）、点集合（次元名ヘッダー付き CSV）、および探索空間（JSON）を保存・再読み込みするためのヘルパー関数を提供しています。"
+
+msgid "Design JSON files store the exact coordinates alongside the space, method, config, seed, and package versions so you can reload or inspect them later. See :doc:`reproducibility` for details on file formats and reproducibility guarantees."
+msgstr "計画 JSON ファイルには、正確な座標とともに探索空間、手法、設定、シード、パッケージバージョンが保存されるため、後から再読み込みや確認を行えます。ファイル形式や再現性の保証範囲の詳細は :doc:`reproducibility` を参照してください。"
+
+msgid "Common workflows"
+msgstr "主なワークフロー"
+
+msgid "Once you are comfortable with basic sampling, explore the workflows that match your task:"
+msgstr "基本的なサンプリングに慣れたら、目的に応じて以下のワークフローも参照してください。"
+
+msgid "**Picking a method**: :doc:`methods/choosing` walks through a decision tree and compares all five sampling methods."
+msgstr "**手法を選ぶ**: :doc:`methods/choosing` では、決定木に沿って 5 つのサンプリング手法を比較・選定できます。"
+
+msgid "**Adding points to existing experiments**: :doc:`augment` places new points around results you already have."
+msgstr "**既存の実験点に追加配置する**: :doc:`augment` では、既存の点集合を避けるように新しい点を追加配置します。"
+
+msgid "**Sampling inside a constrained region**: :doc:`constraints` generates feasible candidates and picks a well-spaced subset."
+msgstr "**制約領域内でサンプリングする**: :doc:`constraints` では、実行可能候補点を生成して空間充填性の高い部分集合を選択します。"
+
+msgid "**Choosing from a grid or candidate pool**: :doc:`select` picks space-filling points from any finite list of allowed points."
+msgstr "**格子や候補プールから選択する**: :doc:`select` では、あらかじめ用意された有限個の候補点から空間充填性の高い点を選択します。"
+
+msgid "**Command line and GUI**: run designs from the terminal with :doc:`cli` or explore them interactively in the browser with :doc:`gui`."
+msgstr "**コマンドラインと GUI**: ターミナルから実行する場合は :doc:`cli` 、ブラウザ上で対話的に探索する場合は :doc:`gui` を参照してください。"
+
+msgid "Errors"
+msgstr "エラー"
+
+msgid "Invalid inputs—such as bad shapes, reversed bounds, unknown method names, out-of-range seeds, or malformed files—raise :class:`ValueError` with a message stating what was expected and what was received. Missing optional environment pieces, such as launching the GUI without the ``gui`` extra, raise :class:`RuntimeError` with installation instructions. File-system errors propagate as :class:`OSError`."
+msgstr "不正な配列形状、下限と上限が逆転した範囲、未知の手法名、範囲外のシード、不正な形式のファイルなどの無効な入力では、期待される内容と実際の入力を示すメッセージとともに :class:`ValueError` が送出されます。 ``gui`` extra なしで GUI を起動した場合など、オプション環境が不足している場合は、インストール手順を含む :class:`RuntimeError` が送出されます。ファイルシステム関連のエラーは :class:`OSError` としてそのまま送出されます。"

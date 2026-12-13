@@ -16,6 +16,7 @@ Playwright is available (it is not a project dependency)::
 
 from __future__ import annotations
 
+import importlib
 import os
 import socket
 import subprocess
@@ -249,6 +250,10 @@ def _choose(page: Any, key: str, option: str) -> None:
     it. Bring it into view on a settled page and open the list again until
     the option is shown.
     """
+    # Playwright is optional, so resolve its timeout error here, not at import.
+    timeout_error: type[Exception] = importlib.import_module(
+        "playwright.sync_api"
+    ).TimeoutError
     field = page.locator(_key(key))
     choice = page.get_by_role("option", name=option, exact=True)
     for _ in range(4):
@@ -258,7 +263,7 @@ def _choose(page: Any, key: str, option: str) -> None:
         field.click()
         try:
             choice.wait_for(state="visible", timeout=5_000)
-        except Exception:  # retried; the final attempt below reraises
+        except timeout_error:  # retried; the final attempt reraises
             page.keyboard.press("Escape")
             continue
         choice.click()

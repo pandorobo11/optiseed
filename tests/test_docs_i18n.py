@@ -378,9 +378,10 @@ def test_check_translations_rejects_whitespace_only(
 def test_check_translations_rejects_duplicate_entries(
     tmp_path: Path, context: str | None
 ) -> None:
-    # Babel keeps only the last of two entries with the same key; GNU msgfmt
-    # rejects the catalog. A valid translation followed by a whitespace-only
-    # one must not pass as translated, and the duplicate itself is reported.
+    # Babel keeps the first entry's translation and merges only the later
+    # entry's locations, comments, and flags into it; GNU msgfmt rejects the
+    # catalog. The duplicate must be reported even though the first entry
+    # alone looks translated.
     checker = _load_checker()
     pot_dir = tmp_path / "pot"
     lc_dir = tmp_path / "LC_MESSAGES"
@@ -398,6 +399,29 @@ def test_check_translations_rejects_duplicate_entries(
     described = "'Hello'" if context is None else "'Hello' (msgctxt 'menu')"
     assert any(
         "1 duplicate message definition" in err and described in err for err in errors
+    ), errors
+
+
+def test_check_translations_rejects_duplicate_header(tmp_path: Path) -> None:
+    # Babel applies a second header's metadata (here switching the catalog
+    # to English) instead of storing it as a message; GNU msgfmt rejects it.
+    checker = _load_checker()
+    pot_dir = tmp_path / "pot"
+    lc_dir = tmp_path / "LC_MESSAGES"
+    _hello_world_pot(pot_dir)
+    lc_dir.mkdir(parents=True)
+    (lc_dir / "index.po").write_text(
+        checker.catalog_header("ja")
+        + '\nmsgid "Hello"\nmsgstr "こんにちは"\n'
+        + '\nmsgid "World"\nmsgstr "世界"\n'
+        + "\n"
+        + checker.catalog_header("en"),
+        encoding="utf-8",
+    )
+    errors = checker.check_catalogs(pot_dir, lc_dir, required_pages=("index",))
+    assert any(
+        "1 duplicate message definition" in err and "catalog header" in err
+        for err in errors
     ), errors
 
 

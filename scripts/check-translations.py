@@ -92,19 +92,27 @@ MessageKey = tuple[str | None, str | tuple[str, ...]]
 class _DuplicateTrackingCatalog(Catalog):
     """Catalog that records messages added a second time under the same key.
 
-    Babel's parser keeps only the last of several entries with the same
-    msgctxt and msgid, so a valid translation followed by an empty one would
-    otherwise pass unnoticed; GNU ``msgfmt`` rejects such a catalog.
+    Babel's parser keeps the translation of the first of several entries
+    with the same msgctxt and msgid and only merges the later entries'
+    locations, comments, and flags into it. A second header entry
+    (``msgid ""``) is not stored as a message at all; it replaces the
+    catalog's metadata, including its ``Language``. Such duplicates would
+    otherwise pass unnoticed, while GNU ``msgfmt`` rejects the catalog.
     """
 
     def __init__(self, locale: str | None = None) -> None:
         super().__init__(locale=locale)
         self.duplicates: list[MessageKey] = []
+        self._header_seen = False
 
     def __setitem__(
         self, id: str | tuple[str, ...] | list[str], message: Message
     ) -> None:
-        if id not in ("", ()) and self.get(id, message.context) is not None:
+        if id in ("", ()):
+            if self._header_seen:
+                self.duplicates.append(_message_key(message))
+            self._header_seen = True
+        elif self.get(id, message.context) is not None:
             self.duplicates.append(_message_key(message))
         super().__setitem__(id, message)
 
@@ -138,6 +146,8 @@ def _message_keys(catalog: Catalog) -> set[MessageKey]:
 def _describe(key: MessageKey) -> str:
     context, message_id = key
     shown = message_id if isinstance(message_id, str) else message_id[0]
+    if shown == "":
+        return "the catalog header (msgid '')"
     if context is None:
         return repr(shown)
     return f"{shown!r} (msgctxt {context!r})"

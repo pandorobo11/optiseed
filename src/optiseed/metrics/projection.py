@@ -6,9 +6,9 @@ from itertools import combinations
 
 import numpy as np
 import numpy.typing as npt
-from scipy.spatial.distance import pdist
 
 from optiseed.core.validation import validate_unit_points
+from optiseed.metrics.distance import _closest_pair
 
 
 def projection_2d_min_distance(points: npt.ArrayLike) -> float | None:
@@ -39,11 +39,15 @@ def projection_2d_min_distance(points: npt.ArrayLike) -> float | None:
     >>> projection_2d_min_distance([[0.0, 0.0, 0.0], [0.3, 0.4, 1.0]])
     0.5
     """
-    unit = validate_unit_points(points)
+    return _projection_2d_min_distance(validate_unit_points(points))
+
+
+def _projection_2d_min_distance(unit: npt.NDArray[np.float64]) -> float | None:
+    """Compute the metric on validated unit-cube points."""
     n_samples, n_dim = unit.shape
     if n_samples < 2 or n_dim < 2:
         return None
     return min(
-        float(np.min(pdist(unit[:, [first, second]])))
+        _closest_pair(unit[:, [first, second]])
         for first, second in combinations(range(n_dim), 2)
     )

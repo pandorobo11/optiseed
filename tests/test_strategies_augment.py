@@ -195,6 +195,22 @@ def test_farthest_first_continue_zero_selects_nothing() -> None:
     assert order.tolist() == []
 
 
+def test_farthest_first_continue_can_resume_after_last_update() -> None:
+    candidates = np.array([[0.0], [0.25], [0.875], [1.0]])
+    nearest = np.array([-np.inf, 0.25**2, 0.875**2, 1.0])
+    assert farthest_first_continue(candidates, 1, nearest).tolist() == [3]
+    np.testing.assert_array_equal(nearest, [-np.inf, 0.25**2, 0.125**2, -np.inf])
+    assert farthest_first_continue(candidates, 1, nearest).tolist() == [1]
+
+
+def test_farthest_first_augment_updates_distances_after_redraw() -> None:
+    # Only one distinct choice in the initial batch. After the redraw,
+    # picking 0.5 must lower the distance of 0.375 below that of 0.75.
+    pool = np.array([[0.0], [1.0], [1.0], [0.0], [0.5], [0.375], [0.75]])
+    new = farthest_first_augment(np.array([[0.0]]), 4, _pool(pool), 1)
+    assert new.ravel().tolist() == [1.0, 0.5, 0.75, 0.375]
+
+
 def test_farthest_first_augment_skips_coincident_candidates_and_redraws() -> None:
     fixed = np.array([[0.25, 0.25]])
     # Every first-batch candidate repeats the fixed point or the first pick.
@@ -232,6 +248,44 @@ def test_maxpro_greedy_augment_matches_brute_force() -> None:
         expected.append(best)
         chosen.append(candidates[best])
     assert np.array_equal(new, candidates[expected])
+
+
+def test_maxpro_greedy_augment_breaks_exact_ties_by_index() -> None:
+    pool = np.array([[0.25, 0.5], [0.5, 0.25]])
+    new = maxpro_greedy_augment(np.zeros((1, 2)), 2, _pool(pool), 1)
+    np.testing.assert_array_equal(new, pool)
+
+
+@pytest.mark.parametrize(
+    ("gap", "count"),
+    [
+        (1e-200, 1),  # The squared gap rounds to zero.
+        (2.0**-512, 1),  # Exact subnormal product, overflowing reciprocal.
+        (2.0**-511, 4),  # Four finite terms of 2**1022 overflow the sum.
+    ],
+)
+def test_maxpro_greedy_augment_distinguishes_overflow_from_collision(
+    gap: float, count: int
+) -> None:
+    # Both positive candidates have unrepresentable scores. Only the true
+    # zero is excluded, and the larger gap has the smaller score.
+    pool = np.array([[0.0], [gap * 0.875], [gap]])
+    with np.errstate(all="raise"):
+        new = maxpro_greedy_augment(np.zeros((count, 1)), 1, _pool(pool), 3)
+    np.testing.assert_array_equal(new, pool[[2]])
+
+
+@pytest.mark.parametrize("n_dim", [50, 100, 150])
+def test_maxpro_greedy_augment_underflow_after_first_pick(n_dim: int) -> None:
+    # The first pick is far from zero, but all its neighbours are so close
+    # that their products underflow. One shares a coordinate exactly.
+    values = np.array([1.0, 0.99999, 0.9999, 0.9998, 0.99995, 0.999999])
+    pool = np.repeat(values[:, None], n_dim, axis=1)
+    pool[3, 0] = 1.0
+    with np.errstate(all="raise"):
+        new = maxpro_greedy_augment(np.zeros((1, n_dim)), 3, _pool(pool), 2)
+    # The third pick is midway between the first two, requiring both terms.
+    np.testing.assert_array_equal(new, pool[[0, 2, 4]])
 
 
 def test_maxpro_greedy_augment_redraws_when_every_score_is_infinite() -> None:

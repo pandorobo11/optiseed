@@ -189,6 +189,15 @@ def test_maximin_ties_go_to_smallest_index() -> None:
     assert selection.indices.tolist() == [0]
 
 
+@pytest.mark.parametrize(("delta", "third"), [(1e-10, 2), (2e-10, 3)])
+def test_maximin_relative_tolerance_after_update(delta: float, third: int) -> None:
+    # After selecting 0.5 and 0, the relative gap in squared distances is
+    # about 8 * delta, just below or above the 1e-9 tie tolerance.
+    candidates = np.repeat([[0.5], [0.0], [0.25 - delta], [0.75]], 8, axis=1)
+    space = api.Space(np.array([[0.0, 1.0]] * 8))
+    assert api.select(candidates, 3, space=space).indices.tolist() == [0, 1, third]
+
+
 def test_rounding_does_not_break_ties() -> None:
     # On the 4-level grid 0, 1/3, 2/3, 1 the eight points (1/3 or 2/3)^3 are
     # equally near the centre, but rounding makes 2/3 - 0.5 differ from

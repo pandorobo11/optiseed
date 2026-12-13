@@ -30,10 +30,11 @@ from typing import Final
 
 import numpy as np
 import numpy.typing as npt
+from scipy.spatial import KDTree
 from scipy.spatial.distance import cdist
 
 _CHUNK_SIZE: Final[int] = 4096
-"""Candidates per :func:`scipy.spatial.distance.cdist` call, to bound memory."""
+"""Candidates per distance query chunk (``cdist`` or KDTree), to bound memory."""
 
 _FIXED_CHUNK_SIZE: Final[int] = 1024
 """Fixed points per :func:`scipy.spatial.distance.cdist` call.
@@ -187,7 +188,10 @@ def _identity(points: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
 
 
 def nearest_squared_distances(
-    candidates: npt.NDArray[np.float64], fixed: npt.NDArray[np.float64]
+    candidates: npt.NDArray[np.float64],
+    fixed: npt.NDArray[np.float64],
+    *,
+    use_tree: bool = False,
 ) -> npt.NDArray[np.float64]:
     """Return the squared distance from each candidate to its nearest fixed point.
 
@@ -197,6 +201,8 @@ def nearest_squared_distances(
         Array of shape ``(n_candidates, n_dim)``.
     fixed : numpy.ndarray
         Array of shape ``(n_fixed, n_dim)`` with ``n_fixed >= 1``.
+    use_tree : bool, default False
+        Use exact KDTree queries for large low-dimensional candidate batches.
 
     Returns
     -------
@@ -209,10 +215,19 @@ def nearest_squared_distances(
     >>> nearest_squared_distances(np.array([[0.0], [0.5]]), np.array([[0.1], [1.0]]))
     array([0.01, 0.16])
     """
+    tree = KDTree(fixed, leafsize=32) if use_tree else None
     nearest = np.empty(candidates.shape[0])
     for start in range(0, candidates.shape[0], _CHUNK_SIZE):
         chunk = candidates[start : start + _CHUNK_SIZE]
         target = nearest[start : start + chunk.shape[0]]
+        if tree is not None:
+            # Squaring the rounded query distances can turn distinct scores
+            # into ties. Recompute from coordinates as in sqeuclidean.
+            _, indices = tree.query(chunk)
+            delta = fixed[indices] - chunk
+            np.square(delta, out=delta)
+            np.sum(delta, axis=1, out=target)
+            continue
         # Each pairwise distance is computed independently, and the minimum
         # of block minima is the overall minimum, so the result does not
         # depend on the block size.
@@ -242,12 +257,61 @@ augmentation results do not depend on it.
 """
 
 
+def _update_nearest(
+    candidates: npt.NDArray[np.float64],
+    index: int,
+    nearest: npt.NDArray[np.float64],
+    squared: npt.NDArray[np.float64],
+) -> None:
+    """Lower nearest distances using one reusable row of squared distances."""
+    cdist(candidates[index : index + 1], candidates, "sqeuclidean", out=squared)
+    np.minimum(nearest, squared[0], out=nearest)
+
+
+def farthest_first_from_index(
+    candidates: npt.NDArray[np.float64],
+    n_select: int,
+    first: int,
+    *,
+    tolerance: float = 0.0,
+) -> npt.NDArray[np.intp]:
+    """Start a farthest-first traversal at a prescribed candidate.
+
+    Parameters
+    ----------
+    candidates : numpy.ndarray
+        Unit-cube candidates of shape ``(n_candidates, n_dim)``.
+    n_select : int
+        Number of points to select, including the first.
+    first : int
+        Index of the first candidate.
+    tolerance : float, default 0.0
+        Relative tie tolerance for :func:`farthest_first_continue`.
+
+    Returns
+    -------
+    numpy.ndarray
+        Candidate indices in selection order.
+    """
+    order = np.empty(n_select, dtype=np.intp)
+    order[0] = first
+    if n_select > 1:
+        candidates = np.ascontiguousarray(candidates, dtype=np.float64)
+        nearest = cdist(candidates[first : first + 1], candidates, "sqeuclidean")[0]
+        nearest[first] = -np.inf
+        order[1:] = farthest_first_continue(
+            candidates, n_select - 1, nearest, tolerance=tolerance, update_last=False
+        )
+    return order
+
+
 def farthest_first_continue(
     candidates: npt.NDArray[np.float64],
     n_select: int,
     nearest: npt.NDArray[np.float64],
     *,
     tolerance: float = 0.0,
+    update_last: bool = True,
 ) -> npt.NDArray[np.intp]:
     """Continue a farthest-first traversal from given nearest distances.
 
@@ -271,6 +335,9 @@ def farthest_first_continue(
         Candidates whose entry of ``nearest`` is at least
         ``(1 - tolerance)`` times the largest one count as tied, and the
         smallest index among them is selected.
+    update_last : bool, default True
+        Set to False when discarding ``nearest`` after the traversal to skip
+        computing distances to the final point.
 
     Returns
     -------
@@ -285,14 +352,18 @@ def farthest_first_continue(
     array([2, 3])
     """
     order = np.empty(n_select, dtype=np.intp)
+    if n_select == 0:
+        return order
+    candidates = np.ascontiguousarray(candidates, dtype=np.float64)
+    squared = np.empty((1, len(candidates)), dtype=np.float64)
     for position in range(n_select):
         selected = int(np.argmax(nearest))
         if tolerance > 0.0:
             selected = int(np.argmax(nearest >= nearest[selected] * (1.0 - tolerance)))
         order[position] = selected
         nearest[selected] = -np.inf
-        squared = np.sum((candidates - candidates[selected]) ** 2, axis=1)
-        np.minimum(nearest, squared, out=nearest)
+        if update_last or position + 1 < n_select:
+            _update_nearest(candidates, selected, nearest, squared)
     return order
 
 
@@ -358,8 +429,9 @@ def farthest_first_augment(
         n_select,
         by_coordinate=False,
     )
-    candidates = draw(batch * n_select)
+    candidates = np.ascontiguousarray(draw(batch * n_select), dtype=np.float64)
     nearest = nearest_squared_distances(candidates, fixed)
+    squared = np.empty((1, len(candidates)), dtype=np.float64)
     order: list[int] = []
     redraws = 0
     while len(order) < n_select:
@@ -373,6 +445,7 @@ def farthest_first_augment(
             extra = draw(batch * (n_select - len(order)))
             selected = np.concatenate((fixed, candidates[order]))
             candidates = np.concatenate((candidates, extra))
+            squared = np.empty((1, len(candidates)), dtype=np.float64)
             nearest = np.concatenate(
                 (nearest, nearest_squared_distances(extra, selected))
             )
@@ -380,8 +453,8 @@ def farthest_first_augment(
         order.append(index)
         chosen.add(candidates[index])
         nearest[index] = -np.inf
-        squared = np.sum((candidates - candidates[index]) ** 2, axis=1)
-        np.minimum(nearest, squared, out=nearest)
+        if len(order) < n_select:
+            _update_nearest(candidates, index, nearest, squared)
     return candidates[order]
 
 
@@ -432,10 +505,10 @@ def maxpro_greedy_augment(
 
     over the fixed points ``F`` and the points ``S`` selected so far, which
     is the sequential rule of ``MaxProAugment`` in the R package ``MaxPro``.
-    Scores are kept in the log domain and updated with
-    :func:`numpy.logaddexp` after each selection; ties go to the smallest
-    candidate index. A candidate that shares a coordinate with a fixed or
-    selected point scores ``inf`` and is never selected (this includes
+    Scores are updated after each selection, switching to log space on
+    underflow or overflow. Ties go to the smallest candidate index. A
+    candidate that shares a coordinate with a fixed or selected point
+    scores ``inf`` and is never selected (this includes
     coinciding with it); neither is one that shares a coordinate with such a
     point after mapping to the returned coordinates of ``output``. When
     every remaining candidate is excluded,
@@ -490,36 +563,75 @@ def maxpro_greedy_augment(
         n_select,
         by_coordinate=True,
     )
-    candidates = draw(batch * n_select)
-    log_scores = _log_scores(candidates, fixed)
-    available = np.ones(candidates.shape[0], dtype=bool)
-    order: list[int] = []
+    selected = np.empty((n_select, fixed.shape[1]))
+    count = 0
     redraws = 0
-    while len(order) < n_select:
-        indices = np.flatnonzero(available & np.isfinite(log_scores))
-        if indices.size == 0:
-            redraws = _check_redraws(redraws, len(order), n_select)
-            extra = draw(batch * (n_select - len(order)))
-            selected_points = np.concatenate((fixed, candidates[order]))
-            candidates = np.concatenate((candidates, extra))
-            log_scores = np.concatenate(
-                (log_scores, _log_scores(extra, selected_points))
-            )
-            available = np.concatenate((available, np.ones(extra.shape[0], dtype=bool)))
-            continue
-        selected = int(indices[np.argmin(log_scores[indices])])
-        available[selected] = False
-        if chosen.conflicts(candidates[selected]):
-            # Chosen points only accumulate, so the conflict is permanent.
-            continue
-        order.append(selected)
-        chosen.add(candidates[selected])
-        np.logaddexp(
-            log_scores,
-            _log_inverse_products(candidates, candidates[selected]),
-            out=log_scores,
+    while True:
+        # A redraw replaces an exhausted pool. Only accepted points survive.
+        candidates = np.asfortranarray(
+            draw(batch * (n_select - count)), dtype=np.float64
         )
-    return candidates[order]
+        scores = _AugmentScores(candidates)
+        for point in fixed:
+            scores.add(point)
+        for point in selected[:count]:
+            scores.add(point)
+
+        while True:
+            index = int(np.argmin(scores.values))
+            if not np.isfinite(scores.values[index]):
+                break
+            scores.values[index] = np.inf
+            candidate = candidates[index]
+            if chosen.conflicts(candidate):
+                # Chosen points only accumulate, so the conflict is permanent.
+                continue
+            selected[count] = candidate
+            count += 1
+            if count == n_select:
+                return selected
+            chosen.add(candidate)
+            scores.add(candidate)
+        redraws = _check_redraws(redraws, count, n_select)
+
+
+class _AugmentScores:
+    """Running MaxPro sums for one candidate pool, with permanent inf masks."""
+
+    def __init__(self, candidates: npt.NDArray[np.float64]) -> None:
+        self.values = np.zeros(len(candidates))
+        self._candidates = candidates
+        self._gaps = np.empty_like(candidates)
+        self._terms = np.empty_like(self.values)
+        self._log = False
+
+    def add(self, point: npt.NDArray[np.float64]) -> None:
+        """Accumulate one point, keeping the old sums intact until success."""
+        if not self._log:
+            try:
+                # Exact zero gaps give +inf on division. A nonzero gap or
+                # product rounding to zero raises *before* the reciprocal.
+                with np.errstate(under="raise", over="raise", divide="ignore"):
+                    np.subtract(self._candidates, point, out=self._gaps)
+                    np.square(self._gaps, out=self._gaps)
+                    np.prod(self._gaps, axis=1, out=self._terms)
+                    np.reciprocal(self._terms, out=self._terms)
+                    np.add(self.values, self._terms, out=self._terms)
+            except FloatingPointError:
+                # Zero initial sums become -inf and excluded rows stay +inf.
+                with np.errstate(divide="ignore"):
+                    np.log(self.values, out=self.values)
+                self._log = True
+            else:
+                self.values, self._terms = self._terms, self.values
+                return
+
+        with np.errstate(under="ignore"):
+            np.logaddexp(
+                self.values,
+                _log_inverse_products(self._candidates, point),
+                out=self.values,
+            )
 
 
 def farthest_first_select(
@@ -567,14 +679,11 @@ def farthest_first_select(
             n_select,
             nearest_squared_distances(candidates, fixed),
             tolerance=TIE_TOLERANCE,
+            update_last=False,
         )
-    first = _nearest_to_centre(candidates)
-    nearest = np.sum((candidates - candidates[first]) ** 2, axis=1)
-    nearest[first] = -np.inf
-    rest = farthest_first_continue(
-        candidates, n_select - 1, nearest, tolerance=TIE_TOLERANCE
+    return farthest_first_from_index(
+        candidates, n_select, _nearest_to_centre(candidates), tolerance=TIE_TOLERANCE
     )
-    return np.concatenate((np.array([first], dtype=np.intp), rest))
 
 
 def maxpro_greedy_select(
@@ -712,8 +821,7 @@ def _log_inverse_products(
 ) -> npt.NDArray[np.float64]:
     """Return ``log(1 / prod_k (|c_k - point_k| + o_k)^2)`` for every ``c``.
 
-    Without ``offsets`` all ``o_k`` are zero; that path is kept separate so
-    that augmentation results stay bit-for-bit unchanged.
+    Without ``offsets`` all ``o_k`` are zero.
     """
     differences = np.abs(candidates - point)
     if offsets is not None:

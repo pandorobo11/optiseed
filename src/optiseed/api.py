@@ -46,11 +46,11 @@ from optiseed.core.selection import Selection
 from optiseed.core.space import Space
 from optiseed.core.validation import validate_positive_int
 from optiseed.io import csv_io, json_io
-from optiseed.metrics.covering import covering_radius
-from optiseed.metrics.discrepancy import centered_discrepancy
-from optiseed.metrics.distance import min_distance
-from optiseed.metrics.maxpro import maxpro_criterion
-from optiseed.metrics.projection import projection_2d_min_distance
+from optiseed.metrics.covering import _covering_radius
+from optiseed.metrics.discrepancy import _centered_discrepancy
+from optiseed.metrics.distance import _min_distance
+from optiseed.metrics.maxpro import _maxpro_criterion
+from optiseed.metrics.projection import _projection_2d_min_distance
 from optiseed.strategies import registry
 from optiseed.strategies.feasible import feasible_candidates
 from optiseed.strategies.select import select_indices
@@ -483,14 +483,17 @@ def evaluate_points(points: npt.ArrayLike, *, space: Space) -> QualityReport:
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
     unit = space.to_unit_cube(points)
+    distance = _min_distance(unit)
     return QualityReport(
         n_samples=int(unit.shape[0]),
         n_dim=int(unit.shape[1]),
-        centered_discrepancy=centered_discrepancy(unit),
-        min_distance=min_distance(unit),
-        covering_radius=covering_radius(unit),
-        projection_2d_min_distance=projection_2d_min_distance(unit),
-        maxpro_criterion=maxpro_criterion(unit),
+        centered_discrepancy=_centered_discrepancy(unit),
+        min_distance=distance,
+        covering_radius=_covering_radius(unit),
+        projection_2d_min_distance=(
+            distance if unit.shape[1] == 2 else _projection_2d_min_distance(unit)
+        ),
+        maxpro_criterion=_maxpro_criterion(unit),
     )
 
 

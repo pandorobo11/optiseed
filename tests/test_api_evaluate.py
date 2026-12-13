@@ -2,11 +2,13 @@
 
 import math
 from typing import Any
+from unittest.mock import patch
 
 import numpy as np
 import pytest
 
 from optiseed import api
+from optiseed.core import validation
 from optiseed.metrics import covering
 from optiseed.metrics.covering import covering_radius
 from optiseed.metrics.discrepancy import centered_discrepancy
@@ -97,3 +99,18 @@ def test_covering_radius_above_sobol_dimension_limit(
     # Every probe lies in the cube, so its distance to the centre is at most
     # half the cube diagonal.
     assert 0.0 < report.covering_radius <= math.sqrt(n_dim) / 2.0
+
+
+def test_two_dimensional_report_validates_and_measures_once() -> None:
+    space = api.Space(np.array([[0.0, 1.0]] * 2))
+    points = np.array([[0.0, 0.0], [0.3, 0.4]])
+    with (
+        patch.object(
+            validation, "as_float_array", wraps=validation.as_float_array
+        ) as convert,
+        patch.object(api, "_projection_2d_min_distance") as project,
+    ):
+        report = api.evaluate_points(points, space=space)
+    convert.assert_called_once()
+    project.assert_not_called()
+    assert report.min_distance == report.projection_2d_min_distance == 0.5

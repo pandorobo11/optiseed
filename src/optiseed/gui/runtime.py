@@ -7,7 +7,7 @@ refinement costs ``O(n**2 * d)`` per evaluation (about 500 evaluations with
 the default ``max_iterations=200``); augmentation first selects its starting
 points greedily from ``100 * n_new`` candidates, which costs
 ``O(100 * n_new * (n_existing + n_new) * d)``. The estimate below models these
-stages with constants calibrated on a single process of an Apple-silicon laptop. It
+stages with constants calibrated on a single process of an Apple-silicon Mac. It
 is **machine-dependent** and only meant to be right within a factor of about
 two or three; it decides whether a warning is shown, nothing else.
 
@@ -77,12 +77,22 @@ REFINE_LOG_FULL_DIM: Final[int] = 150
 """Dimension from which the refinement costs :data:`REFINE_LOG_SECONDS`; the
 cost is interpolated linearly in between."""
 
-GREEDY_SECONDS: Final[float] = 2.4e-9
+GREEDY_SECONDS: Final[float] = 5e-10
 """Seconds of augmentation's greedy start per candidate, per point it is
-compared with, per ``n_dim + 7``."""
+compared with, per ``n_dim + 2``. Timed separately with 100 existing points
+and 1600 new ones, taking 0.53 s at two dimensions and 1.08 s at six."""
 
-GREEDY_DIM_OFFSET: Final[int] = 7
+GREEDY_DIM_OFFSET: Final[int] = 2
 """Dimension-independent share of the greedy start's per-pair cost."""
+
+GREEDY_LOG_SECONDS: Final[float] = 2.8e-9
+"""Per-pair, per-dimension cost after switching to log scores."""
+
+GREEDY_LOG_DIM: Final[int] = 190
+"""Approximate onset of greedy score overflow for uniform candidates.
+With 50 existing and 50 new points, the greedy start took 0.042 s at
+180 dimensions and 0.27 s at 200. The transition depends on pool size
+and the smallest gaps in the actual data."""
 
 # Mirrors optiseed.strategies.maxpro.AUGMENT_CANDIDATE_RATIO (pinned by
 # tests/test_gui_runtime.py).
@@ -136,7 +146,7 @@ def estimate_maxpro_seconds(
 ) -> float:
     """Return a rough estimate of the runtime of one MaxPro design, in seconds.
 
-    The estimate is machine-dependent (calibrated on an Apple-silicon laptop)
+    The estimate is machine-dependent (calibrated on an Apple-silicon Mac)
     and only meant to be right within a factor of about two or three.
 
     Parameters
@@ -172,7 +182,8 @@ def estimate_maxpro_seconds(
     seconds = 0.0
     if n_existing:
         candidates = _AUGMENT_CANDIDATE_RATIO * n_new
-        seconds += GREEDY_SECONDS * candidates * n_total * (n_dim + GREEDY_DIM_OFFSET)
+        greedy = GREEDY_LOG_SECONDS if n_dim >= GREEDY_LOG_DIM else GREEDY_SECONDS
+        seconds += greedy * candidates * n_total * (n_dim + GREEDY_DIM_OFFSET)
     # Annealing needs at least two points to swap.
     if n_new >= 2:
         swaps = swap_budget(config, n_new, n_dim)

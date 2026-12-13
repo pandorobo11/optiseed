@@ -55,12 +55,14 @@ filling and beyond. *Statistics and Computing*, 22(3), 681-701.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
 from typing import Final
 
 import numpy as np
 import numpy.typing as npt
 from scipy.spatial import KDTree
+from scipy.spatial.distance import cdist
 from scipy.stats import qmc
 
 from optiseed.core.validation import validate_unit_points
@@ -138,13 +140,53 @@ def covering_radius(points: npt.ArrayLike) -> float:
     >>> round(covering_radius([[0.5, 0.5]]), 12)
     0.707106781187
     """
-    unit = validate_unit_points(points)
+    return _covering_radius(validate_unit_points(points))
+
+
+def _covering_radius(unit: npt.NDArray[np.float64]) -> float:
+    """Compute the metric on validated unit-cube points."""
+    if unit.shape[1] >= 10:
+        return _blocked_radius(unit)
     tree = KDTree(unit)
     largest = 0.0
     for batch in _probe_batches(unit.shape[1]):
         distances, _ = tree.query(batch)
         largest = max(largest, float(np.max(distances)))
     return largest
+
+
+def _blocked_radius(unit: npt.NDArray[np.float64]) -> float:
+    """Screen probes by dot products, then refine the maximum directly."""
+    n, d = unit.shape
+    # Each probe batch has at most 1024 rows, so even for large designs
+    # the largest matrix product or cdist result occupies at most 8 MiB.
+    columns = 1024
+    half_norms = 0.5 * np.einsum("ij,ij->i", unit, unit)
+    # Unit-cube dot products are <= d, with O(d * eps) relative error.
+    # Allow for errors in both norms, the product and both competing probes.
+    slack = 16 * np.finfo(np.float64).eps * d**2
+    largest = 0.0
+    for probes in _probe_batches(d):
+        best = np.full(len(probes), -np.inf)
+        for start in range(0, n, columns):
+            block = slice(start, start + columns)
+            scores = probes @ unit[block].T
+            scores -= half_norms[block]
+            np.maximum(best, scores.max(axis=1), out=best)
+            del scores  # Release this tile before allocating the next.
+        squared = np.einsum("ij,ij->i", probes, probes) - 2.0 * best
+        np.maximum(squared, 0.0, out=squared)
+
+        # Subtraction can lose all precision near coincident points. Only
+        # probes within rounding error of the maximum can set the radius.
+        contenders = probes[squared >= squared.max() - slack]
+        nearest = np.full(len(contenders), np.inf)
+        for start in range(0, n, columns):
+            points = unit[start : start + columns]
+            distances = cdist(contenders, points, "sqeuclidean").min(axis=1)
+            np.minimum(nearest, distances, out=nearest)
+        largest = max(largest, float(nearest.max()))
+    return math.sqrt(largest)
 
 
 def _batch_rows(n_dim: int) -> int:

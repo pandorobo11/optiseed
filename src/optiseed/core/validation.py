@@ -241,6 +241,13 @@ def validate_points(
             f"expected points of shape (n_samples, {n_dim}) with n_samples >= 1, "
             f"got {array.shape}"
         )
+    return _check_point_values(array, bounds)
+
+
+def _check_point_values(
+    array: npt.NDArray[np.float64], bounds: npt.NDArray[np.float64]
+) -> npt.NDArray[np.float64]:
+    """Check a shape-validated copy in place and return it."""
     finite = np.isfinite(array)
     if not np.all(finite):
         row, column = np.argwhere(~finite)[0]
@@ -290,7 +297,7 @@ def validate_unit_points(points: npt.ArrayLike) -> npt.NDArray[np.float64]:
             "expected points of shape (n_samples, n_dim) with n_samples >= 1 and "
             f"n_dim >= 1, got {array.shape}"
         )
-    return validate_points(array, unit_bounds(array.shape[1]))
+    return _check_point_values(array, unit_bounds(array.shape[1]))
 
 
 def _as_int(value: object, name: str) -> int:

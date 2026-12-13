@@ -41,8 +41,8 @@ msgstr "``candidates_per_point`` （デフォルト ``10`` ）"
 msgid "Controls how many fresh candidates are tested per existing point at each step. Start with the default ``10``. For small designs where maximizing the minimum distance matters most, try ``20`` to ``30``—keeping in mind that larger pools tend to push points toward the boundary and raise centered discrepancy."
 msgstr "各ステップで配置済みの点 1 点あたりに試行する新規候補点数を制御します。まずはデフォルトの ``10`` から始めてください。最小距離の最大化を最重視する小規模な計画では ``20`` 〜 ``30`` を試すこともできますが、候補数を増やすほど点が境界付近に偏りやすく、中心化乖離度が上昇する点に留意してください。"
 
-msgid "**Runtime scaling.** Because both the number of candidates per step and the number of distance checks grow with ``n``, runtime increases rapidly with the number of points (roughly as :math:`n^3`). For designs above about 1,000 points, lower ``candidates_per_point`` to ``3``–``5`` or switch to :doc:`gfp`."
-msgstr "**計算時間のスケーリング。** 1 ステップあたりの候補数と距離計算の回数がともに ``n`` に応じて増えるため、計算時間は点数に対して急激に増加します（およそ :math:`n^3` ）。約 1,000 点を超える計画では、 ``candidates_per_point`` を ``3`` 〜 ``5`` に下げるか :doc:`gfp` に切り替えてください。"
+msgid "**Runtime scaling.** In up to five dimensions, Best Candidate uses a KDTree for nearest-neighbor searches once 512 points have been placed, including any existing points. For large designs in these dimensions, runtime typically grows roughly as :math:`n^2 \\log n`. In higher dimensions, checking every candidate against every placed point costs about :math:`n^3` overall. To reduce runtime, lower ``candidates_per_point`` to ``3``–``5`` or switch to :doc:`gfp`."
+msgstr "**計算時間のスケーリング。** 5 次元以下では、既存点を含めて 512 点を配置した時点から、Best Candidate は最近傍探索に KDTree を使います。これらの次元で大規模な計画を生成する場合、計算時間は通常およそ :math:`n^2 \\log n` に比例します。6 次元以上では各候補点とすべての配置済みの点との距離を計算するため、全体の計算時間はおよそ :math:`n^3` に比例します。計算時間を短縮するには、 ``candidates_per_point`` を ``3`` 〜 ``5`` に下げるか :doc:`gfp` に切り替えてください。"
 
 msgid "Example"
 msgstr "使用例"

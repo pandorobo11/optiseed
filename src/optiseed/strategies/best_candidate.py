@@ -8,6 +8,8 @@ tracing. *ACM SIGGRAPH Computer Graphics*, 25(4), 157-164.
 
 from __future__ import annotations
 
+from typing import Final
+
 import numpy as np
 import numpy.typing as npt
 
@@ -25,6 +27,11 @@ from optiseed.strategies._greedy import (
     identity_output,
     nearest_squared_distances,
 )
+
+# For the growing candidate batches, tree construction and queries pay
+# off beyond a few hundred points. Pruning becomes less effective as d grows.
+_TREE_MIN_POINTS: Final = 512
+_TREE_MAX_DIM: Final = 5
 
 
 def sample_unit(
@@ -148,7 +155,11 @@ def augment_unit(
         count = config.candidates_per_point * index
         for _ in range(MAX_REDRAWS + 1):
             candidates = draw_candidates(candidate_sampler, count, n_dim, rng)
-            nearest = nearest_squared_distances(candidates, points[:index])
+            nearest = nearest_squared_distances(
+                candidates,
+                points[:index],
+                use_tree=index >= _TREE_MIN_POINTS and n_dim <= _TREE_MAX_DIM,
+            )
             best = _best_selectable(candidates, nearest, chosen)
             if best is not None:
                 break

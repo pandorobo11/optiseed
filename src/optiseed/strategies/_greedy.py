@@ -30,10 +30,11 @@ from typing import Final
 
 import numpy as np
 import numpy.typing as npt
+from scipy.spatial import KDTree
 from scipy.spatial.distance import cdist
 
 _CHUNK_SIZE: Final[int] = 4096
-"""Candidates per :func:`scipy.spatial.distance.cdist` call, to bound memory."""
+"""Candidates per distance query chunk (``cdist`` or KDTree), to bound memory."""
 
 _FIXED_CHUNK_SIZE: Final[int] = 1024
 """Fixed points per :func:`scipy.spatial.distance.cdist` call.
@@ -187,7 +188,10 @@ def _identity(points: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
 
 
 def nearest_squared_distances(
-    candidates: npt.NDArray[np.float64], fixed: npt.NDArray[np.float64]
+    candidates: npt.NDArray[np.float64],
+    fixed: npt.NDArray[np.float64],
+    *,
+    use_tree: bool = False,
 ) -> npt.NDArray[np.float64]:
     """Return the squared distance from each candidate to its nearest fixed point.
 
@@ -197,6 +201,8 @@ def nearest_squared_distances(
         Array of shape ``(n_candidates, n_dim)``.
     fixed : numpy.ndarray
         Array of shape ``(n_fixed, n_dim)`` with ``n_fixed >= 1``.
+    use_tree : bool, default False
+        Use exact KDTree queries for large low-dimensional candidate batches.
 
     Returns
     -------
@@ -209,10 +215,19 @@ def nearest_squared_distances(
     >>> nearest_squared_distances(np.array([[0.0], [0.5]]), np.array([[0.1], [1.0]]))
     array([0.01, 0.16])
     """
+    tree = KDTree(fixed, leafsize=32) if use_tree else None
     nearest = np.empty(candidates.shape[0])
     for start in range(0, candidates.shape[0], _CHUNK_SIZE):
         chunk = candidates[start : start + _CHUNK_SIZE]
         target = nearest[start : start + chunk.shape[0]]
+        if tree is not None:
+            # Squaring the rounded query distances can turn distinct scores
+            # into ties. Recompute from coordinates as in sqeuclidean.
+            _, indices = tree.query(chunk)
+            delta = fixed[indices] - chunk
+            np.square(delta, out=delta)
+            np.sum(delta, axis=1, out=target)
+            continue
         # Each pairwise distance is computed independently, and the minimum
         # of block minima is the overall minimum, so the result does not
         # depend on the block size.

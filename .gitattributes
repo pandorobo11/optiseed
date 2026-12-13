@@ -1,0 +1,4 @@
+# Translation catalogs are compared byte for byte (tests/test_docs_i18n.py),
+# so keep LF line endings on every platform.
+*.po text eol=lf
+*.pot text eol=lf

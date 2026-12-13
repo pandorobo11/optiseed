@@ -246,6 +246,15 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Documentation
 
+- Complete Japanese translation of the Sphinx manual: translated all remaining
+  non-API pages (`augment`, `constraints`, `select`, `methods/index`,
+  `methods/choosing`, `methods/sobol`, `methods/lhs`, `methods/gfp`,
+  `methods/best-candidate`, `methods/maxpro`, `methods/metrics`), extended
+  `REQUIRED_PAGES` in `scripts/check-translations.py` to enforce all 16
+  non-API pages, added localized Japanese SVG diagrams under
+  `docs/methods/_diagrams/ja/` (including the `methods/choosing` flowchart,
+  extracted to `.. diagram:: choosing-flowchart`), and expanded
+  `devdocs/i18n-glossary.md`. Sampled points do not change.
 - Japanese documentation infrastructure and initial translations: Sphinx gettext
   i18n (`docs/locale/ja/LC_MESSAGES/*.po`) building English at
   `docs/_build/html/` and Japanese at `docs/_build/html/ja/` (both bundled in

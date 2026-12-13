@@ -1,0 +1,54 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Greedy farthest point"
+msgstr "GFP（Greedy Farthest Point）"
+
+msgid "Method name ``\"gfp\"``, config :class:`~optiseed.api.GFPConfig`."
+msgstr "手法名 ``\"gfp\"`` 、設定 :class:`~optiseed.api.GFPConfig` 。"
+
+msgid "How it works"
+msgstr "仕組み"
+
+msgid "Greedy farthest point builds a design by selecting well-separated points from a pool of random candidates in the unit cube:"
+msgstr "GFP（Greedy Farthest Point）は、単位超立方体内のランダムな候補プールから互いに十分離れた点を選択することで計画を構築します。"
+
+msgid "Draw ``candidate_ratio * n`` random candidate points uniformly in the unit cube."
+msgstr "単位超立方体内に ``candidate_ratio * n`` 個のランダムな候補点を一様分布で生成します。"
+
+msgid "Pick the first point uniformly at random from the pool."
+msgstr "候補プールから最初の 1 点を一様ランダムに選びます。"
+
+msgid "Repeatedly add the candidate that is farthest from its nearest already selected point (ties go to the earlier candidate)."
+msgstr "選択済みの点のうち最も近い点からの距離が最大となる候補点を繰り返し追加します（同点の場合は先に生成された候補点を選びます）。"
+
+msgid "Each chosen candidate is removed from further consideration, so distinct candidates are selected (in typical bounds this avoids duplicate points, though extremely narrow bounds can still round distinct unit-cube points to the same coordinates). Use ``\"gfp\"`` when you want large spacing between points and fast runtime—especially for large designs (above about 1,000 points) or when adding points to an existing set with :func:`~optiseed.api.augment`."
+msgstr "選ばれた候補点は以降の候補から除外されるため、相異なる候補点が選択されます（通常の範囲では重複点を避けられますが、極端に狭い範囲では単位超立方体上の異なる点が丸めによって同じ座標になる場合があります）。点間の間隔を大きく保ちつつ高速に生成したい場合、特に大規模な計画（約 1,000 点超）や :func:`~optiseed.api.augment` による既存点への追加配置では ``\"gfp\"`` を使用してください。"
+
+msgid "Options and trade-offs"
+msgstr "オプションとトレードオフ"
+
+msgid "``candidate_ratio`` (default ``10``)"
+msgstr "``candidate_ratio`` （デフォルト ``10`` ）"
+
+msgid "Number of random candidates generated per requested point. The default of ``10`` gives a practical balance between spacing and uniformity. Increasing ``candidate_ratio`` takes linearly more time and can increase the minimum distance, though larger candidate pools also push more points toward the boundaries of the space and increase centered discrepancy."
+msgstr "要求点数 1 点あたりに生成するランダム候補点の数です。デフォルトの ``10`` は、点間距離と均等性の実用的なバランスを提供します。 ``candidate_ratio`` を大きくすると計算時間は線形に増加し最小距離を大きくできますが、候補プールが大きすぎると点が探索空間の境界付近に偏りやすくなり、中心化乖離度が増加します。"
+
+msgid "Example"
+msgstr "使用例"
+
+msgid "Reference"
+msgstr "参考文献"
+
+msgid "Gonzalez, T. F. (1985). Clustering to minimize the maximum intercluster distance. *Theoretical Computer Science*, 38, 293–306."
+msgstr "Gonzalez, T. F. (1985). Clustering to minimize the maximum intercluster distance. *Theoretical Computer Science*, 38, 293–306."

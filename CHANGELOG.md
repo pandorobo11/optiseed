@@ -246,6 +246,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Documentation
 
+- Conceptual diagrams on all five method pages (`sobol`, `lhs`, `gfp`,
+  `best-candidate`, `maxpro`, with two diagrams for MaxPro covering projection
+  spread and its two-stage optimization) and for all five quality metrics on
+  `methods/metrics`. Each diagram is a responsive inline SVG styled with PyData
+  Sphinx Theme variables via `docs/_static/css/diagrams.css`, so it adapts to
+  light and dark themes, stacks cleanly on narrow screens, and works offline in
+  the bundled HTML manual. Sampled points do not change.
 - New manual page "Choosing a method" (`methods/choosing`): a decision
   tree that sends constrained or discrete spaces to `select`, existing
   points to `augment` and everything else to `sample`, and then picks the

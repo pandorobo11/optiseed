@@ -1,0 +1,61 @@
+<figure class="osd" id="diagram-metric-projection">
+<div class="osd-panels osd-c3">
+<div class="osd-panel">
+  <div class="osd-ptitle">(x₁, x₂)</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="Projection onto x1 and x2; the highlighted pair is 0.050 apart">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
+  <circle class="ring-bad" cx="70" cy="61" r="16"/>
+  <line class="seg-bad" x1="66" y1="64" x2="74" y2="58"/>
+  <circle class="pt" cx="182" cy="36" r="4.2"/>
+  <circle class="pt" cx="196" cy="164" r="4.2"/>
+  <circle class="pt" cx="126" cy="128" r="4.2"/>
+  <circle class="pt" cx="50" cy="178" r="4.2"/>
+  <circle class="pt" cx="150" cy="98" r="4.2"/>
+  <circle class="pt" cx="110" cy="28" r="4.2"/>
+  <circle class="pt-bad" cx="66" cy="64" r="4.2"/>
+  <circle class="pt-bad" cx="74" cy="58" r="4.2"/>
+</svg>
+  <div class="osd-pnote">pair distance <strong>0.050</strong></div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">(x₁, x₃)</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="Projection onto x1 and x3; the highlighted pair is 0.681 apart">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₃</text>
+  <line class="seg-hi" x1="66" y1="172" x2="74" y2="36"/>
+  <circle class="pt" cx="182" cy="98" r="4.2"/>
+  <circle class="pt" cx="196" cy="152" r="4.2"/>
+  <circle class="pt" cx="126" cy="68" r="4.2"/>
+  <circle class="pt" cx="50" cy="108" r="4.2"/>
+  <circle class="pt" cx="150" cy="188" r="4.2"/>
+  <circle class="pt" cx="110" cy="132" r="4.2"/>
+  <circle class="pt-hi" cx="66" cy="172" r="4.2"/>
+  <circle class="pt-hi" cx="74" cy="36" r="4.2"/>
+</svg>
+  <div class="osd-pnote">pair distance 0.681</div>
+</div>
+<div class="osd-panel">
+  <div class="osd-ptitle">(x₂, x₃)</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="Projection onto x2 and x3; the highlighted pair is 0.681 apart">
+  <rect class="frame" x="26" y="8" width="200" height="200"/>
+  <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₂</text>
+  <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₃</text>
+  <line class="seg-hi" x1="170" y1="172" x2="176" y2="36"/>
+  <circle class="pt" cx="198" cy="98" r="4.2"/>
+  <circle class="pt" cx="70" cy="152" r="4.2"/>
+  <circle class="pt" cx="106" cy="68" r="4.2"/>
+  <circle class="pt" cx="56" cy="108" r="4.2"/>
+  <circle class="pt" cx="136" cy="188" r="4.2"/>
+  <circle class="pt" cx="206" cy="132" r="4.2"/>
+  <circle class="pt-hi" cx="170" cy="172" r="4.2"/>
+  <circle class="pt-hi" cx="176" cy="36" r="4.2"/>
+</svg>
+  <div class="osd-pnote">pair distance 0.681</div>
+</div>
+</div>
+<div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt-hi" cx="8" cy="8" r="4.5"/></svg><span>the pair, well separated</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt-bad" cx="8" cy="8" r="4.5"/></svg><span>the pair, nearly coinciding</span></span></div>
+<figcaption>Eight points in three dimensions, shown in their three 2-D projections. The highlighted pair is 0.682 apart in 3-D but differs mainly in <em>x</em>₃; in the (<em>x</em>₁, <em>x</em>₂) projection the two points nearly coincide. That distance, 0.050, is <code>projection_2d_min_distance</code>, while <code>min_distance</code> is 0.348.</figcaption>
+</figure>

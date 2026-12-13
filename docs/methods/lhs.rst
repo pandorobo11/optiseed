@@ -20,6 +20,9 @@ The procedure stops once a fixed number of consecutive swaps bring no
 improvement; that limit is internal to SciPy and has no public parameter.
 ``optimization=None`` returns the unoptimized Latin hypercube.
 
+.. raw:: html
+   :file: _diagrams/lhs.html
+
 ``optiseed`` delegates to :class:`scipy.stats.qmc.LatinHypercube` with the
 generator of the effective seed.
 

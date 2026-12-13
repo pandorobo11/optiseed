@@ -12,6 +12,9 @@ Algorithm
    selected point is largest. Ties go to the candidate with the smallest
    index.
 
+.. raw:: html
+   :file: _diagrams/gfp.html
+
 The nearest-point distance of every candidate is stored and updated after
 each selection, so the cost is :math:`O(m \, n \, d)` for :math:`m`
 candidates, :math:`n` points and :math:`d` dimensions. This is the

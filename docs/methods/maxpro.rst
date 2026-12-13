@@ -20,6 +20,9 @@ some coordinate, the product in the denominator becomes small. If a pair
 shares a coordinate exactly, :math:`\psi` is infinite. The reported criterion uses
 log-sum-exp to avoid overflow.
 
+.. raw:: html
+   :file: _diagrams/maxpro-projection.html
+
 Algorithm
 ---------
 
@@ -39,6 +42,9 @@ The optimization follows Section 3 of the paper in two stages:
    bounds :math:`[0, 1]` for every coordinate, at most ``max_iterations``
    iterations). The refined design is used only when it improves
    :math:`\psi`; non-convergence is not an error.
+
+.. raw:: html
+   :file: _diagrams/maxpro-stages.html
 
 The result is therefore never worse than the initial Latin hypercube. With
 ``n = 1``, :math:`\psi` is undefined (there are no pairs) and nothing can be

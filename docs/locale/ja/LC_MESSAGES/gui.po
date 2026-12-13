@@ -20,8 +20,8 @@ msgstr "オプションの GUI は Streamlit アプリとして提供されま�
 msgid "Any extra flags are forwarded to ``streamlit run``, for example ``optiseed-gui --server.port 8502``. The library and the ``optiseed`` CLI work without the ``gui`` extra installed."
 msgstr "追加のフラグはそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。ライブラリと ``optiseed`` CLI は ``gui`` extra なしでも動作します。"
 
-msgid "The page is available in English and Japanese. Switch it at any time with **Language / 言語** at the top of the sidebar; your inputs and results are kept. The choice is added to the page URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it. To choose the language at launch, use ``--lang``:"
-msgstr "画面は英語と日本語に対応しています。サイドバー上部の **Language / 言語** でいつでも切り替えられ、入力内容と結果はそのまま保持されます。選択はページの URL に ``?lang=en`` または ``?lang=ja`` として追加されるため、ページを再読み込みしても維持されます。起動時に言語を指定するには ``--lang`` を使います:"
+msgid "The page is available in English and Japanese. Switch it at any time with **Language / 言語** at the top of the sidebar; your inputs and results are kept, and the page shows the **Generate** tab. The choice is added to the page URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it, and the browser's Back and Forward buttons return to the previous language. To choose the language at launch, use ``--lang``:"
+msgstr "画面は英語と日本語に対応しています。サイドバー上部の **Language / 言語** でいつでも切り替えられ、入力内容と結果はそのまま保持されます（切り替え後は **Generate** タブが表示されます）。選択はページの URL に ``?lang=en`` または ``?lang=ja`` として追加されるため、ページを再読み込みしても維持され、ブラウザーの「戻る」「進む」で前の言語に戻ります。起動時に言語を指定するには ``--lang`` を使います:"
 
 msgid "or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``. Otherwise the page follows the browser's language (Japanese for a Japanese browser, English for any other). Method names, table column names, downloaded files, and library error messages stay in English. ``optiseed-gui --help`` lists the options."
 msgstr "または環境変数 ``OPTISEED_GUI_LANGUAGE`` に ``en`` か ``ja`` を設定します。どちらも指定しない場合は、ブラウザーの言語に従います（日本語のブラウザーでは日本語、それ以外では英語）。手法名、表の列名、ダウンロードされるファイル、ライブラリのエラーメッセージは英語のままです。オプションの一覧は ``optiseed-gui --help`` で確認できます。"

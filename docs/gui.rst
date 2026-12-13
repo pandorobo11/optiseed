@@ -14,9 +14,10 @@ work without the ``gui`` extra installed.
 
 The page is available in English and Japanese. Switch it at any time with
 **Language / 言語** at the top of the sidebar; your inputs and results are
-kept. The choice is added to the page URL as ``?lang=en`` or ``?lang=ja``, so
-reloading the page keeps it. To choose the language at launch, use
-``--lang``:
+kept, and the page shows the **Generate** tab. The choice is added to the page
+URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it, and the
+browser's Back and Forward buttons return to the previous language. To choose
+the language at launch, use ``--lang``:
 
 .. code-block:: console
 

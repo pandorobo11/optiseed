@@ -1,0 +1,232 @@
+"""Browser regressions of the GUI's language switching (opt-in, Playwright).
+
+``AppTest`` runs the page without a browser, so it cannot reproduce what the
+browser does between reruns: a tab click that reruns the script, labels the
+browser sends back before it has shown a language change, or the Back
+button. These tests start ``optiseed-gui`` headless and drive it with
+Chromium. They run only when ``OPTISEED_BROWSER_TESTS=1`` is set and
+Playwright is available (it is not a project dependency)::
+
+    uv run --with playwright playwright install chromium
+    OPTISEED_BROWSER_TESTS=1 uv run --with playwright \\
+        pytest -m browser --no-cov tests/test_gui_browser.py
+"""
+
+from __future__ import annotations
+
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+pytestmark = [
+    pytest.mark.browser,
+    pytest.mark.skipif(
+        os.environ.get("OPTISEED_BROWSER_TESTS") != "1",
+        reason="set OPTISEED_BROWSER_TESTS=1 to run the browser tests",
+    ),
+]
+
+POOL_CSV = "width,height\n0,150\n1,120\n-2,180\n4,101\n"
+BOUNDS_TEXT = "width, -5, 5\nheight, 100, 200"
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+@pytest.fixture(scope="module")
+def url() -> Iterator[str]:
+    """Start ``optiseed-gui`` headless and yield its URL."""
+    pytest.importorskip("streamlit")
+    port = _free_port()
+    command = [
+        sys.executable,
+        "-c",
+        "from optiseed.gui import main; main()",
+        "--server.headless=true",
+        f"--server.port={port}",
+        "--server.address=127.0.0.1",
+        "--browser.gatherUsageStats=false",
+    ]
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("OPTISEED_")
+    }
+    process = subprocess.Popen(command, env=environment)
+    address = f"http://127.0.0.1:{port}"
+    try:
+        deadline = time.monotonic() + 60
+        while True:
+            assert process.poll() is None, "the GUI exited"
+            try:
+                with urllib.request.urlopen(f"{address}/_stcore/health", timeout=2):
+                    break
+            except OSError:
+                assert time.monotonic() < deadline, "the GUI did not start"
+                time.sleep(0.5)
+        yield address
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
+@pytest.fixture
+def page(url: str) -> Iterator[Any]:
+    sync_api = pytest.importorskip("playwright.sync_api")
+    with sync_api.sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch()
+        except sync_api.Error as error:
+            pytest.skip(f"Chromium is not available: {error}")
+        try:
+            yield browser.new_page(viewport={"width": 1400, "height": 1000})
+        finally:
+            browser.close()
+
+
+def _settle(page: Any) -> None:
+    """Wait until no script run is in progress."""
+    page.wait_for_timeout(400)
+    page.wait_for_selector(
+        '[data-test-script-state="notRunning"]', state="attached", timeout=300_000
+    )
+    page.wait_for_timeout(400)
+    assert not page.get_by_test_id("stException").count()
+
+
+def _key(key: str) -> str:
+    """Return the CSS selector of the element with widget key ``key``."""
+    return ".st-key-" + key.replace(":", "-")
+
+
+def _fill(page: Any, key: str, value: str) -> None:
+    field = page.locator(f"{_key(key)} input, {_key(key)} textarea").first
+    field.fill(value)
+    field.press("Control+Enter" if key == "space:text" else "Enter")
+    _settle(page)
+
+
+def _click(page: Any, key: str, label: str) -> None:
+    page.locator(_key(key)).get_by_text(label, exact=True).click()
+    _settle(page)
+
+
+def _checked(page: Any, key: str) -> str:
+    return str(
+        page.locator(f"{_key(key)} label:has(input:checked)").first.inner_text()
+    ).strip()
+
+
+def _open_tab(page: Any, name: str) -> None:
+    page.get_by_role("tab", name=name, exact=True).click()
+    _settle(page)
+
+
+def _heading(page: Any) -> str:
+    panel = page.get_by_role("tabpanel").filter(visible=True)
+    return str(panel.get_by_test_id("stHeading").first.inner_text())
+
+
+def _choose_method(page: Any, method: str) -> None:
+    page.locator(_key("method")).click()
+    page.get_by_role("option", name=method, exact=True).click()
+    _settle(page)
+
+
+def test_tab_change_does_not_discard_a_running_computation(page: Any, url: str) -> None:
+    page.goto(f"{url}/?lang=en")
+    _settle(page)
+    _fill(page, "n_samples", "512")
+    _choose_method(page, "maxpro")
+    page.locator(_key("generate")).get_by_role("button").click()
+    _settle(page)
+    assert _heading(page) == "512 points (maxpro)"
+
+    _fill(page, "n_samples", "1024")
+    _fill(page, "seed", "123")
+    page.locator(_key("generate")).get_by_role("button").click()
+    page.wait_for_timeout(450)
+    page.get_by_role("tab", name="Select", exact=True).click()
+    _settle(page)
+    _open_tab(page, "Generate")
+    assert _heading(page) == "1024 points (maxpro)"
+    panel = page.get_by_role("tabpanel").filter(visible=True)
+    assert "Effective seed: 123" in panel.inner_text()
+
+
+@pytest.mark.parametrize("delay", [0, 60, 200])
+def test_rapid_language_changes_keep_inputs(
+    page: Any, url: str, tmp_path: Path, delay: int
+) -> None:
+    pool = tmp_path / "pool.csv"
+    pool.write_text(POOL_CSV)
+    page.goto(f"{url}/?lang=ja")
+    _settle(page)
+    _click(page, "space:mode", "テキスト")
+    _fill(page, "space:text", BOUNDS_TEXT)
+    _fill(page, "n_samples", "9")
+    page.locator(_key("generate")).get_by_role("button").click()
+    _settle(page)
+    _click(page, "plot_coordinates", "単位超立方体")
+    _open_tab(page, "選択")
+    _click(page, "select:source", "CSV または JSON をアップロード")
+    page.locator(
+        f"{_key('select:candidates:upload')} input[type=file]"
+    ).set_input_files(str(pool))
+    _settle(page)
+
+    for _ in range(3):
+        language = page.locator(_key("language"))
+        language.get_by_text("English", exact=True).click()
+        page.wait_for_timeout(delay)
+        language.get_by_text("日本語", exact=True).click()
+        _settle(page)
+
+        assert "lang=ja" in page.url
+        assert _checked(page, "language") == "日本語"
+        # The text mode of the bounds is kept: its text area is shown.
+        assert page.locator(f"{_key('space:text')} textarea").input_value() == (
+            BOUNDS_TEXT
+        )
+        assert _checked(page, "plot_coordinates") == "単位超立方体"
+        _open_tab(page, "選択")
+        assert _checked(page, "select:source") == "CSV または JSON をアップロード"
+        assert (
+            page.locator(_key("select:candidates:upload"))
+            .get_by_text("pool.csv")
+            .count()
+        )
+
+
+def test_back_button_restores_the_language(page: Any, url: str) -> None:
+    page.goto(f"{url}/?lang=ja")
+    _settle(page)
+    _click(page, "language", "English")
+    assert "lang=en" in page.url
+    assert page.get_by_role("tab", name="Generate", exact=True).count()
+
+    page.go_back()
+    _settle(page)
+    assert "lang=ja" in page.url
+    assert _checked(page, "language") == "日本語"
+    assert page.get_by_role("tab", name="生成", exact=True).count()
+
+    page.go_forward()
+    _settle(page)
+    assert "lang=en" in page.url
+    assert _checked(page, "language") == "English"
+    assert page.get_by_role("tab", name="Generate", exact=True).count()

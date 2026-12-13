@@ -62,7 +62,8 @@ def parse_language_option(args: list[str]) -> tuple[i18n.Language | None, list[s
     """Take the ``--lang`` option out of ``optiseed-gui``'s arguments.
 
     Both ``--lang ja`` and ``--lang=ja`` are accepted; the last occurrence
-    wins. The other arguments are returned in order, for ``streamlit run``.
+    wins. Arguments after ``--`` belong to the page and are not options. The
+    other arguments are returned in order, for ``streamlit run``.
 
     Parameters
     ----------
@@ -88,6 +89,8 @@ def parse_language_option(args: list[str]) -> tuple[i18n.Language | None, list[s
     ('en', [])
     >>> parse_language_option(["--server.headless", "true"])
     (None, ['--server.headless', 'true'])
+    >>> parse_language_option(["--", "--lang", "ja"])
+    (None, ['--', '--lang', 'ja'])
     """
     language: i18n.Language | None = None
     rest: list[str] = []
@@ -95,6 +98,9 @@ def parse_language_option(args: list[str]) -> tuple[i18n.Language | None, list[s
     while position < len(args):
         argument = args[position]
         position += 1
+        if argument == "--":
+            rest.extend(args[position - 1 :])
+            break
         if argument == LANGUAGE_OPTION:
             if position >= len(args):
                 raise ValueError(
@@ -120,6 +126,8 @@ def parse_language_option(args: list[str]) -> tuple[i18n.Language | None, list[s
 def wants_help(args: list[str]) -> bool:
     """Return whether ``args`` ask for help (``-h`` or ``--help``).
 
+    Arguments after ``--`` belong to the page and are not options.
+
     Parameters
     ----------
     args : list of str
@@ -128,14 +136,17 @@ def wants_help(args: list[str]) -> bool:
     Returns
     -------
     bool
-        True if ``-h`` or ``--help`` is among them.
+        True if ``-h`` or ``--help`` is among them, before any ``--``.
 
     Examples
     --------
     >>> wants_help(["--lang", "ja", "--help"]), wants_help([])
     (True, False)
+    >>> wants_help(["--", "-h"])
+    False
     """
-    return "-h" in args or "--help" in args
+    options = args[: _options_end(args)]
+    return "-h" in options or "--help" in options
 
 
 def normalize_help(args: list[str]) -> list[str]:
@@ -159,11 +170,16 @@ def normalize_help(args: list[str]) -> list[str]:
     >>> normalize_help(["-h", "--", "-h"])
     ['--help', '--', '-h']
     """
-    end = args.index("--") if "--" in args else len(args)
+    end = _options_end(args)
     return [
         "--help" if argument == "-h" and position < end else argument
         for position, argument in enumerate(args)
     ]
+
+
+def _options_end(args: list[str]) -> int:
+    """Return the position of the first ``--`` in ``args``, or their length."""
+    return args.index("--") if "--" in args else len(args)
 
 
 class _DocumentationHandler(SimpleHTTPRequestHandler):

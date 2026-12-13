@@ -93,6 +93,7 @@ testpaths = ["tests"]
 markers = [
   "package_artifact: checks clean installations of the built wheel and sdist",
   "package_sdist: clean installation of the sdist (builds a wheel from the sdist); a subset of package_artifact",
+  "browser: drives the GUI in Chromium with Playwright (opt-in: OPTISEED_BROWSER_TESTS=1)",
 ]
 
 [tool.coverage.run]

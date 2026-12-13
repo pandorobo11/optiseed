@@ -211,6 +211,10 @@ def test_is_within_rejects_paths_on_other_drives(
         (["--server.port", "1", "--lang", " JA "], "ja", ["--server.port", "1"]),
         (["--lang", "ja", "--lang=en"], "en", []),
         (["--language", "ja"], None, ["--language", "ja"]),
+        # Arguments after -- belong to the page.
+        (["--", "--lang", "ja"], None, ["--", "--lang", "ja"]),
+        (["--lang=ja", "--", "--lang=en"], "ja", ["--", "--lang=en"]),
+        (["--lang", "ja", "--", "--lang"], "ja", ["--", "--lang"]),
     ],
 )
 def test_parse_language_option(
@@ -245,6 +249,21 @@ def test_normalize_help_spells_out_help_before_the_page_arguments() -> None:
         "--server.port",
         "8502",
     ]
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (["-h"], True),
+        (["--lang", "ja", "--help"], True),
+        (["--help", "--", "x"], True),
+        ([], False),
+        (["--", "-h"], False),
+        (["--", "--help"], False),
+    ],
+)
+def test_wants_help_ignores_the_page_arguments(args: list[str], expected: bool) -> None:
+    assert launcher.wants_help(args) is expected
 
 
 def test_help_text_describes_language_option() -> None:

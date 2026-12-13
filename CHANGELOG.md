@@ -9,9 +9,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 - GUI: English and Japanese. A **Language / 言語** selector at the top of
   the sidebar switches the page between English and 日本語 without
-  changing any input (including unsaved bounds-table edits), result, or
-  the open tab, and records the choice in the URL
-  (`?lang=en` or `?lang=ja`) so a reload keeps it. Without a selection the
+  changing any input (including unsaved bounds-table edits) or result
+  (the page then shows the first tab), and records the choice in the URL
+  (`?lang=en` or `?lang=ja`) so a reload keeps it and the browser's Back
+  and Forward buttons follow it. Without a selection the
   page follows `?lang=`, then `optiseed-gui --lang en|ja` (or the
   `OPTISEED_GUI_LANGUAGE` environment variable), then the browser's
   language; invalid values are ignored. The page title, the sidebar, the

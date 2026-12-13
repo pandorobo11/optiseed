@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
+from streamlit.proto.WidgetStates_pb2 import WidgetState
 from streamlit.runtime.context import ContextProxy
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
@@ -370,16 +371,139 @@ def test_language_change_keeps_compare_focus(
     assert {row["focus"] for row in rows} == {"Uniformity"}
 
 
-def test_language_change_keeps_the_active_tab() -> None:
+def test_tab_changes_do_not_rerun(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A tab that tracks its state reruns the script when clicked, which stops
+    # a computation in progress and discards its result. The tabs stay
+    # untracked, as before the language selector.
+    import streamlit
+
+    calls: list[dict[str, Any]] = []
+    tabs = streamlit.tabs
+
+    def recording_tabs(labels: Any, **kwargs: Any) -> Any:
+        calls.append(kwargs)
+        return tabs(labels, **kwargs)
+
+    monkeypatch.setattr(streamlit, "tabs", recording_tabs)
     app = _app()
-    app.session_state["tabs"] = "Augment"
-    app.run()
     _switch(app, "ja")
-    assert app.session_state["tabs"] == "追加配置"
-    _switch(app, "en")
-    assert app.session_state["tabs"] == "Augment"
-    # A label of no tab is left to Streamlit, which shows the first tab.
-    app.session_state["tabs"] = "Elsewhere"
+    assert len(calls) == 2
+    for kwargs in calls:
+        assert kwargs.get("on_change", "ignore") == "ignore"
+        assert kwargs.get("key") is None
+        assert kwargs.get("bind") is None
+
+
+class _StaleWidget:
+    """Make a widget send ``label`` as the browser does with a stale label."""
+
+    def __init__(self, element: Any, label: str) -> None:
+        def widget_state(_: Any) -> WidgetState:
+            state = WidgetState()
+            state.id = element.id
+            if element.type == "radio":
+                state.string_value = label
+            else:  # A segmented control.
+                state.string_array_value.data[:] = [label]
+            return state
+
+        element.__class__ = type(
+            "Stale", (type(element),), {"_widget_state": property(widget_state)}
+        )
+
+
+POOL_CSV = b"width,height\n0,150\n1,120\n-2,180\n4,101\n"
+
+
+def _upload_pool(app: AppTest) -> None:
+    app.radio(key="select:source").set_value("upload").run()
+    app.file_uploader(key="select:candidates:upload").upload(
+        "pool.csv", POOL_CSV, "text/csv"
+    ).run()
+    assert not app.exception
+    assert app.session_state["select:candidates:file"] == ("pool.csv", POOL_CSV)
+
+
+@pytest.mark.parametrize(
+    ("source", "coordinates"),
+    [
+        # Labels of the language before the change, which the browser sends
+        # until it has shown the new one (a quick second change overtakes it).
+        ("Upload CSV or JSON", "Unit cube"),
+        # A label of no option is ignored, not replaced with the default.
+        ("Elsewhere", "Nowhere"),
+    ],
+)
+def test_stale_option_labels_keep_inputs(source: str, coordinates: str) -> None:
+    app = _app()
+    _fill_and_generate(app)
+    app.radio(key="plot_coordinates").set_value("unit-cube").run()
+    _upload_pool(app)
+
+    _switch(app, "ja")
+    _StaleWidget(app.radio(key="select:source"), source)
+    _StaleWidget(app.radio(key="plot_coordinates"), coordinates)
+    _StaleWidget(app.segmented_control(key="space:mode"), "Nowhere")
+    version = app.session_state["space:version"]
     app.run()
     assert not app.exception
-    assert app.session_state["tabs"] == "Generate"
+    _assert_language(app, "ja")
+    assert app.radio(key="select:source").value == "upload"
+    assert app.radio(key="plot_coordinates").value == "unit-cube"
+    assert app.segmented_control(key="space:mode").value == "text"
+    assert app.session_state["space:version"] == version
+    assert app.session_state["select:candidates:file"] == ("pool.csv", POOL_CSV)
+    assert (
+        app.radio(key="select:source").proto.raw_value
+        == "CSV または JSON をアップロード"
+    )
+
+    # Switching back at once: the browser still sends the Japanese labels.
+    _switch(app, "en")
+    _StaleWidget(app.radio(key="select:source"), "CSV または JSON をアップロード")
+    _StaleWidget(app.radio(key="plot_coordinates"), "単位超立方体")
+    app.run()
+    assert not app.exception
+    assert app.radio(key="select:source").value == "upload"
+    assert app.radio(key="plot_coordinates").value == "unit-cube"
+    assert app.session_state["select:candidates:file"] == ("pool.csv", POOL_CSV)
+    app.number_input(key="select:n").set_value(2)
+    app.button(key="select_run").click().run()
+    assert not app.exception
+    assert app.session_state["select_result"].selection.indices.shape == (2,)
+
+
+def test_back_and_forward_follow_the_query_parameter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _app({"lang": "ja"})
+    _fill_and_generate(app)
+    app.radio(key="plot_coordinates").set_value("unit-cube").run()
+    _switch(app, "en")
+    assert app.query_params["lang"] == "en"
+
+    # Back restores ?lang=ja: the page follows the URL, keeping the inputs.
+    app.query_params["lang"] = "ja"
+    app.run()
+    assert not app.exception
+    _assert_language(app, "ja")
+    assert _resent(app, app.radio(key="plot_coordinates")) == "単位超立方体"
+    assert app.radio(key="plot_coordinates").value == "unit-cube"
+    assert app.text_input(key="seed").value == "11"
+    # Later runs keep it.
+    app.run()
+    _assert_language(app, "ja")
+
+    # Forward restores ?lang=en.
+    app.query_params["lang"] = "en"
+    app.run()
+    _assert_language(app, "en")
+    assert app.radio(key="plot_coordinates").value == "unit-cube"
+
+    # A URL without the parameter shows the default language again.
+    monkeypatch.setenv(i18n.LANGUAGE_ENV, "ja")
+    del app.query_params["lang"]
+    app.run()
+    assert not app.exception
+    _assert_language(app, "ja")
+    assert "lang" not in app.query_params

@@ -52,6 +52,18 @@ The `gui` extra supports Streamlit 1.56 or newer at run time, but the GUI test
 suite needs Streamlit 1.67 or newer (`AppTest.data_editor` first appears in
 1.67). The locked environment satisfies both.
 
+`AppTest` runs the page without a browser. `tests/test_gui_browser.py` covers
+what only a browser shows (a tab click during a computation, labels the
+browser sends back during quick language changes, the Back button) by
+driving `optiseed-gui` in headless Chromium. Playwright is not a project
+dependency, so these tests are skipped unless you opt in; run them after
+changing the GUI's reruns, widget state, or language handling:
+
+```console
+uv run --with playwright playwright install chromium
+OPTISEED_BROWSER_TESTS=1 uv run --with playwright pytest -m browser --no-cov tests/test_gui_browser.py
+```
+
 The clean-install checks build the wheel and sdist and install each into a new
 virtual environment without extras, and check that the installed package
 contains the bundled manual:

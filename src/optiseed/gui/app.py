@@ -81,13 +81,21 @@ SELECT_POOL_KEY = "select:pool"
 # is the page's language; see _resolve_language.
 LANGUAGE_KEY = "language"
 
-# Session-state key of the keys of the widgets whose options are shown in the
-# page's language by a format_func (see _labels). The browser keeps the shown
-# label of such a widget, so a language change sends each value again.
+# Session-state keys of the language the page was last shown in and of the
+# last value of the ?lang= query parameter that the page saw or wrote (None
+# when absent); see _resolve_language.
+SHOWN_LANGUAGE_KEY = "i18n:shown_language"
+QUERY_LANGUAGE_KEY = "i18n:query_language"
+
+# Session-state key of the widgets whose options are shown in the page's
+# language by a format_func (see _labels): widget key -> option id -> message
+# key. The browser keeps (and sends back) the label it shows, which can be the
+# label of another language for a while after a language change; see
+# _sync_option_values.
 FORMATTED_WIDGETS_KEY = "i18n:formatted_widgets"
 
-# Widget key of the tabs; its value is the active tab's label.
-TABS_KEY = "tabs"
+# Session-state key of the last valid option id of each such widget.
+OPTION_VALUES_KEY = "i18n:option_values"
 
 # Message keys of the caption of the Generate and Augment tabs pointing to the
 # Select tab for constrained regions, of the error of Select without
@@ -190,11 +198,11 @@ def render() -> None:
         )
     inputs = SharedInputs(int(n_samples), bounds, seed_text)
 
-    # The labels follow the language; the tabs are told apart by position.
-    # Their state keeps the active tab across reruns and language changes.
-    labels = [t(label) for label, _ in TABS]
-    _restore_active_tab(labels)
-    tabs = st.tabs(labels, key=TABS_KEY, on_change="rerun")
+    # The tabs do not track their state: a tracked tab change would rerun
+    # the script and so stop a computation in progress (Streamlit stops the
+    # running script for every rerun), discarding its result. The browser
+    # therefore shows the first tab after a language change renames them.
+    tabs = st.tabs([t(label) for label, _ in TABS])
     for tab, (_, render_tab) in zip(tabs, TABS, strict=True):
         with tab:
             render_tab(inputs)
@@ -215,59 +223,136 @@ def _resolve_language() -> i18n.Language:
     session), the ``?lang=`` query parameter, ``OPTISEED_GUI_LANGUAGE`` (set
     by ``optiseed-gui --lang``) and the browser locale are tried in that
     order, and invalid values are ignored (see
-    :func:`optiseed.gui.i18n.resolve_language`).
+    :func:`optiseed.gui.i18n.resolve_language`). A query parameter that
+    differs from the one the page last saw or wrote was changed outside the
+    page, by the browser's Back or Forward buttons, and chooses the language
+    again as on a first run, so the URL and the page agree.
+
+    When the language differs from the one the page was last shown in, the
+    inputs are carried over (see :func:`_carry_inputs_over`); otherwise the
+    option values sent back by the browser are checked (see
+    :func:`_sync_option_values`). Both happen before any widget is created.
     """
     import streamlit as st
 
+    query = st.query_params.get(i18n.LANGUAGE_QUERY_PARAMETER)
+    selected = st.session_state.get(LANGUAGE_KEY)
+    if (
+        QUERY_LANGUAGE_KEY in st.session_state
+        and st.session_state[QUERY_LANGUAGE_KEY] != query
+    ):
+        selected = None
+    st.session_state[QUERY_LANGUAGE_KEY] = query
     language = i18n.resolve_language(
-        selected=st.session_state.get(LANGUAGE_KEY),
-        query=st.query_params.get(i18n.LANGUAGE_QUERY_PARAMETER),
+        selected=selected,
+        query=query,
         environment=os.environ.get(i18n.LANGUAGE_ENV),
         locale=_browser_locale(),
     )
     # Set before the selector is created, so it shows this language.
     st.session_state[LANGUAGE_KEY] = language
+    shown = st.session_state.get(SHOWN_LANGUAGE_KEY)
+    st.session_state[SHOWN_LANGUAGE_KEY] = language
+    if shown is not None and shown != language:
+        _carry_inputs_over()
+    else:
+        _sync_option_values()
     return language
 
 
 def _on_language_change() -> None:
-    """Carry the inputs over to the new language.
+    """Make the ``?lang=`` query parameter follow the selector.
 
-    The ``?lang=`` query parameter follows the language, so a reload keeps it.
-    The bounds table editor is recreated with its translated help, so its
-    pending edits are folded into its base rows first. The values of the
-    widgets with translated option labels are sent to the browser again, as
-    it would otherwise send back the label of the old language, which is no
-    longer an option.
+    A reload of the page, or a shared link, then keeps the language. The
+    inputs are carried over by :func:`_resolve_language`.
     """
     import streamlit as st
 
-    st.query_params[i18n.LANGUAGE_QUERY_PARAMETER] = _language()
+    language = _language()
+    st.query_params[i18n.LANGUAGE_QUERY_PARAMETER] = language
+    st.session_state[QUERY_LANGUAGE_KEY] = language
+
+
+def _carry_inputs_over() -> None:
+    """Carry the inputs over to a new language.
+
+    The values of the widgets with translated option labels are sent to the
+    browser again, as it would otherwise keep showing, and send back, the
+    label of the old language. The bounds table editor is recreated with its
+    translated help, so its pending edits are folded into its base rows.
+    """
+    import streamlit as st
+
+    _sync_option_values(resend=True)
     keys = _SpaceKeys(SPACE_PREFIX)
     if st.session_state.get(keys.mode) == "table":
         _fold_table_edits(keys)
-    formatted = st.session_state.get(FORMATTED_WIDGETS_KEY)
-    for key in sorted(formatted) if isinstance(formatted, set) else []:
-        if key in st.session_state:
-            st.session_state[key] = st.session_state[key]
 
 
-def _restore_active_tab(labels: list[str]) -> None:
-    """Show the active tab again after a language change renamed it.
+def _sync_option_values(*, resend: bool = False) -> None:
+    """Keep the option id of each widget with translated option labels.
 
-    The tabs' state holds the active tab's label; a label of another language
-    is replaced with the label of the same tab in ``labels``, the tab labels in
-    the page's language.
+    The browser sends back the label it shows. Until it has shown a language
+    change, which a quick second change or another input can overtake, that
+    is the label of another language, which Streamlit would replace with the
+    widget's default. A label of either language is mapped back to its
+    option id, and any other value is replaced with the widget's last valid
+    option id, so a stale label never changes an input. With ``resend``,
+    every value is sent to the browser again.
     """
     import streamlit as st
 
-    active = st.session_state.get(TABS_KEY)
-    if active is None or active in labels:
+    widgets = st.session_state.get(FORMATTED_WIDGETS_KEY)
+    if not isinstance(widgets, dict):
         return
-    for index, (key, _) in enumerate(TABS):
-        if any(active == i18n.translate(other, key) for other in i18n.LANGUAGES):
-            st.session_state[TABS_KEY] = labels[index]
-            return
+    values = st.session_state.setdefault(OPTION_VALUES_KEY, {})
+    for key in sorted(widgets):
+        if key not in st.session_state:
+            continue
+        value = st.session_state[key]
+        option = option_id(value, widgets[key])
+        if option is None:
+            option = values.get(key)
+            if option is None:
+                continue
+        values[key] = option
+        if resend or option != value:
+            st.session_state[key] = option
+
+
+def option_id(value: object, labels: Mapping[str, str]) -> str | None:
+    """Return the option id that ``value`` stands for, or None.
+
+    Parameters
+    ----------
+    value : object
+        A widget value: an option id or an option label of any language.
+    labels : Mapping[str, str]
+        Message key of the label of each option id.
+
+    Returns
+    -------
+    str or None
+        The option id, or None if ``value`` is neither an id nor a label.
+
+    Examples
+    --------
+    >>> option_id("Unit cube", COORDINATE_LABELS)
+    'unit-cube'
+    >>> option_id("実座標", COORDINATE_LABELS)
+    'real'
+    >>> print(option_id("Imaginary", COORDINATE_LABELS))
+    None
+    """
+    if not isinstance(value, str):
+        return None
+    if value in labels:
+        return value
+    for language in i18n.LANGUAGES:
+        for option, key in labels.items():
+            if i18n.translate(language, key) == value:
+                return option
+    return None
 
 
 def _language() -> i18n.Language:
@@ -292,7 +377,7 @@ def _labels(keys: Mapping[str, str], widget: str) -> Callable[[str], str]:
     """Return a widget ``format_func`` showing option ids in the page's language.
 
     ``keys`` maps each option id to its message key, and ``widget`` is the
-    widget's key, whose value :func:`_on_language_change` sends again. The
+    widget's key, whose value :func:`_sync_option_values` keeps. The
     language is fixed when the function is made, so that formatting an option
     later (outside the script run, as Streamlit's test harness does) gives the
     same label.
@@ -300,10 +385,10 @@ def _labels(keys: Mapping[str, str], widget: str) -> Callable[[str], str]:
     import streamlit as st
 
     formatted = st.session_state.get(FORMATTED_WIDGETS_KEY)
-    if not isinstance(formatted, set):
-        formatted = set()
+    if not isinstance(formatted, dict):
+        formatted = {}
         st.session_state[FORMATTED_WIDGETS_KEY] = formatted
-    formatted.add(widget)
+    formatted[widget] = keys
     language = _language()
 
     def label(option: str) -> str:

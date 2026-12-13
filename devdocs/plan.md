@@ -28,7 +28,7 @@ src/optiseed/
     distance.py        # 最小点間距離
     projection.py      # 低次元（2次元）射影の最小点間距離
     maxpro.py          # MaxPro 基準（原論文の正規化式）
-    covering.py        # 被覆半径（fill distance）の推定（固定プローブ点と KDTree）
+    covering.py        # 被覆半径（fill distance）の推定（固定プローブ点と最近傍探索）
   io/
     json_io.py         # Design と Space の JSON 読み書き
     csv_io.py          # 点群の CSV 読み書き
@@ -436,7 +436,7 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
   - 参考文献: Hickernell, F. J. (1998). A generalized discrepancy and quadrature error bound. *Mathematics of Computation*, 67(221), 299–322. / Fang, K. T., Lin, D. K. J., Winker, P., & Zhang, Y. (2000). Uniform design: Theory and application. *Technometrics*, 42(3), 237–248.
 - **被覆半径（fill distance、評価指標 `covering_radius`）**
   - 単位立方体内の点から最も近い設計点までの距離の最大値 $h(D) = \max_{x \in [0,1]^d} \min_i \lVert x - p_i \rVert_2$。小さいほどよい。最大の空白領域を測るので、最適化の初期点として探索漏れがないかを見る。
-  - 推定方法: スクランブル付き Sobol' 列の先頭 $2^{14}$ 点と、$d \le 10$ のときは立方体の $2^d$ 個の頂点をプローブ点とし、`scipy.spatial.KDTree` で最近傍設計点までの距離の最大値を取る。スクランブルの Generator は固定の 128 ビット定数（$2^{64}$ 以上）を entropy とする `SeedSequence` から作る。optiseed の seed は $[0, 2^{63})$ の整数なので、どの seed でもこの Generator は再現できない。これにより、プローブ点が optiseed の生成する設計（スクランブルなし Sobol など）と系統的に一致して推定値が 0 に潰れることを避ける（有限個の座標が偶然一致することはあり得るが、推定値への影響は小さい）。Sobol の次元上限（21201）を超える場合は同じ Generator の一様乱数をプローブ点にする。メモリを抑えるため、プローブ点は最大 1024 行ずつ生成・照会する。プローブ点は次元だけで決まり、numpy / scipy のバージョンを固定すれば決定的（サンプラーと同じ保証）。プローブ点は立方体内にあるので（丸め誤差を除き）真の値の下界であり、高次元では過小評価が大きくなり得る。
+  - 推定方法: スクランブル付き Sobol' 列の先頭 $2^{14}$ 点と、$d \le 10$ のときは立方体の $2^d$ 個の頂点をプローブ点とし、最近傍設計点までの距離の最大値を取る。10 次元未満では `scipy.spatial.KDTree` を使い、10 次元以上では設計点も最大 1024 行ずつに分け、行列積から二乗距離を求める。桁落ちを避けるため、各バッチの最大値と丸め誤差の範囲で競合するプローブは座標差から再計算する。スクランブルの Generator は固定の 128 ビット定数（$2^{64}$ 以上）を entropy とする `SeedSequence` から作る。optiseed の seed は $[0, 2^{63})$ の整数なので、どの seed でもこの Generator は再現できない。これにより、プローブ点が optiseed の生成する設計（スクランブルなし Sobol など）と系統的に一致して推定値が 0 に潰れることを避ける（有限個の座標が偶然一致することはあり得るが、推定値への影響は小さい）。Sobol の次元上限（21201）を超える場合は同じ Generator の一様乱数をプローブ点にする。メモリを抑えるため、プローブ点は最大 1024 行ずつ生成・照会する。プローブ点は次元だけで決まり、numpy / scipy のバージョンを固定すれば決定的（サンプラーと同じ保証）。プローブ点は立方体内にあるので（丸め誤差を除き）真の値の下界であり、高次元では過小評価が大きくなり得る。
   - 参考文献: Johnson, M. E., Moore, L. M., & Ylvisaker, D. (1990). Minimax and maximin distance designs. *Journal of Statistical Planning and Inference*, 26(2), 131–148. / Pronzato, L., & Müller, W. G. (2012). Design of computer experiments: space filling and beyond. *Statistics and Computing*, 22(3), 681–701.
 
 ## 5. GitHub 設定のレビュー

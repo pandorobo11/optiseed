@@ -65,7 +65,11 @@ def maxpro_criterion(points: npt.ArrayLike) -> float | None:
     >>> maxpro_criterion([[0.0, 0.0], [0.5, 0.0]])
     inf
     """
-    unit = validate_unit_points(points)
+    return _maxpro_criterion(validate_unit_points(points))
+
+
+def _maxpro_criterion(unit: npt.NDArray[np.float64]) -> float | None:
+    """Compute the metric on validated unit-cube points."""
     if unit.shape[0] < 2:
         return None
     log_value = log_maxpro_criterion(unit)

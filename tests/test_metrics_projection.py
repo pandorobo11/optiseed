@@ -33,3 +33,10 @@ def test_two_dimensions_equals_full_distance() -> None:
 def test_rejects_invalid_points() -> None:
     with pytest.raises(ValueError, match="finite"):
         projection_2d_min_distance([[0.1, np.nan]])
+
+
+def test_large_design_with_duplicate_only_in_projection() -> None:
+    points = np.random.default_rng(8).random((2048, 3))
+    points[-1, 1:] = points[0, 1:]
+    assert points[-1, 0] != points[0, 0]
+    assert projection_2d_min_distance(points) == 0.0

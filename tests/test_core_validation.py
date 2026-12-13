@@ -146,3 +146,11 @@ def test_integers_reject_timedelta(value: object) -> None:
 def test_as_float_array_accepts_nested_real_arrays() -> None:
     result = as_float_array([np.array([1, 2]), np.array([3.0, 4.0])], "x")
     assert result.tolist() == [[1.0, 2.0], [3.0, 4.0]]
+
+
+def test_unit_points_own_a_writable_copy() -> None:
+    points = np.array([[0.25, 0.5]])
+    points.flags.writeable = False
+    validated = validate_unit_points(points)
+    validated[0, 0] = 1.0
+    assert points[0, 0] == 0.25

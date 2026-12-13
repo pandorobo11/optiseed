@@ -92,6 +92,9 @@ time and ignored by Git). Follow the terminology and style conventions in
    uv run python scripts/check-translations.py --update
    ```
 
+   The updater writes a fixed header and unwrapped messages, so running it
+   without source changes leaves the catalogs unchanged.
+
 2. Edit the updated `docs/locale/ja/LC_MESSAGES/*.po` files. Keep Sphinx
    cross-references, code literals, method names (`Sobol'`, `LHS`, `GFP`,
    `MaxPro`, `Best Candidate`), and schema/column names intact.
@@ -101,7 +104,10 @@ time and ignored by Git). Follow the terminology and style conventions in
    scripts/build-docs.sh
    ```
 
-4. Run the translation check (also executed by `scripts/check.sh` and CI):
+4. Run the translation check (also executed by `scripts/check.sh` and CI). It
+   rejects missing, extra, untranslated (including whitespace-only), fuzzy
+   and obsolete entries, as well as `msgctxt` and plural entries, which the
+   Sphinx catalogs do not use:
 
    ```console
    uv run python scripts/check-translations.py
@@ -134,7 +140,7 @@ it. From the repository root:
 
 ```console
 uv sync --all-groups --all-extras --locked
-uv run sphinx-build -W -b html docs docs/_build/html
+scripts/build-docs.sh
 uv run --with playwright playwright install chromium
 uv run --with playwright --with pillow python devdocs/capture_gui_screenshots.py
 ```

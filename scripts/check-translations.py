@@ -21,10 +21,12 @@ import argparse
 import subprocess
 import sys
 from collections.abc import Sequence
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from babel.messages.catalog import Catalog
+from babel.core import Locale
+from babel.messages.catalog import Catalog, Message
 from babel.messages.pofile import read_po, write_po
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -71,12 +73,41 @@ def _read_catalog(path: Path, locale: str | None = None) -> Catalog:
         return read_po(stream, locale=locale)
 
 
-def _message_ids(catalog: Catalog) -> set[str]:
-    return {
-        message.id
-        for message in catalog
-        if isinstance(message.id, str) and message.id != ""
-    }
+MessageKey = tuple[str | None, str | tuple[str, ...]]
+"""Complete gettext key of a message: ``(msgctxt, msgid or (msgid, plural))``."""
+
+
+def _real_messages(catalog: Catalog) -> list[Message]:
+    """Return the catalog's messages without the header entry."""
+    return [message for message in catalog if message.id not in ("", ())]
+
+
+def _message_key(message: Message) -> MessageKey:
+    message_id = message.id
+    if isinstance(message_id, str):
+        return (message.context, message_id)
+    return (message.context, tuple(message_id))
+
+
+def _message_keys(catalog: Catalog) -> set[MessageKey]:
+    return {_message_key(message) for message in _real_messages(catalog)}
+
+
+def _describe(key: MessageKey) -> str:
+    context, message_id = key
+    shown = message_id if isinstance(message_id, str) else message_id[0]
+    if context is None:
+        return repr(shown)
+    return f"{shown!r} (msgctxt {context!r})"
+
+
+def _is_translated(message: Message) -> bool:
+    strings = (
+        [message.string]
+        if isinstance(message.string, str)
+        else list(message.string or ())
+    )
+    return bool(strings) and all(string.strip() for string in strings)
 
 
 def check_catalogs(
@@ -115,19 +146,33 @@ def check_catalogs(
         pot_catalog = _read_catalog(pot_files[page])
         po_catalog = _read_catalog(po_path, locale=language)
 
-        pot_ids = _message_ids(pot_catalog)
-        po_ids = _message_ids(po_catalog)
+        pot_keys = _message_keys(pot_catalog)
+        po_keys = _message_keys(po_catalog)
 
-        missing = sorted(pot_ids - po_ids)
-        extra = sorted(po_ids - pot_ids)
+        missing = sorted(pot_keys - po_keys, key=repr)
+        extra = sorted(po_keys - pot_keys, key=repr)
         if missing:
             errors.append(
-                f"{page}.po: {len(missing)} missing msgid(s) (first: {missing[0]!r})"
+                f"{page}.po: {len(missing)} missing msgid(s) "
+                f"(first: {_describe(missing[0])})"
             )
         if extra:
             errors.append(
                 f"{page}.po: {len(extra)} extra msgid(s) not in .pot "
-                f"(first: {extra[0]!r})"
+                f"(first: {_describe(extra[0])})"
+            )
+        po_messages = _real_messages(po_catalog)
+        with_context = [m for m in po_messages if m.context is not None]
+        plural = [m for m in po_messages if m.pluralizable]
+        if with_context:
+            errors.append(
+                f"{page}.po: {len(with_context)} message(s) with unsupported "
+                f"msgctxt (first: {_describe(_message_key(with_context[0]))})"
+            )
+        if plural:
+            errors.append(
+                f"{page}.po: {len(plural)} message(s) with unsupported plural "
+                f"forms (first: {_describe(_message_key(plural[0]))})"
             )
         if po_catalog.obsolete:
             errors.append(
@@ -136,28 +181,66 @@ def check_catalogs(
 
         if page in required_set:
             untranslated = [
-                message.id
-                for message in po_catalog
-                if isinstance(message.id, str)
-                and message.id != ""
-                and not message.string
+                _message_key(m) for m in po_messages if not _is_translated(m)
             ]
-            fuzzy = [
-                message.id
-                for message in po_catalog
-                if isinstance(message.id, str) and message.id != "" and message.fuzzy
-            ]
+            fuzzy = [_message_key(m) for m in po_messages if m.fuzzy]
             if untranslated:
                 errors.append(
                     f"{page}.po: {len(untranslated)} untranslated message(s) "
-                    f"(first: {untranslated[0]!r})"
+                    f"(first: {_describe(untranslated[0])})"
                 )
             if fuzzy:
                 errors.append(
-                    f"{page}.po: {len(fuzzy)} fuzzy message(s) (first: {fuzzy[0]!r})"
+                    f"{page}.po: {len(fuzzy)} fuzzy message(s) "
+                    f"(first: {_describe(fuzzy[0])})"
                 )
 
     return errors
+
+
+def catalog_header(language: str) -> str:
+    """Return the fixed header written at the top of every ``.po`` catalog.
+
+    The header carries no dates, tool versions or placeholders, so updating a
+    catalog whose source did not change leaves the file byte-for-byte equal.
+    """
+    language_name = Locale.parse(language).english_name or language
+    plural_forms = Catalog(locale=language).plural_forms
+    return (
+        f"# {language_name} translations for optiseed.\n"
+        "# Copyright (C) 2026 optiseed contributors\n"
+        "# This file is distributed under the same license as the optiseed "
+        "project.\n"
+        "#\n"
+        'msgid ""\n'
+        'msgstr ""\n'
+        '"Project-Id-Version: optiseed\\n"\n'
+        f'"Language: {language}\\n"\n'
+        '"MIME-Version: 1.0\\n"\n'
+        '"Content-Type: text/plain; charset=utf-8\\n"\n'
+        '"Content-Transfer-Encoding: 8bit\\n"\n'
+        f'"Plural-Forms: {plural_forms}\\n"\n'
+    )
+
+
+def write_catalog(path: Path, catalog: Catalog, language: str) -> None:
+    """Write ``catalog`` to ``path`` in the repository's stable format.
+
+    Messages are written unwrapped (one line per source line) without source
+    locations, after the fixed :func:`catalog_header`.
+    """
+    buffer = BytesIO()
+    write_po(
+        buffer,
+        catalog,
+        width=0,
+        omit_header=True,
+        no_location=True,
+        include_previous=False,
+    )
+    body = buffer.getvalue().decode("utf-8").strip("\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(f"{catalog_header(language)}\n{body}\n".encode())
 
 
 def update_catalogs(
@@ -192,15 +275,7 @@ def update_catalogs(
             )
             po_catalog.update(pot_catalog, no_fuzzy_matching=True)
         po_catalog.obsolete.clear()
-        po_path.parent.mkdir(parents=True, exist_ok=True)
-        with po_path.open("wb") as stream:
-            write_po(
-                stream,
-                po_catalog,
-                width=79,
-                omit_header=False,
-                no_location=True,
-            )
+        write_catalog(po_path, po_catalog, language)
         written.append(po_path)
     return written
 

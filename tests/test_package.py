@@ -181,6 +181,29 @@ def _check_installed(python: Path, *, cwd: Path) -> None:
             assert (docs / page).is_file(), page
         assert not (docs / ".doctrees").exists()
         assert not (docs / "ja" / ".doctrees").exists()
+
+        import re
+        ja_index = (docs / "ja" / "index.html").read_text(encoding="utf-8")
+        assert '<html lang="ja"' in ja_index
+        assert "ユーザーガイド" in ja_index, "ja/index.html is not translated"
+        switcher = re.compile(
+            r'<a class="nav-link pst-navbar-icon" href="([^"]+)" '
+            r'lang="(en|ja)" hreflang'
+        )
+        for page, target, target_lang in (
+            ("index.html", "ja/index.html", "ja"),
+            ("ja/index.html", "index.html", "en"),
+            ("methods/gfp.html", "ja/methods/gfp.html", "ja"),
+            ("ja/methods/gfp.html", "methods/gfp.html", "en"),
+        ):
+            html = (docs / page).read_text(encoding="utf-8")
+            links = switcher.findall(html)
+            assert links, f"{{page}}: no language switcher link"
+            for href, lang in links:
+                assert lang == target_lang, (page, href, lang)
+                resolved = ((docs / page).parent / href).resolve()
+                assert resolved == (docs / target).resolve(), (page, href)
+                assert resolved.is_file(), (page, href)
         from optiseed.gui.launcher import find_documentation_directory
         assert find_documentation_directory(environ={{}}) == docs.resolve()
 

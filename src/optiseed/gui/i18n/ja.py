@@ -197,7 +197,7 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.topic.cli": "コマンドライン",
     "docs.topic.api": "Python API（英語）",
     # Shared result captions.
-    "common.scatter_shapes": "散布図では既存点を四角で表示します。",
+    "common.scatter_shapes": "散布図では既存点を白抜きの四角で表示します。",
     "common.load_space": "{name} の探索空間をサイドバーに読み込む",
     # Existing-points input (Augment and Select tabs).
     "points.upload": "点の CSV または計画の JSON を読み込む",

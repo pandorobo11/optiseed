@@ -248,7 +248,8 @@ def test_page_shows_report_plot_and_downloads() -> None:
     _fill(app, method="lhs", seed="3", n_samples=8)
     design = _generate(app)
 
-    assert len(_generate_tab(app).dataframe) == 2  # points and quality report
+    # Points, strata occupancy and quality report.
+    assert len(_generate_tab(app).dataframe) == 3
     assert len(_generate_tab(app).get("download_button")) == 2
     assert len(app.info) == 0
 
@@ -257,16 +258,14 @@ def test_page_shows_report_plot_and_downloads() -> None:
     assert [len(row) for row in _matrix_rows(app)] == [1, 2, 3]
     # At most six dimensions: all shown, without a dimension picker.
     assert len(_generate_tab(app).multiselect) == 0
+    # Eight points: the target of five bins moves to the divisor 4.
     starts = [bar["start"] for bar in _matrix_rows(app)[1][1]["data"]["values"]]
-    assert starts == pytest.approx([100.0 + 12.5 * k for k in range(8)])
-    assert (
-        len(_generate_tab(app).get("dataframe")) == 2
-    )  # no strata table: one bin per point
+    assert starts == pytest.approx([100.0 + 25.0 * k for k in range(4)])
 
     app.radio(key="plot_coordinates").set_value("unit-cube").run()
     assert not app.exception
     starts = [bar["start"] for bar in _matrix_rows(app)[1][1]["data"]["values"]]
-    assert starts == pytest.approx([k / 8 for k in range(8)])
+    assert starts == pytest.approx([k / 4 for k in range(4)])
     # Changing other widgets keeps the last design on screen.
     assert app.session_state["design"] == design
 
@@ -337,12 +336,12 @@ def test_many_points_show_strata_table_and_scatter_subset(
     _fill(app, method="lhs", seed="2", n_samples=120, config=CONFIG_WIDGETS["lhs"])
     design = _generate(app)
 
-    # Three dimensions: 202-pixel cells show 101 bins of two pixels each.
+    # About sqrt(120) ~ 11 bins: the divisors 10 and 12 tie, the finer wins.
     bars = _matrix_rows(app)[0][0]["data"]["values"]
     assert sum(bar["count"] for bar in bars) == 120
-    assert bars[0]["end"] - bars[0]["start"] == pytest.approx(10.0 / 101)
+    assert bars[0]["end"] - bars[0]["start"] == pytest.approx(10.0 / 12)
     captions = [caption.value for caption in app.caption]
-    assert any("101 equal-width bins" in text for text in captions)
+    assert any("12 equal-width bins" in text for text in captions)
     assert "Showing 100 of 120 points in scatter plots" in " ".join(captions)
     # Points, strata occupancy, quality report (dataframes have no test key).
     assert len(_generate_tab(app).dataframe) == 3

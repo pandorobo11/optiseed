@@ -19,8 +19,11 @@ Every record carries a ``role`` field. All points of a generated design have
 the role :data:`DESIGN_ROLE`; the points of an augmented design have the roles
 of :func:`design_roles`. Only when more than one role is present, the charts
 color points and bars by role (:data:`ROLE_COLORS`) and the scatter cells
-also set the marker shape (:data:`ROLE_SHAPES`) and size
-(:data:`ROLE_SIZE_FACTORS`) by role, with one legend for color and shape.
+also set the marker shape (:data:`ROLE_SHAPES`), fill (:data:`HOLLOW_ROLES`)
+and size (:data:`ROLE_SIZE_FACTORS`) by role, with one legend for color,
+shape and fill. New and selected points keep a minimum size and opacity
+(:data:`PRIORITY_MIN_SIZE`, :data:`PRIORITY_MIN_OPACITY`) so that they stay
+visible in large point sets.
 
 The charts accept any :class:`PointSet` (points in a space), such as a
 :class:`optiseed.api.Design`. The scatter-plot matrix can also draw
@@ -93,6 +96,22 @@ ROLE_SIZE_FACTORS: Final[dict[str, float]] = {
 """Marker area of a role relative to :func:`marker_style` (1 when absent):
 existing squares slightly larger, candidates about half the area."""
 
+HOLLOW_ROLES: Final[frozenset[str]] = frozenset({EXISTING_ROLE})
+"""Roles drawn as outlines in the scatter cells: existing points are hollow
+squares, so that they stay distinct from the filled circles of new or
+selected points even in grayscale and when the markers are small."""
+
+HOLLOW_STROKE_WIDTH: Final[float] = 1.2
+"""Outline width in pixels of the markers of :data:`HOLLOW_ROLES`."""
+
+PRIORITY_MIN_SIZE: Final[float] = 16.0
+"""Smallest marker area in square pixels of the :data:`PRIORITY_ROLES` (new
+and selected points), which :func:`marker_style` would otherwise shrink to a
+few pixels in large point sets."""
+
+PRIORITY_MIN_OPACITY: Final[float] = 0.7
+"""Smallest opacity of the :data:`PRIORITY_ROLES` in the scatter cells."""
+
 CANDIDATE_OPACITY: Final[float] = 0.35
 """Maximum opacity of the background points of the scatter cells."""
 
@@ -104,6 +123,12 @@ _EMPHASIS_FIELD: Final[str] = "emphasis"
 opacity."""
 
 _EMPHASIS_PREFIX: Final[str] = "emphasis:"
+
+_BAR_FIELD: Final[str] = "bar"
+"""Prefixed copy of ``role`` computed in the histograms of a matrix with
+scatter cells, for the bar colors (see :func:`_bar_color`)."""
+
+_BAR_PREFIX: Final[str] = "bar:"
 
 _ROLE_LABEL_FIELD: Final[str] = "role_label"
 """Field computed for tooltips that show a role's label (see ChartText.roles)."""
@@ -156,6 +181,13 @@ _TITLE_LIMIT: Final[int] = 160
 
 _SPACING: Final[int] = 8
 """Spacing between matrix cells in pixels."""
+
+MIN_BIN_WIDTH: Final[int] = 4
+"""Minimum width in pixels of a histogram bin (:func:`histogram_bin_count`)."""
+
+BIN_SNAP_FACTOR: Final[float] = 1.5
+"""Largest factor by which :func:`histogram_bin_count` moves its target
+number of bins to reach a divisor of the number of points."""
 
 _MIN_CELL: Final[int] = 80
 _MAX_CELL: Final[int] = 320
@@ -422,9 +454,15 @@ def default_cell_size(n_shown: int) -> int:
 def histogram_bin_count(n_samples: int, cell_size: int) -> int:
     """Return the number of bins of a diagonal histogram.
 
-    The histogram shows the ``n_samples`` equal strata of the dimension (one
-    point per bin for a Latin hypercube) while every bin is at least two
-    pixels wide; otherwise it shows ``cell_size // 2`` bins.
+    The target is about :math:`\\sqrt{n}` bins, so that a bin holds several
+    points and the bars show the distribution of the coordinate rather than
+    the noise of single points. The target is at least ``min(n_samples, 5)``
+    and at most ``cell_size // 4`` bins (every bin at least
+    :data:`MIN_BIN_WIDTH` pixels wide). It is then moved to the divisor of
+    ``n_samples`` closest to it within a factor of :data:`BIN_SNAP_FACTOR`,
+    if there is one, so that every bin covers a whole number of the
+    ``n_samples`` equal strata: a Latin hypercube then shows equal bars
+    instead of an uneven pattern of one-point differences.
 
     Parameters
     ----------
@@ -436,16 +474,29 @@ def histogram_bin_count(n_samples: int, cell_size: int) -> int:
     Returns
     -------
     int
-        ``n_samples`` if ``n_samples <= cell_size // 2``, else
-        ``max(cell_size // 2, 1)``.
+        Number of bins, at least 1.
 
     Examples
     --------
-    >>> histogram_bin_count(40, 120), histogram_bin_count(500, 120)
-    (40, 60)
+    >>> histogram_bin_count(50, 308), histogram_bin_count(200, 308)
+    (10, 20)
+    >>> histogram_bin_count(23, 308)  # prime: no divisor close enough
+    5
+    >>> histogram_bin_count(4, 308), histogram_bin_count(10_000, 308)
+    (4, 77)
     """
-    coarse = max(cell_size // 2, 1)
-    return n_samples if n_samples <= coarse else coarse
+    cap = max(cell_size // MIN_BIN_WIDTH, 1)
+    n = max(n_samples, 1)
+    target = min(max(float(np.sqrt(n)), float(min(n, 5))), float(cap))
+    low = max(int(np.ceil(target / BIN_SNAP_FACTOR)), 1)
+    high = min(int(np.floor(target * BIN_SNAP_FACTOR)), cap)
+    divisors = [d for d in range(low, high + 1) if n % d == 0]
+    if divisors:
+        # Closest on a log scale; on a tie (two divisors whose product is
+        # n_samples), the finer histogram. Rounding makes exact ties compare
+        # equal despite floating-point error.
+        return min(divisors, key=lambda d: (round(abs(np.log(d / target)), 9), -d))
+    return max(min(int(np.floor(target + 0.5)), cap), 1)
 
 
 def marker_style(n_samples: int) -> dict[str, float]:
@@ -636,7 +687,7 @@ def matrix_summary(
     >>> design = api.sample(3000, api.Space([[0.0, 1.0]] * 6), "lhs", seed=0)
     >>> summary = matrix_summary(design, MatrixOptions(tuple(range(6))))
     >>> summary.shown_points, summary.histogram_bins
-    (2000, 48)
+    (2000, 24)
     """
     cell = options.effective_cell_size
     n_cells = _scatter_cells(options)
@@ -970,9 +1021,11 @@ def scatter_matrix_spec(
         Dimensions to show, coordinates, and cell size.
     roles : sequence of str or None, default None
         Role of each point. With more than one role present, points and bars
-        are colored by role, and the points also take the shape and size of
-        their role (existing points are larger squares, candidates smaller
-        circles).
+        are colored by role, and the points also take the shape, fill and
+        size of their role (existing points are larger hollow squares, new
+        and selected points filled circles of at least
+        :data:`PRIORITY_MIN_SIZE` and :data:`PRIORITY_MIN_OPACITY`,
+        candidates smaller circles).
     background : array_like or None, default None
         Points of shape ``(n_background, n_dim)`` in real coordinates, drawn
         faintly (opacity at most :data:`CANDIDATE_OPACITY`) and small behind
@@ -1044,6 +1097,9 @@ def scatter_matrix_spec(
             marker["opacity"],
             background=summary.shown_background > 0,
         )
+    # With scatter cells, their legend (stroke, fill and shape) is the one
+    # legend; the histogram colors stay out of it.
+    histogram_color = _bar_color(color) if color is not None and k > 1 else color
     names = design.space.names
     domains = _domains(design, options.unit_cube)
     last = k - 1
@@ -1064,11 +1120,10 @@ def scatter_matrix_spec(
                             roles=all_roles,
                         ),
                         domains[column_dim],
-                        summary.histogram_bins,
                         x_axis=x_axis,
                         first_column=j == 0,
                         size=cell,
-                        color=color,
+                        color=histogram_color,
                         text=text,
                     )
                 )
@@ -1342,32 +1397,25 @@ def comparison_spec(
 
     domains = _domains(designs[0], unit_cube)
     names = space.names
-    histograms: list[tuple[int, list[dict[str, float | int | str]]]] = []
+    histograms: list[list[dict[str, float | int | str]]] = []
     if len(dimensions) == 1:
         for design in designs:
             n_bins = histogram_bin_count(design.n_samples, cell_size)
             histograms.append(
-                (
-                    n_bins,
-                    histogram_records(
-                        design, dimensions[0], n_bins, unit_cube=unit_cube
-                    ),
-                )
+                histogram_records(design, dimensions[0], n_bins, unit_cube=unit_cube)
             )
     # One count scale for every histogram panel, so the bars compare.
     count_max = max(
-        (int(record["top"]) for _, records in histograms for record in records),
+        (int(record["top"]) for records in histograms for record in records),
         default=1,
     )
     panels: list[Spec] = []
     for position, (design, title) in enumerate(zip(designs, labels, strict=True)):
         if len(dimensions) == 1:
             (dimension,) = dimensions
-            n_bins, records = histograms[position]
             panel = _histogram_cell(
-                records,
+                histograms[position],
                 domains[dimension],
-                n_bins,
                 x_axis=_x_axis(names[dimension]),
                 first_column=True,
                 size=cell_size,
@@ -1504,6 +1552,28 @@ def role_label_expression(value: str, labels: Mapping[str, str]) -> str | None:
     return None if expression == value else expression
 
 
+def _bar_color(color: Spec) -> Spec:
+    """Return histogram bar colors that stay out of the scatter legend.
+
+    Vega-Lite merges legends whose scales have equal domains, even across
+    fields and channels. The histograms' ``color`` legend, merged into the
+    scatter cells' stroke, fill and shape legend, would fill the hollow
+    symbols (and a disabled one would hide the merged legend). The bars
+    therefore color a prefixed copy of the role, with the same colors and
+    no legend.
+    """
+    return {
+        "field": _BAR_FIELD,
+        "type": "nominal",
+        "title": color["title"],
+        "scale": {
+            "domain": [f"{_BAR_PREFIX}{role}" for role in color["scale"]["domain"]],
+            "range": color["scale"]["range"],
+        },
+        "legend": None,
+    }
+
+
 def _emphasis_domain(roles: Sequence[str]) -> list[str]:
     return [f"{_EMPHASIS_PREFIX}{role}" for role in roles]
 
@@ -1513,8 +1583,9 @@ def _opacity_encoding(
 ) -> Spec:
     """Opacity by role: candidates faint, existing points at full emphasis.
 
-    The point set's other roles keep ``opacity`` (from :func:`marker_style`)
-    unless background points are drawn, when they are emphasized too.
+    The point set's other roles keep ``opacity`` (from :func:`marker_style`),
+    at least :data:`PRIORITY_MIN_OPACITY` for new and selected points, unless
+    background points are drawn, when they are emphasized too.
     """
 
     def role_opacity(role: str) -> float:
@@ -1522,6 +1593,8 @@ def _opacity_encoding(
             return min(opacity, CANDIDATE_OPACITY)
         if role == EXISTING_ROLE or background:
             return FOREGROUND_OPACITY
+        if role in PRIORITY_ROLES:
+            return max(opacity, PRIORITY_MIN_OPACITY)
         return opacity
 
     return {
@@ -1565,7 +1638,6 @@ def _y_axis(title: str | None, labeled: bool, *, orient: str = "left") -> Spec:
 def _histogram_cell(
     records: list[dict[str, float | int | str]],
     domain: tuple[float, float],
-    n_bins: int,
     *,
     x_axis: Spec,
     first_column: bool,
@@ -1614,10 +1686,13 @@ def _histogram_cell(
         encoding["tooltip"][-1]["field"] = _ROLE_LABEL_FIELD
     if color is not None:
         encoding["color"] = color
-    mark: Spec = {"type": "rect"}
-    if size >= 4 * n_bins:
-        # Thin separators only where a bin is wide enough to keep its fill.
-        mark.update({"stroke": "white", "strokeWidth": 0.5})
+        if color["field"] == _BAR_FIELD:
+            cell.setdefault("transform", []).append(
+                {"calculate": f"'{_BAR_PREFIX}' + datum.role", "as": _BAR_FIELD}
+            )
+    # Thin separators: histogram_bin_count keeps every bin at least
+    # MIN_BIN_WIDTH pixels wide, enough to keep its fill.
+    mark: Spec = {"type": "rect", "stroke": "white", "strokeWidth": 0.5}
     return {
         **cell,
         "data": {"values": records},
@@ -1626,6 +1701,11 @@ def _histogram_cell(
         "width": size,
         "height": size,
     }
+
+
+def _role_size(role: str, size: float) -> float:
+    area = size * ROLE_SIZE_FACTORS.get(role, 1.0)
+    return max(area, PRIORITY_MIN_SIZE) if role in PRIORITY_ROLES else area
 
 
 def _scatter_cell(
@@ -1656,20 +1736,50 @@ def _scatter_cell(
     ]
     mark: Spec = {"type": "circle", **marker}
     if color is not None:
-        encoding["color"] = color
-        # Filled point marks take a shape and a size per role; the shape
-        # legend has the color legend's field, title and domain, so
-        # Vega-Lite merges the two into one.
+        # Outlined point marks take a stroke, a fill, a shape and a size per
+        # role: hollow roles get a transparent fill and an outline, the
+        # others a fill and no outline. The stroke, fill and shape legends
+        # share the role field, title and domain, so Vega-Lite merges them
+        # into one legend that draws each role's marker. The channels are
+        # not ``color``: in the matrix, the histograms' ``color`` legend
+        # (filled bars) would merge in and fill the hollow symbols, so the
+        # histograms there show no legend of their own.
         domain = color["scale"]["domain"]
-        encoding["shape"] = {
-            "field": "role",
+        colors = color["scale"]["range"]
+        # Legend outlines as thin as the markers', so the hollow square
+        # reads as hollow.
+        legend = {**color["legend"], "symbolStrokeWidth": HOLLOW_STROKE_WIDTH}
+
+        def by_role(values: list[str]) -> Spec:
+            return {
+                "field": "role",
+                "type": "nominal",
+                "title": color["title"],
+                "scale": {"domain": domain, "range": values},
+                "legend": legend,
+            }
+
+        encoding["stroke"] = by_role(list(colors))
+        encoding["fill"] = by_role(
+            [
+                "transparent" if role in HOLLOW_ROLES else role_color
+                for role, role_color in zip(domain, colors, strict=True)
+            ]
+        )
+        shapes = [ROLE_SHAPES.get(role, "circle") for role in domain]
+        encoding["shape"] = by_role(shapes)
+        encoding["strokeWidth"] = {
+            "field": _EMPHASIS_FIELD,
             "type": "nominal",
-            "title": color["title"],
             "scale": {
-                "domain": domain,
-                "range": [ROLE_SHAPES.get(role, "circle") for role in domain],
+                "type": "ordinal",
+                "domain": _emphasis_domain(domain),
+                "range": [
+                    HOLLOW_STROKE_WIDTH if role in HOLLOW_ROLES else 0.0
+                    for role in domain
+                ],
             },
-            "legend": color["legend"],
+            "legend": None,
         }
         encoding["size"] = {
             "field": _EMPHASIS_FIELD,
@@ -1679,19 +1789,17 @@ def _scatter_cell(
             "scale": {
                 "type": "ordinal",
                 "domain": _emphasis_domain(domain),
-                "range": [
-                    marker["size"] * ROLE_SIZE_FACTORS.get(role, 1.0) for role in domain
-                ],
+                "range": [_role_size(role, marker["size"]) for role in domain],
             },
             "legend": None,
         }
-        mark = {"type": "point", "filled": True, "opacity": marker["opacity"]}
+        mark = {"type": "point", "filled": False, "opacity": marker["opacity"]}
     if opacity is not None:
         encoding["opacity"] = opacity
     cell: Spec = {}
     if color is not None or opacity is not None:
-        # Size and opacity use a prefixed copy of the role, with a domain
-        # distinct from the color and shape domain: Vega-Lite merges legends
+        # Size, outline width and opacity use a prefixed copy of the role,
+        # with a domain distinct from the legend domain: Vega-Lite merges legends
         # with equal domains, and would otherwise draw the legend symbols
         # with the size and opacity of each role (the faint, small candidate
         # symbol all but disappears).

@@ -83,8 +83,8 @@ msgstr "**生成** を押すと、以下が表示されます。"
 msgid "the effective seed (use it to reproduce the design later; see :doc:`reproducibility`) and a table of generated points;"
 msgstr "実効シード（後から計画を再現するために使用します。 :doc:`reproducibility` を参照）および生成された点集合の表"
 
-msgid "a scatter-plot matrix (pairwise scatter plots below the diagonal and per-dimension histograms on the diagonal) with **Real** and **Unit cube** coordinate views. For more than six dimensions, pick up to six in **Dimensions**. For very large designs, scatter plots display a representative subset for responsiveness while histograms, the strata coverage table, and metrics always use all points;"
-msgstr "散布図行列（対角成分より下に 2 次元散布図、対角成分に各次元のヒストグラムを配置）。 **実座標** と **単位超立方体** の座標表示を切り替えられます。7 次元以上ある場合は **次元** で最大 6 次元まで選択できます。非常に大規模な計画では、応答性を保つため散布図のみ代表的な部分集合を描画しますが、ヒストグラム・層被覆テーブル・品質指標は常に全点を使用します"
+msgid "a scatter-plot matrix (pairwise scatter plots below the diagonal and per-dimension histograms with about √n equal-width bins on the diagonal) with **Real** and **Unit cube** coordinate views. For more than six dimensions, pick up to six in **Dimensions**. For very large designs, scatter plots display a representative subset for responsiveness while histograms, the strata coverage table, and metrics always use all points;"
+msgstr "散布図行列（対角成分より下に 2 次元散布図、対角成分に約 √n 個の等幅ビンで描く各次元のヒストグラムを配置）。 **実座標** と **単位超立方体** の座標表示を切り替えられます。7 次元以上ある場合は **次元** で最大 6 次元まで選択できます。非常に大規模な計画では、応答性を保つため散布図のみ代表的な部分集合を描画しますが、ヒストグラム・層被覆テーブル・品質指標は常に全点を使用します"
 
 msgid "a histogram of nearest-neighbor distances in the unit cube (for two or more points);"
 msgstr "単位超立方体における最近傍距離のヒストグラム（2 点以上の場合）"
@@ -131,17 +131,17 @@ msgstr "追加配置"
 msgid "The **Augment** tab adds new space-filling points around points you already have using :func:`~optiseed.api.augment` (see :doc:`augment`). It uses the sidebar bounds and seed, and asks for **Number of new points** directly in the tab."
 msgstr "**追加配置** タブは :func:`~optiseed.api.augment` を使って、既存の点集合の周囲に空間充填性の高い新しい点を追加配置します（ :doc:`augment` を参照）。サイドバーの範囲とシードを使用し、 **新しい点の数** はタブ内で直接指定します。"
 
-msgid "The Augment tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points as blue squares and new points as red circles."
-msgstr "「追加配置」タブの画面: CSV ファイルから読み込んだ 6 個の既存点、14 個の新しい MaxPro 点、および既存点を青い四角・新しい点を赤い丸で表示する散布図行列。"
+msgid "The Augment tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points as hollow blue squares and new points as red circles."
+msgstr "「追加配置」タブの画面: CSV ファイルから読み込んだ 6 個の既存点、14 個の新しい MaxPro 点、および既存点を白抜きの青い四角・新しい点を赤い丸で表示する散布図行列。"
 
-msgid "Fourteen MaxPro points (red circles) added around six existing points (blue squares) that cluster at low temperature and pressure."
-msgstr "低温・低圧領域に偏った 6 個の既存点（青い四角）の周囲に、14 個の MaxPro 点（赤い丸）を追加配置した結果。"
+msgid "Fourteen MaxPro points (red circles) added around six existing points (hollow blue squares) that cluster at low temperature and pressure."
+msgstr "低温・低圧領域に偏った 6 個の既存点（白抜きの青い四角）の周囲に、14 個の MaxPro 点（赤い丸）を追加配置した結果。"
 
 msgid "Enter **Existing points** directly in the table or upload them with **Load points CSV or design JSON**. If an uploaded design JSON uses a different space from the sidebar, the tab offers a button to load that design's space into the sidebar (or you can click **Keep the current table** to dismiss the upload). Choose an augmentation method (``gfp``, ``best-candidate``, or ``maxpro``), adjust its **Config** if needed, and press **Augment**."
 msgstr "**既存点** を表に直接入力するか、 **点の CSV または計画の JSON を読み込む** でアップロードします。アップロードした計画 JSON の探索空間がサイドバーと異なる場合は、その空間をサイドバーへ読み込むボタンが表示されます（ **現在の表を維持** をクリックしてアップロードを取り消すこともできます）。追加配置手法（ ``gfp`` 、 ``best-candidate`` 、 ``maxpro`` ）を選び、必要に応じて **設定** を調整して **追加配置** を押してください。"
 
-msgid "Results show the combined points table (with a ``role`` column), color-coded charts (existing points as blue squares, new points as red circles, and stacked histograms), the combined quality report, and downloads for the augmented design JSON, all points CSV, and new points only CSV."
-msgstr "結果として、統合された点集合テーブル（ ``role`` 列付き）、役割別に色分けされたチャート（既存点は青い四角、新しい点は赤い丸、ヒストグラムは積み上げ表示）、統合後の品質レポート、および追加配置後の計画 JSON・全点 CSV・新しい点のみ CSV のダウンロードが表示されます。"
+msgid "Results show the combined points table (with a ``role`` column), color-coded charts (existing points as hollow blue squares, new points as red circles, and stacked histograms), the combined quality report, and downloads for the augmented design JSON, all points CSV, and new points only CSV."
+msgstr "結果として、統合された点集合テーブル（ ``role`` 列付き）、役割別に色分けされたチャート（既存点は白抜きの青い四角、新しい点は赤い丸、ヒストグラムは積み上げ表示）、統合後の品質レポート、および追加配置後の計画 JSON・全点 CSV・新しい点のみ CSV のダウンロードが表示されます。"
 
 msgid "Select"
 msgstr "選択"

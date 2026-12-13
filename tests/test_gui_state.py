@@ -644,3 +644,16 @@ def test_cell_helpers() -> None:
     assert state.cell_number(np.int64(3), 1, "a") == 3.0
     with pytest.raises(ValueError, match="row 2: expected a finite number for a"):
         state.cell_number("inf", 2, "a")
+
+
+def test_rename_columns_keeps_order_and_other_columns() -> None:
+    table = {"metric": ["a"], "x0": [1.0], "value": ["1"]}
+    renamed = state.rename_columns(table, {"metric": "指標", "value": "値", "y": "z"})
+    assert list(renamed) == ["指標", "x0", "値"]
+    assert renamed["x0"] is table["x0"]
+    assert state.rename_columns(table, {}) == table
+
+
+def test_rename_columns_rejects_duplicate_names() -> None:
+    with pytest.raises(ValueError, match="expected distinct column names"):
+        state.rename_columns({"metric": [], "x0": []}, {"metric": "x0"})

@@ -131,6 +131,48 @@ FOCUS_LABELS: Mapping[str, str] = {
     "Uniformity": "compare.focus.uniformity",
 }
 
+# Every option label mapping above, by the widget it labels; each widget with
+# translated option labels shows its options through one of them.
+OPTION_LABELS: Mapping[str, Mapping[str, str]] = {
+    "plot coordinates": COORDINATE_LABELS,
+    "bounds mode": BOUNDS_MODE_LABELS,
+    "candidate source": SOURCE_LABELS,
+    "comparison focus": FOCUS_LABELS,
+}
+
+# Message keys of the legend and tooltip labels of the point roles.
+ROLE_LABELS: Mapping[str, str] = {
+    charts.DESIGN_ROLE: "chart.role.design",
+    charts.EXISTING_ROLE: "chart.role.existing",
+    charts.NEW_ROLE: "chart.role.new",
+    charts.SELECTED_ROLE: "chart.role.selected",
+    charts.CANDIDATE_ROLE: "chart.role.candidate",
+}
+
+# Message keys of the help of each selection criterion
+# (selection.CRITERION_HELP has the English text).
+CRITERION_HELP_KEYS: Mapping[str, str] = {
+    "maximin": "select.criterion.maximin",
+    "maxpro": "select.criterion.maxpro",
+}
+
+# Message keys of the display column headers of the result tables; other
+# columns (dimension and metric names) are shown as they are.
+REPORT_COLUMNS: Mapping[str, str] = {"metric": "table.metric", "value": "table.value"}
+METRICS_COLUMNS: Mapping[str, str] = {
+    "method": "table.method",
+    comparison.MEAN_RANK_COLUMN: "table.mean_rank",
+    comparison.PARETO_COLUMN: "table.pareto",
+    comparison.TIME_COLUMN: "table.time",
+}
+STRATA_COLUMNS: Mapping[str, str] = {
+    "dimension": "table.dimension",
+    "strata": "table.strata",
+    "one point": "table.one_point",
+    "empty": "table.empty",
+    "several points": "table.several_points",
+}
+
 # Key prefix of the sidebar space input.
 SPACE_PREFIX = "space"
 
@@ -143,8 +185,9 @@ AUGMENT_CONFIG_PREFIX = "augment:config"
 AUGMENT_PLOT_PREFIX = "augment:"
 SELECT_PLOT_PREFIX = "select:"
 
-# Appended to the color caption when scatter plots are drawn.
-SCATTER_SHAPES_CAPTION = "In the scatter plots, existing points are squares."
+# Message key of the sentence appended to the color caption when scatter
+# plots are drawn.
+SCATTER_SHAPES_CAPTION = "common.scatter_shapes"
 
 
 @dataclass(frozen=True)
@@ -180,7 +223,7 @@ def render() -> None:
             key=LANGUAGE_KEY,
             on_change=_on_language_change,
         )
-        documentation.render_home_link()
+        documentation.render_home_link(_language())
         st.header(t("sidebar.header"))
         n_samples = st.number_input(
             t("sidebar.n_samples"),
@@ -404,8 +447,17 @@ def _show_error(message: str) -> None:
     st.error(t("common.error", message=message))
 
 
+def _with_hint(message: str, key: str) -> str:
+    """Return a library error ``message`` followed by the GUI guidance ``key``.
+
+    The library message stays in English; the guidance, which says how to
+    resolve the error in the page, is in the page's language.
+    """
+    return f"{message} {t(key)}"
+
+
 def _chart_text() -> charts.ChartText:
-    """Return the chart titles in the page's language."""
+    """Return the chart titles and role labels in the page's language."""
     return charts.ChartText(
         count=t("chart.count"),
         points=t("chart.points"),
@@ -413,6 +465,18 @@ def _chart_text() -> charts.ChartText:
         end=t("chart.to"),
         role=t("chart.role"),
         nearest_neighbor=t("chart.nearest_neighbor"),
+        roles={role: t(key) for role, key in ROLE_LABELS.items()},
+    )
+
+
+def _table(table: Mapping[str, Any], columns: Mapping[str, str]) -> dict[str, Any]:
+    """Return a result table with its column headers in the page's language.
+
+    ``columns`` maps column names to message keys; other columns keep their
+    names (see :func:`optiseed.gui.state.rename_columns`).
+    """
+    return state.rename_columns(
+        table, {column: t(key) for column, key in columns.items()}
     )
 
 
@@ -421,7 +485,7 @@ def _generate_tab(inputs: SharedInputs) -> None:
 
     st.caption(t(CONSTRAINED_HINT))
     method = st.selectbox(t("common.method"), api.list_methods(), key="method")
-    documentation.render_method_link(method)
+    documentation.render_method_link(method, _language())
     with st.expander(t("common.config"), expanded=True):
         config_values = _config_widgets(method, GENERATE_CONFIG_PREFIX)
     if method == "maxpro":
@@ -455,31 +519,24 @@ def _generate_tab(inputs: SharedInputs) -> None:
 def _compare_tab(inputs: SharedInputs) -> None:
     import streamlit as st
 
-    st.caption(
-        "Sample every selected method with the number of points, space and "
-        "seed of the sidebar, and compare their quality metrics."
-    )
+    st.caption(t("compare.caption"))
     methods = st.multiselect(
-        "Methods",
+        t("compare.methods"),
         api.list_methods(),
         default=api.list_methods(),
         key="compare:methods",
     )
     config_values: dict[str, dict[str, object]] = {}
     for method in methods:
-        with st.expander(f"Config: {method}"):
+        with st.expander(t("compare.config", method=method)):
             config_values[method] = _config_widgets(method, COMPARE_CONFIG_PREFIX)
     repeats = st.number_input(
-        "Repeats",
+        t("compare.repeats"),
         min_value=1,
         max_value=comparison.MAX_REPEATS,
         value=1,
         step=1,
-        help=(
-            "Sample every method with this many seeds and average the metrics. "
-            "Repeat 1 uses the sidebar seed; the others use seeds derived from "
-            "it, the same for every method."
-        ),
+        help=t("compare.repeats.help"),
         key="compare:repeats",
     )
     if "maxpro" in config_values:
@@ -489,7 +546,7 @@ def _compare_tab(inputs: SharedInputs) -> None:
             config_values["maxpro"],
             repeats=int(repeats),
         )
-    compare = st.button("Compare", type="primary", key="compare_run")
+    compare = st.button(t("compare.button"), type="primary", key="compare_run")
 
     current: comparison.ComparisonRequest | None = None
     input_error = ""
@@ -523,16 +580,26 @@ def _compare_tab(inputs: SharedInputs) -> None:
 
             def on_method(step: int, method: api.Method) -> None:
                 repeat = (
-                    f", repeat {step // n_methods + 1} of {request.repeats}"
+                    t(
+                        "compare.progress.repeat",
+                        repeat=step // n_methods + 1,
+                        repeats=request.repeats,
+                    )
                     if request.repeats > 1
                     else ""
                 )
                 progress.progress(
                     step / count,
-                    text=f"Sampling with {method} ({step + 1} of {count}{repeat})...",
+                    text=t(
+                        "compare.progress",
+                        method=method,
+                        step=step + 1,
+                        count=count,
+                        repeat=repeat,
+                    ),
                 )
 
-            with st.spinner("Comparing methods..."):
+            with st.spinner(t("compare.spinner")):
                 computed = comparison.run_comparison(
                     request, cache, on_method=on_method
                 )
@@ -547,25 +614,19 @@ def _compare_tab(inputs: SharedInputs) -> None:
     result = st.session_state.get(COMPARISON_KEY)
     stored = st.session_state.get(COMPARISON_REQUEST_KEY)
     if not isinstance(result, comparison.Comparison):
-        st.caption("Choose the methods and press Compare.")
+        st.caption(t("compare.empty"))
     elif isinstance(stored, comparison.ComparisonRequest) and comparison.is_current(
         stored, current
     ):
         _show_comparison(result)
     else:
-        st.info(
-            "Inputs changed — press Compare to compare the methods with the "
-            "current inputs."
-        )
+        st.info(t("compare.stale"))
 
 
 def _augment_tab(inputs: SharedInputs) -> None:
     import streamlit as st
 
-    st.caption(
-        "Add new space-filling points around points you already have, keeping "
-        "existing points unchanged. Uses the sidebar bounds and seed."
-    )
+    st.caption(t("augment.caption"))
     st.caption(t(CONSTRAINED_HINT))
     space: api.Space | None = None
     try:
@@ -574,27 +635,24 @@ def _augment_tab(inputs: SharedInputs) -> None:
         # The sidebar shows the bounds error.
         pass
 
-    st.markdown("**Existing points**")
+    st.markdown(t("augment.existing"))
     existing, points_error = _existing_points_input(
         _PointsKeys(AUGMENT_POINTS_PREFIX), space
     )
     n_new = st.number_input(
-        "Number of new points",
+        t("augment.n_new"),
         min_value=1,
         value=state.DEFAULT_N_SAMPLES,
         step=1,
         key="augment:n_new",
     )
     method = st.selectbox(
-        "Method",
+        t("common.method"),
         api.list_augment_methods(),
         key="augment:method",
-        help=(
-            "Sobol' and Latin hypercube designs rely on global structure, "
-            "so they cannot be augmented around arbitrary points."
-        ),
+        help=t("augment.method.help"),
     )
-    documentation.render_method_link(method, key="docs:augment:method")
+    documentation.render_method_link(method, _language(), key="docs:augment:method")
     with st.expander(t("common.config"), expanded=True):
         config_values = _config_widgets(method, AUGMENT_CONFIG_PREFIX)
     if method == "maxpro" and space is not None:
@@ -604,7 +662,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
             config_values,
             n_existing=0 if existing is None else len(existing),
         )
-    run = st.button("Augment", type="primary", key="augment_run")
+    run = st.button(t("augment.button"), type="primary", key="augment_run")
 
     current: augmentation.AugmentRequest | None = None
     input_error = points_error
@@ -632,7 +690,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
         try:
             if current is None:
                 raise ValueError(input_error)
-            with st.spinner("Adding points..."):
+            with st.spinner(t("augment.spinner")):
                 st.session_state[AUGMENT_RESULT_KEY] = augmentation.run_augment(current)
             st.session_state[AUGMENT_REQUEST_KEY] = current
         except ValueError as error:
@@ -642,24 +700,22 @@ def _augment_tab(inputs: SharedInputs) -> None:
     result = st.session_state.get(AUGMENT_RESULT_KEY)
     stored = st.session_state.get(AUGMENT_REQUEST_KEY)
     if not isinstance(result, augmentation.AugmentResult):
-        st.caption("Enter the existing points and press Augment.")
+        st.caption(t("augment.empty"))
     elif isinstance(stored, augmentation.AugmentRequest) and augmentation.is_current(
         stored, current
     ):
         _show_augmented(result)
     else:
-        st.info("Inputs changed — press Augment to add points with the current inputs.")
+        st.info(t("augment.stale"))
 
 
 def _select_tab(inputs: SharedInputs) -> None:
     import streamlit as st
 
-    st.caption(
-        "Choose space-filling points from a pool generated in the sidebar "
-        "space (with optional constraints) or from an uploaded file. Selection "
-        "is deterministic and uses its own point count below."
+    st.caption(t("select.caption"))
+    documentation.render_topic_link(
+        t("select.docs"), "select.html", _language(), key="docs:select"
     )
-    documentation.render_topic_link("About selection", "select.html", key="docs:select")
     space: api.Space | None = None
     try:
         space = inputs.bounds.to_space()
@@ -668,16 +724,12 @@ def _select_tab(inputs: SharedInputs) -> None:
         pass
 
     source = st.radio(
-        "Candidates",
+        t("select.source"),
         candidates.SOURCES,
         format_func=_labels(SOURCE_LABELS, "select:source"),
         horizontal=True,
         key="select:source",
-        help=(
-            "Generate: sample feasible points from a scrambled Sobol' sequence "
-            "in the sidebar space. Upload: load candidates from a points CSV "
-            "or design JSON (switching to Generate clears the uploaded file)."
-        ),
+        help=t("select.source.help"),
     )
     generate = source == candidates.GENERATE
     constraint_text, constraint, constraint_error = _constraint_input(space)
@@ -689,17 +741,13 @@ def _select_tab(inputs: SharedInputs) -> None:
         _clear_candidates()
     else:
         uploaded, candidates_error = _candidates_input(space)
-    st.markdown("**Existing points** (optional)")
-    st.caption(
-        "Points already chosen: the selection keeps away from them, and the "
-        "quality report includes them. They need not be candidates or satisfy "
-        "the constraints."
-    )
+    st.markdown(t("select.existing"))
+    st.caption(t("select.existing.caption"))
     existing, points_error = _existing_points_input(
         _PointsKeys(SELECT_POINTS_PREFIX), space
     )
     n_select = st.number_input(
-        "Number of points to select",
+        t("select.n"),
         min_value=1,
         value=state.DEFAULT_N_SAMPLES,
         step=1,
@@ -710,47 +758,36 @@ def _select_tab(inputs: SharedInputs) -> None:
     if generate:
         ratio = int(
             st.number_input(
-                "Candidates per selected point",
+                t("select.ratio"),
                 min_value=1,
                 value=candidates.DEFAULT_CANDIDATE_RATIO,
                 step=1,
                 key="select:ratio",
-                help=(
-                    "Size of the generated pool as a multiple of the number of "
-                    "points to select. Around 10 works well; much larger pools "
-                    "push maximin selections toward the boundary."
-                ),
+                help=t("select.ratio.help"),
             )
         )
-        st.caption(
-            f"Pool: {ratio * int(n_select)} candidates generated with the seed "
-            "of the sidebar (blank: a fresh seed on every Select)."
-        )
-        with st.expander("Generation budget"):
+        st.caption(t("select.pool", n=ratio * int(n_select)))
+        with st.expander(t("select.budget")):
             max_candidates = int(
                 st.number_input(
-                    "Maximum points evaluated",
+                    t("select.max_candidates"),
                     min_value=1,
                     max_value=candidates.MAX_MAX_CANDIDATES,
                     value=candidates.DEFAULT_MAX_CANDIDATES,
                     step=1,
                     key="select:max_candidates",
-                    help=(
-                        "Maximum number of candidate points tested before "
-                        "giving up. Increase this if only a small part of the "
-                        "space satisfies your constraints."
-                    ),
+                    help=t("select.max_candidates.help"),
                 )
             )
     criterion = st.selectbox(
-        "Criterion",
+        t("select.criterion"),
         selection.CRITERIA,
         key="select:criterion",
         help="  \n".join(
-            f"**{name}**: {text}" for name, text in selection.CRITERION_HELP.items()
+            f"**{name}**: {t(CRITERION_HELP_KEYS[name])}" for name in selection.CRITERIA
         ),
     )
-    st.caption(selection.CRITERION_HELP[str(criterion)])
+    st.caption(t(CRITERION_HELP_KEYS[str(criterion)]))
 
     current: selection.SelectRequest | None = None
     input_error = constraint_error or candidates_error or points_error
@@ -790,11 +827,17 @@ def _select_tab(inputs: SharedInputs) -> None:
             input_error = str(error)
     if current is not None and current.filtered is not None:
         st.caption(
-            f"{current.filtered.points.shape[0]} of {current.filtered.n_uploaded} "
-            "uploaded candidate(s) satisfy the constraints."
+            t(
+                "select.filtered",
+                n_feasible=current.filtered.points.shape[0],
+                n_uploaded=current.filtered.n_uploaded,
+            )
         )
     run = st.button(
-        "Select", type="primary", key="select_run", disabled=bool(constraint_error)
+        t("select.button"),
+        type="primary",
+        key="select_run",
+        disabled=bool(constraint_error),
     )
 
     if run:
@@ -805,9 +848,7 @@ def _select_tab(inputs: SharedInputs) -> None:
             if current is None:
                 raise ValueError(input_error)
             with st.spinner(
-                "Generating candidates and selecting points..."
-                if generate
-                else "Selecting points..."
+                t("select.spinner.generate" if generate else "select.spinner.upload")
             ):
                 result = selection.run_select(
                     current, cached_pool=st.session_state.get(SELECT_POOL_KEY)
@@ -823,19 +864,13 @@ def _select_tab(inputs: SharedInputs) -> None:
     stored_result = st.session_state.get(SELECT_RESULT_KEY)
     stored = st.session_state.get(SELECT_REQUEST_KEY)
     if not isinstance(stored_result, selection.SelectResult):
-        st.caption(
-            "Set the inputs and press Select."
-            if generate
-            else "Upload the candidates and press Select."
-        )
+        st.caption(t("select.empty.generate" if generate else "select.empty.upload"))
     elif isinstance(stored, selection.SelectRequest) and selection.is_current(
         stored, current
     ):
         _show_selection(stored_result)
     else:
-        st.info(
-            "Inputs changed — press Select to select points with the current inputs."
-        )
+        st.info(t("select.stale"))
 
 
 def _constraint_input(
@@ -849,22 +884,24 @@ def _constraint_input(
     import streamlit as st
 
     text = st.text_area(
-        "Constraints (optional)",
+        t("select.constraints"),
         key="select:constraints",
         placeholder=(
-            candidates.constraint_placeholder(space) if space is not None else ""
+            candidates.constraint_placeholder(
+                space, comment=t("select.constraints.placeholder")
+            )
+            if space is not None
+            else ""
         ),
-        help=candidates.SYNTAX_HELP,
+        help=t("select.constraints.help"),
         height=100,
     )
-    st.caption(
-        "One condition per line, all must hold; for example "
-        "`a + 10*b <= 100`, `0 <= a - b <= 3`, `sqrt(a) < 2 or b > 1`. "
-        "Names with spaces go in backticks; `x[i]` is column i; `#` starts a "
-        "comment. Hover the help icon for the full syntax."
-    )
+    st.caption(t("select.constraints.caption"))
     documentation.render_topic_link(
-        "Constraint syntax", "constraints.html", key="docs:select:constraints"
+        t("select.constraints.docs"),
+        "constraints.html",
+        _language(),
+        key="docs:select:constraints",
     )
     text = str(text or "")
     if space is None:
@@ -898,14 +935,9 @@ def _candidates_input(
     import streamlit as st
 
     st.file_uploader(
-        "Load candidates CSV or design JSON",
+        t("select.candidates.upload"),
         type=["csv", "json"],
-        help=(
-            "A points CSV whose header row equals the dimension names of the "
-            "sidebar space (as written by optiseed), or a design JSON saved by "
-            "optiseed with the same space as the sidebar. Every row is a "
-            "candidate, numbered from 0 in file order."
-        ),
+        help=t("select.candidates.upload.help"),
         key=CANDIDATES_UPLOAD_KEY,
         on_change=_on_candidates_upload,
     )
@@ -914,20 +946,22 @@ def _candidates_input(
         return None, t(NO_CANDIDATES)
     name, data = stored
     if space is None:
-        st.info(f"Fix the bounds in the sidebar to read the candidates of {name}.")
+        st.info(t("select.candidates.fix_bounds", name=name))
         return None, t(INVALID_BOUNDS)
     candidates, error, space_mismatch = _read_candidates(name, data, space)
     if candidates is None:
+        if space_mismatch:
+            error = _with_hint(error, "select.candidates.mismatch.hint")
         _show_error(error)
         if space_mismatch:
             st.button(
-                f"Load the space of {name} into the sidebar",
+                t("common.load_space", name=name),
                 on_click=_load_design_space,
                 args=(name, data, None),
                 key="select:candidates:load_space",
             )
         return None, error
-    st.caption(f"{candidates.shape[0]} candidate(s) from {name}.")
+    st.caption(t("select.candidates.count", n=candidates.shape[0], name=name))
     return candidates, ""
 
 
@@ -963,9 +997,7 @@ def _read_candidates(
     st.session_state.pop(CANDIDATES_READ_KEY, None)
     del cached
     try:
-        candidates = augmentation.read_points_file(
-            name, data, space, hint=selection.CANDIDATES_HINT
-        )
+        candidates = augmentation.read_points_file(name, data, space)
     except ValueError as error:
         outcome = (None, str(error), isinstance(error, augmentation.SpaceMismatchError))
     else:
@@ -1040,14 +1072,9 @@ def _existing_points_input(
     import streamlit as st
 
     st.file_uploader(
-        "Load points CSV or design JSON",
+        t("points.upload"),
         type=["csv", "json"],
-        help=(
-            "A points CSV whose header row equals the dimension names of the "
-            "sidebar space (as written by optiseed), or a design JSON saved by "
-            "optiseed with the same space as the sidebar. Loading replaces the "
-            "table below."
-        ),
+        help=t("points.upload.help"),
         key=keys.upload,
         on_change=_on_points_upload,
         args=(keys,),
@@ -1059,12 +1086,9 @@ def _existing_points_input(
         pending = st.session_state.get(keys.pending)
         if isinstance(pending, tuple):
             # The upload is read with the space once the bounds are valid.
-            st.info(
-                f"Fix the bounds in the sidebar to read {pending[0]} and enter "
-                "existing points."
-            )
+            st.info(t("points.fix_bounds.pending", name=pending[0]))
         else:
-            st.info("Fix the bounds in the sidebar to enter existing points.")
+            st.info(t("points.fix_bounds"))
         return None, t(INVALID_BOUNDS)
 
     _read_pending_upload(keys, space)
@@ -1089,14 +1113,10 @@ def _existing_points_input(
     _show_points_message(keys)
     failure = mismatch or _show_failed_upload(keys)
     if len(rows) != space.n_dim:
-        message = (
-            f"The existing points have {len(rows)} column(s), but the space in the "
-            f"sidebar has {space.n_dim} dimension(s). Restore the space, or clear "
-            "the points."
-        )
+        message = t("points.column_mismatch", n_columns=len(rows), n_dim=space.n_dim)
         st.warning(message)
         st.button(
-            "Clear existing points",
+            t("points.clear_all"),
             on_click=_clear_points,
             args=(keys, space.n_dim),
             key=keys.clear,
@@ -1118,7 +1138,7 @@ def _existing_points_input(
     )
     controls = st.columns([3, 1])
     controls[1].button(
-        "Clear",
+        t("points.clear"),
         on_click=_clear_points,
         args=(keys, space.n_dim),
         key=keys.clear,
@@ -1128,7 +1148,7 @@ def _existing_points_input(
     except ValueError as error:
         _show_error(str(error))
         return None, str(error)
-    controls[0].caption(f"{points.shape[0]} existing point(s).")
+    controls[0].caption(t("points.count", n=points.shape[0]))
     if failure:
         return None, failure
     return points, ""
@@ -1231,11 +1251,7 @@ def _show_failed_upload(keys: _PointsKeys) -> str:
         return ""
     name, error = failed
     _show_error(error)
-    _offer_keep_points(
-        keys,
-        f"{name} was not loaded. Upload a corrected file or remove it, or keep "
-        "the current table.",
-    )
+    _offer_keep_points(keys, t("points.not_loaded", name=name))
     return str(error)
 
 
@@ -1246,7 +1262,7 @@ def _offer_keep_points(keys: _PointsKeys, caption: str) -> None:
     columns = st.columns([3, 1])
     columns[0].caption(caption)
     columns[1].button(
-        "Keep the current table",
+        t("points.keep"),
         on_click=_keep_points,
         args=(keys,),
         key=keys.keep,
@@ -1266,7 +1282,7 @@ def _load_points(
 ) -> None:
     _store_points(keys, augmentation.point_rows(points, n_dim))
     _add_points_message(
-        keys, "success", f"Loaded {points.shape[0]} point(s) from {name}."
+        keys, "success", t("points.loaded", n=points.shape[0], name=name)
     )
 
 
@@ -1287,19 +1303,15 @@ def _resolve_space_mismatch(keys: _PointsKeys, space: api.Space) -> str:
     try:
         points = augmentation.read_points_file(name, data, space)
     except augmentation.SpaceMismatchError as error:
-        message = str(error)
+        message = _with_hint(str(error), "points.mismatch.hint")
         _show_error(message)
         st.button(
-            f"Load the space of {name} into the sidebar",
+            t("common.load_space", name=name),
             on_click=_load_design_space,
             args=(name, data, keys),
             key=keys.load_space,
         )
-        _offer_keep_points(
-            keys,
-            f"{name} was not loaded. Load its space, upload another file or "
-            "remove it, or keep the current table.",
-        )
+        _offer_keep_points(keys, t("points.not_loaded.mismatch", name=name))
         return message
     except ValueError as error:
         st.session_state.pop(keys.mismatch, None)
@@ -1686,7 +1698,10 @@ def _show_design(design: api.Design) -> None:
     _show_charts(design, prefix="")
 
     st.subheader(t("common.quality"))
-    st.dataframe(state.report_table(_design_report(design)), key="report")
+    st.dataframe(
+        _table(state.report_table(_design_report(design)), REPORT_COLUMNS),
+        key="report",
+    )
 
     columns = st.columns(2)
     columns[0].download_button(
@@ -1725,11 +1740,16 @@ def _show_augmented(result: augmentation.AugmentResult) -> None:
     design = result.design
     n_new = design.n_samples - design.n_existing
     st.subheader(
-        f"{design.n_samples} points: {design.n_existing} existing + {n_new} new "
-        f"({design.method})"
+        t(
+            "augment.subheader",
+            n_samples=design.n_samples,
+            n_existing=design.n_existing,
+            n_new=n_new,
+            method=design.method,
+        )
     )
-    st.markdown(f"Effective seed: `{design.seed}`")
-    st.caption(f"Config: `{design.config!r}`")
+    st.markdown(t("common.effective_seed", seed=design.seed))
+    st.caption(t("common.config_repr", config=repr(design.config)))
     st.dataframe(
         augmentation.role_points_table(design),
         hide_index=True,
@@ -1740,34 +1760,34 @@ def _show_augmented(result: augmentation.AugmentResult) -> None:
         design,
         prefix=AUGMENT_PLOT_PREFIX,
         roles=charts.design_roles(design),
-        colors=(
-            "Colors: existing points in blue, new points in red; histogram "
-            "bars are stacked by role."
-        ),
-        scatter_shapes=SCATTER_SHAPES_CAPTION,
+        colors=t("augment.colors"),
+        scatter_shapes=t(SCATTER_SHAPES_CAPTION),
     )
 
-    st.subheader("Quality")
-    st.caption("Quality of the combined design (existing and new points).")
-    st.dataframe(state.report_table(result.report), key=f"{AUGMENT_PLOT_PREFIX}report")
+    st.subheader(t("common.quality"))
+    st.caption(t("augment.quality"))
+    st.dataframe(
+        _table(state.report_table(result.report), REPORT_COLUMNS),
+        key=f"{AUGMENT_PLOT_PREFIX}report",
+    )
 
     columns = st.columns(3)
     columns[0].download_button(
-        "Download design (JSON)",
+        t("augment.download.json"),
         state.design_json(design),
         file_name="augmented-design.json",
         mime="application/json",
         key="augment_download_json",
     )
     columns[1].download_button(
-        "Download all points (CSV)",
+        t("augment.download.all"),
         state.points_csv(design),
         file_name="points.csv",
         mime="text/csv",
         key="augment_download_csv",
     )
     columns[2].download_button(
-        "Download new points (CSV)",
+        t("augment.download.new"),
         state.points_csv(design, start=design.n_existing),
         file_name="new-points.csv",
         mime="text/csv",
@@ -1780,39 +1800,42 @@ def _show_selection(result: selection.SelectResult) -> None:
 
     chosen = result.selection
     existing = (
-        f", {chosen.n_existing} existing point(s) taken into account"
+        t("select.subheader.existing", n_existing=chosen.n_existing)
         if chosen.n_existing
         else ""
     )
     pool = result.pool
     if pool is not None:
-        kind = "generated candidates"
+        kind = t("select.subheader.generated")
     elif result.n_uploaded is not None:
-        kind = f"candidates satisfying the constraints (of {result.n_uploaded})"
+        kind = t("select.subheader.filtered", n_uploaded=result.n_uploaded)
     else:
-        kind = "candidates"
+        kind = t("select.subheader.uploaded")
     st.subheader(
-        f"{chosen.n_samples} of {result.n_candidates} {kind} selected "
-        f"({chosen.config.criterion}{existing})"
+        t(
+            "select.subheader",
+            n_samples=chosen.n_samples,
+            n_candidates=result.n_candidates,
+            kind=kind,
+            criterion=chosen.config.criterion,
+            existing=existing,
+        )
     )
     if pool is not None:
         if pool.constraint_text is None:
-            st.caption(
-                f"Generated {pool.points.shape[0]} candidates in the full space "
-                f"(seed {pool.seed})."
-            )
+            st.caption(t("select.pool.full", n=pool.points.shape[0], seed=pool.seed))
         else:
             st.caption(
-                f"Generated {pool.points.shape[0]} candidates "
-                f"({pool.n_accepted:,} of {pool.n_evaluated:,} tested points "
-                f"feasible, {100 * pool.feasible_fraction:.3g}%; "
-                f"seed {pool.seed})."
+                t(
+                    "select.pool.constrained",
+                    n=pool.points.shape[0],
+                    n_accepted=f"{pool.n_accepted:,}",
+                    n_evaluated=f"{pool.n_evaluated:,}",
+                    percent=f"{100 * pool.feasible_fraction:.3g}",
+                    seed=pool.seed,
+                )
             )
-    st.caption(
-        "Rows in selection order; index is the 0-based row number of each "
-        "selected point in the "
-        + ("candidate pool download." if pool is not None else "candidates file.")
-    )
+    st.caption(t("select.rows.pool" if pool is not None else "select.rows.file"))
     st.dataframe(
         selection.selected_points_table(chosen),
         hide_index=True,
@@ -1820,44 +1843,35 @@ def _show_selection(result: selection.SelectResult) -> None:
     )
 
     combined = result.combined
-    colors = (
-        "Colors: existing points in blue, selected points in red"
-        if chosen.n_existing
-        else "Colors: selected points in red"
-    )
+    with_existing = ".existing" if chosen.n_existing else ""
     _show_charts(
         combined,
         prefix=SELECT_PLOT_PREFIX,
         roles=combined.roles(),
         background=result.unselected,
-        colors=f"{colors}.",
-        background_colors=(
-            f"{colors}; unselected candidates are faint gray dots in scatter "
-            "plots. Histograms, strata, and distances include only "
-            + (
-                "existing and selected points."
-                if chosen.n_existing
-                else "selected points."
-            )
-        ),
-        scatter_shapes=SCATTER_SHAPES_CAPTION if chosen.n_existing else "",
+        colors=t(f"select.colors{with_existing}"),
+        background_colors=t(f"select.colors.background{with_existing}"),
+        scatter_shapes=t(SCATTER_SHAPES_CAPTION) if chosen.n_existing else "",
     )
 
-    st.subheader("Quality")
+    st.subheader(t("common.quality"))
     if chosen.n_existing:
-        st.caption("Quality of the existing and selected points together.")
-    st.dataframe(state.report_table(result.report), key=f"{SELECT_PLOT_PREFIX}report")
+        st.caption(t("select.quality"))
+    st.dataframe(
+        _table(state.report_table(result.report), REPORT_COLUMNS),
+        key=f"{SELECT_PLOT_PREFIX}report",
+    )
 
     columns = st.columns(2 + bool(chosen.n_existing) + (pool is not None))
     columns[0].download_button(
-        "Download selected points (CSV)",
+        t("select.download.selected"),
         selection.selected_csv(chosen),
         file_name="selected.csv",
         mime="text/csv",
         key="select_download_csv",
     )
     columns[1].download_button(
-        "Download selected indices (CSV)",
+        t("select.download.indices"),
         selection.indices_csv(chosen),
         file_name="indices.csv",
         mime="text/csv",
@@ -1865,7 +1879,7 @@ def _show_selection(result: selection.SelectResult) -> None:
     )
     if chosen.n_existing:
         columns[2].download_button(
-            "Download existing and selected points (CSV)",
+            t("select.download.all"),
             selection.combined_csv(result),
             file_name="points.csv",
             mime="text/csv",
@@ -1873,7 +1887,7 @@ def _show_selection(result: selection.SelectResult) -> None:
         )
     if pool is not None:
         columns[-1].download_button(
-            "Download candidate pool (CSV)",
+            t("select.download.pool"),
             candidates.pool_csv(pool),
             file_name="candidates.csv",
             mime="text/csv",
@@ -1973,7 +1987,7 @@ def _show_charts(
         if not summary.one_bin_per_point:
             st.markdown(t("plot.strata", n_samples=design.n_samples))
             st.dataframe(
-                charts.strata_table(design, dimensions, roles=roles),
+                _strata_table(design, dimensions, roles),
                 hide_index=True,
                 key=f"{prefix}plot_strata",
             )
@@ -1985,6 +1999,22 @@ def _show_charts(
         st.markdown(t("plot.nearest_neighbor"))
         st.caption(t("plot.nearest_neighbor.caption"))
         st.vega_lite_chart(spec, width="content", key=f"{prefix}plot_nn")
+
+
+def _strata_table(
+    design: charts.PointSet, dimensions: tuple[int, ...], roles: list[str] | None
+) -> dict[str, Any]:
+    """Return the strata table with its column headers in the page's language."""
+    columns = {
+        **{column: t(key) for column, key in STRATA_COLUMNS.items()},
+        **{
+            f"with {role}": t("table.with_role", role=t(key))
+            for role, key in ROLE_LABELS.items()
+        },
+    }
+    return state.rename_columns(
+        charts.strata_table(design, dimensions, roles=roles), columns
+    )
 
 
 def _coordinates_radio(container: Any, key: str) -> str:
@@ -2005,13 +2035,25 @@ def _show_comparison(result: comparison.Comparison) -> None:
     designs = [method_result.design for method_result in result.results]
     first = designs[0]
     n_repeats = result.n_repeats
-    repeated = f", {n_repeats} repeats" if n_repeats > 1 else ""
-    st.subheader(f"{first.n_samples} points, {len(designs)} method(s){repeated}")
-    drawn = " (drawn and shared by every method)" if result.seed_drawn else ""
-    st.markdown(f"Effective seed: `{result.seed}`{drawn}")
+    repeated = (
+        t("compare.subheader.repeats", n_repeats=n_repeats) if n_repeats > 1 else ""
+    )
+    st.subheader(
+        t(
+            "compare.subheader",
+            n_samples=first.n_samples,
+            n_methods=len(designs),
+            repeats=repeated,
+        )
+    )
+    drawn = t("compare.seed_drawn") if result.seed_drawn else ""
+    st.markdown(t("common.effective_seed", seed=result.seed) + drawn)
     if n_repeats > 1:
         seeds = ", ".join(f"`{seed}`" for seed in result.seeds[1:])
-        st.markdown(f"Seeds of repeats 2 to {n_repeats} (derived): {seeds}")
+        if n_repeats == 2:
+            st.markdown(t("compare.repeat_seed", seeds=seeds))
+        else:
+            st.markdown(t("compare.repeat_seeds", n_repeats=n_repeats, seeds=seeds))
     if COMPARE_FOCUS_WIDGET not in st.session_state:
         # Streamlit forgets a widget's value while it is not shown; restore the
         # focus chosen before the results were hidden.
@@ -2020,68 +2062,49 @@ def _show_comparison(result: comparison.Comparison) -> None:
             saved if saved in comparison.FOCUS_METRICS else comparison.DEFAULT_FOCUS
         )
     focus = st.selectbox(
-        "Focus",
+        t("compare.focus"),
         list(comparison.FOCUS_METRICS),
         format_func=_labels(FOCUS_LABELS, COMPARE_FOCUS_WIDGET),
-        help=(
-            "Choose which metrics drive the overall assessment. "
-            "Pareto (✓) marks methods that no other method dominates (at least "
-            "as good on every focus metric and strictly better on at least "
-            "one); mean rank averages each method's rank across the focus "
-            "metrics (1 is best)."
-        ),
+        help=t("compare.focus.help"),
         key=COMPARE_FOCUS_WIDGET,
     )
     st.session_state[COMPARE_FOCUS_KEY] = focus
     assessment = comparison.assess(result, focus)
     st.dataframe(
-        comparison.metrics_table(result, assessment),
+        _table(comparison.metrics_table(result, assessment), METRICS_COLUMNS),
         hide_index=True,
         key="compare_metrics",
     )
-    spread = (
-        f"Values are means over {n_repeats} repeats ± standard deviation. "
-        if n_repeats > 1
-        else ""
-    )
-    st.caption(
-        f"↓ lower is better, ↑ higher is better. {spread}"
-        f"{comparison.BEST_MARK} marks the best value per metric; `None` means "
-        "undefined. Wall-clock time is for reference only."
-    )
+    spread = t("compare.spread", n_repeats=n_repeats) if n_repeats > 1 else ""
+    st.caption(t("compare.legend", spread=spread, best=comparison.BEST_MARK))
     partial = [
-        f"`{metric}` for {summary.method}"
+        t("compare.partial.item", metric=metric, method=summary.method)
         for summary in comparison.summarize(result)
         for metric in summary.partial
     ]
     if partial:
-        st.caption(
-            "Undefined because one or more repeats were undefined: "
-            + ", ".join(partial)
-            + "."
-        )
+        st.caption(t("compare.partial", items=", ".join(partial)))
     focus_metrics = ", ".join(f"`{metric}`" for metric in assessment.metrics)
     if assessment.assessed:
-        assessed = (
-            f"Assessment uses {focus_metrics} "
-            f"({comparison.PARETO_MARK} Pareto-optimal, "
-            f"{comparison.BEST_MARK} best mean rank). "
+        assessed = t(
+            "compare.assessed",
+            metrics=focus_metrics,
+            pareto=comparison.PARETO_MARK,
+            best=comparison.BEST_MARK,
         )
     else:
-        assessed = "No focus metric is defined for every method. "
+        assessed = t("compare.not_assessed")
     excluded = (
-        "Excluded (undefined for some method): "
-        + ", ".join(f"`{metric}`" for metric in assessment.excluded)
-        + ". "
+        t(
+            "compare.excluded",
+            metrics=", ".join(f"`{metric}`" for metric in assessment.excluded),
+        )
         if assessment.excluded
         else ""
     )
-    st.caption(
-        f"{assessed}{excluded}Rankings are relative to the compared methods "
-        "only and exclude timing; no single method is best for every problem."
-    )
+    st.caption(t("compare.ranking", assessed=assessed, excluded=excluded))
 
-    st.subheader("Distribution")
+    st.subheader(t("plot.distribution"))
     space = first.space
     names = space.names
     controls = st.columns(3)
@@ -2098,18 +2121,13 @@ def _show_comparison(result: comparison.Comparison) -> None:
         )
         dimensions = (x_dim,) if x_dim == y_dim else (x_dim, y_dim)
     if n_repeats > 1:
-        st.caption(f"The plots show the designs of repeat 1 (seed {result.seed}).")
+        st.caption(t("compare.plots_repeat", seed=result.seed))
     if len(dimensions) == 1:
-        st.caption(
-            f"Histograms of {names[dimensions[0]]} over its bounds, one per method."
-        )
+        st.caption(t("compare.histograms", name=names[dimensions[0]]))
     else:
         shown = charts.comparison_shown_points(first.n_samples, len(designs))
         if shown < first.n_samples:
-            st.caption(
-                f"Showing {shown} of {first.n_samples} points per design in "
-                "scatter plots for responsiveness; metrics use all points."
-            )
+            st.caption(t("compare.shown_points", shown=shown, total=first.n_samples))
     st.vega_lite_chart(
         charts.comparison_spec(
             designs,
@@ -2121,31 +2139,27 @@ def _show_comparison(result: comparison.Comparison) -> None:
         key="compare_plot",
     )
 
-    st.subheader("Downloads")
+    st.subheader(t("compare.downloads"))
     files = _comparison_files(result, focus)
     if n_repeats > 1:
-        st.caption(
-            "Metrics (CSV) has one row per method and repeat; Summary (CSV) the "
-            "means, standard deviations and assessment. The designs and points "
-            f"(also in the ZIP) are those of repeat 1 (seed {result.seed})."
-        )
+        st.caption(t("compare.downloads.caption", seed=result.seed))
     summary = st.columns(3)
     summary[0].download_button(
-        "Metrics (CSV)",
+        t("compare.download.metrics"),
         files["metrics.csv"],
         file_name="metrics.csv",
         mime="text/csv",
         key="compare_download_metrics",
     )
     summary[1].download_button(
-        "Summary (CSV)",
+        t("compare.download.summary"),
         files["summary.csv"],
         file_name="summary.csv",
         mime="text/csv",
         key="compare_download_summary",
     )
     summary[2].download_button(
-        "All (ZIP)",
+        t("compare.download.zip"),
         comparison.zip_archive(files),
         file_name="comparison.zip",
         mime="application/zip",
@@ -2155,14 +2169,14 @@ def _show_comparison(result: comparison.Comparison) -> None:
     for position, design in enumerate(designs):
         column = columns[position % len(columns)]
         column.download_button(
-            f"{design.method} design (JSON)",
+            t("compare.download.design", method=design.method),
             files[f"design-{design.method}.json"],
             file_name=f"design-{design.method}.json",
             mime="application/json",
             key=f"compare_download:{design.method}",
         )
         column.download_button(
-            f"{design.method} points (CSV)",
+            t("compare.download.points", method=design.method),
             files[f"points-{design.method}.csv"],
             file_name=f"points-{design.method}.csv",
             mime="text/csv",

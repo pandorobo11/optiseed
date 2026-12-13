@@ -15,13 +15,17 @@ uses Semantic Versioning, including during the pre-1.0 period.
   and Forward buttons follow it. Without a selection the
   page follows `?lang=`, then `optiseed-gui --lang en|ja` (or the
   `OPTISEED_GUI_LANGUAGE` environment variable), then the browser's
-  language; invalid values are ignored. The page title, the sidebar, the
-  tab labels and the **Generate** tab (including its chart titles and the
-  MaxPro runtime warning) are translated so far; the other tabs follow.
-  Method names, table column names, downloaded CSV/JSON files and library
-  error messages stay in English, and the English page is unchanged. Option
-  widgets (bounds mode, plot coordinates, candidate source, comparison
-  focus) now hold language-independent ids. No sampled point changes.
+  language; invalid values are ignored. The whole page is translated: the
+  sidebar and all four tabs, including help texts, messages, chart axis
+  titles, legend and tooltip role labels, the display headers of the
+  quality, comparison and strata tables, the MaxPro runtime warning and the
+  manual links, which open the Japanese manual (`ja/` of the served
+  manual; the API reference stays English). Method, metric and dimension
+  names, the `index` and `role` columns, downloaded CSV/JSON/ZIP files and
+  library error messages stay in English, and the English page is
+  unchanged. Option widgets (bounds mode, plot coordinates, candidate
+  source, comparison focus) now hold language-independent ids. No sampled
+  or selected point changes.
 
 - GUI **Select** tab: constrained regions. **Candidates** is now **Generate
   in the space** (the default) or **Upload CSV**. An optional

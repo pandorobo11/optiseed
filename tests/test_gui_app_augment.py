@@ -179,6 +179,10 @@ def test_design_upload_with_other_space_offers_to_load_it() -> None:
     assert (
         "the space of 'old.json' differs from the space in the sidebar" in (errors[0])
     )
+    assert errors[0].endswith(
+        "]]. The existing points must belong to the space in the sidebar; load the "
+        "design's space into the sidebar or edit the bounds there."
+    )
     assert app.session_state["augment:rows"] == {"d0": [None], "d1": [None]}
     # The error stays across reruns until it is resolved.
     app.run()

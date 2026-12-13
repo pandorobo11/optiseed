@@ -310,7 +310,10 @@ def test_mismatched_design_offers_its_space() -> None:
     assert (
         "the space of 'pool.json' differs from the space in the sidebar" in (errors[0])
     )
-    assert errors[0].endswith(selection.CANDIDATES_HINT)
+    assert errors[0].endswith(
+        "]]. The candidates must belong to the space in the sidebar; load the "
+        "design's space into the sidebar or edit the bounds there."
+    )
     app.button(key="select_run").click().run()
     assert _errors(app) == errors  # not repeated
     assert "select_result" not in app.session_state

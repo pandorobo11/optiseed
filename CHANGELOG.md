@@ -203,6 +203,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- GFP sampling and augmentation and maximin selection now reuse a distance
+  buffer to speed up farthest-first traversal. In eight or more dimensions,
+  rounding differences in squared distances can change the order of nearly
+  tied candidates, even with the same seed.
 - GUI charts: clearer markers for existing points and candidates. Existing
   points (**Augment**, **Select**) are now blue (`#1f6fd1`) and drawn as
   slightly larger, opaque squares in the scatter plots (also with many

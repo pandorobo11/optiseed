@@ -962,7 +962,7 @@ def pareto_front(
     ``b`` on every metric and better on at least one. Better and tied are
     decided by the per-metric ranks of :func:`mean_ranks` (tie groups of
     values within a relative tolerance of :data:`BEST_RELATIVE_TOLERANCE`,
-    chained between neighbours), so methods with equal values do not
+    chained between neighbors), so methods with equal values do not
     dominate each other, dominance has no cycles, and the front is never
     empty when there is a method. Infinite values are allowed and compare as
     usual (``inf`` is worst for a lower-is-better metric).

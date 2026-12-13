@@ -36,12 +36,9 @@ Generates a design and writes it to ``--out``:
 ``--space FILE``
    Instead of ``--bounds``: a JSON file with ``"bounds"`` (as for
    ``--bounds``) and optionally ``"names"``, for example
-   ``{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}``. The file
-   is read by :func:`~optiseed.api.load_space` (and can be written by
-   :func:`~optiseed.api.save_space`), so it must be UTF-8 JSON without
-   ``NaN``/``Infinity`` literals or duplicate keys. Every error names the
-   file, for example ``invalid JSON in 'FILE'``, ``expected UTF-8 text in
-   'FILE'`` or ``invalid space in 'FILE'``.
+   ``{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}``. You can read
+   and write this format in Python with :func:`~optiseed.api.load_space` and
+   :func:`~optiseed.api.save_space`.
 ``--seed SEED``
    Seed with ``0 <= SEED < 2**63``. Omitted: a fresh seed is drawn and
    printed.
@@ -50,7 +47,7 @@ Generates a design and writes it to ``--out``:
    ``'{"candidate_ratio": 20}'`` for ``gfp``. Omitted fields keep their
    defaults; unknown fields are an error. See :doc:`api` for the fields.
 ``--out PATH``
-   ``*.json`` writes the full design (points, space, method, config, seed and
+   ``*.json`` writes the full design (points, space, method, config, seed, and
    package versions); ``*.csv`` writes only the points with a header row of
    dimension names. Any other suffix is an error.
 
@@ -112,17 +109,23 @@ selection is deterministic, so there is no ``--seed``:
    ``optiseed evaluate`` read it like any points file. Other suffixes are an
    error (there is no JSON format for selections).
 ``--indices-out PATH``
-   Optional ``*.csv`` file with the single column ``index``: the 0-based row
-   number of each selected point in ``CANDIDATES`` (data rows, header
-   excluded), in selection order. The indices are kept in a separate file so
-   that ``--out`` stays a plain points file. It must not be the same file as
-   ``--out`` (also through a symbolic or hard link); otherwise the command
-   fails before writing anything.
+   Optional ``*.csv`` file with a single ``index`` column containing the
+   0-based row number of each selected point in ``CANDIDATES`` (data rows only,
+   excluding the header), in selection order. Keeping indices in a separate
+   file lets ``--out`` stay a plain points file. ``--indices-out`` must be a
+   different file from ``--out``.
 
 .. code-block:: console
 
    $ optiseed select feasible.csv --space space.json --n 10 --existing done.csv --criterion maxpro --out next.csv --indices-out next-rows.csv
    selected 10 of 5000 candidates (3 existing; maxpro, n_dim=2) to next.csv
+
+.. note::
+
+   For constrained regions, generate a pool of feasible candidates in Python
+   (:doc:`constraints`) and save it with :func:`~optiseed.api.save_points` for
+   ``optiseed select``, or enter constraints directly in the GUI's **Select**
+   tab (:doc:`gui`).
 
 ``evaluate``
 ------------
@@ -160,42 +163,3 @@ Exit status
 ``2``
    Command-line usage errors reported by :mod:`argparse`, such as a missing
    required option or an unknown method name.
-
-Running from Python
--------------------
-
-The command is implemented by ``optiseed.cli.main``, which takes the argument
-list and returns the exit status. The examples below run the command in
-process:
-
-.. doctest::
-
-   >>> import json, pathlib, tempfile
-   >>> from optiseed.cli import main
-   >>> main(["methods"])
-   sobol
-   lhs
-   gfp
-   best-candidate
-   maxpro
-   0
-   >>> with tempfile.TemporaryDirectory() as directory:
-   ...     out = pathlib.Path(directory) / "design.json"
-   ...     status = main(["sample", "--method", "sobol", "--n", "8",
-   ...                    "--bounds", "[[0, 1], [-5, 5]]", "--seed", "0",
-   ...                    "--out", str(out)])
-   ...     saved = json.loads(out.read_text())
-   ...     _ = main(["evaluate", str(out)])
-   wrote 8 points (sobol, n_dim=2, seed=0) to ...design.json
-   n_samples: 8
-   n_dim: 2
-   centered_discrepancy: ...
-   min_distance: ...
-   covering_radius: ...
-   projection_2d_min_distance: ...
-   maxpro_criterion: ...
-   >>> status, saved["method"], saved["seed"]
-   (0, 'sobol', 0)
-   >>> main(["sample", "--method", "sobol", "--n", "8", "--bounds", "[[1, 0]]",
-   ...       "--out", "points.csv"])
-   1

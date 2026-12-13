@@ -68,15 +68,15 @@ class Design:
     seed : int
         Effective seed, ``0 <= seed < 2**63``.
     versions : Mapping of str to str
-        Package versions used to generate the design. It must contain
-        ``"optiseed"``, ``"numpy"`` and ``"scipy"``; it is copied into a
-        read-only mapping. Supplying it is the caller's responsibility.
+        Package versions used to generate the design; must include
+        ``"optiseed"``, ``"numpy"``, and ``"scipy"``. Copied into a read-only
+        mapping.
     n_existing : int, optional
-        Number of leading rows of ``points`` that were given to
-        :func:`optiseed.api.augment` rather than generated. ``0`` (the
-        default) for a design from :func:`optiseed.api.sample`. When positive
-        it must be smaller than the number of points and ``method`` must
-        support augmentation (``"gfp"``, ``"best-candidate"`` or
+        Number of leading rows in ``points`` supplied to
+        :func:`optiseed.api.augment` rather than newly generated. ``0`` (the
+        default) for a design from :func:`optiseed.api.sample`. When positive,
+        it must be smaller than the total number of points and ``method`` must
+        support augmentation (``"gfp"``, ``"best-candidate"``, or
         ``"maxpro"``).
 
     Raises
@@ -332,15 +332,16 @@ class QualityReport:
         Smallest Euclidean distance between two points; ``None`` when
         ``n_samples < 2``.
     covering_radius : float
-        Lower-bound estimate of the covering radius (fill distance), the
-        largest distance from a point of the unit cube to its nearest design
-        point. Lower is better; the estimate can degrade in high dimensions.
+        Lower-bound estimate of the covering radius (fill distance): the
+        largest distance from any point in the unit cube to its nearest design
+        point. Lower is better; the estimate can lose accuracy in high
+        dimensions.
     projection_2d_min_distance : float or None
-        Smallest pairwise distance over all two-dimensional projections;
+        Smallest pairwise distance across all two-dimensional projections;
         ``None`` when ``n_dim < 2`` or ``n_samples < 2``.
     maxpro_criterion : float or None
-        MaxPro criterion of Joseph, Gul and Ba (2015), eq. (5); ``inf`` when a
-        pair of points shares a coordinate and ``None`` when
+        MaxPro criterion of Joseph, Gul, and Ba (2015), eq. (5); ``inf`` when
+        a pair of points shares a coordinate and ``None`` when
         ``n_samples < 2``.
 
     Examples

@@ -177,7 +177,7 @@ def test_upload_and_select_matches_api() -> None:
     assert cell["encoding"]["color"]["scale"]["domain"] == ["candidate", "selected"]
     assert "opacity" in cell["encoding"]
     assert cell["encoding"]["color"]["scale"]["range"] == ["#9a9a9a", "#e45756"]
-    assert any("unselected candidates small faint grey" in c for c in _captions(app))
+    assert any("unselected candidates are faint gray dots" in c for c in _captions(app))
     # The seed is not used: changing it keeps the result.
     app.text_input(key="seed").input("8").run()
     assert _outputs(app) == (2, 2)
@@ -269,7 +269,7 @@ def test_existing_points_and_maxpro(media: list[MemoryMediaFileStorage]) -> None
         "square",
         "circle",
     ]
-    # The nearest-neighbour chart covers the existing and selected points.
+    # The nearest-neighbor chart covers the existing and selected points.
     assert specs[1]["encoding"]["color"]["scale"]["domain"] == [
         "existing",
         "selected",
@@ -367,14 +367,12 @@ def test_select_without_candidates_or_with_invalid_bounds() -> None:
     app = _app()
     app.button(key="select_run").click().run()
     assert not app.exception
-    assert _errors(app) == [
-        "expected candidates (upload a points CSV or design JSON), got none"
-    ]
+    assert _errors(app) == ["Upload a candidates file (CSV or design JSON) first."]
     _upload(app, "candidates.csv", _csv(CANDIDATES))
     app.text_area(key="space:text").input("width, 5, -5").run()
     assert any("to read the candidates of candidates.csv" in i for i in _infos(app))
     app.button(key="select_run").click().run()
-    assert "fix the bounds first" in _errors(app)[0]
+    assert "Fix the bounds in the sidebar first." in _errors(app)[0]
     app.text_area(key="space:text").input(BOUNDS_TEXT).run()
     assert _select(app).selection == api.select(CANDIDATES, N_SELECT, space=SPACE)
 
@@ -462,7 +460,7 @@ def test_scatter_subsampling_keeps_every_selected_point() -> None:
     assert roles.count("selected") == N_SELECT
     assert 0 < roles.count("candidate") < pool.shape[0] - N_SELECT
     assert any(
-        "Scatter plots: showing" in c and "unselected candidates" in c
+        "Showing" in c and "unselected candidates in scatter plots" in c
         for c in _captions(app)
     )
     assert result.n_candidates == 12_000
@@ -501,6 +499,7 @@ def test_documentation_link(monkeypatch: pytest.MonkeyPatch) -> None:
         button.proto.id: button.proto.url for button in _tab(app).get("link_button")
     }
     assert "http://127.0.0.1:8000/select.html" in links.values()
+    assert "http://127.0.0.1:8000/constraints.html" in links.values()
 
 
 BAD_EXISTING = b"width,height\n0,150\n6,150\n"
@@ -715,7 +714,7 @@ def test_one_dimension_captions_mention_only_what_is_drawn() -> None:
     _upload(app, "pool.csv", _csv(pool, space))
     _select(app)
     captions = _captions(app)
-    assert not any("Colours" in c or "faint grey" in c for c in captions)
+    assert not any("Colors" in c or "faint gray" in c for c in captions)
     app.session_state[_existing_table_key(app)] = {
         "edited_rows": {0: {"d0": 0.5}},
         "added_rows": [],
@@ -723,9 +722,9 @@ def test_one_dimension_captions_mention_only_what_is_drawn() -> None:
     }
     app.run()
     _select(app)
-    colours = [c for c in _captions(app) if "Colours" in c]
+    colors = [c for c in _captions(app) if "Colors" in c]
     # One dimension: histograms only, so the caption names no marker shape.
-    assert colours == ["Colours: existing points blue, selected points red."]
+    assert colors == ["Colors: existing points in blue, selected points in red."]
 
 
 @pytest.mark.parametrize("outcome", [None, np.zeros((1, 2)), (np.zeros((1, 2)), "")])

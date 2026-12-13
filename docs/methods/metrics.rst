@@ -2,93 +2,80 @@ Quality metrics
 ===============
 
 :func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points`
-return a :class:`~optiseed.api.QualityReport`. Every metric is computed on the
-points mapped to the unit cube with :meth:`Space.to_unit_cube
-<optiseed.api.Space.to_unit_cube>`, so the values do not depend on the units
-of the search space.
+return a :class:`~optiseed.api.QualityReport` with five space-filling metrics.
+Before computing any metric, ``optiseed`` scales each dimension from its bounds
+to ``[0, 1]`` (the unit cube) using :meth:`Space.to_unit_cube
+<optiseed.api.Space.to_unit_cube>`, so the results do not depend on the units
+or scales of your parameters.
 
 Centered discrepancy (``centered_discrepancy``)
-   Measures how far the empirical distribution of the points deviates from
-   the uniform distribution, taking all subspaces into account (Hickernell,
-   1998). Lower is better. The value is
+   Measures how evenly the points are spread compared to a perfectly uniform
+   distribution across all dimensions and subspaces (Hickernell, 1998).
+   **Lower is better.** Computed with
    ``scipy.stats.qmc.discrepancy(points, method="CD")``.
 
    .. note::
 
-      SciPy's ``"CD"`` is the *squared* centered L2 discrepancy (no square
-      root is taken), and its value depends on the dimension: even the best
-      possible designs have different values in different dimensions. Only
-      compare it between point sets of the same dimension.
+      SciPy's ``"CD"`` returns the *squared* centered L2 discrepancy, and its
+      scale depends on the number of dimensions. Only compare
+      ``centered_discrepancy`` between designs with the same dimension.
 
    .. raw:: html
       :file: _diagrams/metric-cd.html
 
 Minimum distance (``min_distance``)
-   The smallest Euclidean distance between two points. Higher is better;
-   ``0`` when two points coincide and ``None`` for a single point.
+   The smallest Euclidean distance between any two points in the design.
+   **Higher is better.** It is ``0.0`` if two points coincide and ``None`` when
+   there is only a single point. Larger values mean no two experiments waste
+   budget right next to each other.
 
    .. raw:: html
       :file: _diagrams/metric-min-distance.html
 
 Covering radius (``covering_radius``)
-   The covering radius, also called the fill distance or the minimax-distance
-   criterion (Johnson, Moore & Ylvisaker, 1990; Pronzato & Müller, 2012):
+   Measures the largest empty gap left unexplored in the unit cube (also called
+   the fill distance or minimax-distance criterion):
 
    .. math::
 
-      h(D) = \max_{x \in [0, 1]^d} \min_{1 \le i \le n} \lVert x - p_i \rVert_2,
+      h(D) = \max_{x \in [0, 1]^d} \min_{1 \le i \le n} \lVert x - p_i \rVert_2.
 
-   the distance from the point of the cube farthest from the design to its
-   nearest design point, that is, the radius of the largest empty ball
-   centred in the cube. Lower is better. It is defined for a single point.
-   ``min_distance`` rewards points that are far apart; the covering radius
-   instead penalizes large regions that no point explores, which matters
-   when the design seeds an optimizer.
+   Intuitively, it is the radius of the largest empty ball centered inside the
+   unit cube that contains no design point. **Lower is better.** Unlike
+   ``min_distance`` (which rewards keeping points apart), ``covering_radius``
+   penalizes big unexplored holes—which matters when seeding an optimizer. It
+   is defined even for a single point.
 
    .. raw:: html
       :file: _diagrams/metric-covering-radius.html
 
-   The maximum over the cube is estimated deterministically: the
-   nearest-design-point distance is evaluated with a
-   :class:`scipy.spatial.KDTree` at a fixed probe set and the largest
-   distance is reported. The probes are the first :math:`2^{14} = 16384`
-   points of a *scrambled* Sobol' sequence, plus the :math:`2^d` corners of
-   the cube when :math:`d \le 10`. The scrambling uses a PCG64 generator
-   seeded with a fixed 128-bit ``SeedSequence`` entropy (at least
-   :math:`2^{64}`), which no optiseed seed (an integer in :math:`[0, 2^{63})`)
-   can reproduce. This avoids the systematic collapse to zero that a probe
-   set equal to an optiseed design (such as an unscrambled Sobol' design)
-   would cause; isolated coordinates may still coincide by chance, which
-   does not affect the estimate materially. Above SciPy's Sobol'
-   dimension limit (21201) the Sobol' points are replaced by
-   :math:`2^{14}` uniform points from the same fixed generator. Probes are
-   generated and queried in batches of at most 1024 rows, so memory stays
-   bounded in high dimensions. The probe set depends only on the dimension
-   and is fixed for given NumPy and SciPy versions, the same reproducibility
-   guarantee as the samplers.
+   ``optiseed`` computes a deterministic lower-bound estimate of the covering
+   radius by checking distances from a fixed set of probe points in the unit
+   cube. The estimate is accurate in low dimensions (and exact whenever the
+   farthest point is a corner in low dimensions), but becomes less accurate as
+   the number of dimensions grows because any finite probe set covers a
+   high-dimensional cube more sparsely. Only compare ``covering_radius``
+   between designs of the same dimension.
 
    .. note::
 
-      The reported value is a *lower bound* of the true covering radius (up
-      to floating-point rounding), because every probe lies in the cube. In
-      one and two dimensions it is close to the true value (exact whenever
-      the farthest point is a corner), but a fixed number of probes covers a
-      high-dimensional cube ever more sparsely, so the estimate can degrade
-      as the dimension grows. Compare it only between point sets of the same
-      dimension.
+      Because the estimate is a deterministic lower bound based on fixed probe
+      points, the true covering radius is always at least the reported value.
 
 Minimum distance over 2-D projections (``projection_2d_min_distance``)
-   The smallest pairwise distance over the projections onto every pair of
-   dimensions. Higher is better. It reveals points that are far apart in the
-   full space but nearly coincide in some pair of coordinates. ``None`` when
-   ``n_dim < 2`` or for a single point.
+   The smallest distance between any two points after projecting the design
+   onto every pair of dimensions. **Higher is better.** It catches points that
+   look far apart in the full space but nearly overlap when you look at just
+   two parameters. Returns ``None`` when ``n_dim < 2`` or for a single point.
 
    .. raw:: html
       :file: _diagrams/metric-projection.html
 
 MaxPro criterion (``maxpro_criterion``)
-   :math:`\psi` of eq. (5) in :doc:`maxpro`. Lower is better; ``inf`` when two
-   points share a coordinate and ``None`` for a single point.
+   The maximum projection score :math:`\psi` from :doc:`maxpro`, measuring
+   how well points stay separated across *every* subset of dimensions.
+   **Lower is better.** Returns ``inf`` if any two points share an exact
+   coordinate in any dimension, and ``None`` for a single point.
 
    .. raw:: html
       :file: _diagrams/metric-maxpro.html

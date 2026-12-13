@@ -21,15 +21,23 @@ Python package, the ``optiseed`` command, and an optional Streamlit GUI.
    :caption: User guide
 
    getting-started
-   methods/index
+   methods/choosing
    augment
+   constraints
    select
    reproducibility
-   cli
-   gui
 
 .. toctree::
    :maxdepth: 2
-   :caption: Reference
+   :caption: Methods and metrics
 
+   methods/index
+   methods/metrics
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Interfaces and reference
+
+   cli
+   gui
    api

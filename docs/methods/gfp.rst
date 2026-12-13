@@ -3,32 +3,36 @@ Greedy farthest point
 
 Method name ``"gfp"``, config :class:`~optiseed.api.GFPConfig`.
 
-Algorithm
----------
+How it works
+------------
 
-1. Draw exactly ``candidate_ratio * n`` uniform candidates in the unit cube.
-2. Choose the first point uniformly at random among the candidates.
-3. Repeatedly choose the candidate whose distance to its nearest already
-   selected point is largest. Ties go to the candidate with the smallest
-   index.
+Greedy farthest point builds a design by selecting well-separated points from
+a pool of random candidates in the unit cube:
+
+1. Draw ``candidate_ratio * n`` random candidate points uniformly in the unit
+   cube.
+2. Pick the first point uniformly at random from the pool.
+3. Repeatedly add the candidate that is farthest from its nearest already
+   selected point (ties go to the earlier candidate).
+
+Because each chosen point is removed from further consideration, the resulting
+design contains no duplicate points. Use ``"gfp"`` when you want large spacing
+between points and fast runtime—especially for large designs (above about
+1,000 points) or when adding points to an existing set with
+:func:`~optiseed.api.augment`.
 
 .. raw:: html
    :file: _diagrams/gfp.html
 
-The nearest-point distance of every candidate is stored and updated after
-each selection, so the cost is :math:`O(m \, n \, d)` for :math:`m`
-candidates, :math:`n` points and :math:`d` dimensions. This is the
-farthest-first traversal of Gonzalez (1985) restricted to a finite candidate
-pool; the selected points are distinct candidates, so the design has no
-duplicates. A larger ``candidate_ratio`` can improve the spacing, at a linear
-cost; it does not guarantee a larger minimum distance for a given seed.
+Options and trade-offs
+----------------------
 
-The default ``candidate_ratio=10`` balances spacing and uniformity. Larger
-candidate pools tend to move points toward the boundary, increasing
-centered discrepancy. In a benchmark of 200 points in six dimensions, a
-ratio of 30 increased minimum distance by 6.6% and centered discrepancy by
-58% relative to 10. The change in estimated covering radius was within
-seed-to-seed variation.
+``candidate_ratio`` (default ``10``)
+   Number of random candidates generated per requested point. The default of
+   ``10`` gives a practical balance between spacing and uniformity. Increasing
+   ``candidate_ratio`` takes linearly more time and can increase the minimum
+   distance, though larger candidate pools also push more points toward the
+   boundaries of the space and increase centered discrepancy.
 
 Example
 -------

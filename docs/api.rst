@@ -3,10 +3,10 @@ API reference
 
 .. module:: optiseed.api
 
-The public API lives in :mod:`optiseed.api`; every name below is also
-available from the top-level ``optiseed`` package (``optiseed.sample`` is
-``optiseed.api.sample``). Arguments after the positional ones are
-keyword-only. Invalid input raises :class:`ValueError`.
+The public API lives in :mod:`optiseed.api`, and every symbol below is also
+re-exported from the top-level ``optiseed`` package (so ``optiseed.sample`` is
+``optiseed.api.sample``). Optional arguments are keyword-only, and invalid
+input raises :class:`ValueError`.
 
 .. autosummary::
    :nosignatures:
@@ -58,6 +58,9 @@ Generating designs
 
 Constraints
 -----------
+
+See :doc:`constraints` for constraint syntax, examples, and choosing a
+candidate pool size.
 
 .. autofunction:: feasible_candidates
 
@@ -115,9 +118,8 @@ Candidate selection config
 .. py:data:: SelectCriterion
    :type: typing.Literal['maximin', 'maxpro']
 
-   Criterion of :class:`SelectConfig`. ``Literal`` is not checked at run
-   time, so :class:`SelectConfig` validates it and raises
-   :class:`ValueError` for unknown ones.
+   Selection criterion accepted by :class:`SelectConfig`. Unknown values raise
+   :class:`ValueError` at runtime.
 
 Method names and configs
 ------------------------
@@ -125,9 +127,8 @@ Method names and configs
 .. py:data:: Method
    :type: typing.Literal['sobol', 'lhs', 'gfp', 'best-candidate', 'maxpro']
 
-   Name of a sampling method. ``Literal`` is not checked at run time, so the
-   functions validate method names and raise :class:`ValueError` for unknown
-   ones.
+   Name of a sampling method. Unknown names raise :class:`ValueError` at
+   runtime.
 
    .. doctest::
 

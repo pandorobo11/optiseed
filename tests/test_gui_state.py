@@ -125,6 +125,13 @@ def test_config_field_kinds() -> None:
     }
 
 
+def test_config_field_help_covers_every_field() -> None:
+    for method in api.list_methods():
+        for field in state.config_fields(method):
+            assert field.help.strip()
+            assert (method, field.name) in state.CONFIG_FIELD_HELP
+
+
 def test_choice_field_labels_round_trip() -> None:
     field = state.config_fields("lhs")[0]
     assert field.choices == ("random-cd", None)

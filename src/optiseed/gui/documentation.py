@@ -25,6 +25,7 @@ DOCUMENTATION_TOPICS: dict[str, str] = {
     **{f"Method: {name}": f"methods/{name}.html" for name in api.list_methods()},
     "Quality metrics": "methods/metrics.html",
     "Augmenting existing points": "augment.html",
+    "Constrained designs": "constraints.html",
     "Selecting from candidates": "select.html",
     "Reproducibility": "reproducibility.html",
     "Command line": "cli.html",
@@ -151,9 +152,8 @@ def render_home_link() -> None:
     base_url = documentation_base_url()
     if base_url is None:
         st.caption(
-            "The manual is not built. Installed wheels include it; in a source "
-            "checkout, build it from the repository root and restart "
-            "optiseed-gui:"
+            "The manual is not built yet. Build it from the repository root "
+            "and restart optiseed-gui:"
         )
         st.code(BUILD_COMMAND, language="console")
         return

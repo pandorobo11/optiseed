@@ -89,18 +89,40 @@ def test_estimate_is_within_a_factor_of_three_of_measurements(
 @pytest.mark.parametrize(
     ("n_existing", "n_new", "n_dim", "continuous", "measured"),
     [
-        # Augmentation, where the greedy start dominates for many new points.
-        (100, 1600, 2, False, 8.0),
-        (100, 1600, 2, True, 8.7),
-        (100, 1600, 6, False, 15.1),
-        (100, 400, 6, True, 2.0),
-        (1000, 200, 6, True, 2.1),
+        # Default swap budget, with and without continuous refinement.
+        (100, 1600, 2, False, 3.24),
+        (100, 1600, 2, True, 4.51),
+        (100, 1600, 6, False, 9.01),
+        (100, 400, 6, True, 1.66),
+        (1000, 200, 6, True, 1.85),
     ],
 )
 def test_augment_estimate_is_within_a_factor_of_three_of_measurements(
     n_existing: int, n_new: int, n_dim: int, continuous: bool, measured: float
 ) -> None:
     config = api.MaxProConfig(continuous=continuous)
+    estimate = runtime.estimate_maxpro_seconds(
+        n_new, n_dim, config, n_existing=n_existing
+    )
+    assert measured / 3 < estimate < measured * 3
+
+
+@pytest.mark.parametrize(
+    ("n_existing", "n_new", "n_dim", "measured"),
+    [
+        (100, 1600, 2, 0.53),
+        (100, 1600, 6, 1.08),
+        (1000, 200, 6, 0.078),
+        (50, 50, 180, 0.042),
+        (50, 50, 200, 0.27),
+        (50, 50, 300, 0.43),
+    ],
+)
+def test_greedy_estimate_is_within_a_factor_of_three_of_measurements(
+    n_existing: int, n_new: int, n_dim: int, measured: float
+) -> None:
+    # Isolate placement so annealing and refinement cannot hide a bad estimate.
+    config = api.MaxProConfig(continuous=False, swap_iterations=1)
     estimate = runtime.estimate_maxpro_seconds(
         n_new, n_dim, config, n_existing=n_existing
     )

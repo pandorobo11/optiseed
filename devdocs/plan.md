@@ -53,7 +53,7 @@ src/optiseed/
 | 層 | パッケージ内で import してよいもの |
 |---|---|
 | `core/` | `core/` のみ |
-| `metrics/` | `core/` |
+| `metrics/` | `core/`、`metrics/`（射影の最小距離が `distance.py` の最近傍計算を再利用するため） |
 | `strategies/` | `core/`、`metrics/`（MaxPro が `metrics/maxpro.py` の基準計算を再利用するため） |
 | `io/` | `core/` |
 | `api.py` | `core/`、`metrics/`、`strategies/`、`io/` |

@@ -25,7 +25,8 @@ True
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Final
+from dataclasses import dataclass
+from typing import Final, Literal
 
 from optiseed import api
 from optiseed.gui import state
@@ -211,6 +212,29 @@ def refine_seconds_per_pair_dimension(n_dim: int) -> float:
     return REFINE_SECONDS + share * (REFINE_LOG_SECONDS - REFINE_SECONDS)
 
 
+def rounded_duration(seconds: float) -> tuple[int, Literal["s", "min"]]:
+    """Return a duration rounded for display, with its unit.
+
+    Parameters
+    ----------
+    seconds : float
+        Duration in seconds.
+
+    Returns
+    -------
+    tuple of (int, {"s", "min"})
+        Whole seconds (at least 1) below 90 s, whole minutes from 90 s on.
+
+    Examples
+    --------
+    >>> rounded_duration(0.2), rounded_duration(6.4), rounded_duration(200.0)
+    ((1, 's'), (6, 's'), (3, 'min'))
+    """
+    if seconds < 90:
+        return max(round(seconds), 1), "s"
+    return round(seconds / 60), "min"
+
+
 def format_seconds(seconds: float) -> str:
     """Return a short, rounded duration such as ``"about 7 s"``.
 
@@ -229,9 +253,82 @@ def format_seconds(seconds: float) -> str:
     >>> format_seconds(6.4), format_seconds(200.0)
     ('about 6 s', 'about 3 min')
     """
-    if seconds < 90:
-        return f"about {max(round(seconds), 1)} s"
-    return f"about {round(seconds / 60)} min"
+    amount, unit = rounded_duration(seconds)
+    return f"about {amount} {unit}"
+
+
+@dataclass(frozen=True)
+class SlowEstimate:
+    """A MaxPro run estimated to be slow enough to warn about.
+
+    Parameters
+    ----------
+    seconds : float
+        Estimated runtime in seconds.
+    continuous : bool
+        Whether the continuous refinement is on (it decides the advice).
+    """
+
+    seconds: float
+    continuous: bool
+
+
+def maxpro_slow_estimate(
+    n_new: int,
+    n_dim: int,
+    config_values: Mapping[str, object],
+    *,
+    n_existing: int = 0,
+    repeats: int = 1,
+    threshold: float = SLOW_THRESHOLD_SECONDS,
+) -> SlowEstimate | None:
+    """Return the estimate of a slow MaxPro run, or ``None`` if it is fast.
+
+    Parameters are those of :func:`maxpro_warning`, which words the result
+    in English; the GUI words it in the page's language.
+
+    Parameters
+    ----------
+    n_new : int
+        Number of points being placed.
+    n_dim : int
+        Number of dimensions.
+    config_values : Mapping of str to object
+        MaxPro config widget values, as accepted by
+        :func:`optiseed.gui.state.build_config`.
+    n_existing : int, default 0
+        Number of existing points kept fixed when augmenting.
+    repeats : int, default 1
+        Number of MaxPro designs run one after another; the estimate is
+        multiplied by it.
+    threshold : float, default SLOW_THRESHOLD_SECONDS
+        Estimated seconds above which an estimate is returned.
+
+    Returns
+    -------
+    SlowEstimate or None
+        The estimate, or ``None`` when it is at most ``threshold`` or the
+        config values are invalid (their error is shown when the run is
+        requested).
+
+    Examples
+    --------
+    >>> maxpro_slow_estimate(1000, 6, {"continuous": True}).continuous
+    True
+    >>> maxpro_slow_estimate(100, 6, {"continuous": True}) is None
+    True
+    """
+    try:
+        config = state.build_config("maxpro", config_values)
+    except ValueError:
+        return None
+    assert isinstance(config, api.MaxProConfig)
+    seconds = repeats * estimate_maxpro_seconds(
+        n_new, n_dim, config, n_existing=n_existing
+    )
+    if seconds <= threshold:
+        return None
+    return SlowEstimate(seconds, config.continuous)
 
 
 def maxpro_warning(
@@ -276,22 +373,22 @@ def maxpro_warning(
     >>> maxpro_warning(100, 6, {"continuous": True}) is None
     True
     """
-    try:
-        config = state.build_config("maxpro", config_values)
-    except ValueError:
-        return None
-    assert isinstance(config, api.MaxProConfig)
-    seconds = repeats * estimate_maxpro_seconds(
-        n_new, n_dim, config, n_existing=n_existing
+    estimate = maxpro_slow_estimate(
+        n_new,
+        n_dim,
+        config_values,
+        n_existing=n_existing,
+        repeats=repeats,
+        threshold=threshold,
     )
-    if seconds <= threshold:
+    if estimate is None:
         return None
     advice = (
         "turn off continuous or reduce the number of points"
-        if config.continuous
+        if estimate.continuous
         else "reduce the number of points or the swap iterations"
     )
     return (
-        f"MaxPro may take {format_seconds(seconds)} for this design "
+        f"MaxPro may take {format_seconds(estimate.seconds)} for this design "
         f"(rough estimate; varies by machine). To speed it up, {advice}."
     )

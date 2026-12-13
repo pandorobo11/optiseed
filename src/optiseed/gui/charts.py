@@ -184,6 +184,50 @@ class PointSet(Protocol):
 
 
 @dataclass(frozen=True)
+class ChartText:
+    """Titles of the chart axes, legends and tooltips, in the page's language.
+
+    The defaults are the English titles; the GUI passes the titles of the
+    selected language. Dimension names and roles are data and are never
+    translated here.
+
+    Parameters
+    ----------
+    count : str, default "count"
+        Title of the histogram count axis.
+    points : str, default "points"
+        Title of the role legend, of the nearest-neighbor count axis and of
+        the bin count in histogram tooltips.
+    start : str, default "from"
+        Tooltip title of a histogram bin's lower edge.
+    end : str, default "to"
+        Tooltip title of a histogram bin's upper edge.
+    role : str, default "role"
+        Tooltip title of a histogram bar's role.
+    nearest_neighbor : str, default "nearest-neighbor distance (unit cube)"
+        Title of the nearest-neighbor distance axis.
+
+    Examples
+    --------
+    >>> ChartText().points
+    'points'
+    >>> ChartText(points="点").count
+    'count'
+    """
+
+    count: str = "count"
+    points: str = "points"
+    start: str = "from"
+    end: str = "to"
+    role: str = "role"
+    nearest_neighbor: str = "nearest-neighbor distance (unit cube)"
+
+
+DEFAULT_CHART_TEXT: Final[ChartText] = ChartText()
+"""English chart titles, the default of the chart functions."""
+
+
+@dataclass(frozen=True)
 class MatrixOptions:
     """Options of the scatter-plot matrix.
 
@@ -887,6 +931,7 @@ def scatter_matrix_spec(
     *,
     roles: Sequence[str] | None = None,
     background: npt.ArrayLike | None = None,
+    text: ChartText = DEFAULT_CHART_TEXT,
 ) -> Spec:
     """Return a scatter-plot matrix of the chosen dimensions.
 
@@ -923,6 +968,8 @@ def scatter_matrix_spec(
         the point set in the scatter cells, with the role :data:`CANDIDATE_ROLE`. They
         use the display budget left by the point set's own points
         (:func:`background_indices`) and do not enter the histograms.
+    text : ChartText, optional
+        Axis, legend and tooltip titles; English by default.
 
     Returns
     -------
@@ -978,7 +1025,7 @@ def scatter_matrix_spec(
             indices=indices,
         )
     color_roles = [CANDIDATE_ROLE] * summary.shown_background + all_roles
-    color = _color_encoding(color_roles if k > 1 else all_roles)
+    color = _color_encoding(color_roles if k > 1 else all_roles, text)
     marker = marker_style(summary.shown_points + summary.shown_background)
     if color is not None and k > 1:
         opacity = _opacity_encoding(
@@ -1011,6 +1058,7 @@ def scatter_matrix_spec(
                         first_column=j == 0,
                         size=cell,
                         color=color,
+                        text=text,
                     )
                 )
             else:
@@ -1085,6 +1133,7 @@ def nearest_neighbor_spec(
     design: PointSet,
     *,
     roles: Sequence[str] | None = None,
+    text: ChartText = DEFAULT_CHART_TEXT,
 ) -> Spec | None:
     """Return a histogram of nearest-neighbor distances in the unit cube.
 
@@ -1102,6 +1151,8 @@ def nearest_neighbor_spec(
     roles : sequence of str or None, default None
         Role of each point; bars are colored by role when more than one role
         is present.
+    text : ChartText, optional
+        Axis and legend titles; English by default.
 
     Returns
     -------
@@ -1132,11 +1183,11 @@ def nearest_neighbor_spec(
             "field": "distance",
             "type": "quantitative",
             "bin": {"maxbins": NN_MAX_BINS, "extent": [0.0, float(distances.max())]},
-            "title": "nearest-neighbor distance (unit cube)",
+            "title": text.nearest_neighbor,
         },
-        "y": {"aggregate": "count", "type": "quantitative", "title": "points"},
+        "y": {"aggregate": "count", "type": "quantitative", "title": text.points},
     }
-    color = _color_encoding(all_roles)
+    color = _color_encoding(all_roles, text)
     if color is not None:
         encoding["color"] = color
     return {
@@ -1184,6 +1235,7 @@ def comparison_spec(
     unit_cube: bool = False,
     titles: Sequence[str] | None = None,
     cell_size: int = COMPARISON_CELL,
+    text: ChartText = DEFAULT_CHART_TEXT,
 ) -> Spec:
     """Return one panel per design side by side, for comparing methods.
 
@@ -1210,6 +1262,8 @@ def comparison_spec(
         Panel titles, one per design; ``None`` uses each design's method.
     cell_size : int, default COMPARISON_CELL
         Width and height of one panel in pixels.
+    text : ChartText, optional
+        Axis and tooltip titles; English by default.
 
     Returns
     -------
@@ -1292,6 +1346,7 @@ def comparison_spec(
                 size=cell_size,
                 color=None,
                 count_max=count_max,
+                text=text,
             )
         else:
             x_dim, y_dim = dimensions
@@ -1362,7 +1417,7 @@ def _domains(design: PointSet, unit_cube: bool) -> list[tuple[float, float]]:
     return [(float(lo), float(hi)) for lo, hi in design.space.bounds]
 
 
-def _color_encoding(roles: Sequence[str]) -> Spec | None:
+def _color_encoding(roles: Sequence[str], text: ChartText) -> Spec | None:
     present = list(dict.fromkeys(roles))
     if len(present) < 2:
         return None
@@ -1373,7 +1428,7 @@ def _color_encoding(roles: Sequence[str]) -> Spec | None:
     return {
         "field": "role",
         "type": "nominal",
-        "title": "points",
+        "title": text.points,
         "scale": {"domain": present, "range": colors},
         # Fixed symbols: the legend shows color and shape only.
         "legend": {
@@ -1452,11 +1507,12 @@ def _histogram_cell(
     size: int,
     color: Spec | None,
     count_max: int | None = None,
+    text: ChartText,
 ) -> Spec:
     lo, hi = domain
     scale = {"domain": [lo, hi], "nice": False, "zero": False}
     y_axis = _y_axis(
-        "count" if first_column else None,
+        text.count if first_column else None,
         True,
         orient="left" if first_column else "right",
     )
@@ -1480,10 +1536,10 @@ def _histogram_cell(
         },
         "y2": {"field": "top"},
         "tooltip": [
-            {"field": "start", "type": "quantitative", "title": "from"},
-            {"field": "end", "type": "quantitative", "title": "to"},
-            {"field": "count", "type": "quantitative", "title": "points"},
-            {"field": "role", "type": "nominal", "title": "role"},
+            {"field": "start", "type": "quantitative", "title": text.start},
+            {"field": "end", "type": "quantitative", "title": text.end},
+            {"field": "count", "type": "quantitative", "title": text.points},
+            {"field": "role", "type": "nominal", "title": text.role},
         ],
     }
     if color is not None:

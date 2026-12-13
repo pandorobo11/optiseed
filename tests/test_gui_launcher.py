@@ -195,3 +195,48 @@ def test_is_within_rejects_paths_on_other_drives(
 
     monkeypatch.setattr(os.path, "commonpath", raise_value_error)
     assert not launcher._is_within("D:/docs/index.html", "C:/docs")
+
+
+@pytest.mark.parametrize(
+    ("args", "language", "rest"),
+    [
+        ([], None, []),
+        (["--server.port", "8502"], None, ["--server.port", "8502"]),
+        (["--lang", "ja"], "ja", []),
+        (
+            ["--lang=en", "--server.headless", "true"],
+            "en",
+            ["--server.headless", "true"],
+        ),
+        (["--server.port", "1", "--lang", " JA "], "ja", ["--server.port", "1"]),
+        (["--lang", "ja", "--lang=en"], "en", []),
+        (["--language", "ja"], None, ["--language", "ja"]),
+    ],
+)
+def test_parse_language_option(
+    args: list[str], language: str | None, rest: list[str]
+) -> None:
+    assert launcher.parse_language_option(args) == (language, rest)
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--lang"], "after --lang, got nothing"),
+        (["--lang", "fr"], "one of en, ja, got 'fr'"),
+        (["--lang="], "one of en, ja, got ''"),
+    ],
+)
+def test_parse_language_option_rejects_invalid_values(
+    args: list[str], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        launcher.parse_language_option(args)
+
+
+def test_help_text_describes_language_option() -> None:
+    assert launcher.wants_help(["-h"]) and launcher.wants_help(["x", "--help"])
+    assert not launcher.wants_help(["--server.port", "8502"])
+    assert "--lang {en,ja}" in launcher.HELP_TEXT
+    assert "OPTISEED_GUI_LANGUAGE" in launcher.HELP_TEXT
+    assert "Language / 言語" in launcher.HELP_TEXT

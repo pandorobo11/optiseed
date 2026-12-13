@@ -20,6 +20,12 @@ msgstr "オプションの GUI は Streamlit アプリとして提供されま�
 msgid "Any extra flags are forwarded to ``streamlit run``, for example ``optiseed-gui --server.port 8502``. The library and the ``optiseed`` CLI work without the ``gui`` extra installed."
 msgstr "追加のフラグはそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。ライブラリと ``optiseed`` CLI は ``gui`` extra なしでも動作します。"
 
+msgid "The page is available in English and Japanese. Switch it at any time with **Language / 言語** at the top of the sidebar; your inputs and results are kept. The choice is added to the page URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it. To choose the language at launch, use ``--lang``:"
+msgstr "画面は英語と日本語に対応しています。サイドバー上部の **Language / 言語** でいつでも切り替えられ、入力内容と結果はそのまま保持されます。選択はページの URL に ``?lang=en`` または ``?lang=ja`` として追加されるため、ページを再読み込みしても維持されます。起動時に言語を指定するには ``--lang`` を使います:"
+
+msgid "or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``. Otherwise the page follows the browser's language (Japanese for a Japanese browser, English for any other). Method names, table column names, downloaded files, and library error messages stay in English. ``optiseed-gui --help`` lists the options."
+msgstr "または環境変数 ``OPTISEED_GUI_LANGUAGE`` に ``en`` か ``ja`` を設定します。どちらも指定しない場合は、ブラウザーの言語に従います（日本語のブラウザーでは日本語、それ以外では英語）。手法名、表の列名、ダウンロードされるファイル、ライブラリのエラーメッセージは英語のままです。オプションの一覧は ``optiseed-gui --help`` で確認できます。"
+
 msgid "The optiseed GUI: the sidebar with the number of points, a bounds table with the dimensions temperature, pressure, and time, and the seed; the Generate tab with a 30-point MaxPro design, its points table, and its scatter-plot matrix."
 msgstr "optiseed GUI の画面: 点数、次元 temperature・pressure・time の範囲テーブル、シードを備えたサイドバーと、30 点の MaxPro 計画・点テーブル・散布図行列を表示する Generate タブ。"
 
@@ -191,8 +197,8 @@ msgstr "エントリーポイント"
 msgid "Launch the optiseed Streamlit app (``optiseed-gui``)."
 msgstr "optiseed の Streamlit アプリ（ ``optiseed-gui`` ）を起動します。"
 
-msgid "Runs ``streamlit run`` on the bundled page in this process. Command-line arguments after ``optiseed-gui`` are passed on to ``streamlit run``, for example ``optiseed-gui --server.port 8502``."
-msgstr "同梱されたページに対して現在のプロセスで ``streamlit run`` を実行します。 ``optiseed-gui`` の後に続くコマンドライン引数はそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。"
+msgid "Runs ``streamlit run`` on the bundled page in this process. Command-line arguments after ``optiseed-gui`` are passed on to ``streamlit run``, for example ``optiseed-gui --server.port 8502``, except ``--lang en`` or ``--lang ja``, which chooses the page's language and is passed to the page in ``OPTISEED_GUI_LANGUAGE`` (the variable's previous value is restored when Streamlit exits). ``--help`` prints these options before the help of ``streamlit run``."
+msgstr "同梱されたページに対して現在のプロセスで ``streamlit run`` を実行します。 ``optiseed-gui`` の後に続くコマンドライン引数はそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。ただし ``--lang en`` または ``--lang ja`` は画面の言語を選び、 ``OPTISEED_GUI_LANGUAGE`` 経由でページに渡されます（Streamlit の終了時に環境変数は元の値に復元されます）。 ``--help`` は ``streamlit run`` のヘルプの前にこれらのオプションを表示します。"
 
 msgid "When a rendered HTML manual is available (``OPTISEED_DOCS_DIR``, the source checkout's ``docs/_build/html``, or the manual bundled in the wheel), it is served on ``127.0.0.1`` on a free port while the app runs, and its URL is passed to the page in ``OPTISEED_DOCS_URL``. The server is stopped and the variable's previous value restored when Streamlit exits."
 msgstr "レンダリング済みの HTML マニュアルが利用可能な場合（ ``OPTISEED_DOCS_DIR`` 、ソースチェックアウトの ``docs/_build/html`` 、または wheel に同梱されたマニュアル）、アプリ実行中 ``127.0.0.1`` の空きポートで配信され、その URL が ``OPTISEED_DOCS_URL`` 経由でページに渡されます。Streamlit の終了時にサーバーは停止し、環境変数は元の値に復元されます。"
@@ -209,5 +215,5 @@ msgstr "Streamlit がインストールされていない場合（ ``gui`` extra
 msgid "SystemExit"
 msgstr "SystemExit"
 
-msgid "With Streamlit's exit status when the server stops."
-msgstr "サーバー停止時の Streamlit の終了ステータス。"
+msgid "With Streamlit's exit status when the server stops, or with an error message when ``--lang`` is invalid."
+msgstr "サーバー停止時の Streamlit の終了ステータス、または ``--lang`` が無効な場合のエラーメッセージ。"

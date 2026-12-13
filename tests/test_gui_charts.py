@@ -1061,3 +1061,33 @@ def test_existing_points_stay_opaque_without_background(
         "existing": charts.FOREGROUND_OPACITY,
         new_role: marker["opacity"],
     }
+
+
+def test_chart_text_sets_titles() -> None:
+    space = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
+    design = api.sample(6, space, "lhs", seed=0)
+    text = charts.ChartText(
+        count="C", points="P", start="S", end="E", role="R", nearest_neighbor="N"
+    )
+    roles = ["existing"] * 2 + ["new"] * 4
+    matrix = charts.scatter_matrix_spec(
+        design, charts.MatrixOptions(dimensions=(0, 1)), roles=roles, text=text
+    )
+    histogram = matrix["vconcat"][0]["hconcat"][0]["encoding"]
+    assert histogram["y"]["axis"]["title"] == "C"
+    assert [item["title"] for item in histogram["tooltip"]] == ["S", "E", "P", "R"]
+    assert histogram["color"]["title"] == "P"
+    nearest = charts.nearest_neighbor_spec(design, roles=roles, text=text)
+    assert nearest is not None
+    assert nearest["encoding"]["x"]["title"] == "N"
+    assert nearest["encoding"]["y"]["title"] == "P"
+    compared = charts.comparison_spec([design], (1,), text=text)
+    panel = compared["vconcat"][0]["hconcat"][0]["encoding"]
+    assert panel["y"]["axis"]["title"] == "C"
+    # The default titles are English.
+    default = charts.nearest_neighbor_spec(design)
+    assert default is not None
+    assert (
+        default["encoding"]["x"]["title"] == charts.DEFAULT_CHART_TEXT.nearest_neighbor
+    )
+    assert charts.DEFAULT_CHART_TEXT == charts.ChartText()

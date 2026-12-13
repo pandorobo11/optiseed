@@ -120,6 +120,8 @@ select = ["B", "E", "F", "I", "N", "NPY", "RUF", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["N802"]
+# Japanese text uses full-width punctuation such as （）.
+"src/optiseed/gui/i18n/ja.py" = ["RUF001"]
 
 [tool.mypy]
 python_version = "3.12"

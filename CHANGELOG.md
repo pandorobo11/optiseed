@@ -7,6 +7,20 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- GUI: English and Japanese. A **Language / 言語** selector at the top of
+  the sidebar switches the page between English and 日本語 without
+  changing any input or result, and records the choice in the URL
+  (`?lang=en` or `?lang=ja`) so a reload keeps it. Without a selection the
+  page follows `?lang=`, then `optiseed-gui --lang en|ja` (or the
+  `OPTISEED_GUI_LANGUAGE` environment variable), then the browser's
+  language; invalid values are ignored. The page title, the sidebar, the
+  tab labels and the **Generate** tab (including its chart titles and the
+  MaxPro runtime warning) are translated so far; the other tabs follow.
+  Method names, table column names, downloaded CSV/JSON files and library
+  error messages stay in English, and the English page is unchanged. Option
+  widgets (bounds mode, plot coordinates, candidate source, comparison
+  focus) now hold language-independent ids. No sampled point changes.
+
 - GUI **Select** tab: constrained regions. **Candidates** is now **Generate
   in the space** (the default) or **Upload CSV**. An optional
   **Constraints** text area takes conditions in the syntax of

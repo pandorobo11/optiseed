@@ -108,7 +108,7 @@ def _matrix_rows(app: AppTest) -> list[list[dict[str, Any]]]:
 
 
 def _text_mode(app: AppTest) -> None:
-    app.segmented_control(key="space:mode").set_value("Text").run()
+    app.segmented_control(key="space:mode").set_value("text").run()
     assert not app.exception
 
 
@@ -263,7 +263,7 @@ def test_page_shows_report_plot_and_downloads() -> None:
         len(_generate_tab(app).get("dataframe")) == 2
     )  # no strata table: one bin per point
 
-    app.radio(key="plot_coordinates").set_value("Unit cube").run()
+    app.radio(key="plot_coordinates").set_value("unit-cube").run()
     assert not app.exception
     starts = [bar["start"] for bar in _matrix_rows(app)[1][1]["data"]["values"]]
     assert starts == pytest.approx([k / 8 for k in range(8)])
@@ -357,7 +357,7 @@ def test_many_points_show_strata_table_and_scatter_subset(
 
 def test_table_mode_is_default_and_generates_default_space() -> None:
     app = _app()
-    assert app.segmented_control(key="space:mode").value == "Table"
+    assert app.segmented_control(key="space:mode").value == "table"
     assert _table(app) == {
         "name": ["x0", "x1"],
         "lower": [0.0, 0.0],
@@ -407,7 +407,7 @@ def test_text_mode_ignores_table_and_table_mode_ignores_text() -> None:
     design = _generate(app)
     assert design.space == api.Space(np.array([[0.0, 2.0]]), ("a",))
 
-    app.segmented_control(key="space:mode").set_value("Table").run()
+    app.segmented_control(key="space:mode").set_value("table").run()
     assert len(app.sidebar.text_area) == 0
     design = _generate(app)
     assert design.space.names == ("x0", "x1")
@@ -423,7 +423,7 @@ def test_switching_modes_keeps_text_and_table_edits() -> None:
     app.run()
     _text_mode(app)
     app.text_area(key="space:text").input("a, 0, 2").run()
-    app.segmented_control(key="space:mode").set_value("Table").run()
+    app.segmented_control(key="space:mode").set_value("table").run()
     assert _table(app) == {
         "name": ["w", "h"],
         "lower": [0.0, 0.0],
@@ -441,7 +441,7 @@ def test_quick_fill_resets_table() -> None:
     app.number_input(key="space:fill_upper").set_value(4.0)
     app.button(key="space:fill").click().run()
     assert not app.exception
-    assert app.segmented_control(key="space:mode").value == "Table"
+    assert app.segmented_control(key="space:mode").value == "table"
     assert _table(app) == {
         "name": ["x0", "x1", "x2"],
         "lower": [-2.5, -2.5, -2.5],
@@ -479,7 +479,7 @@ def test_file_load_replaces_table(tmp_path: Path, kind: str) -> None:
         path.name, path.read_bytes(), "application/json"
     ).run()
     assert not app.exception
-    assert app.segmented_control(key="space:mode").value == "Table"
+    assert app.segmented_control(key="space:mode").value == "table"
     assert _table(app) == {
         "name": ["width", "height", "angle"],
         "lower": [-5.0, 100.0, 0.0],
@@ -489,7 +489,7 @@ def test_file_load_replaces_table(tmp_path: Path, kind: str) -> None:
         f"Loaded 3 dimension(s) from {path.name}."
     ]
     _fill(app, method="sobol", seed="2", bounds="0, 1")
-    app.segmented_control(key="space:mode").set_value("Table").run()
+    app.segmented_control(key="space:mode").set_value("table").run()
     design = _generate(app)
     assert design == api.sample(N_SAMPLES, SPACE, "sobol", seed=2)
 
@@ -517,7 +517,7 @@ def test_deleting_every_row_then_switching_modes_keeps_table_usable() -> None:
     }
     app.run()
     _text_mode(app)
-    app.segmented_control(key="space:mode").set_value("Table").run()
+    app.segmented_control(key="space:mode").set_value("table").run()
     assert not app.exception
     assert _table(app) == {"name": [""], "lower": [None], "upper": [None]}
     app.button(key="generate").click().run()
@@ -544,10 +544,10 @@ def test_table_edit_sent_with_mode_change_is_kept() -> None:
         "added_rows": [{"name": "z", "lower": 2.0, "upper": 3.0}],
         "deleted_rows": [0],
     }
-    app.segmented_control(key="space:mode").set_value("Text").run()
+    app.segmented_control(key="space:mode").set_value("text").run()
     assert not app.exception
     assert len(app.sidebar.data_editor) == 0
-    app.segmented_control(key="space:mode").set_value("Table").run()
+    app.segmented_control(key="space:mode").set_value("table").run()
     assert not app.exception
     expected = {"name": ["h", "z"], "lower": [0.0, 2.0], "upper": [9.0, 3.0]}
     assert _table(app) == expected
@@ -610,8 +610,8 @@ def test_fractional_edit_after_integer_edits_and_mode_switch_is_kept() -> None:
         "added_rows": [],
         "deleted_rows": [],
     }
-    app.segmented_control(key="space:mode").set_value("Text").run()
-    app.segmented_control(key="space:mode").set_value("Table").run()
+    app.segmented_control(key="space:mode").set_value("text").run()
+    app.segmented_control(key="space:mode").set_value("table").run()
     assert not app.exception
     app.session_state[_table_key(app)] = {
         "edited_rows": {0: {"upper": 2.75}},
@@ -904,7 +904,7 @@ def test_changing_plot_options_does_not_recompute(
 
     monkeypatch.setattr(api, "sample", no_sampling)
     app.selectbox(key="compare:x").set_value(2).run()
-    app.radio(key="compare:coordinates").set_value("Unit cube").run()
+    app.radio(key="compare:coordinates").set_value("unit-cube").run()
     assert not app.exception
     assert app.session_state["comparison"] is result
     (spec,) = [
@@ -1050,7 +1050,7 @@ def test_blank_seed_comparison_stays_current() -> None:
     app = _app()
     _fill_comparison(app, seed="", methods=["sobol", "lhs"])
     _compare(app)
-    app.radio(key="compare:coordinates").set_value("Unit cube").run()
+    app.radio(key="compare:coordinates").set_value("unit-cube").run()
     assert _compare_outputs(app) == (1, 1, 7)
     assert _stale_message(app) == []
 
@@ -1114,7 +1114,7 @@ def test_generate_report_is_not_recomputed_on_rerun(
         raise AssertionError("reruns must not evaluate the design again")
 
     monkeypatch.setattr(api, "evaluate", no_evaluate)
-    app.radio(key="plot_coordinates").set_value("Unit cube").run()
+    app.radio(key="plot_coordinates").set_value("unit-cube").run()
     app.multiselect(key="compare:methods").set_value(["lhs"]).run()
     assert not app.exception
     assert app.session_state["design_report"][1] == report
@@ -1324,7 +1324,7 @@ def test_focus_change_reserializes_only_the_summary(
     _compare(app)
     expected = {"design_json": 2, "points_csv": 2, "metrics_csv": 1, "summary_csv": 1}
     assert calls == expected
-    app.radio(key="compare:coordinates").set_value("Unit cube").run()
+    app.radio(key="compare:coordinates").set_value("unit-cube").run()
     assert calls == expected
     app.selectbox(key="compare:focus").set_value("Coverage").run()
     assert not app.exception

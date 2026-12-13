@@ -47,7 +47,7 @@ def _csv(points: np.ndarray, space: api.Space = SPACE) -> bytes:
 def _app(bounds: str = BOUNDS_TEXT, source: str | None = candidates.UPLOAD) -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
-    app.segmented_control(key="space:mode").set_value("Text").run()
+    app.segmented_control(key="space:mode").set_value("text").run()
     app.text_area(key="space:text").input(bounds)
     app.text_input(key="seed").input("7")
     app.number_input(key="select:n").set_value(N_SELECT).run()

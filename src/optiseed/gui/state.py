@@ -7,7 +7,7 @@ the library only through :mod:`optiseed.api` and does not import Streamlit.
 
 Examples
 --------
->>> bounds = BoundsInput("Table", rows={"name": ["width", "angle"],
+>>> bounds = BoundsInput("table", rows={"name": ["width", "angle"],
 ...                                       "lower": [0.0, -5.0],
 ...                                       "upper": [10.0, 5.0]})
 >>> request = build_request(
@@ -55,10 +55,10 @@ DEFAULT_BOUNDS_TEXT: Final[str] = "x0, 0.0, 1.0\nx1, 0.0, 1.0"
 BOUNDS_COLUMNS: Final[tuple[str, str, str]] = ("name", "lower", "upper")
 """Columns of the bounds table, in display order."""
 
-BoundsMode = Literal["Table", "Text"]
+BoundsMode = Literal["table", "text"]
 """How the bounds are entered: the table editor or the text area."""
 
-BOUNDS_MODES: Final[tuple[BoundsMode, BoundsMode]] = ("Table", "Text")
+BOUNDS_MODES: Final[tuple[BoundsMode, BoundsMode]] = ("table", "text")
 """Choices of the bounds-mode control; the first one is the default."""
 
 BoundsRows = dict[str, list[object]]
@@ -735,13 +735,13 @@ class BoundsInput:
 
     Parameters
     ----------
-    mode : {"Table", "Text"}
+    mode : {"table", "text"}
         Which input is used.
     text : str, optional
-        Value of the text area; used when ``mode`` is ``"Text"``. See
+        Value of the text area; used when ``mode`` is ``"text"``. See
         :func:`parse_space`.
     rows : Mapping of str to sequence, optional
-        Value of the table editor; used when ``mode`` is ``"Table"``. See
+        Value of the table editor; used when ``mode`` is ``"table"``. See
         :func:`parse_bounds_rows`.
 
     Raises
@@ -751,9 +751,9 @@ class BoundsInput:
 
     Examples
     --------
-    >>> BoundsInput("Text", text="0, 1\\n2, 3").to_space().names
+    >>> BoundsInput("text", text="0, 1\\n2, 3").to_space().names
     ('x0', 'x1')
-    >>> BoundsInput("Table", text="ignored",
+    >>> BoundsInput("table", text="ignored",
     ...             rows={"lower": [0.0], "upper": [1.0]}).to_space().n_dim
     1
     """
@@ -782,7 +782,7 @@ class BoundsInput:
         ValueError
             If the selected input is invalid.
         """
-        if self.mode == "Text":
+        if self.mode == "text":
             return parse_space(self.text)
         return parse_bounds_rows(self.rows)
 

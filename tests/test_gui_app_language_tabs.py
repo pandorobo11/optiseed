@@ -150,7 +150,9 @@ def test_compare_tab_in_japanese(media: list[MemoryMediaFileStorage]) -> None:
     ]
     markdown = _texts(app.tabs[1], "markdown")
     assert "実効シード: `7`" in markdown
-    assert any(text.startswith("2〜2 回目のシード（派生）: `") for text in markdown)
+    seeds = f"`{result.seeds[1]}`"
+    assert f"2 回目のシード（派生）: {seeds}" in markdown
+    assert not any("〜" in text for text in markdown)
     focus = app.selectbox(key="compare:focus")
     assert focus.label == "重視する指標"
     assert focus.help.startswith("総合評価に使う品質指標を選びます。")
@@ -256,7 +258,7 @@ def test_augment_tab_in_japanese() -> None:
     assert app.number_input(key="augment:n_new").label == "新しい点の数"
     method = app.selectbox(key="augment:method")
     assert method.label == "手法"
-    assert method.help.startswith("Sobol' と Latin hypercube の計画は")
+    assert method.help.startswith("Sobol' と LHS（ラテン超方格）の計画は")
     assert app.button(key="augment_run").label == "追加配置"
     assert app.button(key="augment:clear").label == "クリア"
     assert "既存点を入力して「追加配置」を押してください。" in _texts(
@@ -313,7 +315,13 @@ def test_augment_upload_problems_in_japanese() -> None:
     other = api.Space(np.array([[0.0, 1.0], [0.0, 2.0]]), ("a", "b"))
     previous = api.sample(4, other, "sobol", seed=0)
     _upload(app, "augment:upload", "old.json", state.design_json(previous))
-    assert _texts(app.tabs[2], "error")[0].startswith("エラー: the space of 'old.json'")
+    error = _texts(app.tabs[2], "error")[0]
+    # The library message stays in English; the guidance is translated.
+    assert error.startswith("エラー: the space of 'old.json'")
+    assert error.endswith(
+        "]]. 既存点はサイドバーの探索空間に属している必要があります。計画の探索空間を"
+        "サイドバーに読み込むか、サイドバーで範囲を編集してください。"
+    )
     assert app.button(key="augment:load_space").label == (
         "old.json の探索空間をサイドバーに読み込む"
     )
@@ -478,6 +486,18 @@ def test_select_tab_uploaded_in_japanese() -> None:
     design = api.sample(4, other, "sobol", seed=0)
     app.text_area(key="select:constraints").input("").run()
     _upload(app, "select:candidates:upload", "old.json", state.design_json(design))
+    error = _texts(app.tabs[3], "error")[0]
+    assert error.startswith("エラー: the space of 'old.json'")
+    assert error.endswith(
+        "]]. 候補点はサイドバーの探索空間に属している必要があります。計画の探索空間を"
+        "サイドバーに読み込むか、サイドバーで範囲を編集してください。"
+    )
+    _switch(app, "en")
+    assert _texts(app.tabs[3], "error")[0].endswith(
+        "]]. The candidates must belong to the space in the sidebar; load the "
+        "design's space into the sidebar or edit the bounds there."
+    )
+    _switch(app, "ja")
     assert app.button(key="select:candidates:load_space").label == (
         "old.json の探索空間をサイドバーに読み込む"
     )

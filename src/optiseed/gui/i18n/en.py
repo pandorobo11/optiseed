@@ -209,6 +209,10 @@ MESSAGES: Final[dict[str, str]] = {
         "Fix the bounds in the sidebar to read {name} and enter existing points."
     ),
     "points.fix_bounds": "Fix the bounds in the sidebar to enter existing points.",
+    "points.mismatch.hint": (
+        "The existing points must belong to the space in the sidebar; load the "
+        "design's space into the sidebar or edit the bounds there."
+    ),
     "points.column_mismatch": (
         "The existing points have {n_columns} column(s), but the space in the "
         "sidebar has {n_dim} dimension(s). Restore the space, or clear the points."
@@ -250,6 +254,7 @@ MESSAGES: Final[dict[str, str]] = {
     "compare.subheader": "{n_samples} points, {n_methods} method(s){repeats}",
     "compare.subheader.repeats": ", {n_repeats} repeats",
     "compare.seed_drawn": " (drawn and shared by every method)",
+    "compare.repeat_seed": "Seed of repeat 2 (derived): {seeds}",
     "compare.repeat_seeds": "Seeds of repeats 2 to {n_repeats} (derived): {seeds}",
     "compare.focus": "Focus",
     "compare.focus.help": (
@@ -375,6 +380,10 @@ MESSAGES: Final[dict[str, str]] = {
         "Fix the bounds in the sidebar to read the candidates of {name}."
     ),
     "select.candidates.count": "{n} candidate(s) from {name}.",
+    "select.candidates.mismatch.hint": (
+        "The candidates must belong to the space in the sidebar; load the design's "
+        "space into the sidebar or edit the bounds there."
+    ),
     "select.existing": "**Existing points** (optional)",
     "select.existing.caption": (
         "Points already chosen: the selection keeps away from them, and the "

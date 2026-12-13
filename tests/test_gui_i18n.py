@@ -165,28 +165,50 @@ def test_language_names() -> None:
     assert i18n.LANGUAGES[0] == i18n.DEFAULT_LANGUAGE == "en"
 
 
-@pytest.mark.parametrize("widget", sorted(app.OPTION_LABELS))
-@pytest.mark.parametrize("language", i18n.LANGUAGES)
-def test_option_labels_round_trip(widget: str, language: i18n.Language) -> None:
+# The option ids of each widget with translated option labels, written out
+# independently of the mappings so that a missing or merged option fails.
+EXPECTED_OPTION_IDS: dict[str, tuple[str, ...]] = {
+    "plot coordinates": ("real", "unit-cube"),
+    "bounds mode": ("table", "text"),
+    "candidate source": ("generate", "upload"),
+    "comparison focus": ("All metrics", "Coverage", "Projection", "Uniformity"),
+}
+
+
+def test_option_label_widgets() -> None:
+    assert list(app.OPTION_LABELS) == list(EXPECTED_OPTION_IDS)
+
+
+@pytest.mark.parametrize("widget", sorted(EXPECTED_OPTION_IDS))
+def test_option_labels_round_trip(widget: str) -> None:
     labels = app.OPTION_LABELS[widget]
-    shown = [i18n.translate(language, key) for key in labels.values()]
-    # Two options never share an id or a label, in this language or across
-    # languages (a stale label of the other language maps back to its id).
-    assert len(set(labels)) == len(labels)
-    assert len(set(shown)) == len(shown)
-    pairs = {
-        (i18n.translate(other, key), option)
-        for other in i18n.LANGUAGES
-        for option, key in labels.items()
+    expected = EXPECTED_OPTION_IDS[widget]
+    assert tuple(labels) == expected
+    shown = {
+        language: [i18n.translate(language, labels[option]) for option in expected]
+        for language in i18n.LANGUAGES
     }
-    every_label = dict(pairs)
-    assert len(every_label) == len(pairs)
-    for option, label in zip(labels, shown, strict=True):
+    for language in i18n.LANGUAGES:
+        # Two options never share a label within a language.
+        assert len(set(shown[language])) == len(expected), (language, shown)
+    # A label of one language never stands for another option in another
+    # language (a stale label of the other language maps back to its id).
+    owners: dict[str, set[str]] = {}
+    for language in i18n.LANGUAGES:
+        for option, label in zip(expected, shown[language], strict=True):
+            owners.setdefault(label, set()).add(option)
+    assert all(len(options) == 1 for options in owners.values()), owners
+    for index, option in enumerate(expected):
         assert app.option_id(option, labels) == option
-        assert app.option_id(label, labels) == option
-        assert every_label[label] == option
-        # A label is never another option's id.
-        assert label not in set(labels) - {option}
+        for language in i18n.LANGUAGES:
+            label = shown[language][index]
+            assert app.option_id(label, labels) == option
+            # A label is never another option's id.
+            assert label not in set(expected) - {option}
+            # en <-> ja round trip: the label maps back to the id, whose
+            # label in the other language maps back to the same id.
+            for other in i18n.LANGUAGES:
+                assert app.option_id(shown[other][index], labels) == option
 
 
 def test_option_label_mappings_cover_their_widgets() -> None:

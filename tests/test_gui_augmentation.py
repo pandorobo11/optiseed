@@ -136,7 +136,8 @@ def test_read_design_json_with_other_space() -> None:
         augmentation.read_points_file("d.JSON", state.design_json(design), SPACE)
     assert info.value.space == other
     assert "'d.JSON'" in str(info.value)
-    assert "load the design's space into the sidebar" in str(info.value)
+    # The page adds its guidance on resolving the mismatch.
+    assert "load the design's space into the sidebar" not in str(info.value)
 
 
 def test_read_invalid_design_json_names_the_file() -> None:

@@ -54,12 +54,6 @@ CRITERION_HELP: Final[dict[str, str]] = {
 }
 """One-line description of each selection criterion."""
 
-CANDIDATES_HINT: Final[str] = (
-    "The candidates must belong to the space in the sidebar; load the design's "
-    "space into the sidebar or edit the bounds there."
-)
-"""Last sentence of the space-mismatch message of uploaded candidates."""
-
 
 def _same_filter(
     first: candidate_sources.FilteredCandidates | None,

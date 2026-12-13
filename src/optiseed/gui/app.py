@@ -447,6 +447,15 @@ def _show_error(message: str) -> None:
     st.error(t("common.error", message=message))
 
 
+def _with_hint(message: str, key: str) -> str:
+    """Return a library error ``message`` followed by the GUI guidance ``key``.
+
+    The library message stays in English; the guidance, which says how to
+    resolve the error in the page, is in the page's language.
+    """
+    return f"{message} {t(key)}"
+
+
 def _chart_text() -> charts.ChartText:
     """Return the chart titles and role labels in the page's language."""
     return charts.ChartText(
@@ -941,6 +950,8 @@ def _candidates_input(
         return None, t(INVALID_BOUNDS)
     candidates, error, space_mismatch = _read_candidates(name, data, space)
     if candidates is None:
+        if space_mismatch:
+            error = _with_hint(error, "select.candidates.mismatch.hint")
         _show_error(error)
         if space_mismatch:
             st.button(
@@ -986,9 +997,7 @@ def _read_candidates(
     st.session_state.pop(CANDIDATES_READ_KEY, None)
     del cached
     try:
-        candidates = augmentation.read_points_file(
-            name, data, space, hint=selection.CANDIDATES_HINT
-        )
+        candidates = augmentation.read_points_file(name, data, space)
     except ValueError as error:
         outcome = (None, str(error), isinstance(error, augmentation.SpaceMismatchError))
     else:
@@ -1294,7 +1303,7 @@ def _resolve_space_mismatch(keys: _PointsKeys, space: api.Space) -> str:
     try:
         points = augmentation.read_points_file(name, data, space)
     except augmentation.SpaceMismatchError as error:
-        message = str(error)
+        message = _with_hint(str(error), "points.mismatch.hint")
         _show_error(message)
         st.button(
             t("common.load_space", name=name),
@@ -2041,7 +2050,10 @@ def _show_comparison(result: comparison.Comparison) -> None:
     st.markdown(t("common.effective_seed", seed=result.seed) + drawn)
     if n_repeats > 1:
         seeds = ", ".join(f"`{seed}`" for seed in result.seeds[1:])
-        st.markdown(t("compare.repeat_seeds", n_repeats=n_repeats, seeds=seeds))
+        if n_repeats == 2:
+            st.markdown(t("compare.repeat_seed", seeds=seeds))
+        else:
+            st.markdown(t("compare.repeat_seeds", n_repeats=n_repeats, seeds=seeds))
     if COMPARE_FOCUS_WIDGET not in st.session_state:
         # Streamlit forgets a widget's value while it is not shown; restore the
         # focus chosen before the results were hidden.

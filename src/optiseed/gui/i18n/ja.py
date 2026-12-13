@@ -210,6 +210,10 @@ MESSAGES: Final[dict[str, str]] = {
         "{name} を読み込んで既存点を入力するには、サイドバーの範囲を修正してください。"
     ),
     "points.fix_bounds": "既存点を入力するには、サイドバーの範囲を修正してください。",
+    "points.mismatch.hint": (
+        "既存点はサイドバーの探索空間に属している必要があります。計画の探索空間を"
+        "サイドバーに読み込むか、サイドバーで範囲を編集してください。"
+    ),
     "points.column_mismatch": (
         "既存点は {n_columns} 列ですが、サイドバーの探索空間は {n_dim} 次元です。"
         "探索空間を元に戻すか、既存点をクリアしてください。"
@@ -253,6 +257,7 @@ MESSAGES: Final[dict[str, str]] = {
     "compare.subheader": "{n_samples} 点、{n_methods} 手法{repeats}",
     "compare.subheader.repeats": "、{n_repeats} 回反復",
     "compare.seed_drawn": "（自動で選ばれ、すべての手法で共通）",
+    "compare.repeat_seed": "2 回目のシード（派生）: {seeds}",
     "compare.repeat_seeds": "2〜{n_repeats} 回目のシード（派生）: {seeds}",
     "compare.focus": "重視する指標",
     "compare.focus.help": (
@@ -309,7 +314,7 @@ MESSAGES: Final[dict[str, str]] = {
     "augment.existing": "**既存点**",
     "augment.n_new": "新しい点の数",
     "augment.method.help": (
-        "Sobol' と Latin hypercube の計画は全体の構造に依存するため、"
+        "Sobol' と LHS（ラテン超方格）の計画は全体の構造に依存するため、"
         "任意の点の周りへの追加配置には使えません。"
     ),
     "augment.button": "追加配置",
@@ -375,6 +380,10 @@ MESSAGES: Final[dict[str, str]] = {
         "{name} の候補点を読み込むには、サイドバーの範囲を修正してください。"
     ),
     "select.candidates.count": "{name} から候補点 {n} 個。",
+    "select.candidates.mismatch.hint": (
+        "候補点はサイドバーの探索空間に属している必要があります。計画の探索空間を"
+        "サイドバーに読み込むか、サイドバーで範囲を編集してください。"
+    ),
     "select.existing": "**既存点**（任意）",
     "select.existing.caption": (
         "すでに選んだ点です。選択はこれらの点から離れた点を選び、品質レポートには"

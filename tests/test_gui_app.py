@@ -1139,6 +1139,16 @@ def test_repeats_input_defaults_to_one_and_reproduces_single_comparison() -> Non
     assert "repeat 1" not in captions
 
 
+def test_two_repeats_name_the_single_derived_seed() -> None:
+    app = _app()
+    _fill_comparison(app, seed="4", methods=["sobol", "lhs"])
+    app.number_input(key="compare:repeats").set_value(2).run()
+    result = _compare(app)
+    markdown = [element.value for element in _compare_tab(app).markdown]
+    assert f"Seed of repeat 2 (derived): `{result.seeds[1]}`" in markdown
+    assert not any("Seeds of repeats" in text for text in markdown)
+
+
 def test_repeated_comparison_shows_means_assessment_and_downloads(
     media: list[MemoryMediaFileStorage],
 ) -> None:

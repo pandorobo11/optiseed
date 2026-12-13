@@ -201,18 +201,17 @@ def test_selected_points_are_a_chart_point_set() -> None:
     assert roles == ["candidate"] * 6 + ["existing"] + ["selected"] * 3
 
 
-def test_candidates_mismatch_hint() -> None:
+def test_mismatch_error_has_no_gui_guidance() -> None:
+    # The page adds its guidance, in its language, after the library text.
     other = api.sample(
         4, api.Space(np.array([[0.0, 1.0], [0.0, 1.0]])), "sobol", seed=0
     )
     with pytest.raises(augmentation.SpaceMismatchError) as error:
-        augmentation.read_points_file(
-            "c.json", state.design_json(other), SPACE, hint=selection.CANDIDATES_HINT
-        )
-    assert str(error.value).endswith(selection.CANDIDATES_HINT)
-    with pytest.raises(augmentation.SpaceMismatchError) as error:
         augmentation.read_points_file("c.json", state.design_json(other), SPACE)
-    assert str(error.value).endswith(augmentation.EXISTING_POINTS_HINT)
+    message = str(error.value)
+    assert message.startswith("the space of 'c.json' differs")
+    assert message.endswith(f"bounds {SPACE.bounds.tolist()}.")
+    assert "sidebar;" not in message
 
 
 CONSTRAINT = api.parse_constraint("a + b <= 2", SPACE)

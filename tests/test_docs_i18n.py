@@ -374,6 +374,72 @@ def test_check_translations_rejects_whitespace_only(
     assert any("1 untranslated" in err and "'Hello'" in err for err in errors)
 
 
+@pytest.mark.parametrize("context", [None, "menu"])
+def test_check_translations_rejects_duplicate_entries(
+    tmp_path: Path, context: str | None
+) -> None:
+    # Babel keeps the first entry's translation and merges only the later
+    # entry's locations, comments, and flags into it; GNU msgfmt rejects the
+    # catalog. The duplicate must be reported even though the first entry
+    # alone looks translated.
+    checker = _load_checker()
+    pot_dir = tmp_path / "pot"
+    lc_dir = tmp_path / "LC_MESSAGES"
+    _hello_world_pot(pot_dir)
+    ctxt = "" if context is None else f'msgctxt "{context}"\n'
+    lc_dir.mkdir(parents=True)
+    (lc_dir / "index.po").write_text(
+        checker.catalog_header("ja")
+        + f'\n{ctxt}msgid "Hello"\nmsgstr "こんにちは"\n'
+        + '\nmsgid "World"\nmsgstr "世界"\n'
+        + f'\n{ctxt}msgid "Hello"\nmsgstr " "\n',
+        encoding="utf-8",
+    )
+    errors = checker.check_catalogs(pot_dir, lc_dir, required_pages=("index",))
+    described = "'Hello'" if context is None else "'Hello' (msgctxt 'menu')"
+    assert any(
+        "1 duplicate message definition" in err and described in err for err in errors
+    ), errors
+
+
+def test_check_translations_rejects_duplicate_header(tmp_path: Path) -> None:
+    # Babel applies a second header's metadata (here switching the catalog
+    # to English) instead of storing it as a message; GNU msgfmt rejects it.
+    checker = _load_checker()
+    pot_dir = tmp_path / "pot"
+    lc_dir = tmp_path / "LC_MESSAGES"
+    _hello_world_pot(pot_dir)
+    lc_dir.mkdir(parents=True)
+    (lc_dir / "index.po").write_text(
+        checker.catalog_header("ja")
+        + '\nmsgid "Hello"\nmsgstr "こんにちは"\n'
+        + '\nmsgid "World"\nmsgstr "世界"\n'
+        + "\n"
+        + checker.catalog_header("en"),
+        encoding="utf-8",
+    )
+    errors = checker.check_catalogs(pot_dir, lc_dir, required_pages=("index",))
+    assert any(
+        "1 duplicate message definition" in err and "catalog header" in err
+        for err in errors
+    ), errors
+
+
+def test_check_translations_accepts_same_msgid_in_other_context(
+    tmp_path: Path,
+) -> None:
+    checker = _load_checker()
+    po = tmp_path / "index.po"
+    po.write_text(
+        checker.catalog_header("ja")
+        + '\nmsgid "Hello"\nmsgstr "こんにちは"\n'
+        + '\nmsgctxt "menu"\nmsgid "Hello"\nmsgstr "やあ"\n',
+        encoding="utf-8",
+    )
+    _, duplicates = checker._read_tracked_catalog(po, locale="ja")
+    assert duplicates == []
+
+
 def test_update_catalogs_is_idempotent(tmp_path: Path) -> None:
     checker = _load_checker()
     pot_dir = tmp_path / "pot"

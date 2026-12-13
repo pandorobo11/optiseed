@@ -204,6 +204,22 @@ def _check_installed(python: Path, *, cwd: Path) -> None:
                 resolved = ((docs / page).parent / href).resolve()
                 assert resolved == (docs / target).resolve(), (page, href)
                 assert resolved.is_file(), (page, href)
+
+        # The GUI screenshots are bundled per language: the Japanese manual
+        # shows <name>.ja.png (figure_language_filename), the English one
+        # <name>.png.
+        image = re.compile(r'<img [^>]*src="([^"]+\\.png)"')
+        for page, suffix in (("gui.html", ".png"), ("ja/gui.html", ".ja.png")):
+            sources = image.findall((docs / page).read_text(encoding="utf-8"))
+            for name in ("generate", "compare", "augment", "select"):
+                matches = [
+                    source for source in sources
+                    if source.rsplit("/", 1)[-1] == name + suffix
+                ]
+                assert matches, (page, name + suffix, sources)
+                assert ((docs / page).parent / matches[0]).is_file(), (
+                    page, matches[0]
+                )
         from optiseed.gui.launcher import find_documentation_directory
         assert find_documentation_directory(environ={{}}) == docs.resolve()
 

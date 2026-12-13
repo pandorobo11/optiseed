@@ -266,6 +266,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Documentation
 
+- GUI screenshots in English and Japanese: the English screenshots in
+  `docs/_static/gui/` were retaken (they now show the **Language / 言語**
+  selector), and Japanese ones (`generate.ja.png`, `compare.ja.png`,
+  `augment.ja.png`, `select.ja.png`), taken with the same inputs, are shown
+  by the Japanese manual. `devdocs/capture_gui_screenshots.py` captures both
+  languages (or one with `--language`) and takes widget labels from the
+  GUI's message catalogs. `scripts/check-translations.py` now rejects a
+  catalog that defines the same message twice (as GNU `msgfmt` does), which
+  previously let a valid translation hide a later empty one. Sampled points
+  do not change.
 - Complete Japanese translation of the Sphinx manual: translated all remaining
   non-API pages (`augment`, `constraints`, `select`, `methods/index`,
   `methods/choosing`, `methods/sobol`, `methods/lhs`, `methods/gfp`,

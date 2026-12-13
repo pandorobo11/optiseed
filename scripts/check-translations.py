@@ -6,7 +6,8 @@ Generates fresh ``.pot`` templates into a temporary directory via Sphinx's
 
 1. Every ``.po`` file under ``docs/locale/<lang>/LC_MESSAGES/`` corresponds to
    a current ``.pot`` template, contains all msgids from that template, has no
-   extra msgids, and has no obsolete (``#~``) entries.
+   extra msgids, has no obsolete (``#~``) entries, and has no duplicate
+   entries (the same msgctxt and msgid twice, which GNU ``msgfmt`` rejects).
 2. Every page listed in :data:`REQUIRED_PAGES` has a ``.po`` file with no
    untranslated or fuzzy entries.
 
@@ -27,7 +28,7 @@ from tempfile import TemporaryDirectory
 
 from babel.core import Locale
 from babel.messages.catalog import Catalog, Message
-from babel.messages.pofile import read_po, write_po
+from babel.messages.pofile import PoFileParser, read_po, write_po
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DOCS_DIR = PROJECT_ROOT / "docs"
@@ -88,6 +89,44 @@ MessageKey = tuple[str | None, str | tuple[str, ...]]
 """Complete gettext key of a message: ``(msgctxt, msgid or (msgid, plural))``."""
 
 
+class _DuplicateTrackingCatalog(Catalog):
+    """Catalog that records messages added a second time under the same key.
+
+    Babel's parser keeps the translation of the first of several entries
+    with the same msgctxt and msgid and only merges the later entries'
+    locations, comments, and flags into it. A second header entry
+    (``msgid ""``) is not stored as a message at all; it replaces the
+    catalog's metadata, including its ``Language``. Such duplicates would
+    otherwise pass unnoticed, while GNU ``msgfmt`` rejects the catalog.
+    """
+
+    def __init__(self, locale: str | None = None) -> None:
+        super().__init__(locale=locale)
+        self.duplicates: list[MessageKey] = []
+        self._header_seen = False
+
+    def __setitem__(
+        self, id: str | tuple[str, ...] | list[str], message: Message
+    ) -> None:
+        if id in ("", ()):
+            if self._header_seen:
+                self.duplicates.append(_message_key(message))
+            self._header_seen = True
+        elif self.get(id, message.context) is not None:
+            self.duplicates.append(_message_key(message))
+        super().__setitem__(id, message)
+
+
+def _read_tracked_catalog(
+    path: Path, locale: str | None = None
+) -> tuple[Catalog, list[MessageKey]]:
+    """Read a catalog like :func:`read_po` and also return duplicate keys."""
+    catalog = _DuplicateTrackingCatalog(locale=locale)
+    with path.open("rb") as stream:
+        PoFileParser(catalog).parse(stream)
+    return catalog, catalog.duplicates
+
+
 def _real_messages(catalog: Catalog) -> list[Message]:
     """Return the catalog's messages without the header entry."""
     return [message for message in catalog if message.id not in ("", ())]
@@ -107,6 +146,8 @@ def _message_keys(catalog: Catalog) -> set[MessageKey]:
 def _describe(key: MessageKey) -> str:
     context, message_id = key
     shown = message_id if isinstance(message_id, str) else message_id[0]
+    if shown == "":
+        return "the catalog header (msgid '')"
     if context is None:
         return repr(shown)
     return f"{shown!r} (msgctxt {context!r})"
@@ -155,7 +196,12 @@ def check_catalogs(
             continue
 
         pot_catalog = _read_catalog(pot_files[page])
-        po_catalog = _read_catalog(po_path, locale=language)
+        po_catalog, duplicates = _read_tracked_catalog(po_path, locale=language)
+        if duplicates:
+            errors.append(
+                f"{page}.po: {len(duplicates)} duplicate message definition(s) "
+                f"(first: {_describe(duplicates[0])})"
+            )
 
         pot_keys = _message_keys(pot_catalog)
         po_keys = _message_keys(po_catalog)

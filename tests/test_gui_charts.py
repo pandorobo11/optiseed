@@ -3,6 +3,7 @@
 import dataclasses
 import doctest
 import math
+from fractions import Fraction
 from typing import Any
 
 import altair
@@ -70,10 +71,48 @@ def test_matrix_options_validate_cell_size() -> None:
 
 @pytest.mark.parametrize(
     ("n_samples", "cell_size", "expected"),
-    [(1, 120, 1), (60, 120, 60), (61, 120, 60), (500, 97, 48), (5, 1, 1), (1, 1, 1)],
+    [
+        (1, 120, 1),
+        (4, 308, 4),  # at most five points: one bin per point
+        (8, 308, 4),  # target 5 moves to the divisor 4
+        (23, 308, 5),  # prime: no divisor near the target 5
+        (50, 308, 10),  # sqrt(50) ~ 7.1 moves to the divisor 10
+        (61, 120, 8),  # prime: round(sqrt(61))
+        (120, 97, 12),  # tie between 10 and 12: the finer one
+        (200, 308, 20),
+        (10_000, 308, 77),  # at most cell_size // 4 bins
+        (10_000, 97, 20),  # capped target 24 moves to the divisor 20
+        (5, 1, 1),
+        (0, 120, 1),
+    ],
 )
 def test_histogram_bin_count(n_samples: int, cell_size: int, expected: int) -> None:
     assert charts.histogram_bin_count(n_samples, cell_size) == expected
+
+
+@pytest.mark.parametrize("cell_size", [80, 97, 202, 220, 308, 320])
+def test_histogram_bin_count_properties(cell_size: int) -> None:
+    # An independent, exact reference: the target's square is an integer
+    # (n, min(n, 5)**2 or cap**2), so the log distance of a divisor d is
+    # compared as the ratio max(d**2, t2) / min(d**2, t2) in exact fractions.
+    cap = cell_size // charts.MIN_BIN_WIDTH
+    window = Fraction(charts.BIN_SNAP_FACTOR).limit_denominator() ** 2
+    for n in range(1, 3001):
+        bins = charts.histogram_bin_count(n, cell_size)
+        t2 = min(max(n, min(n, 5) ** 2), cap**2)
+        assert 1 <= bins <= cap
+
+        def ratio(d: int, t2: int = t2) -> Fraction:
+            return Fraction(max(d * d, t2), min(d * d, t2))
+
+        near = [d for d in range(1, cap + 1) if n % d == 0 and ratio(d) <= window]
+        if near:
+            # The closest divisor (the larger one on a tie): every bin covers
+            # a whole number of strata.
+            assert bins == min(near, key=lambda d: (ratio(d), -d))
+        else:
+            target = min(max(np.sqrt(n), min(n, 5)), cap)
+            assert bins == max(min(round(target), cap), 1)
 
 
 def test_point_records_use_fixed_field_names_and_role() -> None:
@@ -198,12 +237,20 @@ def test_lhs_histograms_have_one_point_in_every_bin(
             np.testing.assert_allclose(
                 starts, lo + (hi - lo) * np.arange(n_samples) / n_samples
             )
-    # The matrix shows these bars when every bin is at least two pixels wide.
-    spec = charts.scatter_matrix_spec(
-        design, charts.MatrixOptions((0, 1), cell_size=2 * n_samples)
-    )
+
+
+@pytest.mark.parametrize(("n_samples", "n_bins"), [(50, 10), (200, 20), (120, 12)])
+def test_lhs_matrix_histograms_are_flat(n_samples: int, n_bins: int) -> None:
+    # The bin count divides the number of points, so every bin of a Latin
+    # hypercube covers the same number of strata and holds as many points.
+    design = _design(n_samples, api.Space(np.array([[0.0, 1.0], [-5.0, 5.0]])))
+    options = charts.MatrixOptions((0, 1), cell_size=308)
+    assert charts.matrix_summary(design, options).histogram_bins == n_bins
+    spec = charts.scatter_matrix_spec(design, options)
     for k, row in enumerate(_cells(spec)):
-        assert _histogram(row[k]) == charts.histogram_records(design, k, n_samples)
+        records = _histogram(row[k])
+        assert len(records) == n_bins
+        assert {r["count"] for r in records} == {n_samples // n_bins}
 
 
 def test_histogram_records_close_the_last_bin_and_stack_roles() -> None:
@@ -226,12 +273,12 @@ def test_histogram_records_close_the_last_bin_and_stack_roles() -> None:
         charts.histogram_records(design, 1, 2)
 
 
-def test_coarse_histograms_when_bins_would_be_too_narrow() -> None:
+def test_histograms_use_about_sqrt_n_bins() -> None:
     design = _design(120, api.Space(np.array([[0.0, 1.0]] * 6)))
     options = charts.MatrixOptions(tuple(range(6)))
     summary = charts.matrix_summary(design, options)
     assert summary == charts.MatrixSummary(
-        n_points=120, shown_points=120, histogram_bins=48, cell_size=97
+        n_points=120, shown_points=120, histogram_bins=12, cell_size=97
     )
     assert not summary.one_bin_per_point
     spec = charts.scatter_matrix_spec(design, options)
@@ -239,16 +286,17 @@ def test_coarse_histograms_when_bins_would_be_too_narrow() -> None:
         records = _histogram(row[k])
         assert sum(r["count"] for r in records) == 120
         widths = [r["end"] - r["start"] for r in records]
-        np.testing.assert_allclose(widths, 1.0 / 48, rtol=1e-9)
-        # Bins of two pixels: no separating stroke that would eat the fill.
-        assert "stroke" not in row[k]["mark"]
-    # One dimension with 320 points: 160 bins over 320 pixels.
-    single = _design(320, api.Space(np.array([[0.0, 1.0]])))
+        np.testing.assert_allclose(widths, 1.0 / 12, rtol=1e-9)
+        # Bins are wide enough for a thin separator.
+        assert row[k]["mark"]["stroke"] == "white"
+    # One dimension with 1000 points: sqrt(1000) ~ 31.6 between the
+    # divisors 25 and 40 (a tie), so 40 bins over 320 pixels.
+    single = _design(1000, api.Space(np.array([[0.0, 1.0]])))
     summary = charts.matrix_summary(single, charts.MatrixOptions((0,)))
-    assert (summary.histogram_bins, summary.cell_size) == (160, 320)
-    # Wide bins get a thin separator.
-    wide = charts.scatter_matrix_spec(_design(10), charts.MatrixOptions((0,)))
-    assert _cells(wide)[0][0]["mark"]["stroke"] == "white"
+    assert (summary.histogram_bins, summary.cell_size) == (40, 320)
+    # Up to five points, one bin per point.
+    few = charts.matrix_summary(_design(5), charts.MatrixOptions((0, 1)))
+    assert few.one_bin_per_point
 
 
 def test_strata_table_counts_the_n_equal_strata() -> None:
@@ -392,9 +440,32 @@ def test_color_by_role_only_with_several_roles() -> None:
     design = _design(4)
     roles = ["existing", "design", "design", "design"]
     spec = charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1)), roles=roles)
-    for row in _cells(spec):
-        for cell in row:
-            assert cell["encoding"]["color"]["field"] == "role"
+    for i, row in enumerate(_cells(spec)):
+        for j, cell in enumerate(row):
+            # Histograms are colored (by a prefixed copy of the role, see
+            # below), scatter markers outlined and filled.
+            if i == j:
+                assert cell["encoding"]["color"]["field"] == "bar"
+                assert cell["transform"] == [
+                    {"calculate": "'bar:' + datum.role", "as": "bar"},
+                    {
+                        "calculate": (
+                            '"role: " + datum.role + \', \' + "from: " + '
+                            "format(datum.start, '.4~g') + ', ' + \"to: \" + "
+                            "format(datum.end, '.4~g') + ', ' + \"points: \" + "
+                            "datum.count"
+                        ),
+                        "as": "description",
+                    },
+                ]
+                # Screen readers get the role, not the prefixed bar value.
+                assert cell["encoding"]["description"] == {
+                    "field": "description",
+                    "type": "nominal",
+                }
+            else:
+                for channel in ("stroke", "fill", "shape"):
+                    assert cell["encoding"][channel]["field"] == "role"
     assert [r["role"] for r in spec["data"]["values"]] == roles
     histogram = _histogram(_cells(spec)[0][0])
     assert sorted(r["role"] for r in histogram) == sorted(roles)
@@ -652,12 +723,28 @@ def test_role_colors_and_legend_of_augmented_design() -> None:
     roles = charts.design_roles(design)
     spec = charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1)), roles=roles)
     altair.VConcatChart.from_dict(spec)  # raises on an invalid spec
-    color = _cells(spec)[1][0]["encoding"]["color"]
-    assert color["scale"] == {
-        "domain": ["existing", "new"],
-        "range": [charts.ROLE_COLORS["existing"], charts.ROLE_COLORS["new"]],
+    colors = [charts.ROLE_COLORS["existing"], charts.ROLE_COLORS["new"]]
+    stroke = _cells(spec)[1][0]["encoding"]["stroke"]
+    assert stroke["scale"] == {"domain": ["existing", "new"], "range": colors}
+    assert stroke["title"] == "points"
+    # The histograms keep the role colors, on a prefixed domain that Vega-Lite
+    # does not merge into the scatter legend, which is the one legend.
+    for k in (0, 1):
+        color = _cells(spec)[k][k]["encoding"]["color"]
+        assert color["scale"] == {
+            "domain": ["bar:existing", "bar:new"],
+            "range": colors,
+        }
+        assert color["legend"] is None
+    # With one dimension, the histogram holds the legend (filled symbols, so
+    # without the scatter legend's thin outlines).
+    single = charts.scatter_matrix_spec(design, charts.MatrixOptions((0,)), roles=roles)
+    single_legend = _cells(single)[0][0]["encoding"]["color"]["legend"]
+    assert single_legend == {
+        key: value
+        for key, value in stroke["legend"].items()
+        if key != "symbolStrokeWidth"
     }
-    assert color["title"] == "points"
     # Histogram bars of the two roles stack: the second starts on the first.
     bars = _histogram(_cells(spec)[0][0])
     tops: dict[tuple[float, float], int] = {}
@@ -733,7 +820,7 @@ def test_scatter_matrix_draws_background_faintly_behind() -> None:
     assert [r["role"] for r in records] == ["candidate"] * 2 + ["design"] * 4
     assert records[0] == {"d0": 0.5, "d1": 0.5, "role": "candidate"}
     scatter = spec["vconcat"][1]["hconcat"][0]
-    assert scatter["encoding"]["color"]["scale"]["domain"] == ["candidate", "design"]
+    assert scatter["encoding"]["stroke"]["scale"]["domain"] == ["candidate", "design"]
     opacity = scatter["encoding"]["opacity"]
     assert opacity["scale"]["range"] == [
         charts.CANDIDATE_OPACITY,
@@ -894,7 +981,7 @@ def test_one_dimension_shows_no_background() -> None:
 # --- role markers (color, shape, size) --------------------------------------
 
 
-def test_existing_points_are_larger_blue_squares() -> None:
+def test_existing_points_are_larger_hollow_blue_squares() -> None:
     design = _augmented()
     roles = charts.design_roles(design)
     spec = charts.scatter_matrix_spec(design, charts.MatrixOptions((0, 1)), roles=roles)
@@ -903,11 +990,18 @@ def test_existing_points_are_larger_blue_squares() -> None:
     marker = charts.marker_style(design.n_samples)
     assert cell["mark"] == {
         "type": "point",
-        "filled": True,
+        "filled": False,
         "opacity": marker["opacity"],
     }
     encoding = cell["encoding"]
-    assert encoding["color"]["scale"]["range"] == ["#1f6fd1", "#e45756"]
+    assert "color" not in encoding
+    assert encoding["stroke"]["scale"]["range"] == ["#1f6fd1", "#e45756"]
+    # Existing squares are outlines; new circles are filled, without outline.
+    assert encoding["fill"]["scale"]["range"] == ["transparent", "#e45756"]
+    assert _emphasis(encoding, "strokeWidth") == {
+        "existing": charts.HOLLOW_STROKE_WIDTH,
+        "new": 0.0,
+    }
     assert encoding["shape"]["scale"] == {
         "domain": ["existing", "new"],
         "range": ["square", "circle"],
@@ -915,10 +1009,14 @@ def test_existing_points_are_larger_blue_squares() -> None:
     existing_size, new_size = encoding["size"]["scale"]["range"]
     assert new_size == marker["size"]
     assert existing_size > new_size
-    # One merged legend: shape shares the color legend's field and title.
-    assert encoding["shape"]["field"] == encoding["color"]["field"] == "role"
-    assert encoding["shape"]["title"] == encoding["color"]["title"]
-    assert encoding["shape"]["legend"] == encoding["color"]["legend"]
+    # One merged legend: stroke, fill and shape share the field, title,
+    # domain and legend, so the legend symbols are the markers.
+    legend = encoding["stroke"]["legend"]
+    for channel in ("stroke", "fill", "shape"):
+        assert encoding[channel]["field"] == "role"
+        assert encoding[channel]["title"] == encoding["stroke"]["title"]
+        assert encoding[channel]["scale"]["domain"] == ["existing", "new"]
+        assert encoding[channel]["legend"] == legend
     assert encoding["size"]["legend"] is None
     # Size uses a prefixed copy of the role, so the legend symbols keep a
     # fixed size.
@@ -926,10 +1024,11 @@ def test_existing_points_are_larger_blue_squares() -> None:
         {"calculate": "'emphasis:' + datum.role", "as": "emphasis"}
     ]
     assert encoding["size"]["field"] == "emphasis"
-    assert encoding["color"]["legend"] == {
+    assert legend == {
         "orient": "top",
         "symbolSize": 80.0,
         "symbolOpacity": 1,
+        "symbolStrokeWidth": charts.HOLLOW_STROKE_WIDTH,
     }
     # The histogram bars keep the role colors but take no shape.
     histogram = _cells(spec)[0][0]["encoding"]
@@ -950,9 +1049,13 @@ def test_candidates_are_small_faint_gray_circles() -> None:
     altair.VConcatChart.from_dict(spec)
     encoding = _cells(spec)[1][0]["encoding"]
     domain = ["candidate", "existing", "selected"]
-    assert encoding["color"]["scale"] == {
+    assert encoding["stroke"]["scale"] == {
         "domain": domain,
         "range": ["#9a9a9a", "#1f6fd1", "#e45756"],
+    }
+    assert encoding["fill"]["scale"] == {
+        "domain": domain,
+        "range": ["#9a9a9a", "transparent", "#e45756"],
     }
     assert encoding["shape"]["scale"]["range"] == ["circle", "square", "circle"]
     candidate_size, existing_size, selected_size = encoding["size"]["scale"]["range"]
@@ -1016,6 +1119,11 @@ def test_three_roles_map_size_and_opacity_one_to_one() -> None:
     encoding = cell["encoding"]
     size = _emphasis(encoding, "size")
     opacity = _emphasis(encoding, "opacity")
+    assert _emphasis(encoding, "strokeWidth") == {
+        "candidate": 0.0,
+        "existing": charts.HOLLOW_STROKE_WIDTH,
+        "selected": 0.0,
+    }
     assert size == {
         "candidate": 0.5 * marker["size"],
         "existing": 1.3 * marker["size"],
@@ -1032,12 +1140,13 @@ def test_three_roles_map_size_and_opacity_one_to_one() -> None:
 def test_emphasis_domain_is_separate_from_the_legend_domain() -> None:
     cell, _ = _scatter_role_cell(n_existing=2, n_new=8, n_background=990)
     encoding = cell["encoding"]
-    legend_domain = encoding["color"]["scale"]["domain"]
-    assert encoding["shape"]["scale"]["domain"] == legend_domain
-    for channel in ("size", "opacity"):
+    legend_domain = encoding["stroke"]["scale"]["domain"]
+    for channel in ("fill", "shape"):
+        assert encoding[channel]["scale"]["domain"] == legend_domain
+    for channel in ("size", "opacity", "strokeWidth"):
         assert not set(encoding[channel]["scale"]["domain"]) & set(legend_domain)
-    # The one legend (color and shape) draws fixed, opaque symbols.
-    for channel in ("color", "shape"):
+    # The one legend (stroke, fill and shape) draws fixed, opaque symbols.
+    for channel in ("stroke", "fill", "shape"):
         legend = encoding[channel]["legend"]
         assert legend["symbolSize"] == 80.0
         assert legend["symbolOpacity"] == 1
@@ -1050,17 +1159,31 @@ def test_emphasis_domain_is_separate_from_the_legend_domain() -> None:
     ("n_existing", "n_new", "new_role"),
     [(100, 300, "new"), (12, 500, "selected")],
 )
-def test_existing_points_stay_opaque_without_background(
+def test_new_points_keep_a_minimum_size_and_opacity(
     n_existing: int, n_new: int, new_role: str
 ) -> None:
     cell, marker = _scatter_role_cell(n_existing, n_new, 0, new_role=new_role)
-    assert marker["opacity"] < charts.FOREGROUND_OPACITY
+    assert marker["opacity"] < charts.PRIORITY_MIN_OPACITY < charts.FOREGROUND_OPACITY
+    assert marker["size"] < charts.PRIORITY_MIN_SIZE
     opacity = _emphasis(cell["encoding"], "opacity")
-    # New and selected points keep the opacity of marker_style.
+    # Existing points stay opaque; new and selected points do not fade or
+    # shrink below the minimum, while existing squares keep marker_style.
     assert opacity == {
         "existing": charts.FOREGROUND_OPACITY,
-        new_role: marker["opacity"],
+        new_role: charts.PRIORITY_MIN_OPACITY,
     }
+    assert _emphasis(cell["encoding"], "size") == {
+        "existing": 1.3 * marker["size"],
+        new_role: charts.PRIORITY_MIN_SIZE,
+    }
+
+
+def test_minimums_leave_small_point_sets_unchanged() -> None:
+    cell, marker = _scatter_role_cell(4, 20, 0, new_role="new")
+    assert marker["opacity"] > charts.PRIORITY_MIN_OPACITY
+    assert marker["size"] > charts.PRIORITY_MIN_SIZE
+    assert _emphasis(cell["encoding"], "opacity")["new"] == marker["opacity"]
+    assert _emphasis(cell["encoding"], "size")["new"] == marker["size"]
 
 
 def test_chart_text_sets_titles() -> None:
@@ -1130,19 +1253,30 @@ def test_role_labels_change_only_legends_and_tooltips() -> None:
     expression = charts.role_label_expression("datum.label", JAPANESE_ROLES)
     histogram = labeled["vconcat"][0]["hconcat"][0]
     scatter = labeled["vconcat"][1]["hconcat"][0]
-    # The data and the color, shape, size and opacity scales keep role ids.
+    # The data and the stroke, fill, shape, size and opacity scales keep
+    # role ids.
     assert histogram["data"] == plain["vconcat"][0]["hconcat"][0]["data"]
-    assert (
-        scatter["encoding"]["color"]["scale"]
-        == (plain["vconcat"][1]["hconcat"][0]["encoding"]["color"]["scale"])
-    )
-    assert scatter["encoding"]["color"]["legend"]["labelExpr"] == expression
-    assert scatter["encoding"]["shape"]["legend"]["labelExpr"] == expression
+    plain_scatter = plain["vconcat"][1]["hconcat"][0]
+    for channel in ("stroke", "fill", "shape"):
+        assert (
+            scatter["encoding"][channel]["scale"]
+            == plain_scatter["encoding"][channel]["scale"]
+        )
+        assert scatter["encoding"][channel]["legend"]["labelExpr"] == expression
     assert histogram["transform"] == [
         {
             "calculate": charts.role_label_expression("datum.role", JAPANESE_ROLES),
             "as": "role_label",
-        }
+        },
+        {"calculate": "'bar:' + datum.role", "as": "bar"},
+        {
+            "calculate": (
+                '"role: " + datum.role_label + \', \' + "from: " + '
+                "format(datum.start, '.4~g') + ', ' + \"to: \" + "
+                "format(datum.end, '.4~g') + ', ' + \"points: \" + datum.count"
+            ),
+            "as": "description",
+        },
     ]
     assert histogram["encoding"]["tooltip"][-1]["field"] == "role_label"
     altair.VConcatChart.from_dict(labeled)  # raises on an invalid spec
@@ -1159,11 +1293,12 @@ def test_role_labels_change_only_legends_and_tooltips() -> None:
     altair.Chart.from_dict(nearest)
 
     # Without labels (or with one role), the specs are those of the default.
-    assert (
-        "labelExpr"
-        not in plain["vconcat"][1]["hconcat"][0]["encoding"]["color"]["legend"]
-    )
-    assert "transform" not in plain["vconcat"][0]["hconcat"][0]
+    assert "labelExpr" not in plain_scatter["encoding"]["stroke"]["legend"]
+    # Without labels, the histogram computes only the bar colors and the
+    # description, with the role ids.
+    plain_transform = plain["vconcat"][0]["hconcat"][0]["transform"]
+    assert [step["as"] for step in plain_transform] == ["bar", "description"]
+    assert "datum.role +" in plain_transform[1]["calculate"]
     single = charts.nearest_neighbor_spec(design, text=text)
     assert single == charts.nearest_neighbor_spec(design)
     english = charts.ChartText(roles={role: role for role in JAPANESE_ROLES})

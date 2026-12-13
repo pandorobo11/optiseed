@@ -174,9 +174,9 @@ def test_upload_and_select_matches_api() -> None:
     roles = [record["role"] for record in records]
     assert roles == ["candidate"] * (15 - N_SELECT) + ["selected"] * N_SELECT
     cell = specs[0]["vconcat"][1]["hconcat"][0]
-    assert cell["encoding"]["color"]["scale"]["domain"] == ["candidate", "selected"]
+    assert cell["encoding"]["stroke"]["scale"]["domain"] == ["candidate", "selected"]
     assert "opacity" in cell["encoding"]
-    assert cell["encoding"]["color"]["scale"]["range"] == ["#9a9a9a", "#e45756"]
+    assert cell["encoding"]["stroke"]["scale"]["range"] == ["#9a9a9a", "#e45756"]
     assert any("unselected candidates are faint gray dots" in c for c in _captions(app))
     # The seed is not used: changing it keeps the result.
     app.text_input(key="seed").input("8").run()
@@ -259,7 +259,7 @@ def test_existing_points_and_maxpro(media: list[MemoryMediaFileStorage]) -> None
     ) == _csv(combined)
     specs = [json.loads(c.proto.spec) for c in _tab(app).get("vega_lite_chart")]
     cell = specs[0]["vconcat"][1]["hconcat"][0]
-    assert cell["encoding"]["color"]["scale"]["domain"] == [
+    assert cell["encoding"]["stroke"]["scale"]["domain"] == [
         "candidate",
         "existing",
         "selected",

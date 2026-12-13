@@ -195,7 +195,9 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.topic.cli": "Command line",
     "docs.topic.api": "Python API",
     # Shared result captions.
-    "common.scatter_shapes": "In the scatter plots, existing points are squares.",
+    "common.scatter_shapes": (
+        "In the scatter plots, existing points are hollow squares."
+    ),
     "common.load_space": "Load the space of {name} into the sidebar",
     # Existing-points input (Augment and Select tabs).
     "points.upload": "Load points CSV or design JSON",

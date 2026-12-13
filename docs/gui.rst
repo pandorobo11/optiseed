@@ -87,7 +87,8 @@ producing the exact same points as the CLI and Python API for the same inputs.
    - the effective seed (use it to reproduce the design later; see
      :doc:`reproducibility`) and a table of generated points;
    - a scatter-plot matrix (pairwise scatter plots below the diagonal and
-     per-dimension histograms on the diagonal) with **Real** and **Unit cube**
+     per-dimension histograms with about √n equal-width bins on the diagonal)
+     with **Real** and **Unit cube**
      coordinate views. For more than six dimensions, pick up to six in
      **Dimensions**. For very large designs, scatter plots display a
      representative subset for responsiveness while histograms, the strata
@@ -146,10 +147,10 @@ sidebar bounds and seed, and asks for **Number of new points** directly in the
 tab.
 
 .. figure:: _static/gui/augment.png
-   :alt: The Augment tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points as blue squares and new points as red circles.
+   :alt: The Augment tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points as hollow blue squares and new points as red circles.
    :width: 100%
 
-   Fourteen MaxPro points (red circles) added around six existing points (blue squares) that cluster at low temperature and pressure.
+   Fourteen MaxPro points (red circles) added around six existing points (hollow blue squares) that cluster at low temperature and pressure.
 
 Enter **Existing points** directly in the table or upload them with **Load
 points CSV or design JSON**. If an uploaded design JSON uses a different space
@@ -159,7 +160,7 @@ Choose an augmentation method (``gfp``, ``best-candidate``, or ``maxpro``),
 adjust its **Config** if needed, and press **Augment**.
 
 Results show the combined points table (with a ``role`` column), color-coded
-charts (existing points as blue squares, new points as red circles, and stacked
+charts (existing points as hollow blue squares, new points as red circles, and stacked
 histograms), the combined quality report, and downloads for the augmented
 design JSON, all points CSV, and new points only CSV.
 

@@ -274,7 +274,7 @@ def test_augment_tab_in_japanese() -> None:
     captions = _texts(app.tabs[2], "caption")
     assert (
         "色: 既存点は青、新しい点は赤です。ヒストグラムの棒は役割ごとに積み上げて"
-        "います。 散布図では既存点を四角で表示します。"
+        "います。 散布図では既存点を白抜きの四角で表示します。"
     ) in captions
     assert "既存点と新しい点を合わせた計画の品質です。" in captions
     # The role column and values stay identifiers; the report headers do not.
@@ -290,8 +290,8 @@ def test_augment_tab_in_japanese() -> None:
     histogram = matrix["vconcat"][0]["hconcat"][0]
     scatter = matrix["vconcat"][1]["hconcat"][0]
     # Roles stay ids in the data; legends and tooltips show their labels.
-    assert scatter["encoding"]["color"]["scale"]["domain"] == ["existing", "new"]
-    legend = scatter["encoding"]["color"]["legend"]["labelExpr"]
+    assert scatter["encoding"]["stroke"]["scale"]["domain"] == ["existing", "new"]
+    legend = scatter["encoding"]["stroke"]["legend"]["labelExpr"]
     assert _role_label(legend, "existing") == "既存点"
     assert _role_label(legend, "new") == "新しい点"
     assert scatter["encoding"]["shape"]["legend"]["labelExpr"] == legend
@@ -423,7 +423,7 @@ def test_select_tab_generated_in_japanese() -> None:
     assert any(text.startswith("行は選択した順です。index は") for text in captions)
     assert any(
         text.startswith("色: 既存点は青、選択した点は赤です。選択されなかった")
-        and text.endswith("散布図では既存点を四角で表示します。")
+        and text.endswith("散布図では既存点を白抜きの四角で表示します。")
         for text in captions
     )
     assert "既存点と選択した点を合わせた品質です。" in captions
@@ -436,9 +436,9 @@ def test_select_tab_generated_in_japanese() -> None:
         "候補プールをダウンロード（CSV）",
     ]
     scatter = _specs(app.tabs[3])[0]["vconcat"][1]["hconcat"][0]["encoding"]
-    assert scatter["color"]["scale"]["domain"] == ["candidate", "existing", "selected"]
+    assert scatter["stroke"]["scale"]["domain"] == ["candidate", "existing", "selected"]
     for role in ("existing", "selected", "candidate"):
-        label = _role_label(scatter["color"]["legend"]["labelExpr"], role)
+        label = _role_label(scatter["stroke"]["legend"]["labelExpr"], role)
         assert label == JAPANESE_ROLES[role]
 
 

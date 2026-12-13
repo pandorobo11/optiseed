@@ -109,7 +109,7 @@ def test_csv_upload_then_augment_matches_api() -> None:
         seed=7,
     )
     assert design.n_existing == 3
-    assert _outputs(app) == (2, 3)  # points and report (no strata); 3 downloads
+    assert _outputs(app) == (3, 3)  # points, strata and report; 3 downloads
     tab = _tab(app)
     downloads = {button.proto.label: button for button in tab.get("download_button")}
     assert set(downloads) == {
@@ -120,13 +120,13 @@ def test_csv_upload_then_augment_matches_api() -> None:
     # The scatter matrix and histograms color the two roles.
     specs = [json.loads(chart.proto.spec) for chart in tab.get("vega_lite_chart")]
     cell = specs[0]["vconcat"][1]["hconcat"][0]
-    assert cell["encoding"]["color"]["scale"]["domain"] == ["existing", "new"]
+    assert cell["encoding"]["stroke"]["scale"]["domain"] == ["existing", "new"]
     assert specs[1]["encoding"]["color"]["field"] == "role"
     assert cell["encoding"]["shape"]["scale"]["range"] == ["square", "circle"]
     assert (
         "Colors: existing points in blue, new points in red; histogram bars "
         "are stacked by role. In the scatter plots, existing points are "
-        "squares."
+        "hollow squares."
     ) in [c.value for c in tab.caption]
 
 
@@ -153,7 +153,7 @@ def test_blank_seed_shows_effective_seed() -> None:
     assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=design.seed)
     # A blank seed stays current although every press draws a new one.
     app.radio(key="augment:plot_coordinates").set_value("unit-cube").run()
-    assert _outputs(app) == (2, 3)
+    assert _outputs(app) == (3, 3)
     assert not any(STALE in info for info in _infos(app))
 
 
@@ -345,7 +345,7 @@ def test_changed_inputs_hide_previous_result(change: str, value: Any) -> None:
     app = _app()
     _upload(app, "points.csv", CSV)
     _augment(app)
-    assert _outputs(app) == (2, 3)
+    assert _outputs(app) == (3, 3)
     if change == "seed":
         app.text_input(key="seed").input(value).run()
     elif change == "n_new":
@@ -517,7 +517,7 @@ def test_other_tabs_are_unaffected() -> None:
     design = app.session_state["design"]
     assert design == api.sample(state.DEFAULT_N_SAMPLES, SPACE, "sobol", seed=7)
     assert app.session_state["augment_result"].design.n_existing == 3
-    assert _outputs(app) == (2, 3)
+    assert _outputs(app) == (3, 3)
     roles = charts.design_roles(app.session_state["augment_result"].design)
     assert roles.count("new") == N_NEW
 

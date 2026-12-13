@@ -164,9 +164,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
   that no optiseed seed reproduces, plus cube corners up to ten dimensions).
 - GUI distribution charts: a scatter-plot matrix of up to six selected
   dimensions with per-dimension histograms on the diagonal, binned exactly in
-  Python (`n_samples` strata, one point per bin for a Latin hypercube, while
-  each bin is at least two pixels wide; otherwise coarser bins plus a table
-  of strata occupancy), a switch between real and unit-cube coordinates, a
+  Python (about √n equal-width bins, moved to a divisor of the number of
+  points when one lies within a factor of 1.5 so that a Latin hypercube
+  shows equal bars, each bin at least four pixels wide, plus a table of
+  strata occupancy), a switch between real and unit-cube coordinates, a
   scatter display budget of about 30,000 marks (a fixed pseudorandom subset
   per role, with a "showing m of n points" caption), and a histogram of exact
   nearest-neighbour distances (k-d tree). They replace the scatter plot of
@@ -222,14 +223,17 @@ uses Semantic Versioning, including during the pre-1.0 period.
   swaps are accepted and thus the points generated for a fixed seed.
 - GUI charts: clearer markers for existing points and candidates. Existing
   points (**Augment**, **Select**) are now blue (`#1f6fd1`) and drawn as
-  slightly larger, opaque squares in the scatter plots (also with many
-  points), instead of grey circles;
+  opaque hollow squares (1.3 times the area of an unconstrained marker) in
+  the scatter plots, instead of grey circles, so that they stay distinct from
+  the filled red circles in grayscale and when markers are small;
   the unselected candidates of **Select** are small, faint grey dots instead
-  of faint blue circles; new and selected points stay red circles. The
-  scatter plots show one legend for colour and shape, still only when more
-  than one role is present, and the histogram bars of existing points are
-  blue. The **Generate** and **Compare methods** charts are unchanged, and
-  no sampled or selected point changes.
+  of faint blue circles; new and selected points stay red circles, now at
+  least 16 square pixels and 0.7 opacity so that they remain visible among
+  hundreds of points. The
+  scatter plots show one legend for colour, shape and fill, still only when
+  more than one role is present, and the histogram bars of existing points
+  are blue. The scatter markers of **Generate** and **Compare methods** are
+  unchanged, and no sampled or selected point changes.
 - MaxPro's default swap budget scales with the number of points being placed
   and the number of dimensions. Fixed-seed points can change when the automatic
   budget differs from 1000. Pass `swap_iterations=1000` for the previous

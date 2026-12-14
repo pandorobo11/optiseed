@@ -549,8 +549,7 @@ def load_design(path: str | PathLike[str]) -> Design:
     Parameters
     ----------
     path : str or os.PathLike
-        JSON file (schema version 2, or version 1 written before
-        ``n_existing`` was added).
+        JSON file in the design schema version 1 layout.
 
     Returns
     -------

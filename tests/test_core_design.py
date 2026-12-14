@@ -119,7 +119,7 @@ def test_to_dict_layout() -> None:
         space=Space(np.array([[0.0, 1.0], [-5.0, 5.0]]), ("a", "b"))
     ).to_dict()
     assert data == {
-        "schema_version": 2,
+        "schema_version": 1,
         "versions": VERSIONS,
         "method": "lhs",
         "config": {"optimization": "random-cd", "scramble": True},
@@ -150,6 +150,10 @@ def _data(**overrides: Any) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("data", "message"),
     [
+        (
+            _data(schema_version=2),
+            "unsupported schema_version 2; expected one of \\[1\\]",
+        ),
         (_data(schema_version=3), "unsupported schema_version"),
         (_data(schema_version=0), "unsupported schema_version"),
         (_data(schema_version=True), "unsupported schema_version"),
@@ -168,9 +172,11 @@ def _data(**overrides: Any) -> dict[str, Any]:
         (_data(config={"optimization": "x", "scramble": True}), "optimization"),
         (_data(seed=2**63), "seed"),
         (_data(seed=1.5), "seed"),
-        ({k: v for k, v in _data().items() if k != "n_existing"}, "missing"),
         ({k: v for k, v in _data().items() if k != "schema_version"}, "missing"),
-        (_data(schema_version=1), "unknown \\['n_existing'\\]"),
+        (
+            {k: v for k, v in _data().items() if k != "n_existing"},
+            "missing \\['n_existing'\\], unknown \\[\\]",
+        ),
         (_data(n_existing=-1), "non-negative"),
         (_data(n_existing=1.0), "n_existing to be an integer"),
         (_data(n_existing=3), "smaller than the number of points 3"),
@@ -237,13 +243,3 @@ def test_n_existing_accepts_numpy_integers() -> None:
     design = _design(method="maxpro", config=MaxProConfig(), n_existing=np.int64(1))
     assert design.n_existing == 1
     assert type(design.n_existing) is int
-
-
-def test_from_dict_reads_schema_version_1() -> None:
-    data = _design().to_dict()
-    del data["n_existing"]
-    data["schema_version"] = 1
-    restored = Design.from_dict(data)
-    assert restored == _design()
-    assert restored.n_existing == 0
-    assert restored.to_dict()["schema_version"] == 2

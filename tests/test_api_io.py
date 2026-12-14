@@ -39,7 +39,7 @@ def test_saved_design_matches_documented_layout(tmp_path: Path) -> None:
     api.save_design(design, path)
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data == {
-        "schema_version": 2,
+        "schema_version": 1,
         "versions": dict(design.versions),
         "method": "lhs",
         "config": {"optimization": "random-cd", "scramble": True},

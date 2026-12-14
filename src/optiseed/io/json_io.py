@@ -15,7 +15,7 @@ from optiseed.core.space import Space
 
 
 def write_design(design: Design, path: str | PathLike[str]) -> None:
-    """Write ``design`` to ``path`` as UTF-8 JSON (schema version 2).
+    """Write ``design`` to ``path`` as UTF-8 JSON (schema version 1).
 
     Parameters
     ----------
@@ -69,7 +69,7 @@ def read_design(path: str | PathLike[str]) -> Design:
     Parameters
     ----------
     path : str or os.PathLike
-        JSON file in the schema version 2 layout (version 1 is also read).
+        JSON file in the schema version 1 layout.
 
     Returns
     -------

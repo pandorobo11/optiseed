@@ -29,21 +29,27 @@ from optiseed.core.validation import (
     validate_seed,
 )
 
-SCHEMA_VERSION: Final[int] = 2
+SCHEMA_VERSION: Final[int] = 1
 """Version of the dictionary layout produced by :meth:`Design.to_dict`.
 
-Version 2 added the ``n_existing`` key. :meth:`Design.from_dict` also reads
-version 1, whose designs have ``n_existing = 0``.
+:meth:`Design.from_dict` accepts only this version.
 """
 
 REQUIRED_VERSION_KEYS: Final[tuple[str, ...]] = ("optiseed", "numpy", "scipy")
 """Package names that :attr:`Design.versions` must contain."""
 
-_DESIGN_KEYS_V1: Final[frozenset[str]] = frozenset(
-    {"schema_version", "versions", "method", "config", "seed", "rng", "space", "points"}
-)
-_DESIGN_KEYS: Final[Mapping[int, frozenset[str]]] = MappingProxyType(
-    {1: _DESIGN_KEYS_V1, 2: _DESIGN_KEYS_V1 | {"n_existing"}}
+_DESIGN_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "schema_version",
+        "versions",
+        "method",
+        "config",
+        "seed",
+        "rng",
+        "space",
+        "points",
+        "n_existing",
+    }
 )
 _SPACE_KEYS: Final[frozenset[str]] = frozenset({"bounds", "names"})
 
@@ -171,7 +177,7 @@ class Design:
         return int(self.points.shape[0])
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-compatible dictionary (schema version 2).
+        """Return a JSON-compatible dictionary (schema version 1).
 
         Returns
         -------
@@ -220,9 +226,8 @@ class Design:
         Parameters
         ----------
         data : Mapping
-            Dictionary in the schema version 2 layout, or version 1 (without
-            ``n_existing``, which is then 0). Unknown and missing keys are
-            rejected.
+            Dictionary in the schema version 1 layout. Unknown and missing
+            keys are rejected.
 
         Returns
         -------
@@ -238,7 +243,7 @@ class Design:
         Examples
         --------
         >>> data = {
-        ...     "schema_version": 2,
+        ...     "schema_version": 1,
         ...     "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
         ...     "method": "gfp",
         ...     "config": {"candidate_ratio": 10},
@@ -261,18 +266,18 @@ class Design:
                 f"expected a mapping for a design, got {type(data).__name__}"
             )
         if "schema_version" not in data:
-            _check_keys(data, _DESIGN_KEYS[SCHEMA_VERSION], "design")
+            _check_keys(data, _DESIGN_KEYS, "design")
         schema_version = data["schema_version"]
         if (
             isinstance(schema_version, bool)
             or not isinstance(schema_version, int)
-            or schema_version not in _DESIGN_KEYS
+            or schema_version != SCHEMA_VERSION
         ):
             raise ValueError(
                 f"unsupported schema_version {schema_version!r}; "
-                f"expected one of {sorted(_DESIGN_KEYS)}"
+                f"expected one of {[SCHEMA_VERSION]}"
             )
-        _check_keys(data, _DESIGN_KEYS[schema_version], "design")
+        _check_keys(data, _DESIGN_KEYS, "design")
         if data["rng"] != RNG_NAME:
             raise ValueError(f"expected rng {RNG_NAME!r}, got {data['rng']!r}")
         space_data = data["space"]
@@ -295,7 +300,7 @@ class Design:
             config=config_from_dict(method, data["config"]),
             seed=validate_seed(data["seed"]),
             versions=data["versions"],
-            n_existing=data.get("n_existing", 0),
+            n_existing=data["n_existing"],
         )
 
     def __eq__(self, other: object) -> bool:

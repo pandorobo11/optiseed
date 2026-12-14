@@ -136,7 +136,7 @@ def test_downloads_match_library_writers() -> None:
     design = _augment(app)
     assert state.design_json(design).startswith(b"{")
     loaded = json.loads(state.design_json(design))
-    assert loaded["schema_version"] == 2 and loaded["n_existing"] == 3
+    assert loaded["schema_version"] == 1 and loaded["n_existing"] == 3
     new_only = state.points_csv(design, start=3).decode().splitlines()
     assert len(new_only) == 1 + N_NEW and new_only[0] == "width,height"
     points_table = _tab(app).dataframe[1].value

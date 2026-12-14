@@ -7,11 +7,11 @@ rules remain in [`devdocs/plan.md`](plan.md).
 
 ## 1. JSON design schema and validation
 
-`Design.to_dict()` / `save_design()` writes schema version 2:
+`Design.to_dict()` / `save_design()` writes schema version 1:
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 1,
   "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
   "method": "lhs",
   "config": {"optimization": "random-cd", "scramble": true},
@@ -23,8 +23,7 @@ rules remain in [`devdocs/plan.md`](plan.md).
 }
 ```
 
-- Schema version 1 files (written before `n_existing` was added) omit
-  `n_existing`; `load_design()` still loads them and defaults `n_existing = 0`.
+- `n_existing` is a required key; `load_design()` rejects a file without it.
 - `load_design()` rejects unknown schema versions, missing or unknown keys,
   any bit generator other than `"PCG64"`, invalid seeds, a config that does
   not match the method, and points outside the bounds, all with `ValueError`.

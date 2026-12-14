@@ -216,7 +216,7 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 1,
   "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
   "method": "lhs",
   "config": {"optimization": "random-cd", "scramble": true},
@@ -228,11 +228,11 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
 }
 ```
 
-- schema v2 で `n_existing` を追加した。`to_dict` は常に v2 を書き、`from_dict` は v1（`n_existing` キーなし、`n_existing = 0`）も読む。
+- `to_dict` は schema v1 を書く。`n_existing` は必須キーで、`from_dict` はこれがないファイルを拒否する。
 
 - `from_dict` は、`sample` が受け付けない値を持つ `Design` を作らない。次のどれかに当てはまれば `ValueError`:
   - `schema_version` が未知、未知のキーがある、必須のキーがない
-  - `rng` が `"PCG64"` 以外（schema v1 では `"PCG64"` に固定）
+  - `rng` が `"PCG64"` 以外（`"PCG64"` に固定）
   - `versions` に `optiseed`・`numpy`・`scipy` のいずれかがない
   - `space` が `Space` の検証に通らない、`method` が未知、`config` が `method` と対応しない、または Config の値が不正
   - `seed` が範囲外

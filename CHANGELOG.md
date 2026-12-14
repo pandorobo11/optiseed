@@ -32,10 +32,11 @@ First release.
   coordinates (arithmetic, comparisons, `and`/`or`/`not`, common math
   functions; no Python code is executed), and `feasible_candidates`
   (`FeasibleConfig`) generates a pool of feasible candidates for `select`.
-  Any vectorized callable can be used as a constraint too.
+  A callable that maps an `(n_points, n_dim)` array to a boolean array of
+  shape `(n_points,)` can be used as a constraint too.
 - Quality metrics: `evaluate` and `evaluate_points` return a `QualityReport`
-  with centered L2 discrepancy, minimum distance, covering radius, minimum
-  2D projection distance and the MaxPro criterion.
+  with centered L2 discrepancy, minimum distance, estimated covering radius,
+  minimum 2D projection distance and the MaxPro criterion.
 - File I/O: `save_design` / `load_design` (design JSON, schema version 1,
   bit-exact round trip), `save_points` / `load_points` (points CSV) and
   `save_space` / `load_space` (space JSON).
@@ -44,21 +45,25 @@ First release.
   on the result. All randomness of a call comes from one PCG64 generator, and
   each design records the optiseed, NumPy and SciPy versions.
 - `optiseed` command line tool with the `sample`, `augment`, `select`,
-  `evaluate` and `methods` subcommands, writing design JSON or points CSV.
+  `evaluate` and `methods` subcommands: `sample` and `augment` write design
+  JSON or points CSV, `select` writes the selected points as CSV (and their
+  indices with `--indices-out`), and `evaluate` and `methods` print their
+  results.
 - Optional Streamlit GUI (`optiseed-gui`, installed with `optiseed[gui]`):
   - a sidebar with a bounds table (or text), space and design JSON upload,
     and the seed;
   - **Generate**: sample a design and inspect it in a scatter-plot matrix
-    with histograms, a strata table, a nearest-neighbour distance histogram
-    and the quality report, in real or unit-cube coordinates;
+    with histograms (in real or unit-cube coordinates), a strata table, a
+    nearest-neighbour distance histogram and the quality report;
   - **Compare methods**: sample several methods with one shared seed and
     optional repeats, showing the mean and standard deviation of each metric,
     the Pareto front and the mean rank for a chosen focus, and side-by-side
     plots;
   - **Augment**: add points to existing points typed in or loaded from a
     points CSV or design JSON;
-  - **Select**: select points from an uploaded candidate CSV or from a pool
-    generated inside constraints typed in the page;
+  - **Select**: select points from uploaded candidates (points CSV or design
+    JSON) or from a pool generated in the space, optionally restricted by
+    constraints typed in the page;
   - a runtime warning when MaxPro is expected to take long;
   - CSV, JSON and ZIP downloads of the results;
   - English and Japanese pages (`?lang=`, `optiseed-gui --lang` or the

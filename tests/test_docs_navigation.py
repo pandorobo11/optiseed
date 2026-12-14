@@ -32,6 +32,9 @@ def test_sidebar_lists_the_whole_manual_on_flat_top_level_pages(
         "\n".join(
             f"{name} = {conf[name]!r}"
             for name in ("html_theme", "html_theme_options", "html_sidebars")
+            # Absent settings fall back to the theme's defaults, so the test
+            # fails on the rendered navigation rather than on a missing key.
+            if name in conf
         )
         + f"\ntemplates_path = [{str(DOCS / '_templates')!r}]\n",
         encoding="utf-8",

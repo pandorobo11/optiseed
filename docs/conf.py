@@ -65,9 +65,14 @@ templates_path = ["_templates"]
 
 html_theme = "pydata_sphinx_theme"
 html_title = f"optiseed {release}"
+# The primary sidebar shows the whole manual (see
+# _templates/site-navigation.html); the top-level pages are therefore not
+# repeated as navbar links, which overflowed into a "More" menu.
 html_theme_options = {
+    "navbar_center": [],
     "navbar_end": ["language-switcher", "theme-switcher", "navbar-icon-links"],
 }
+html_sidebars = {"**": ["sidebar-collapse.html", "site-navigation.html"]}
 # Styles of the conceptual diagrams in docs/methods/_diagrams. Only the css
 # folder is a static path, so the GUI screenshots in _static/gui (included
 # with ``figure``) are not copied into the build a second time.

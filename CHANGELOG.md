@@ -345,6 +345,14 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Fixed
 
+- Manual: the left sidebar now lists the whole manual, grouped under the
+  **User guide**, **Methods and metrics**, and **Interfaces and reference**
+  captions, on every page and in both languages. It previously showed only
+  the pages under the current top-level page, so it was an empty
+  "Section Navigation" heading on every page except the sampling-method
+  pages and was hidden on the home page. The navbar no longer repeats the
+  top-level pages, which overflowed into a "More" menu. Page URLs do not
+  change. Sampled points do not change.
 - GUI **Compare methods** tab: the side-by-side plots were drawn as an empty
   chart in the browser, because the Vega-Embed bundled with Streamlit does
   not recognize a wrapped Vega-Lite `concat` spec without `$schema` as

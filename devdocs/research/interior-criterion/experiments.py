@@ -10,7 +10,7 @@ Run from the repository root::
     uv run python devdocs/research/interior-criterion/experiments.py geometry
     uv run python devdocs/research/interior-criterion/experiments.py downstream
 
-``geometry`` prints space-filling metrics (about 2 minutes); ``downstream``
+``geometry`` prints space-filling metrics (about 20 seconds); ``downstream``
 prints RBF surrogate accuracy and optimization regret on test functions
 (about 1 minute). Results depend only on the fixed seeds below.
 """
@@ -272,7 +272,7 @@ FUNCTIONS: list[tuple[str, Callable[[Array], Array], int]] = [
     ("rosenbrock5", _rosenbrock, 5),
     ("hartmann6", lambda x: _hartmann(x, _A6, _P6), 6),
     ("corner5 (optimum near a corner)", _corner, 5),
-    ("edge5 (optimum on a face)", _edge, 5),
+    ("edge5 (optimum at the origin corner)", _edge, 5),
 ]
 
 DOWNSTREAM_METHODS = [

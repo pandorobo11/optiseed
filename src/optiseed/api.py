@@ -25,6 +25,7 @@ import numpy as np
 import numpy.typing as npt
 import scipy
 
+from optiseed.core._mixed import check_capacity
 from optiseed.core.config import (
     BestCandidateConfig,
     Config,
@@ -53,6 +54,7 @@ from optiseed.core.space import (
 )
 from optiseed.core.validation import validate_positive_int
 from optiseed.io import csv_io, json_io
+from optiseed.metrics._mixed import report
 from optiseed.metrics.covering import _covering_radius
 from optiseed.metrics.discrepancy import _centered_discrepancy
 from optiseed.metrics.distance import _min_distance
@@ -113,6 +115,13 @@ def sample(
 ) -> Design:
     """Generate a space-filling design.
 
+    Mixed spaces return distinct rows. A finite product must have at least
+    ``n_samples`` combinations. Discrete levels use equal-width bins or balanced
+    LHS ranks. For up to ``2**20`` levels, grid counts per bin differ by at
+    most one (relative bias at most ``2**-10`` on the Sobol' grid). Larger
+    ranges use extra PCG64 digits for equal probabilities on a uniform grid.
+    A short Sobol' prefix need not have uniform level counts.
+
     Parameters
     ----------
     n_samples : int
@@ -159,7 +168,8 @@ def sample(
     count = validate_positive_int(n_samples, "n_samples")
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
-    space._require_continuous()
+    if space._mixed:
+        check_capacity(space, count)
     resolved = registry.resolve_config(
         spec.name, config, n_free=count, n_dim=space.n_dim
     )
@@ -192,6 +202,9 @@ def augment(
     The existing points can come from anywhere: earlier experiments, points
     chosen by hand, another tool, or a previous design. They are kept as
     they are, and ``n_new`` points are placed to fill the space around them.
+    Mixed spaces require that many unused rows. Scoring uses normalized
+    numeric gaps and nominal mismatches. MaxPro excludes fixed-fixed pairs
+    and forbids new ties in continuous coordinates only.
 
     Parameters
     ----------
@@ -255,8 +268,10 @@ def augment(
     spec = registry.get_method(method)
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
-    space._require_continuous()
     count = validate_positive_int(n_new, "n_new")
+    if space._mixed:
+        existing = space._validate_points(existing)
+        check_capacity(space, count, existing)
     resolved = registry.resolve_config(
         spec.name, config, n_free=count, n_dim=space.n_dim
     )
@@ -335,7 +350,12 @@ def select(
     points are given, the first point is the candidate nearest to the center
     of the unit cube.
 
-    For ``"maxpro"``, any dimension whose values repeat among the distinct rows
+    In mixed spaces the center uses numeric columns only (first candidate
+    if none). Nominal mismatches contribute one to squared distance. MaxPro
+    uses declared level counts in equation (9) of Joseph, Gul and Ba (2020).
+    A step with only infinite scores falls back to maximin.
+
+    In continuous spaces, for ``"maxpro"``, a dimension repeated among distinct rows
     of the candidates and existing points (such as a discrete grid)
     automatically uses the discrete numeric factor term of Joseph, Gul, and Ba
     (2020), so sharing a level is penalized without causing division by zero.
@@ -365,7 +385,6 @@ def select(
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
-    space._require_continuous()
     resolved = SelectConfig() if config is None else config
     if not isinstance(resolved, SelectConfig):
         raise ValueError(
@@ -447,7 +466,8 @@ def evaluate(design: Design) -> QualityReport:
     Returns
     -------
     QualityReport
-        Metrics computed on the points mapped to the unit cube.
+        Metrics using normalized numeric gaps and nominal mismatches.
+        Centered discrepancy is ``None`` if any column is non-continuous.
 
     Raises
     ------
@@ -474,12 +494,13 @@ def evaluate_points(points: npt.ArrayLike, *, space: Space) -> QualityReport:
         Points of shape ``(n_samples, space.n_dim)`` within the bounds of
         ``space``, for example from :func:`load_points`.
     space : Space
-        Space of the points; it defines the normalization to the unit cube.
+        Space defining numeric ranges and the full set of declared levels.
 
     Returns
     -------
     QualityReport
-        Metrics computed on the points mapped to the unit cube.
+        Metrics using normalized numeric gaps and nominal mismatches.
+        Centered discrepancy is ``None`` if any column is non-continuous.
 
     Raises
     ------
@@ -497,7 +518,8 @@ def evaluate_points(points: npt.ArrayLike, *, space: Space) -> QualityReport:
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
-    space._require_continuous()
+    if space._mixed:
+        return report(space, space._validate_points(points))
     unit = space.to_unit_cube(points)
     distance = _min_distance(unit)
     return QualityReport(

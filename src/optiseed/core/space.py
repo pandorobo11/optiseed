@@ -391,10 +391,6 @@ class Space:
     def _mixed(self) -> bool:
         return bool(self._mixed_parameters)
 
-    def _require_continuous(self) -> None:
-        if self._mixed:
-            raise ValueError("expected only continuous parameters, got a mixed space")
-
     def _validate_points(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
         array = validate_points(
             points, self.bounds, names=self.names if self._mixed else ()

@@ -9,11 +9,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 - Define columns with `Continuous`, `Integer`, `Discrete`, `Categorical` and
   `Boolean` using `Space.from_parameters`. Mixed spaces support records, unit
-  cube conversion, typed CSV and schema v2 space and design JSON. Sampling,
-  evaluation, constraints and the GUI still require continuous spaces.
+  cube conversion, typed CSV and schema v2 space and design JSON.
+- Sample, augment, select and evaluate mixed spaces in the Python API.
+  Constraints accept categorical labels and boolean logic. New mixed rows
+  are distinct and finite products have a capacity limit. The GUI still
+  requires continuous spaces.
 
 ### Changed
 
+- `QualityReport.centered_discrepancy` now has type `float | None`. It is
+  `None` for mixed spaces. Continuous fixed-seed points and files are unchanged.
 - Record value annotations widen from `float` to `float | int | str | bool`.
   Integer, categorical and boolean columns return integers, labels and truth
   values. Continuous-only outputs and files are unchanged.

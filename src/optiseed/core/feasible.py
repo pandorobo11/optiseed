@@ -21,7 +21,7 @@ class FeasibleConfig:
     Parameters
     ----------
     max_candidates : int, optional
-        Maximum number of Sobol' points to test, from 1 up to ``2**30``.
+        Maximum number of candidates to test, from 1 up to ``2**30``.
         Defaults to ``2**20``.
 
     Examples
@@ -41,7 +41,7 @@ class FeasibleConfig:
 
 @dataclass(frozen=True, eq=False)
 class FeasibleCandidates:
-    """Feasible candidate points collected in scrambled Sobol' order.
+    """Feasible points in draw order, distinct for mixed spaces.
 
     Parameters
     ----------
@@ -51,11 +51,11 @@ class FeasibleCandidates:
     space : Space
         Search space.
     seed : int
-        Effective seed used to scramble the Sobol' sequence.
+        Effective seed for Sobol' scrambling, level mapping or finite draws.
     n_evaluated : int
         Total candidate points tested, including the complete final batch.
     n_accepted : int
-        Total feasible points found before truncating to ``n_feasible``.
+        Total passing rows before deduplication and truncation.
     constraint_text : str or None
         Original constraint expression, or ``None`` if a Python callable was
         passed.

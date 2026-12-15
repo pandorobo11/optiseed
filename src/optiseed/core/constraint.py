@@ -11,7 +11,7 @@ from typing import Never, cast
 import numpy as np
 import numpy.typing as npt
 
-from optiseed.core.space import Space
+from optiseed.core.space import Boolean, Categorical, Space
 from optiseed.core.validation import as_float_array
 
 type _Points = npt.NDArray[np.float64]
@@ -48,8 +48,10 @@ _COMPARE = {
 _MAX_DEPTH = 48
 _MAX_LENGTH = 4096
 
-# Strings are forbidden. Only quoted names can contain a comment marker.
-_TOKEN = re.compile(r"`(?:[^`]|``)*`|#.*|['\"()`\[\]{}]")
+# Consume complete string literals before interpreting comments or backticks.
+_TOKEN = re.compile(
+    r"""`(?:[^`]|``)*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#.*|['"()`\[\]{}]"""
+)
 
 
 def _apply(op: np.ufunc, operands: list[_Operation]) -> _Operation:
@@ -79,9 +81,10 @@ def _chain(ops: list[np.ufunc], operands: list[_Operation]) -> _Operation:
 
 
 class _Line:
-    def __init__(self, number: int, source: str, names: tuple[str, ...]) -> None:
+    def __init__(self, number: int, source: str, space: Space) -> None:
         self.number = number
-        self.names = names
+        self.space = space
+        self.names = names = space.names
         self.indent = len(source) - len(source.lstrip(" \t"))
         self.quoted: dict[int, str] = {}
         chars = list(source[self.indent :])
@@ -103,6 +106,8 @@ class _Line:
                     start,
                     f"unexpected {token!r}, expected a complete name or number{hint}",
                 )
+            if token.startswith(("'", '"')):
+                continue
             if token.startswith("`"):
                 if start and ("_" + chars[start - 1]).isidentifier():
                     self.error(start, "expected an operator before quoted name")
@@ -140,6 +145,65 @@ class _Line:
         # Preserve exact spelling even for Python's NFKC-normalized identifiers.
         return self.source.encode()[node.col_offset : node.end_col_offset].decode()
 
+    def column(self, node: ast.expr) -> int | None:
+        pos = self.offset(node)
+        if isinstance(node, ast.Name):
+            name = self.name(node)
+            if pos in self.quoted:
+                token = self.quoted[pos]
+                if len(name) != len(token):
+                    self.error(pos, "expected an operator after quoted name")
+                name = token[1:-1].replace("``", "`")
+            elif name in _CONSTANTS:
+                return None
+            elif name in _FUNCTIONS:
+                self.error(pos, f"expected a call to {name}, got bare function name")
+            if name not in self.names:
+                self.error(pos, f"unknown name {name!r}, expected one of {self.names}")
+            index = self.names.index(name)
+            return index
+        if (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.value, ast.Name)
+            and self.name(node.value) == "x"
+        ):
+            sub = node.slice
+            if (
+                not isinstance(sub, ast.Constant)
+                or type(sub.value) is not int
+                or not 0 <= sub.value < len(self.names)
+            ):
+                self.error(
+                    self.offset(sub),
+                    f"expected integer index in [0, {len(self.names)}), "
+                    f"got {ast.get_source_segment(self.source, sub)!r}",
+                )
+            index = sub.value
+            return index
+        return None
+
+    def equality(self, node: ast.Compare) -> _Operation:
+        column, literal = node.left, node.comparators[0]
+        if isinstance(column, ast.Constant):
+            column, literal = literal, column
+        index = self.column(column)
+        pos = self.offset(node)
+        if index is None or not isinstance(literal, ast.Constant):
+            self.error(pos, "expected a nominal column and literal")
+        p = self.space.parameters[index]
+        if isinstance(p, Categorical) and isinstance(literal.value, str):
+            if literal.value not in p.levels:
+                self.error(pos, f"unknown label {literal.value!r} for {p.name}")
+            code = p.levels.index(literal.value)
+        elif isinstance(p, Boolean) and isinstance(literal.value, bool):
+            code = int(literal.value)
+        else:
+            self.error(
+                pos, "expected a category label or boolean literal for its column"
+            )
+        op = np.equal if isinstance(node.ops[0], ast.Eq) else np.not_equal
+        return lambda points, valid: op(points[:, index], code)
+
     def build(self, node: ast.expr, boolean: bool, depth: int = 0) -> _Operation:
         pos = self.offset(node)
         if depth > _MAX_DEPTH:
@@ -152,10 +216,15 @@ class _Line:
             if isinstance(node.op, ast.Not) == boolean:
                 return _apply(_UNARY[type(node.op)], [child(node.operand, boolean)])
         if boolean:
+            index = self.column(node)
+            if index is not None and isinstance(self.space.parameters[index], Boolean):
+                return lambda points, valid: points[:, index] == 1
             if isinstance(node, ast.BoolOp):
                 op = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
                 return _apply(op, [child(v, True) for v in node.values])
             if isinstance(node, ast.Compare):
+                if len(node.ops) == 1 and isinstance(node.ops[0], (ast.Eq, ast.NotEq)):
+                    return self.equality(node)
                 if any(type(op) not in _COMPARE for op in node.ops):
                     self.error(
                         pos, "expected <, <=, > or >=, got unsupported comparison"
@@ -185,45 +254,24 @@ class _Line:
             except OverflowError:
                 self.error(pos, "expected a real number, got oversized integer")
             return lambda points, valid: np.asarray(number)
-        if isinstance(node, ast.Name):
-            name = self.name(node)
-            if pos in self.quoted:
-                token = self.quoted[pos]
-                if len(name) != len(token):
-                    self.error(pos, "expected an operator after quoted name")
-                name = token[1:-1].replace("``", "`")
-            elif name in _CONSTANTS:
-                return lambda points, valid: np.asarray(_CONSTANTS[name])
-            elif name in _FUNCTIONS:
-                self.error(pos, f"expected a call to {name}, got bare function name")
-            if name not in self.names:
-                self.error(pos, f"unknown name {name!r}, expected one of {self.names}")
-            index = self.names.index(name)
-            return lambda points, valid: points[:, index]
         if (
-            isinstance(node, ast.Subscript)
-            and isinstance(node.value, ast.Name)
-            and self.name(node.value) == "x"
+            isinstance(node, ast.Name)
+            and pos not in self.quoted
+            and self.name(node) in _CONSTANTS
         ):
-            sub = node.slice
-            if (
-                not isinstance(sub, ast.Constant)
-                or type(sub.value) is not int
-                or not 0 <= sub.value < len(self.names)
-            ):
-                self.error(
-                    self.offset(sub),
-                    f"expected integer index in [0, {len(self.names)}), "
-                    f"got {ast.get_source_segment(self.source, sub)!r}",
-                )
-            index = sub.value
+            number = _CONSTANTS[self.name(node)]
+            return lambda points, valid: np.asarray(number)
+        index = self.column(node)
+        if index is not None:
+            if isinstance(self.space.parameters[index], (Boolean, Categorical)):
+                self.error(pos, "expected numeric column, got nominal column")
             return lambda points, valid: points[:, index]
         self.error(pos, f"expected arithmetic, got unsupported {type(node).__name__}")
 
 
 @dataclass(frozen=True)
 class ConstraintExpression:
-    """A parsed condition on real coordinates.
+    """A parsed condition on numeric coordinates and encoded nominal values.
 
     Parameters
     ----------
@@ -246,7 +294,6 @@ class ConstraintExpression:
     def __post_init__(self) -> None:
         if not isinstance(self.space, Space):
             raise ValueError(f"expected Space, got {type(self.space).__name__}")
-        self.space._require_continuous()
         if not isinstance(self.text, str) or len(self.text) > _MAX_LENGTH:
             raise ValueError(
                 f"line 1, column 1: expected text of at most {_MAX_LENGTH} characters"
@@ -255,7 +302,7 @@ class ConstraintExpression:
         for number, source in enumerate(
             self.text.replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1
         ):
-            line = _Line(number, source, self.space.names)
+            line = _Line(number, source, self.space)
             if line.source.strip():
                 conditions.append(line.parse())
         if not conditions:
@@ -293,7 +340,10 @@ def parse_constraint(text: str, space: Space) -> ConstraintExpression:
     Parameters
     ----------
     text : str
-        Comparisons in real coordinates, combined across lines with AND.
+        Numeric inequalities, combined across lines with AND. Compare
+        categorical columns with declared string labels using ``==`` or ``!=``.
+        Boolean columns support logic and comparisons with ``True`` or
+        ``False``. Arithmetic on nominal codes is rejected.
     space : Space
         Search space defining the dimension names.
 

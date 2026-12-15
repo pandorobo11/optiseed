@@ -50,6 +50,8 @@ class SobolConfig:
     ----------
     scramble : bool, default True
         Apply SciPy's linear matrix scrambling and random digital shift.
+        Even when false, mixed designs use the seed for large levels and
+        finite-space fill-in. Prefixes are preserved across fill-in.
 
     Examples
     --------
@@ -74,7 +76,9 @@ class LHSConfig:
         ``None`` disables optimization.
     scramble : bool, default True
         Place each point uniformly at random within its interval; ``False``
-        places points at interval centers.
+        places points at interval centers. Discrete columns use ranks after
+        optimization, with level counts differing by at most one. Permutations
+        and remainder allocation still use the seed when false.
 
     Examples
     --------
@@ -105,7 +109,8 @@ class GFPConfig:
     candidate_ratio : int, default 10
         Multiplier for the uniform candidate pool: draws
         ``candidate_ratio * n_samples`` candidates when sampling (or
-        ``candidate_ratio * n_new`` when augmenting).
+        ``candidate_ratio * n_new`` when augmenting). Finite spaces cap
+        this pool at the number of unused rows.
 
     Examples
     --------
@@ -131,7 +136,8 @@ class BestCandidateConfig:
     ----------
     candidates_per_point : int, default 10
         Choose the ``k``-th point from ``candidates_per_point * (k - 1)``
-        fresh uniform candidates.
+        fresh uniform candidates, capped at the remaining capacity in a
+        finite space. Mixed distances use nominal mismatches.
 
     Examples
     --------
@@ -168,7 +174,9 @@ class MaxProConfig:
         ``n_new`` for augmentation) and ``n_dim`` is the number of dimensions.
         The returned design records the resolved integer.
     continuous : bool, default True
-        Run the continuous L-BFGS-B refinement (stage 2).
+        Run L-BFGS-B on continuous components only (stage 2). Mixed
+        designs use equation (9) throughout and skip this stage if no
+        continuous columns are present.
     max_iterations : int, default 200
         Maximum number of L-BFGS-B iterations in stage 2.
 
@@ -240,8 +248,9 @@ class SelectConfig:
         ``"maximin"`` uses farthest-first selection: each point is the
         candidate farthest from its nearest existing or already selected
         point. ``"maxpro"`` picks each point to minimize the MaxPro criterion
-        of the existing and selected points, automatically using discrete
-        factor terms for dimensions with repeated values (such as grids).
+        of the existing and selected points. Mixed spaces use declared
+        types and level counts. Only continuous-only spaces infer discrete
+        factors from repeated values (such as grids).
 
     Raises
     ------

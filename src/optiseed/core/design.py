@@ -176,6 +176,24 @@ class Design:
         """
         return int(self.points.shape[0])
 
+    def to_records(self) -> list[dict[str, float]]:
+        """Return all design points as named parameters.
+
+        Returns
+        -------
+        list of dict
+            One dictionary per point in design order, including existing
+            points first for an augmented design.
+
+        Examples
+        --------
+        >>> from optiseed.api import sample
+        >>> design = sample(2, Space([[0, 1]], ("rate",)), "sobol", seed=42)
+        >>> list(design.to_records()[0])
+        ['rate']
+        """
+        return self.space.to_records(self.points)
+
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible dictionary (schema version 1).
 

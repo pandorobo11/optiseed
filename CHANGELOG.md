@@ -5,6 +5,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Added
+
+- Convert points to named parameter dictionaries with `Space.to_records`,
+  `Design.to_records` and `Selection.to_records`. Use `Space.from_records` to
+  bring evaluated points back into `augment` or `select`.
+
 ## [0.1.0] - 2026-12-14
 
 First release.

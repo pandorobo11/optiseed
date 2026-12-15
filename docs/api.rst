@@ -100,15 +100,15 @@ Data types
 ----------
 
 .. autoclass:: Space
-   :members: n_dim, to_unit_cube, from_unit_cube
+   :members: n_dim, to_unit_cube, from_unit_cube, to_records, from_records
 
 .. autoclass:: Design
-   :members: n_samples, to_dict, from_dict
+   :members: n_samples, to_records, to_dict, from_dict
 
 .. autoclass:: QualityReport
 
 .. autoclass:: Selection
-   :members: n_samples
+   :members: n_samples, to_records
 
 Candidate selection config
 --------------------------

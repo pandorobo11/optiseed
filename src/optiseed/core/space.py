@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from numbers import Real
 
 import numpy as np
 import numpy.typing as npt
@@ -96,6 +98,93 @@ class Space:
         3
         """
         return int(self.bounds.shape[0])
+
+    def to_records(self, points: npt.ArrayLike) -> list[dict[str, float]]:
+        """Convert points to named parameters in dimension order.
+
+        Parameters
+        ----------
+        points : array_like
+            Non-empty array of shape ``(n_samples, n_dim)`` within the bounds.
+
+        Returns
+        -------
+        list of dict
+            One dictionary per row, with keys in ``space.names`` order and
+            Python ``float`` values in the original coordinates.
+
+        Raises
+        ------
+        ValueError
+            If the shape is invalid or a coordinate is non-finite or out of bounds.
+
+        Examples
+        --------
+        >>> space = Space([[0, 10], [-1, 1]], ("width", "offset"))
+        >>> space.to_records([[5, 0.25]])
+        [{'width': 5.0, 'offset': 0.25}]
+        """
+        array = validate_points(points, self.bounds)
+        return [dict(zip(self.names, row.tolist(), strict=True)) for row in array]
+
+    def from_records(
+        self, records: Sequence[Mapping[str, float]]
+    ) -> npt.NDArray[np.float64]:
+        """Convert named parameters to points in this space.
+
+        Parameters
+        ----------
+        records : sequence of mappings
+            One mapping per point, with exactly the names of this space
+            in any order and finite real values within the bounds.
+
+        Returns
+        -------
+        numpy.ndarray
+            New ``float64`` array of shape ``(n_samples, n_dim)`` in record
+            order, with columns in ``space.names`` order.
+
+        Raises
+        ------
+        ValueError
+            If the sequence is empty or a record has invalid keys or values.
+
+        Examples
+        --------
+        >>> space = Space([[0, 10], [-1, 1]], ("width", "offset"))
+        >>> space.from_records([{"offset": 0.25, "width": 5}]).tolist()
+        [[5.0, 0.25]]
+        """
+        if not isinstance(records, Sequence) or isinstance(records, str | bytes):
+            raise ValueError(
+                f"expected a sequence of records, got {type(records).__name__}"
+            )
+        expected = set(self.names)
+        rows = []
+        for index, record in enumerate(records):
+            if not isinstance(record, Mapping):
+                raise ValueError(
+                    f"expected a mapping at record {index}, got {type(record).__name__}"
+                )
+            keys = set(record)
+            if keys != expected:
+                missing = sorted(expected - keys)
+                unexpected = sorted(map(str, keys - expected))
+                raise ValueError(
+                    f"expected space names at record {index}, got "
+                    f"missing keys {missing} and unexpected keys {unexpected}"
+                )
+            row: list[float] = []
+            for name in self.names:
+                value = record[name]
+                if isinstance(value, bool) or not isinstance(value, Real):
+                    raise ValueError(
+                        f"expected a real number for {name!r} at record {index}, "
+                        f"got {type(value).__name__}"
+                    )
+                row.append(value)
+            rows.append(row)
+        return validate_points(rows, self.bounds)
 
     def to_unit_cube(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
         """Map points from this space to the unit cube ``[0, 1]^n_dim``.

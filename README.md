@@ -32,8 +32,8 @@ optiseed is distributed through GitHub Releases, not PyPI. Install the wheel
 attached to a [release](../../releases):
 
 ```console
-pip install optiseed-0.1.0-py3-none-any.whl
-pip install "optiseed-0.1.0-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
+pip install optiseed-0.2.0-py3-none-any.whl
+pip install "optiseed-0.2.0-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
 ```
 
 ## Python quick start

@@ -1,11 +1,14 @@
 """Tests for optiseed.core.space."""
 
+import csv
 from dataclasses import FrozenInstanceError
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from optiseed.core.space import Space
+from optiseed.io.csv_io import write_points
 
 
 def _space(bounds: list[list[float]], names: tuple[str, ...] = ()) -> Space:
@@ -66,6 +69,70 @@ def test_bounds_must_be_numeric() -> None:
 def test_names_are_validated(names: object, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         Space(np.array([[0.0, 1.0], [0.0, 1.0]]), names)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "=x",
+        "+x",
+        "-x",
+        "@x",
+        "\tx",
+        "\rx",
+        " =x",
+        "  +x",
+        "\u3000@x",
+        " \t-x",
+        '"=x',
+        ' " -x',
+        "a;=1+1",
+        "a; -1",
+        'a;"=1+1;z',
+        "a;b;=1+1;z",
+        "b\t@x",
+        "a\n=1+1;z",
+        "a\r=1",
+        "a\r\n+1",
+    ],
+)
+def test_names_that_can_start_a_formula_are_rejected(name: str) -> None:
+    with pytest.raises(ValueError, match="expected names not starting") as error:
+        Space(np.array([[0.0, 1.0]]), (name,))
+    assert str(error.value).endswith(f"got {name!r}")
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["a;b", "a b", "a\tb", "a\nb", " \tx", "x=1", "a;", "a;;b", "1-2", "a,b", 'a"b'],
+)
+def test_names_without_formula_starts_are_accepted(name: str) -> None:
+    assert Space(np.array([[0.0, 1.0]]), (name,)).names == (name,)
+
+
+@pytest.mark.parametrize("delimiter", [",", ";", "\t"])
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("b", "a;b;z"),
+        ("b", 'a "x" ;y'),
+        ("a,b", "c;d"),
+        ('"q"', "r"),
+        ("b", "a\nb;c"),
+        ("b\tc", 'd"e'),
+    ],
+)
+def test_accepted_names_give_no_formula_cells_with_any_delimiter(
+    tmp_path: Path, delimiter: str, names: tuple[str, str]
+) -> None:
+    space = Space(np.array([[0.0, 1.0], [0.0, 1.0]]), names)
+    path = tmp_path / "points.csv"
+    write_points([[0.25, 0.75]], path, space)
+    with open(path, encoding="utf-8", newline="") as stream:
+        rows = list(csv.reader(stream, delimiter=delimiter))
+    # Every cell of every row up to the data row 0.25/0.75.
+    cells = [cell for row in rows for cell in row]
+    assert not any(cell.lstrip(' \t"').startswith(("=", "+", "@")) for cell in cells)
 
 
 def test_names_default_and_list_input() -> None:

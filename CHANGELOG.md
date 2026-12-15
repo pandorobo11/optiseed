@@ -17,6 +17,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- GitHub Releases now use the corresponding version's changelog section as
+  release notes.
 - `QualityReport.centered_discrepancy` now has type `float | None`. It is
   `None` for mixed spaces. Continuous fixed-seed points and files are unchanged.
 - Record value annotations widen from `float` to `float | int | str | bool`.

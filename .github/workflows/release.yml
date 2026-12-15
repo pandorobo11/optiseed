@@ -69,6 +69,13 @@ jobs:
           fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
 
+      - name: Extract release notes from the changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          python scripts/release-notes.py "${VERSION}" CHANGELOG.md > dist/release-notes.md
+
       - name: Run tests and coverage gates
         run: bash scripts/check-coverage.sh
       - name: Run Ruff
@@ -96,6 +103,7 @@ jobs:
           path: |
             dist/optiseed-${{ steps.version.outputs.version }}-py3-none-any.whl
             dist/optiseed-${{ steps.version.outputs.version }}.tar.gz
+            dist/release-notes.md
           if-no-files-found: error
           retention-days: 7
 
@@ -122,5 +130,5 @@ jobs:
             "dist/optiseed-${VERSION}-py3-none-any.whl" \
             "dist/optiseed-${VERSION}.tar.gz" \
             --verify-tag \
-            --generate-notes \
+            --notes-file dist/release-notes.md \
             --title "${GITHUB_REF_NAME}"

@@ -22,11 +22,22 @@ In plain words:
 #. **Is part of the box not allowed?** If you have constraints (such as
    ``x0 + x1 <= 1``), generate feasible points with
    :func:`~optiseed.api.feasible_candidates` and pick a subset with
-   :func:`~optiseed.api.select` (see :doc:`../constraints`). If you already
-   have a discrete grid or fixed list of candidates, call
-   :func:`~optiseed.api.select` directly (see :doc:`../select`). Pass any
-   completed experiments as ``existing``. Check this first: ``sample`` and
-   ``augment`` place points anywhere in the box and ignore constraints.
+   :func:`~optiseed.api.select` (see :doc:`../constraints`). If you can only
+   run points from a fixed list (such as available materials or precomputed
+   simulations), call :func:`~optiseed.api.select` directly (see
+   :doc:`../select`). Pass any completed experiments as ``existing``; use
+   ``select`` whether you have them or not. Choose ``"maximin"`` (the default)
+   for spacing or ``"maxpro"`` for projections. Check this first: ``sample``
+   and ``augment`` place points anywhere in the box and ignore constraints.
+
+   You do not need ``select`` just for integer, discrete, categorical, or
+   boolean parameters. Declare them in the :class:`~optiseed.api.Space` (see
+   :doc:`../parameter-types`), and ``sample`` and ``augment`` will handle them
+   directly. Without constraints or a fixed candidate list, prefer ``sample``
+   or ``augment``: after initialization, their ``"maxpro"`` method keeps
+   improving the new points together with column swaps and, for continuous
+   columns, a continuous refinement (``augment`` keeps existing points fixed).
+   ``select`` only picks one point at a time greedily.
 #. **Do you already have points?** If so, use :func:`~optiseed.api.augment`
    (:doc:`../augment`) to keep them and fill the space around them. It supports
    ``"maxpro"``, ``"best-candidate"``, and ``"gfp"``. Otherwise use

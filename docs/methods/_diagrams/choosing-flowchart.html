@@ -47,7 +47,7 @@
 </style>
 <div class="osf-root">
 <div class="osf">
-<svg viewBox="0 0 760 566" role="group" aria-label="Decision tree for choosing a method">
+<svg viewBox="0 0 760 606" role="group" aria-label="Decision tree for choosing a method">
   <defs>
     <marker id="osf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path class="ah" d="M0,0 L10,5 L0,10 z"/>
@@ -55,37 +55,51 @@
   </defs>
   <g aria-hidden="true">
     <path class="ln" d="M480,34 V64" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M320,101 H254" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M480,136 V184" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M480,246 V274 M142,274 H544 M142,274 V294 M544,274 V294" />
-    <path class="ln" d="M142,280 V294" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M544,280 V294" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M142,352 V378 M68,378 H216 M68,378 V398 M216,378 V398"/>
-    <path class="ln" d="M68,384 V398" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M216,384 V398" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M544,352 V378 M396,378 H692 M396,378 V398 M692,378 V398"/>
-    <path class="ln" d="M396,384 V398" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M544,384 V398" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M692,384 V398" marker-end="url(#osf-arrow)"/>
-    <text class="lbl lbl-yes" x="287" y="94" text-anchor="middle">yes</text>
-    <text class="lbl" x="490" y="166">no</text>
-    <text class="lbl lbl-yes" x="300" y="268" text-anchor="middle">yes</text>
-    <text class="lbl" x="512" y="268" text-anchor="middle">no</text>
+    <path class="ln" d="M320,108 H254" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M126,165 V176 M60,176 H192 M60,176 V188 M192,176 V188"/>
+    <path class="ln" d="M60,180 V188" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M192,180 V188" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M480,150 V184" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M480,246 V314 M142,314 H544 M142,314 V334 M544,314 V334" />
+    <path class="ln" d="M142,320 V334" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M544,320 V334" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M142,392 V418 M68,418 H216 M68,418 V438 M216,418 V438"/>
+    <path class="ln" d="M68,424 V438" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M216,424 V438" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M544,392 V418 M396,418 H692 M396,418 V438 M692,418 V438"/>
+    <path class="ln" d="M396,424 V438" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M544,424 V438" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M692,424 V438" marker-end="url(#osf-arrow)"/>
+    <text class="lbl lbl-yes" x="287" y="101" text-anchor="middle">yes</text>
+    <text class="lbl" x="490" y="172">no</text>
+    <text class="lbl lbl-yes" x="300" y="308" text-anchor="middle">yes</text>
+    <text class="lbl" x="512" y="308" text-anchor="middle">no</text>
   </g>
 
   <foreignObject x="380" y="0" width="200" height="34">
     <div class="osf-b osf-start">Start</div>
   </foreignObject>
 
-  <foreignObject x="320" y="66" width="320" height="70">
+  <foreignObject x="320" y="66" width="320" height="84">
     <div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
-      <small>A constraint such as x0 + x1 &le; 1, integer factors, or a fixed pool of candidates</small></div>
+      <small>A constraint such as x0 + x1 &le; 1, or a fixed list of runnable points. Integer or categorical factors alone do not count.</small></div>
   </foreignObject>
 
-  <foreignObject x="0" y="45" width="252" height="114">
-    <div class="osf-b osf-fn"><strong><a href="../constraints.html">Constraints</a> &amp; <a href="../select.html"><code>select</code></a></strong>
-      <small>Generate allowed points with <code>feasible_candidates</code> or supply a grid/pool,
-      then pick a well-spread subset. Pass existing points as <code>existing</code>.</small></div>
+  <foreignObject x="0" y="51" width="252" height="114">
+    <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: pick from candidates</strong>
+      <small>With constraints, use <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Pass a fixed list as is, and existing points via <code>existing</code>.</small></div>
+  </foreignObject>
+
+  <foreignObject x="0" y="190" width="120" height="96">
+    <div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
+      <code>"maximin"</code>
+      <small>Default. Same rule as <code>gfp</code></small></div>
+  </foreignObject>
+
+  <foreignObject x="132" y="190" width="120" height="96">
+    <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
+      <code>"maxpro"</code>
+      <small>Greedy only; no swap refinement</small></div>
   </foreignObject>
 
   <foreignObject x="320" y="186" width="320" height="60">
@@ -93,42 +107,42 @@
       <small>Earlier experiments or hand-picked points</small></div>
   </foreignObject>
 
-  <foreignObject x="0" y="296" width="284" height="56">
+  <foreignObject x="0" y="336" width="284" height="56">
     <div class="osf-b osf-fn"><strong><a href="../augment.html"><code>augment</code></a>: add points</strong>
       <small>Existing points are kept. What matters most?</small></div>
   </foreignObject>
 
-  <foreignObject x="328" y="296" width="432" height="56">
+  <foreignObject x="328" y="336" width="432" height="56">
     <div class="osf-b osf-fn"><strong><code>sample</code>: generate from scratch</strong>
       <small>What matters most?</small></div>
   </foreignObject>
 
-  <foreignObject x="0" y="400" width="136" height="164">
+  <foreignObject x="0" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
       <a href="maxpro.html"><code>maxpro</code></a>
       <small>Only some factors may matter</small></div>
   </foreignObject>
 
-  <foreignObject x="148" y="400" width="136" height="164">
+  <foreignObject x="148" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
       <ul><li><a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points</li>
         <li><a href="gfp.html"><code>gfp</code></a> beyond, faster</li></ul></div>
   </foreignObject>
 
-  <foreignObject x="328" y="400" width="136" height="164">
+  <foreignObject x="328" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
       <a href="maxpro.html"><code>maxpro</code></a>
       <small>Only some factors may matter. Slowest method.</small></div>
   </foreignObject>
 
-  <foreignObject x="476" y="400" width="136" height="164">
+  <foreignObject x="476" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
       <ul><li><a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points</li>
         <li><a href="gfp.html"><code>gfp</code></a> beyond, faster</li></ul>
       <small>Points drift toward the boundary.</small></div>
   </foreignObject>
 
-  <foreignObject x="624" y="400" width="136" height="164">
+  <foreignObject x="624" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">Uniformity, or unsure</span>
       <ul><li><a href="sobol.html"><code>sobol</code></a> if n is 8, 16, 32, &hellip;</li>
         <li><a href="lhs.html"><code>lhs</code></a> for any n</li></ul></div>
@@ -137,11 +151,17 @@
 </div>
 <ul class="osf-tree osf-mobile" aria-label="Decision tree for choosing a method">
   <li><div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
-    <small>A constraint such as x0 + x1 &le; 1, integer factors, or a fixed pool of candidates</small></div>
+    <small>A constraint such as x0 + x1 &le; 1, or a fixed list of runnable points. Integer or categorical factors alone do not count.</small></div>
     <ul>
       <li><span class="osf-edge osf-edge-yes">yes</span>
-        <div class="osf-b osf-fn"><strong><a href="../constraints.html">Constraints</a> &amp; <a href="../select.html"><code>select</code></a></strong>
-          <small>Generate allowed points with <code>feasible_candidates</code> or supply a grid/pool, then pick a well-spread subset. Pass existing points as <code>existing</code>.</small></div></li>
+        <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: pick from candidates</strong>
+          <small>With constraints, use <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Pass a fixed list as is, and existing points via <code>existing</code>.</small></div>
+        <ul>
+          <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
+            <code>"maximin"</code><small>Default. Same rule as <code>gfp</code></small></div></li>
+          <li><div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
+            <code>"maxpro"</code><small>Greedy only; no swap refinement</small></div></li>
+        </ul></li>
       <li><span class="osf-edge">no</span>
         <div class="osf-b osf-q"><strong>Do you already have points?</strong>
           <small>Earlier experiments or hand-picked points</small></div>
@@ -154,7 +174,7 @@
                 <a href="maxpro.html"><code>maxpro</code></a><small>Only some factors may matter</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
                 <a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points,
-                <a href="gfp.html"><code>gfp</code></a> beyond</div></li>
+                <a href="gfp.html"><code>gfp</code></a> beyond, faster</div></li>
             </ul></li>
           <li><span class="osf-edge">no</span>
             <div class="osf-b osf-fn"><strong><code>sample</code>: generate from scratch</strong>
@@ -164,7 +184,7 @@
                 <a href="maxpro.html"><code>maxpro</code></a><small>Only some factors may matter. Slowest method.</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
                 <a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points,
-                <a href="gfp.html"><code>gfp</code></a> beyond<small>Points drift toward the boundary.</small></div></li>
+                <a href="gfp.html"><code>gfp</code></a> beyond, faster<small>Points drift toward the boundary.</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">Uniformity, or unsure</span>
                 <a href="sobol.html"><code>sobol</code></a> if n is 8, 16, 32, &hellip;;
                 <a href="lhs.html"><code>lhs</code></a> for any n</div></li>

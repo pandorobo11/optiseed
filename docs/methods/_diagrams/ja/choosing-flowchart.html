@@ -47,7 +47,7 @@
 </style>
 <div class="osf-root">
 <div class="osf">
-<svg viewBox="0 0 760 566" role="group" aria-label="手法を選ぶための決定木">
+<svg viewBox="0 0 760 606" role="group" aria-label="手法を選ぶための決定木">
   <defs>
     <marker id="osf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path class="ah" d="M0,0 L10,5 L0,10 z"/>
@@ -55,36 +55,51 @@
   </defs>
   <g aria-hidden="true">
     <path class="ln" d="M480,34 V64" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M320,101 H254" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M480,136 V184" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M480,246 V274 M142,274 H544 M142,274 V294 M544,274 V294" />
-    <path class="ln" d="M142,280 V294" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M544,280 V294" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M142,352 V378 M68,378 H216 M68,378 V398 M216,378 V398"/>
-    <path class="ln" d="M68,384 V398" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M216,384 V398" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M544,352 V378 M396,378 H692 M396,378 V398 M692,378 V398"/>
-    <path class="ln" d="M396,384 V398" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M544,384 V398" marker-end="url(#osf-arrow)"/>
-    <path class="ln" d="M692,384 V398" marker-end="url(#osf-arrow)"/>
-    <text class="lbl lbl-yes" x="287" y="94" text-anchor="middle">はい</text>
-    <text class="lbl" x="490" y="166">いいえ</text>
-    <text class="lbl lbl-yes" x="300" y="268" text-anchor="middle">はい</text>
-    <text class="lbl" x="512" y="268" text-anchor="middle">いいえ</text>
+    <path class="ln" d="M320,108 H254" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M126,165 V176 M60,176 H192 M60,176 V188 M192,176 V188"/>
+    <path class="ln" d="M60,180 V188" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M192,180 V188" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M480,150 V184" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M480,246 V314 M142,314 H544 M142,314 V334 M544,314 V334" />
+    <path class="ln" d="M142,320 V334" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M544,320 V334" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M142,392 V418 M68,418 H216 M68,418 V438 M216,418 V438"/>
+    <path class="ln" d="M68,424 V438" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M216,424 V438" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M544,392 V418 M396,418 H692 M396,418 V438 M692,418 V438"/>
+    <path class="ln" d="M396,424 V438" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M544,424 V438" marker-end="url(#osf-arrow)"/>
+    <path class="ln" d="M692,424 V438" marker-end="url(#osf-arrow)"/>
+    <text class="lbl lbl-yes" x="287" y="101" text-anchor="middle">はい</text>
+    <text class="lbl" x="490" y="172">いいえ</text>
+    <text class="lbl lbl-yes" x="300" y="308" text-anchor="middle">はい</text>
+    <text class="lbl" x="512" y="308" text-anchor="middle">いいえ</text>
   </g>
 
   <foreignObject x="380" y="0" width="200" height="34">
     <div class="osf-b osf-start">開始</div>
   </foreignObject>
 
-  <foreignObject x="320" y="66" width="320" height="70">
+  <foreignObject x="320" y="66" width="320" height="84">
     <div class="osf-b osf-q"><strong>探索空間の一部が使用不可ですか？</strong>
-      <small>x0 + x1 &le; 1 のような制約、整数因子、または固定の候補プール</small></div>
+      <small>x0 + x1 &le; 1 のような制約があるか、固定の候補リストのみ実行できる場合。整数・カテゴリ因子だけなら該当しません。</small></div>
   </foreignObject>
 
-  <foreignObject x="0" y="45" width="252" height="114">
-    <div class="osf-b osf-fn"><strong><a href="../constraints.html">制約</a> &amp; <a href="../select.html"><code>select</code></a></strong>
-      <small><code>feasible_candidates</code> で実行可能点を生成するか格子・プールを用意し、点が十分に分散した部分集合を選択。既存点は <code>existing</code> に指定。</small></div>
+  <foreignObject x="0" y="51" width="252" height="114">
+    <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: 候補から選択</strong>
+      <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）。固定リストはそのまま渡し、既存点は <code>existing</code> に指定。</small></div>
+  </foreignObject>
+
+  <foreignObject x="0" y="190" width="120" height="96">
+    <div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
+      <code>"maximin"</code>
+      <small>デフォルト。<code>gfp</code> と同じ規則</small></div>
+  </foreignObject>
+
+  <foreignObject x="132" y="190" width="120" height="96">
+    <div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
+      <code>"maxpro"</code>
+      <small>貪欲法のみ（スワップ最適化なし）</small></div>
   </foreignObject>
 
   <foreignObject x="320" y="186" width="320" height="60">
@@ -92,42 +107,42 @@
       <small>完了済みの実験や手動で選んだ点</small></div>
   </foreignObject>
 
-  <foreignObject x="0" y="296" width="284" height="56">
+  <foreignObject x="0" y="336" width="284" height="56">
     <div class="osf-b osf-fn"><strong><a href="../augment.html"><code>augment</code></a>: 追加配置</strong>
       <small>既存点を保持。最も重視する点は？</small></div>
   </foreignObject>
 
-  <foreignObject x="328" y="296" width="432" height="56">
+  <foreignObject x="328" y="336" width="432" height="56">
     <div class="osf-b osf-fn"><strong><code>sample</code>: 新規生成</strong>
       <small>最も重視する点は？</small></div>
   </foreignObject>
 
-  <foreignObject x="0" y="400" width="136" height="164">
+  <foreignObject x="0" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
       <a href="maxpro.html"><code>maxpro</code></a>
       <small>一部の因子のみが重要な場合に有効</small></div>
   </foreignObject>
 
-  <foreignObject x="148" y="400" width="136" height="164">
+  <foreignObject x="148" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
       <ul><li><a href="best-candidate.html"><code>best-candidate</code></a> 約 1000 点まで</li>
         <li><a href="gfp.html"><code>gfp</code></a> それ以上・高速</li></ul></div>
   </foreignObject>
 
-  <foreignObject x="328" y="400" width="136" height="164">
+  <foreignObject x="328" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
       <a href="maxpro.html"><code>maxpro</code></a>
       <small>一部の因子のみが重要な場合に有効。最も低速。</small></div>
   </foreignObject>
 
-  <foreignObject x="476" y="400" width="136" height="164">
+  <foreignObject x="476" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
       <ul><li><a href="best-candidate.html"><code>best-candidate</code></a> 約 1000 点まで</li>
         <li><a href="gfp.html"><code>gfp</code></a> それ以上・高速</li></ul>
       <small>境界付近に偏りやすい。</small></div>
   </foreignObject>
 
-  <foreignObject x="624" y="400" width="136" height="164">
+  <foreignObject x="624" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">均等性・迷う場合</span>
       <ul><li><a href="sobol.html"><code>sobol</code></a> n = 8, 16, 32, &hellip;</li>
         <li><a href="lhs.html"><code>lhs</code></a> 任意の n</li></ul></div>
@@ -136,11 +151,17 @@
 </div>
 <ul class="osf-tree osf-mobile" aria-label="手法を選ぶための決定木">
   <li><div class="osf-b osf-q"><strong>探索空間の一部が使用不可ですか？</strong>
-    <small>x0 + x1 &le; 1 のような制約、整数因子、または固定の候補プール</small></div>
+    <small>x0 + x1 &le; 1 のような制約があるか、固定の候補リストのみ実行できる場合。整数・カテゴリ因子だけなら該当しません。</small></div>
     <ul>
       <li><span class="osf-edge osf-edge-yes">はい</span>
-        <div class="osf-b osf-fn"><strong><a href="../constraints.html">制約</a> &amp; <a href="../select.html"><code>select</code></a></strong>
-          <small><code>feasible_candidates</code> で実行可能点を生成するか格子・プールを用意し、点が十分に分散した部分集合を選択。既存点は <code>existing</code> に指定。</small></div></li>
+        <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: 候補から選択</strong>
+          <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）。固定リストはそのまま渡し、既存点は <code>existing</code> に指定。</small></div>
+        <ul>
+          <li><div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
+            <code>"maximin"</code><small>デフォルト。<code>gfp</code> と同じ規則</small></div></li>
+          <li><div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
+            <code>"maxpro"</code><small>貪欲法のみ（スワップ最適化なし）</small></div></li>
+        </ul></li>
       <li><span class="osf-edge">いいえ</span>
         <div class="osf-b osf-q"><strong>すでに点をお持ちですか？</strong>
           <small>完了済みの実験や手動で選んだ点</small></div>
@@ -153,7 +174,7 @@
                 <a href="maxpro.html"><code>maxpro</code></a><small>一部の因子のみが重要な場合に有効</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
                 <a href="best-candidate.html"><code>best-candidate</code></a> 約 1000 点まで、
-                <a href="gfp.html"><code>gfp</code></a> それ以上</div></li>
+                <a href="gfp.html"><code>gfp</code></a> それ以上・高速</div></li>
             </ul></li>
           <li><span class="osf-edge">いいえ</span>
             <div class="osf-b osf-fn"><strong><code>sample</code>: 新規生成</strong>
@@ -163,7 +184,7 @@
                 <a href="maxpro.html"><code>maxpro</code></a><small>一部の因子のみが重要な場合に有効。最も低速。</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
                 <a href="best-candidate.html"><code>best-candidate</code></a> 約 1000 点まで、
-                <a href="gfp.html"><code>gfp</code></a> それ以上<small>境界付近に偏りやすい。</small></div></li>
+                <a href="gfp.html"><code>gfp</code></a> それ以上・高速<small>境界付近に偏りやすい。</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">均等性・迷う場合</span>
                 <a href="sobol.html"><code>sobol</code></a> n = 8, 16, 32, &hellip;、
                 <a href="lhs.html"><code>lhs</code></a> 任意の n</div></li>

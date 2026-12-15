@@ -46,6 +46,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- The English and Japanese "Choosing a method" flowcharts now give `select`
+  its own `"maximin"` and `"maxpro"` leaves and no longer route integer
+  factors to `select`: typed parameters belong in the `Space`, where `sample`
+  and `augment` handle them directly. The method guide and "Selecting from
+  candidates" page also clarify when `select` is not needed and that its
+  `"maxpro"` criterion is greedy only.
 - When the GUI's Select tab generates a candidate pool without constraints, it
   now displays a hint suggesting the Generate tab (or the Augment tab when
   existing points are provided), which is not limited to a finite pool.

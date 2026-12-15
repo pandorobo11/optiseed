@@ -82,12 +82,12 @@
 
   <foreignObject x="320" y="66" width="320" height="84">
     <div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
-      <small>A constraint such as x0 + x1 &le; 1, or only a fixed list of points can be run. Integer or categorical factors alone do not count.</small></div>
+      <small>A constraint such as x0 + x1 &le; 1, or a fixed list of runnable points. Integer or categorical factors alone do not count.</small></div>
   </foreignObject>
 
   <foreignObject x="0" y="51" width="252" height="114">
     <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: pick from candidates</strong>
-      <small>Constraint: make candidates with <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Fixed list: pass it as is. Existing points go in <code>existing</code>.</small></div>
+      <small>With constraints, use <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Pass a fixed list as is, and existing points via <code>existing</code>.</small></div>
   </foreignObject>
 
   <foreignObject x="0" y="190" width="120" height="96">
@@ -99,7 +99,7 @@
   <foreignObject x="132" y="190" width="120" height="96">
     <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
       <code>"maxpro"</code>
-      <small>Greedy only, no swap refinement</small></div>
+      <small>Greedy only; no swap refinement</small></div>
   </foreignObject>
 
   <foreignObject x="320" y="186" width="320" height="60">
@@ -151,16 +151,16 @@
 </div>
 <ul class="osf-tree osf-mobile" aria-label="Decision tree for choosing a method">
   <li><div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
-    <small>A constraint such as x0 + x1 &le; 1, or only a fixed list of points can be run. Integer or categorical factors alone do not count.</small></div>
+    <small>A constraint such as x0 + x1 &le; 1, or a fixed list of runnable points. Integer or categorical factors alone do not count.</small></div>
     <ul>
       <li><span class="osf-edge osf-edge-yes">yes</span>
         <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: pick from candidates</strong>
-          <small>Constraint: make candidates with <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Fixed list: pass it as is. Existing points go in <code>existing</code>.</small></div>
+          <small>With constraints, use <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Pass a fixed list as is, and existing points via <code>existing</code>.</small></div>
         <ul>
           <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
             <code>"maximin"</code><small>Default. Same rule as <code>gfp</code></small></div></li>
           <li><div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
-            <code>"maxpro"</code><small>Greedy only, no swap refinement</small></div></li>
+            <code>"maxpro"</code><small>Greedy only; no swap refinement</small></div></li>
         </ul></li>
       <li><span class="osf-edge">no</span>
         <div class="osf-b osf-q"><strong>Do you already have points?</strong>

@@ -46,12 +46,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
-- The "Choosing a method" flowchart (English and Japanese) gives `select` its
-  own `"maximin"` and `"maxpro"` leaves and no longer sends integer factors
-  to `select`: typed parameters belong in the `Space`, where `sample` and
-  `augment` handle them. The method guide and "Selecting from candidates"
-  page say when `select` is not needed and that its `"maxpro"` criterion is
-  greedy only.
+- The English and Japanese "Choosing a method" flowcharts now give `select`
+  its own `"maximin"` and `"maxpro"` leaves and no longer route integer
+  factors to `select`: typed parameters belong in the `Space`, where `sample`
+  and `augment` handle them directly. The method guide and "Selecting from
+  candidates" page also clarify when `select` is not needed and that its
+  `"maxpro"` criterion is greedy only.
 - Capacity errors for finite discrete spaces now state the number of combinations.
 
 - GitHub Releases now use the corresponding version's changelog section as

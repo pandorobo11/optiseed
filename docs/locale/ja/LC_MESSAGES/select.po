@@ -20,8 +20,8 @@ msgstr ":func:`~optiseed.api.select` は、ユーザーから与えられた有�
 msgid "**Constrained regions:** Generate feasible points inside a constraint with :func:`~optiseed.api.feasible_candidates` and pick a well-spaced subset (see :doc:`constraints`)."
 msgstr "**制約領域:** :func:`~optiseed.api.feasible_candidates` で制約を満たす実行可能候補点を生成し、間隔の整った部分集合を選択します（ :doc:`constraints` を参照）。"
 
-msgid "**Fixed grids:** Only certain combinations of settings can be run, such as the cells of a test rig or the configurations a supplier offers."
-msgstr "**固定の格子:** 試験装置のセルやサプライヤーが提供する構成のように、実行できる設定の組み合わせが決まっている場合。"
+msgid "**Fixed grids:** Choose from a fixed set of allowed combinations, such as the cells of a test rig or the configurations a supplier offers."
+msgstr "**固定の格子:** 試験装置のセルやサプライヤーが提供する構成など、決まった設定の組み合わせの中から選択します。"
 
 msgid "**Candidate pools:** Pick which precomputed simulations, stored materials, or available test setups to evaluate first."
 msgstr "**候補プール:** 事前計算済みのシミュレーション、保管済みの材料、利用可能な試験条件などの中から、最初に評価する対象を選択します。"
@@ -29,8 +29,8 @@ msgstr "**候補プール:** 事前計算済みのシミュレーション、保
 msgid "If you already have completed experiments, pass them as ``existing``. They steer new picks away from already-covered areas and are not included in the returned selection."
 msgstr "すでに完了した実験がある場合は、それらを ``existing`` として渡してください。既存点はすでに被覆された領域を避けて新しい点を選ぶための指標となり、返される選択結果には含まれません。"
 
-msgid "You do not need ``select`` when every point in the box is allowed. Integer, discrete, categorical, and boolean parameters can be declared in the :class:`~optiseed.api.Space` (see :doc:`parameter-types`), and :func:`~optiseed.api.sample` and :func:`~optiseed.api.augment` handle them directly. Without a constraint or a fixed list, those functions place points anywhere in the box instead of within a finite pool, and their ``\"maxpro\"`` method optimizes the whole design rather than making one greedy pick per point (see :doc:`methods/choosing`)."
-msgstr "直方体内のすべての点が許される場合、 ``select`` は不要です。整数・離散数値・カテゴリ・真偽値のパラメータは :class:`~optiseed.api.Space` で宣言でき（ :doc:`parameter-types` を参照）、 :func:`~optiseed.api.sample` と :func:`~optiseed.api.augment` がそのまま扱います。制約も固定のリストもない場合、これらの関数は有限の候補プールに限らず直方体内のどこにでも点を配置し、その ``\"maxpro\"`` 手法は 1 点ずつ貪欲に選ぶのではなく計画全体を最適化します（ :doc:`methods/choosing` を参照）。"
+msgid "You do not need ``select`` when every point in the box is allowed. Declare integer, discrete, categorical, and boolean parameters in the :class:`~optiseed.api.Space` (see :doc:`parameter-types`), and :func:`~optiseed.api.sample` and :func:`~optiseed.api.augment` will handle them directly. Without constraints or a fixed candidate list, those functions can place points anywhere in the box rather than only from a finite pool. Their ``\"maxpro\"`` method also optimizes the whole design instead of picking one point at a time greedily (see :doc:`methods/choosing`)."
+msgstr "直方体内のすべての点が許容される場合、 ``select`` は不要です。整数・離散数値・カテゴリ・真偽値のパラメータは :class:`~optiseed.api.Space` で宣言すれば（ :doc:`parameter-types` を参照）、 :func:`~optiseed.api.sample` と :func:`~optiseed.api.augment` でそのまま扱えます。制約や固定の候補リストがなければ、これらの関数は有限の候補プールに縛られず直方体内のどこにでも点を配置できます。また、その ``\"maxpro\"`` 手法は 1 点ずつ貪欲に選ぶのではなく計画全体を最適化します（ :doc:`methods/choosing` を参照）。"
 
 msgid "Both ``candidates`` and ``existing`` must be finite 2-D arrays inside the bounds of ``space`` (``existing`` points do not need to appear in ``candidates``). You can load candidates from a CSV file with :func:`~optiseed.api.load_points`."
 msgstr "``candidates`` と ``existing`` はいずれも ``space`` の範囲内に収まる有限値の 2 次元配列である必要があります（ ``existing`` の点が ``candidates`` に含まれている必要はありません）。候補点は :func:`~optiseed.api.load_points` で CSV ファイルから読み込むこともできます。"
@@ -65,8 +65,8 @@ msgstr "各ステップで、既存点および選択済みの点のうち最も
 msgid "``\"maxpro\"``"
 msgstr "``\"maxpro\"``"
 
-msgid "At each step, picks the candidate that adds the least to the MaxPro criterion of the existing and selected points. This keeps points well separated across every subset of dimensions, not only in the full space (see :doc:`methods/maxpro`). Unlike the ``\"maxpro\"`` method of ``sample`` and ``augment``, it makes only these greedy picks, without column swaps or continuous refinement."
-msgstr "各ステップで、既存点および選択済みの点からなる MaxPro 基準の増加量が最小となる候補点を選びます。これにより、全体空間だけでなくあらゆる座標軸の組み合わせからなる部分空間への射影でも点同士が十分に離れます（ :doc:`methods/maxpro` を参照）。 ``sample`` や ``augment`` の ``\"maxpro\"`` 手法とは異なり、この貪欲な選択だけを行い、列の入れ替えや連続座標の微調整は行いません。"
+msgid "At each step, picks the candidate that adds the least to the MaxPro criterion of the existing and selected points. This keeps points well separated across every subset of dimensions, not only in the full space (see :doc:`methods/maxpro`). Unlike the ``\"maxpro\"`` method in ``sample`` and ``augment``, it uses only these greedy picks, with no column swaps or continuous refinement."
+msgstr "各ステップで、既存点および選択済みの点からなる MaxPro 基準の増加量が最小となる候補点を選びます。これにより、全体空間だけでなくあらゆる座標軸の組み合わせからなる部分空間への射影でも点同士が十分に離れます（ :doc:`methods/maxpro` を参照）。 ``sample`` や ``augment`` の ``\"maxpro\"`` 手法とは異なり、列のスワップや連続最適化は行わず、この貪欲な選択のみを行います。"
 
 msgid "MaxPro on grids"
 msgstr "格子上での MaxPro"

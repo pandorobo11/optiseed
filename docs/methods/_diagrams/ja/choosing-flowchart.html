@@ -82,12 +82,12 @@
 
   <foreignObject x="320" y="66" width="320" height="84">
     <div class="osf-b osf-q"><strong>探索空間の一部が使用不可ですか？</strong>
-      <small>x0 + x1 &le; 1 のような制約がある、または実行できる点が固定のリストに限られる。整数・カテゴリ因子だけなら該当しません。</small></div>
+      <small>x0 + x1 &le; 1 のような制約があるか、固定の候補リストのみ実行できる場合。整数・カテゴリ因子だけなら該当しません。</small></div>
   </foreignObject>
 
   <foreignObject x="0" y="51" width="252" height="114">
     <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: 候補から選択</strong>
-      <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）、固定のリストはそのまま渡す。既存点は <code>existing</code> に指定。</small></div>
+      <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）。固定リストはそのまま渡し、既存点は <code>existing</code> に指定。</small></div>
   </foreignObject>
 
   <foreignObject x="0" y="190" width="120" height="96">
@@ -99,7 +99,7 @@
   <foreignObject x="132" y="190" width="120" height="96">
     <div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
       <code>"maxpro"</code>
-      <small>貪欲法のみ（入れ替え最適化なし）</small></div>
+      <small>貪欲法のみ（スワップ最適化なし）</small></div>
   </foreignObject>
 
   <foreignObject x="320" y="186" width="320" height="60">
@@ -151,16 +151,16 @@
 </div>
 <ul class="osf-tree osf-mobile" aria-label="手法を選ぶための決定木">
   <li><div class="osf-b osf-q"><strong>探索空間の一部が使用不可ですか？</strong>
-    <small>x0 + x1 &le; 1 のような制約がある、または実行できる点が固定のリストに限られる。整数・カテゴリ因子だけなら該当しません。</small></div>
+    <small>x0 + x1 &le; 1 のような制約があるか、固定の候補リストのみ実行できる場合。整数・カテゴリ因子だけなら該当しません。</small></div>
     <ul>
       <li><span class="osf-edge osf-edge-yes">はい</span>
         <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: 候補から選択</strong>
-          <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）、固定のリストはそのまま渡す。既存点は <code>existing</code> に指定。</small></div>
+          <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）。固定リストはそのまま渡し、既存点は <code>existing</code> に指定。</small></div>
         <ul>
           <li><div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
             <code>"maximin"</code><small>デフォルト。<code>gfp</code> と同じ規則</small></div></li>
           <li><div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
-            <code>"maxpro"</code><small>貪欲法のみ（入れ替え最適化なし）</small></div></li>
+            <code>"maxpro"</code><small>貪欲法のみ（スワップ最適化なし）</small></div></li>
         </ul></li>
       <li><span class="osf-edge">いいえ</span>
         <div class="osf-b osf-q"><strong>すでに点をお持ちですか？</strong>

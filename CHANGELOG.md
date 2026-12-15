@@ -5,6 +5,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Removed
+
+- The `optiseed` command line tool. Use the Python API (`optiseed.sample`,
+  `augment`, `select`, `evaluate`, `save_*`/`load_*`) or the GUI
+  (`optiseed-gui`) instead.
+
 ## [0.1.0] - 2026-12-14
 
 First release.

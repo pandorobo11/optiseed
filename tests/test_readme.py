@@ -1,12 +1,9 @@
-"""The Python and CLI examples in README.md must keep working."""
+"""The Python examples in README.md must keep working."""
 
 import re
-import shlex
 from pathlib import Path
 
 import pytest
-
-from optiseed.cli import main
 
 README = Path(__file__).resolve().parents[1] / "README.md"
 README_JA = Path(__file__).resolve().parents[1] / "README.ja.md"
@@ -37,27 +34,3 @@ def test_readme_python_example_runs(
     monkeypatch.chdir(tmp_path)
     code = compile(_blocks("python")[index], f"README.md[python {index}]", "exec")
     exec(code, {"__name__": "__readme__"})
-
-
-def test_readme_optiseed_commands_succeed(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    # The space file is the one documented in the README itself.
-    (space_json,) = _blocks("json")
-    (tmp_path / "space.json").write_text(space_json, encoding="utf-8")
-    commands = [
-        line.removeprefix("$ ")
-        for block in _blocks("console")
-        for line in block.splitlines()
-        if line.startswith("$ optiseed ")
-    ]
-    assert len(commands) == 7
-    for command in commands:
-        argv = shlex.split(command)[1:]
-        assert main(argv) == 0, command
-    output = capsys.readouterr().out
-    assert "wrote 20 points (lhs, n_dim=2, seed=42) to design.json" in output
-    assert output.startswith("sobol\nlhs\ngfp\nbest-candidate\nmaxpro\n")

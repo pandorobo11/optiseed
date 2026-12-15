@@ -98,14 +98,11 @@ def test_space_round_trips_through_api(tmp_path: Path) -> None:
     assert api.load_space(path) == SPACE
 
 
-def test_saved_space_is_accepted_by_cli_space_option(tmp_path: Path) -> None:
-    from optiseed.cli import main
-
+def test_saved_space_reproduces_a_saved_design(tmp_path: Path) -> None:
     space_path = tmp_path / "space.json"
     api.save_space(SPACE, space_path)
     out = tmp_path / "design.json"
-    argv = ["sample", "--method", "sobol", "--n", "4", "--seed", "0"]
-    assert main([*argv, "--space", str(space_path), "--out", str(out)]) == 0
+    api.save_design(api.sample(4, api.load_space(space_path), "sobol", seed=0), out)
     assert api.load_design(out) == api.sample(4, SPACE, "sobol", seed=0)
 
 

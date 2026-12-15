@@ -556,7 +556,7 @@ def selected_points_table(selection: api.Selection) -> dict[str, list[int | floa
 
 
 def indices_csv(selection: api.Selection) -> bytes:
-    """Serialize the selected indices as the command line's ``--indices-out``.
+    """Serialize the selected indices as a one-column CSV file.
 
     Parameters
     ----------
@@ -580,7 +580,7 @@ def indices_csv(selection: api.Selection) -> bytes:
 
 
 def selected_csv(selection: api.Selection) -> bytes:
-    """Serialize the selected points as the command line's ``--out``.
+    """Serialize the selected points as written by ``api.save_points``.
 
     Parameters
     ----------

@@ -12,7 +12,7 @@
 - [ ] Generated points change for a fixed seed (seed reproducibility broken)
 - [ ] Sampling algorithm or default configuration changed
 - [ ] Quality metric definition changed
-- [ ] Public API (`optiseed.api`, CLI options, JSON/CSV formats) changed
+- [ ] Public API (`optiseed.api`, JSON/CSV formats) changed
 
 <!-- Describe every checked change, including compatibility impact. -->
 

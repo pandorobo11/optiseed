@@ -2,7 +2,7 @@
 
 The selection made through the widgets must equal :func:`optiseed.api.select`
 with the same inputs exactly, and the downloads must equal the files of the
-command line and the library writers byte for byte.
+library writers byte for byte.
 """
 
 import json
@@ -18,7 +18,6 @@ from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
 from optiseed import api
-from optiseed.cli import main
 from optiseed.gui import APP_PATH, candidates, charts, selection, state
 from optiseed.gui.launcher import DOCS_URL_ENV
 
@@ -183,7 +182,7 @@ def test_upload_and_select_matches_api() -> None:
     assert _outputs(app) == (2, 2)
 
 
-def test_downloads_equal_cli_and_library_writers(
+def test_downloads_equal_library_writers(
     tmp_path: Path, media: list[MemoryMediaFileStorage]
 ) -> None:
     app = _app()
@@ -194,33 +193,22 @@ def test_downloads_equal_cli_and_library_writers(
     api.save_space(SPACE, space_file)
     candidates_file = tmp_path / "candidates.csv"
     candidates_file.write_bytes(_csv(CANDIDATES))
-    out = tmp_path / "out.csv"
-    indices = tmp_path / "indices.csv"
-    assert (
-        main(
-            [
-                "select",
-                str(candidates_file),
-                "--space",
-                str(space_file),
-                "--n",
-                str(N_SELECT),
-                "--criterion",
-                "maxpro",
-                "--out",
-                str(out),
-                "--indices-out",
-                str(indices),
-            ]
-        )
-        == 0
+    space = api.load_space(space_file)
+    expected = api.select(
+        api.load_points(candidates_file, space=space),
+        N_SELECT,
+        space=space,
+        config=api.SelectConfig(criterion="maxpro"),
     )
+    out = tmp_path / "out.csv"
+    api.save_points(expected.points, out, space=space)
+    indices = "".join(f"{i}\n" for i in ["index", *expected.indices.tolist()])
     downloads = _downloads(app)
     assert _download_bytes(media, downloads["Download selected points (CSV)"]) == (
         out.read_bytes()
     )
     assert _download_bytes(media, downloads["Download selected indices (CSV)"]) == (
-        indices.read_bytes()
+        indices.encode("utf-8")
     )
 
 

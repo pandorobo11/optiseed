@@ -48,7 +48,7 @@ MESSAGES: Final[dict[str, str]] = {
     "sidebar.bounds.upload": "探索空間または計画の JSON を読み込む",
     "sidebar.bounds.upload.help": (
         '{{"bounds": [[0, 1], [-5, 5]], "names": ["a", "b"]}} のような探索空間'
-        "ファイル（コマンドラインの --space と同じ形式）、または optiseed で"
+        "ファイル（optiseed.load_space が読む形式）、または optiseed で"
         "保存した計画の JSON です。"
     ),
     "sidebar.bounds.loaded": "{name} から {n_dim} 次元を読み込みました。",
@@ -194,7 +194,6 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.topic.constraints": "制約付き計画",
     "docs.topic.select": "候補点からの選択",
     "docs.topic.reproducibility": "再現性",
-    "docs.topic.cli": "コマンドライン",
     "docs.topic.api": "Python API（英語）",
     # Shared result captions.
     "common.scatter_shapes": "散布図では既存点を白抜きの四角で表示します。",

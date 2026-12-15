@@ -33,7 +33,6 @@ DOCUMENTATION_TOPICS: dict[str, str] = {
     "constraints.html": "docs.topic.constraints",
     "select.html": "docs.topic.select",
     "reproducibility.html": "docs.topic.reproducibility",
-    "cli.html": "docs.topic.cli",
     "api.html": "docs.topic.api",
 }
 """Page path relative to the manual's root -> message key of the topic label.

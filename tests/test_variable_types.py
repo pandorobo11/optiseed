@@ -23,7 +23,14 @@ from optiseed.api import (
     Integer,
     Space,
 )
-from optiseed.gui import augmentation, candidates, comparison, selection, state
+from optiseed.gui import (
+    augmentation,
+    candidates,
+    charts,
+    comparison,
+    selection,
+    state,
+)
 
 LABELS = ('日,"本"', "true", "  普通 ", " \t普通", "a\rb", "a\nb")
 SPACE = Space.from_parameters(
@@ -88,6 +95,15 @@ def test_copy_mixed_space() -> None:
     ):
         assert space.parameters == SPACE.parameters
         assert space.to_records(_design().points) == [ROW]
+
+
+@pytest.mark.parametrize("space", [Space(np.array([[0.0, 1.0]])), SPACE])
+def test_copied_bounds_stay_read_only(space: Space) -> None:
+    for copied in (copy.deepcopy(space), pickle.loads(pickle.dumps(space))):
+        assert not copied.bounds.flags.writeable
+        with pytest.raises(ValueError, match="read-only"):
+            copied.bounds[0, 1] = 2.0
+        assert copied == space
 
 
 def test_enum_label_csv(tmp_path: Path) -> None:
@@ -422,6 +438,10 @@ def test_unsupported_operations() -> None:
         lambda: state.space_rows(SPACE),
         lambda: state.points_table(d),
         lambda: candidates.constraint_placeholder(SPACE),
+        lambda: selection.selected_points_table(
+            api.Selection(np.array([0]), d.points, SPACE, api.SelectConfig())
+        ),
+        lambda: charts.point_records(d, [0]),
         lambda: state.build_request(
             n_samples=1, space=SPACE, method="lhs", config_values={}, seed_text=""
         ),

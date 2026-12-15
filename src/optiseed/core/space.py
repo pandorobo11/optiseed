@@ -464,6 +464,14 @@ class Space:
             )
         object.__setattr__(self, "parameters", parameters)
 
+    def __setstate__(self, state: dict[str, object]) -> None:
+        # copy.deepcopy and pickle restore a writable bounds array; keep the
+        # space immutable like a freshly constructed one.
+        bounds = np.array(state["bounds"], dtype=np.float64)
+        bounds.setflags(write=False)
+        self.__dict__.update(state)
+        object.__setattr__(self, "bounds", bounds)
+
     @property
     def n_dim(self) -> int:
         """Number of dimensions.

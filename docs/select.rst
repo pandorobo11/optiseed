@@ -8,14 +8,23 @@ points are allowed or available:
 - **Constrained regions:** Generate feasible points inside a constraint with
   :func:`~optiseed.api.feasible_candidates` and pick a well-spaced subset (see
   :doc:`constraints`).
-- **Discrete grids:** Parameters limited to discrete values (such as layer
-  counts or standard component sizes) naturally form a grid of candidates.
+- **Fixed grids:** Only certain combinations of settings can be run, such as
+  the cells of a test rig or the configurations a supplier offers.
 - **Candidate pools:** Pick which precomputed simulations, stored materials,
   or available test setups to evaluate first.
 
 If you already have completed experiments, pass them as ``existing``. They
 steer new picks away from already-covered areas and are not included in the
 returned selection.
+
+You do not need ``select`` when every point in the box is allowed. Integer,
+discrete, categorical, and boolean parameters can be declared in the
+:class:`~optiseed.api.Space` (see :doc:`parameter-types`), and
+:func:`~optiseed.api.sample` and :func:`~optiseed.api.augment` handle them
+directly. Without a constraint or a fixed list, those functions place points
+anywhere in the box instead of within a finite pool, and their ``"maxpro"``
+method optimizes the whole design rather than making one greedy pick per point
+(see :doc:`methods/choosing`).
 
 .. doctest::
 
@@ -71,7 +80,9 @@ ranges count equally.
    At each step, picks the candidate that adds the least to the MaxPro
    criterion of the existing and selected points. This keeps points well
    separated across every subset of dimensions, not only in the full space
-   (see :doc:`methods/maxpro`).
+   (see :doc:`methods/maxpro`). Unlike the ``"maxpro"`` method of ``sample``
+   and ``augment``, it makes only these greedy picks, without column swaps or
+   continuous refinement.
 
 .. doctest::
 

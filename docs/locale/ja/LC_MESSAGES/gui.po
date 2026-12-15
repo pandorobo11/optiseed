@@ -56,6 +56,9 @@ msgstr "**表**: ``name`` 、 ``lower`` 、 ``upper`` 列を持つ表で 1 行�
 msgid "**Text**: one dimension per line as ``lower, upper`` or ``name, lower, upper``, convenient for pasting many dimensions::"
 msgstr "**テキスト**: 1 行につき 1 次元を ``lower, upper`` または ``name, lower, upper`` 形式で入力します。多数の次元を貼り付ける際に便利です::"
 
+msgid "Dimension names must be unique and non-empty. Because names are written to CSV headers, they must not start with a tab or a carriage return, and neither the name nor any part after a ``;``, a tab, or a line break may start with ``=``, ``+``, ``-``, or ``@`` (after optional spaces and double quotes), because spreadsheets could read the CSV header as a formula."
+msgstr "次元名は空でない一意な文字列である必要があります。次元名は CSV ヘッダに書き出されるため、表計算ソフトがヘッダを数式として解釈しないよう、タブやキャリッジリターン（ ``\\r`` ）で始まる名前、および名前全体または ``;`` ・タブ・改行の直後の部分が（任意の空白や二重引用符の後に） ``=`` ・ ``+`` ・ ``-`` ・ ``@`` で始まる名前は使用できません。"
+
 msgid "Under **Fill or load the table**, **Fill table** populates uniform bounds for a chosen number of dimensions, and **Load space or design JSON** loads bounds from a space file (:func:`~optiseed.api.load_space`) or a saved design JSON (:func:`~optiseed.api.save_design`)."
 msgstr "**表の一括入力・読み込み** の下にある **表に入力** は、指定した次元数に対して均一な範囲を一括入力します。 **探索空間または計画の JSON を読み込む** は、空間ファイル（ :func:`~optiseed.api.load_space` ）または保存済み計画 JSON（ :func:`~optiseed.api.save_design` ）から範囲を読み込みます。"
 

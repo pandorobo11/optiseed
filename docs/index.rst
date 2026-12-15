@@ -25,6 +25,7 @@ Python package and an optional Streamlit GUI.
    augment
    constraints
    select
+   optimizers
    reproducibility
 
 .. toctree::

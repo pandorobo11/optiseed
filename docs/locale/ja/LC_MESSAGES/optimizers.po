@@ -1,0 +1,81 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Using designs with optimizers"
+msgstr "最適化ライブラリで計画を使う"
+
+msgid "``optiseed`` generates space-filling point sets that you can hand to external optimization libraries as initial designs, and it can take evaluated points back to generate additional points around them with :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`."
+msgstr "``optiseed`` は、外部の最適化ライブラリへ初期計画として渡せる空間充填点集合を生成します。また、評価済みの点集合を ``optiseed`` に戻し、 :func:`~optiseed.api.augment` や :func:`~optiseed.api.select` を使ってその周囲に新たな点を追加することもできます。"
+
+msgid "Two representations cover most optimizer APIs:"
+msgstr "ほとんどの最適化ライブラリの API は、次の 2 つの表現で対応できます。"
+
+msgid "**Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)`` in the original coordinates of ``space``. Use :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model expects coordinates in ``[0, 1]``."
+msgstr "**配列:** ``design.points`` は ``space`` の元の座標系における形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。最適化ライブラリやサロゲートモデルが ``[0, 1]`` の座標を期待する場合は、 :meth:`~optiseed.api.Space.to_unit_cube` を使用してください。"
+
+msgid "**Named records:** :meth:`~optiseed.api.Design.to_records` (and :meth:`~optiseed.api.Selection.to_records` or :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed by ``space.names``. Convert evaluated parameter dictionaries back into a points array with :meth:`~optiseed.api.Space.from_records`."
+msgstr "**名前付きレコード:** :meth:`~optiseed.api.Design.to_records` （および :meth:`~optiseed.api.Selection.to_records` や :meth:`~optiseed.api.Space.to_records` ）は、 ``space.names`` をキーとする辞書のリストを返します。評価済みのパラメータ辞書のリストは、 :meth:`~optiseed.api.Space.from_records` で点の配列へ戻せます。"
+
+msgid "The third-party optimization libraries shown below (Optuna, BoTorch/GPyTorch, ``cma``, and ``pymoo``) are not dependencies of ``optiseed``; install whichever one you use separately."
+msgstr "以下に示すサードパーティの最適化ライブラリ（Optuna、BoTorch/GPyTorch、 ``cma`` 、 ``pymoo`` ）は ``optiseed`` の依存関係ではありません。使用するライブラリを別途インストールしてください。"
+
+msgid "Optuna"
+msgstr "Optuna"
+
+msgid "Enqueue each initial point as a parameter dictionary with ``study.enqueue_trial`` before calling ``study.optimize``. The dimension names in ``space.names`` must match the names passed to ``trial.suggest_float`` (with matching bounds)."
+msgstr "``study.optimize`` を呼び出す前に、各初期点をパラメータ辞書として ``study.enqueue_trial`` でキューに登録します。 ``space.names`` の次元名は ``trial.suggest_float`` に渡すパラメータ名と一致させる必要があります（範囲も一致させてください）。"
+
+msgid "After running a batch of trials, bring the evaluated parameter dictionaries back with :meth:`~optiseed.api.Space.from_records`, call :func:`~optiseed.api.augment` to add new space-filling points around them, and enqueue only the new points:"
+msgstr "一連のトライアルを実行した後、評価済みのパラメータ辞書を :meth:`~optiseed.api.Space.from_records` で配列へ戻し、 :func:`~optiseed.api.augment` でその周囲に新たな空間充填点を追加配置して、新しく追加された点だけをキューに登録できます。"
+
+msgid "If your study can include pruned or failed trials that did not record every parameter, filter for ``t.state == optuna.trial.TrialState.COMPLETE`` (or keep only records that contain all names in ``space.names``) before calling :meth:`~optiseed.api.Space.from_records`."
+msgstr "すべてのパラメータが記録されていない枝刈り（pruned）や失敗（failed）のトライアルが含まれる可能性がある場合は、 :meth:`~optiseed.api.Space.from_records` を呼ぶ前に ``t.state == optuna.trial.TrialState.COMPLETE`` で絞り込むか、 ``space.names`` のすべての次元名を含むレコードだけを残してください。"
+
+msgid "BoTorch and GPyTorch"
+msgstr "BoTorch と GPyTorch"
+
+msgid "Convert ``design.points`` to a double-precision PyTorch tensor for ``train_X`` (``torch.tensor`` copies the read-only NumPy array into a writable tensor). Models such as ``SingleTaskGP`` expect inputs in the unit cube ``[0, 1]^d`` unless an ``input_transform`` (such as ``Normalize``) is attached; use :meth:`~optiseed.api.Space.to_unit_cube` when normalizing manually:"
+msgstr "``design.points`` を倍精度の PyTorch テンソルに変換して ``train_X`` として渡します（ ``torch.tensor`` を使うと、読み取り専用の NumPy 配列が書き込み可能なテンソルにコピーされます）。 ``SingleTaskGP`` などのモデルは、 ``Normalize`` のような ``input_transform`` を付けない限り単位超立方体 ``[0, 1]^d`` 上の入力を期待するため、手動で正規化する場合は :meth:`~optiseed.api.Space.to_unit_cube` を使用してください。"
+
+msgid "To add more space-filling points around points already evaluated in BoTorch, convert ``train_X`` back to original coordinates with ``space.from_unit_cube(train_X.detach().cpu().numpy())`` and pass the result as ``existing`` to :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`."
+msgstr "BoTorch で評価済みの点集合の周囲に空間充填点をさらに追加するには、 ``space.from_unit_cube(train_X.detach().cpu().numpy())`` で ``train_X`` を元の座標系に戻し、その結果を ``existing`` として :func:`~optiseed.api.augment` または :func:`~optiseed.api.select` に渡します。"
+
+msgid "CMA-ES (``cma``)"
+msgstr "CMA-ES（ ``cma`` ）"
+
+msgid "CMA-ES samples its own Gaussian population around a starting mean ``x0`` with initial step-size ``sigma0``; ``cma.fmin2`` and ``cma.CMAEvolutionStrategy`` do not take an arbitrary pre-sampled population directly as the first generation. ``optiseed`` designs are useful for evaluating an initial batch to choose ``x0`` or for supplying well-spaced starting points across restarts:"
+msgstr "CMA-ES は初期平均 ``x0`` と初期ステップサイズ ``sigma0`` の周囲から独自のガウス分布で個体群をサンプリングするため、 ``cma.fmin2`` や ``cma.CMAEvolutionStrategy`` は事前に生成した任意の点集合をそのまま第 1 世代として受け取りません。 ``optiseed`` の計画は、初期点群を評価して開始点 ``x0`` を選ぶ用途や、リスタート用のよく分散した開始点を用意する用途に適しています。"
+
+msgid "When dimensions have very different scales, map points with :meth:`~optiseed.api.Space.to_unit_cube` and wrap the objective with :meth:`~optiseed.api.Space.from_unit_cube` so that a single scalar ``sigma0`` applies uniformly across all dimensions. For multi-start or restarted CMA-ES, iterate over ``design.points`` and pass each row as ``x0``."
+msgstr "次元ごとにスケールが大きく異なる場合は、 :meth:`~optiseed.api.Space.to_unit_cube` で点を単位超立方体へ写像し、目的関数を :meth:`~optiseed.api.Space.from_unit_cube` でラップすると、単一のスカラー値 ``sigma0`` をすべての次元に一様に適用できます。マルチスタートやリスタートを行う場合は、 ``design.points`` の各行を順に ``x0`` として渡してください。"
+
+msgid "pymoo"
+msgstr "pymoo"
+
+msgid "Wrap ``design.points`` in a ``Population`` with ``Population.new(\"X\", ...)`` and pass it as ``sampling=`` to population-based algorithms such as ``GA`` or ``NSGA2``:"
+msgstr "``Population.new(\"X\", ...)`` で ``design.points`` を ``Population`` にラップし、 ``GA`` や ``NSGA2`` などの集団ベースアルゴリズムの ``sampling=`` 引数に渡します。"
+
+msgid "Make sure ``space.bounds`` matches the problem's lower and upper bounds (``xl`` and ``xu``). For single-objective optimization, pass ``sampling=pop`` the same way to ``pymoo.algorithms.soo.nonconvex.ga.GA``."
+msgstr "``space.bounds`` が問題の下限・上限（ ``xl`` と ``xu`` ）と一致していることを確認してください。単目的最適化では、同様に ``pymoo.algorithms.soo.nonconvex.ga.GA`` へ ``sampling=pop`` を渡します。"
+
+msgid "SciPy (``scipy.optimize``)"
+msgstr "SciPy（ ``scipy.optimize`` ）"
+
+msgid "``space.bounds`` has shape ``(n_dim, 2)`` and can be passed directly as ``bounds`` to :func:`scipy.optimize.minimize` and :func:`scipy.optimize.differential_evolution`."
+msgstr "``space.bounds`` の形状は ``(n_dim, 2)`` であり、そのまま :func:`scipy.optimize.minimize` および :func:`scipy.optimize.differential_evolution` の ``bounds`` 引数に渡せます。"
+
+msgid "For multi-start local optimization, run :func:`scipy.optimize.minimize` from each point in ``design.points``:"
+msgstr "マルチスタートの局所最適化では、 ``design.points`` の各点を初期値として :func:`scipy.optimize.minimize` を実行します。"
+
+msgid "For global optimization with :func:`scipy.optimize.differential_evolution`, pass ``design.points`` as ``init``. The ``init`` array must have at least 5 rows (``design.n_samples >= 5``), because ``differential_evolution`` requires a population of at least 5 members:"
+msgstr ":func:`scipy.optimize.differential_evolution` による大域最適化では、 ``design.points`` を ``init`` に渡します。 ``differential_evolution`` は少なくとも 5 個体の集団を必要とするため、 ``init`` 配列は 5 行以上（ ``design.n_samples >= 5`` ）である必要があります。"

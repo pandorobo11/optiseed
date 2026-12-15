@@ -59,6 +59,12 @@ Bounds
         width, -5, 5
         height, 100, 200
 
+   Dimension names must be unique and non-empty. Because names are written to
+   CSV headers, they must not start with a tab or a carriage return, and
+   neither the name nor any part after a ``;``, a tab, or a line break may
+   start with ``=``, ``+``, ``-``, or ``@`` (after optional spaces and double
+   quotes), because spreadsheets could read the CSV header as a formula.
+
    Under **Fill or load the table**, **Fill table** populates uniform bounds
    for a chosen number of dimensions, and **Load space or design JSON** loads
    bounds from a space file (:func:`~optiseed.api.load_space`) or a saved

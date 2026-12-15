@@ -143,9 +143,9 @@ All metrics are computed on the points mapped to the unit cube.
 
 ## Documentation
 
-The Sphinx manual in `docs/` covers usage, every method with references, the
-GUI, reproducibility, and the API reference. Build the English and Japanese
-manuals with:
+The Sphinx manual in `docs/` covers usage, optimizer recipes, every method with
+references, the GUI, reproducibility, and the API reference. Build the English
+and Japanese manuals with:
 
 ```console
 scripts/build-docs.sh

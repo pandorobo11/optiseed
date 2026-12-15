@@ -407,6 +407,34 @@ def test_generate_and_augment_tabs_point_to_select() -> None:
         assert i18n.translate("en", gui_app.CONSTRAINED_HINT) in captions
 
 
+def _hint_shown(app: AppTest) -> bool:
+    return i18n.translate("en", gui_app.UNCONSTRAINED_HINT) in _infos(app)
+
+
+def test_unconstrained_pool_points_to_generate_and_augment() -> None:
+    app = _app()
+    assert _hint_shown(app)
+    # A comment-only text has no conditions.
+    _constrain(app, "# none yet")
+    assert _hint_shown(app)
+    _constrain(app, CONSTRAINT)
+    assert not _hint_shown(app)
+    # An invalid constraint shows its error instead.
+    _constrain(app, "width +")
+    assert not _hint_shown(app)
+    _constrain(app, "")
+    app.radio(key="select:source").set_value(candidates.UPLOAD).run()
+    assert not _hint_shown(app)
+
+
+def test_unconstrained_hint_needs_valid_bounds() -> None:
+    app = _app()
+    set_bounds(app, "width, 5, -5")
+    app.run()
+    assert not app.exception
+    assert not _hint_shown(app)
+
+
 def _upload_grid(app: AppTest, points: npt.NDArray[np.float64] = GRID) -> None:
     app.file_uploader(key="select:candidates:upload").upload(
         "grid.csv", state.array_csv(points, SPACE), "text/csv"

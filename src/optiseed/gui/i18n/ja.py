@@ -418,6 +418,13 @@ MESSAGES: Final[dict[str, str]] = {
         "コメントです。完全な文法はヘルプアイコンで確認できます。"
     ),
     "select.constraints.placeholder": "1 行に 1 条件。すべての行を満たす必要があります",
+    "select.unconstrained_hint": (
+        "制約がない場合、候補プールは探索空間全体から生成されるだけです。"
+        "代わりに「生成」タブ（既存点がある場合は「追加配置」タブ）の利用を"
+        "検討してください。これらは探索空間内のどこにでも点を配置でき、"
+        "maxpro 手法では列のスワップなどで新しい点をまとめて改善します"
+        "（既存点は固定のままです）。"
+    ),
     "select.constraints.docs": "制約の文法",
     "select.candidates.upload": "候補点の CSV または計画の JSON を読み込む",
     "select.candidates.upload.help": (

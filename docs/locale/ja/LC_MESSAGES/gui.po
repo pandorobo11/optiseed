@@ -179,6 +179,9 @@ msgstr "**CSV または JSON をアップロード**: 点集合 CSV または保
 msgid "Optional **Constraints (optional)** filter either source using one condition per line (click **Constraint syntax** for the full grammar in :doc:`constraints`). Invalid expressions are highlighted immediately and disable **Select** until fixed. You can also enter **Existing points (optional)** in the typed table editor so new selections stay away from points you already have."
 msgstr "任意の **制約（任意）** に 1 行 1 条件で記述すると、どちらの候補点ソースでもフィルタリングできます（構文の詳細は **制約の文法** から :doc:`constraints` を参照）。無効な式は即座に強調表示され、修正するまで **選択** ボタンが無効になります。また、 **既存点（任意）** を型付きテーブルエディタで入力すると、すでに持っている点から離して新しく選択します。"
 
+msgid "When no constraints are set on a generated pool, the tab shows a note suggesting the **Generate** tab—or the **Augment** tab if you have existing points. Those tabs can place points anywhere in the space, and their ``maxpro`` method keeps improving the new points together rather than only picking them greedily from a pool; existing points stay fixed (see :doc:`methods/choosing`)."
+msgstr "生成した候補プールに制約が設定されていない場合、 **生成** タブ（既存点がある場合は **追加配置** タブ）の利用を勧める案内が表示されます。これらのタブでは探索空間内のどこにでも点を配置でき、 ``maxpro`` 手法では、候補プールから 1 点ずつ貪欲に選ぶのではなく、新しい点をまとめて改善します。既存点は固定のままです（ :doc:`methods/choosing` を参照）。"
+
 msgid "Set **Number of points to select**, pick a **Criterion** (``maximin`` or ``maxpro``), and press **Select**. Results show the selected points and their 0-based candidate indices, scatter plots with unselected candidates as faint gray dots, the quality report, and CSV downloads for selected points, selected indices, combined existing and selected points, and (when generated) the candidate pool."
 msgstr "**選択する点の数** を設定し、 **基準** （ ``maximin`` または ``maxpro`` ）を選んで **選択** を押します。結果には、選択された点と 0 始まりの候補点インデックス、未選択候補点を薄い灰色の点で描いた散布図、品質レポート、および選択した点・選択した index・既存点と選択した点・候補プール（生成時）の各 CSV ダウンロードが表示されます。"
 

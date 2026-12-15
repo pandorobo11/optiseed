@@ -427,6 +427,13 @@ MESSAGES: Final[dict[str, str]] = {
         "comment. Hover the help icon for the full syntax."
     ),
     "select.constraints.placeholder": "one condition per line; every line must hold",
+    "select.unconstrained_hint": (
+        "Without constraints, the candidate pool just samples the whole space. "
+        "Consider the Generate tab instead (or the Augment tab if you have "
+        "existing points): they can place points anywhere in the space, and "
+        "their maxpro method keeps improving the new points together instead "
+        "of only picking them greedily (existing points stay fixed)."
+    ),
     "select.constraints.docs": "Constraint syntax",
     "select.candidates.upload": "Load candidates CSV or design JSON",
     "select.candidates.upload.help": (

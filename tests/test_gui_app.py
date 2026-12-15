@@ -252,14 +252,14 @@ def test_failed_generate_hides_previous_design() -> None:
 
 def test_page_shows_report_plot_and_downloads() -> None:
     app = _app()
-    assert len(app.info) == 1  # prompt before the first design
+    assert len(_generate_tab(app).info) == 1  # prompt before the first design
     _fill(app, method="lhs", seed="3", n_samples=8)
     design = _generate(app)
 
     # Points, strata occupancy and quality report.
     assert len(_generate_tab(app).dataframe) == 3
     assert len(_generate_tab(app).get("download_button")) == 2
-    assert len(app.info) == 0
+    assert len(_generate_tab(app).info) == 0
 
     # Scatter-plot matrix and nearest-neighbor histogram.
     assert len(_chart_specs(app)) == 2
@@ -330,7 +330,7 @@ def test_many_dimensions_let_the_user_pick_plotted_dimensions() -> None:
 
     app.multiselect(key="plot_dimensions").set_value([]).run()
     assert not app.exception
-    assert [info.value for info in app.info] == [
+    assert [info.value for info in _generate_tab(app).info] == [
         "Choose at least one dimension to plot."
     ]
     assert len(_chart_specs(app)) == 1  # nearest-neighbor histogram only

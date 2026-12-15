@@ -52,6 +52,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
   and `augment` handle them directly. The method guide and "Selecting from
   candidates" page also clarify when `select` is not needed and that its
   `"maxpro"` criterion is greedy only.
+- When the GUI's Select tab generates a candidate pool without constraints, it
+  now displays a hint suggesting the Generate tab (or the Augment tab when
+  existing points are provided), which is not limited to a finite pool.
 - Capacity errors for finite discrete spaces now state the number of combinations.
 
 - GitHub Releases now use the corresponding version's changelog section as

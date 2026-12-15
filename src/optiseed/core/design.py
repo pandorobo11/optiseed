@@ -356,7 +356,8 @@ class Design:
 class QualityReport:
     """Space-filling quality metrics of a point set.
 
-    All metrics are computed on the points mapped to the unit cube.
+    Numeric differences use the declared range. Categorical and boolean
+    differences are zero for a match and one otherwise.
 
     Parameters
     ----------
@@ -364,24 +365,27 @@ class QualityReport:
         Number of points.
     n_dim : int
         Number of dimensions.
-    centered_discrepancy : float
+    centered_discrepancy : float or None
         Centered L2 discrepancy as returned by
         ``scipy.stats.qmc.discrepancy(method="CD")`` (the squared definition).
+        Only defined for all-continuous designs. Mixed spaces return ``None``.
         It depends on the dimension, so do not compare across dimensions.
     min_distance : float or None
-        Smallest Euclidean distance between two points; ``None`` when
+        Smallest root sum of squared differences between two points; ``None`` when
         ``n_samples < 2``.
     covering_radius : float
         Lower-bound estimate of the covering radius (fill distance): the
-        largest distance from any point in the unit cube to its nearest design
-        point. Lower is better; the estimate can lose accuracy in high
-        dimensions.
+        largest nearest-design distance among probes. Exact for finite
+        spaces of at most 16,384 rows. Other mixed spaces use 16,384 fixed
+        probes without corners and may miss rare combinations.
     projection_2d_min_distance : float or None
         Smallest pairwise distance across all two-dimensional projections;
         ``None`` when ``n_dim < 2`` or ``n_samples < 2``.
     maxpro_criterion : float or None
-        MaxPro criterion of Joseph, Gul, and Ba (2015), eq. (5); ``inf`` when
-        a pair of points shares a coordinate and ``None`` when
+        MaxPro criterion of Joseph, Gul, and Ba (2015), eq. (5), or
+        (2020), eq. (9) in mixed spaces. Each non-continuous gap receives
+        an offset of one over its declared level count. Returns ``inf`` when
+        a pair shares a continuous coordinate and ``None`` when
         ``n_samples < 2``.
 
     Examples
@@ -392,7 +396,7 @@ class QualityReport:
 
     n_samples: int
     n_dim: int
-    centered_discrepancy: float
+    centered_discrepancy: float | None
     min_distance: float | None
     covering_radius: float
     projection_2d_min_distance: float | None

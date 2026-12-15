@@ -69,8 +69,7 @@ def test_replace_space(replace_space: Callable[..., Space]) -> None:
     assert renamed.parameters == tuple(
         replace(p, name=name) for p, name in zip(SPACE.parameters, names, strict=True)
     )
-    with pytest.raises(ValueError, match="mixed"):
-        api.sample(2, renamed, "sobol", seed=1)
+    assert api.sample(2, renamed, "sobol", seed=1).space == renamed
     with pytest.raises(ValueError, match="unique"):
         replace_space(SPACE, names=("x",) * SPACE.n_dim)
     assert replace_space(renamed, bounds=SPACE.bounds.copy()) == renamed
@@ -425,16 +424,9 @@ def test_v2_continuous_reverts_to_legacy(tmp_path: Path) -> None:
     assert d.space == space and d.to_dict()["schema_version"] == 1
 
 
-def test_unsupported_operations() -> None:
+def test_unsupported_gui_operations() -> None:
     d = _design()
     for operation in (
-        lambda: api.sample(1, SPACE, "lhs"),
-        lambda: api.augment(d.points, 1, SPACE, "gfp"),
-        lambda: api.select(d.points, 1, space=SPACE),
-        lambda: api.evaluate(d),
-        lambda: api.evaluate_points(d.points, space=SPACE),
-        lambda: api.parse_constraint("rate > 0", SPACE),
-        lambda: api.feasible_candidates(SPACE, "rate > 0", 1),
         lambda: state.space_rows(SPACE),
         lambda: state.points_table(d),
         lambda: candidates.constraint_placeholder(SPACE),

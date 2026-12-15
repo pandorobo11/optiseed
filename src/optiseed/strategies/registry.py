@@ -33,7 +33,7 @@ from optiseed.core.config import (
 )
 from optiseed.core.space import Space
 from optiseed.core.validation import validate_points, validate_positive_int
-from optiseed.strategies import best_candidate, gfp, lhs, maxpro, sobol
+from optiseed.strategies import _mixed, best_candidate, gfp, lhs, maxpro, sobol
 from optiseed.strategies._greedy import OutputCoordinates
 
 
@@ -262,6 +262,8 @@ def generate_points(
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
     resolved = resolve_config(spec.name, config, n_free=count, n_dim=space.n_dim)
+    if space._mixed:
+        return _mixed.generate(space, count, resolved, rng)
     points: npt.NDArray[np.float64] = spec.generate(count, space, resolved, rng)
     return points
 
@@ -345,6 +347,8 @@ def augment_points(
     except ValueError as error:
         raise ValueError(f"invalid existing points: {error}") from error
     resolved = resolve_config(spec.name, config, n_free=count, n_dim=space.n_dim)
+    if space._mixed:
+        return points, _mixed.generate(space, count, resolved, rng, points)
     # One memory layout for every caller: the floating-point reductions of the
     # strategies (and so the new points) must not depend on whether
     # ``existing`` was Fortran-ordered, a strided view, or loaded from JSON.

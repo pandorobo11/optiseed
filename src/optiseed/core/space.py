@@ -362,7 +362,7 @@ class Space:
         -------
         Space
             A space whose immutable parameters tuple defines its columns.
-            Mixed spaces currently support conversion and file I/O only.
+            The GUI does not support mixed spaces yet.
 
         Examples
         --------
@@ -390,10 +390,6 @@ class Space:
     @property
     def _mixed(self) -> bool:
         return bool(self._mixed_parameters)
-
-    def _require_continuous(self) -> None:
-        if self._mixed:
-            raise ValueError("expected only continuous parameters, got a mixed space")
 
     def _validate_points(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
         array = validate_points(

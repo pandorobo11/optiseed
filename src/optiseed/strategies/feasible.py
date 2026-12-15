@@ -8,6 +8,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy.stats import qmc
 
+from optiseed.core._mixed import capacity, decode_ids, draw_ids, from_grid
 from optiseed.core.constraint import ConstraintExpression, parse_constraint
 from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
@@ -27,15 +28,16 @@ def feasible_candidates(
 ) -> FeasibleCandidates:
     """Generate feasible candidate points inside a constrained region.
 
-    Draws points from a scrambled Sobol' sequence in bounded batches and keeps
-    the first ``n_feasible`` points that satisfy ``constraint``.
+    Draws scrambled Sobol' batches or samples finite products without
+    replacement. Keeps the first ``n_feasible`` passing points, skipping
+    repeated mixed rows. Statistics include every row of the final batch.
 
     Parameters
     ----------
     space : Space
         Search space to sample from.
     constraint : str, ConstraintExpression or callable
-        Constraint expression or vectorized callable taking real coordinates
+        Constraint expression or vectorized callable taking read-only values and codes
         of shape ``(m, space.n_dim)`` and returning a boolean array of shape
         ``(m,)``. For reproducible results, use a deterministic row-by-row
         function.
@@ -43,7 +45,7 @@ def feasible_candidates(
         Number of feasible candidates to collect. A good starting point is
         about ten times the number of points you plan to select.
     seed : int, optional
-        Seed for scrambling the Sobol' sequence. ``None`` draws and records a
+        Seed for candidate generation. ``None`` draws and records a
         fresh effective seed.
     config : FeasibleConfig, optional
         Evaluation budget; ``None`` uses ``FeasibleConfig()`` (up to ``2**20``
@@ -71,7 +73,6 @@ def feasible_candidates(
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected Space, got {type(space).__name__}")
-    space._require_continuous()
     target = validate_positive_int(n_feasible, "n_feasible")
     if config is None:
         config = FeasibleConfig()
@@ -98,14 +99,35 @@ def feasible_candidates(
         )
 
     effective = resolve_seed(seed)
-    engine = qmc.Sobol(space.n_dim, scramble=True, rng=make_generator(effective))
+    rng = make_generator(effective)
+    size_limit = capacity(space) if space._mixed else None
+    budget = (
+        min(size_limit, config.max_candidates)
+        if size_limit is not None
+        else config.max_candidates
+    )
+    used: list[int] = []
+    seen: set[tuple[float, ...]] = set()
+    engine = (
+        qmc.Sobol(space.n_dim, scramble=True, rng=rng) if size_limit is None else None
+    )
+    collected = 0
     evaluated = accepted = 0
     chunks = []
-    while evaluated < config.max_candidates:
+    while evaluated < budget:
         # Decompose an arbitrary remaining budget into powers of two.
-        remaining = config.max_candidates - evaluated
+        remaining = budget - evaluated
         size = 1 << min(10, remaining.bit_length() - 1)
-        batch = space.from_unit_cube(engine.random(size))
+        if size_limit is not None:
+            batch = decode_ids(space, draw_ids(size_limit, used, size, rng))
+        else:
+            assert engine is not None
+            unit = engine.random(size)
+            batch = (
+                from_grid(space, unit, 30, rng)
+                if space._mixed
+                else space.from_unit_cube(unit)
+            )
         batch.setflags(write=False)
         mask = constraint(batch)
         # A masked array would pass as an ndarray, but its masked entries
@@ -122,12 +144,31 @@ def feasible_candidates(
         evaluated += size
         count = int(np.count_nonzero(mask))
         if count:
-            chunks.append(batch[mask][: target - accepted])
             accepted += count
-            if accepted >= target:
+            passed = batch[mask]
+            if space._mixed and size_limit is None:
+                keep = []
+                for i, row in enumerate(passed):
+                    if tuple(row) not in seen:
+                        keep.append(i)
+                        seen.add(tuple(row))
+                passed = passed[keep]
+            chunks.append(passed[: target - collected])
+            collected += len(passed)
+            if collected >= target:
                 return FeasibleCandidates(
                     np.concatenate(chunks), space, effective, evaluated, accepted, text
                 )
+    if space._mixed:
+        reason = (
+            "exhausted finite space"
+            if evaluated == size_limit
+            else "evaluation budget exhausted"
+        )
+        raise ValueError(
+            f"expected {target} feasible points, evaluated {evaluated}, "
+            f"accepted {accepted}, unique {collected}: {reason}"
+        )
     raise ValueError(
         f"expected {target} feasible points, got {accepted} from {evaluated} "
         f"candidates "

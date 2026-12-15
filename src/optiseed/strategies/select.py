@@ -27,8 +27,10 @@ import numpy.typing as npt
 
 from optiseed.core.config import SelectConfig
 from optiseed.core.space import Space
-from optiseed.core.validation import validate_points, validate_positive_int
+from optiseed.core.validation import validate_positive_int
+from optiseed.metrics._mixed import Geometry
 from optiseed.strategies._greedy import farthest_first_select, maxpro_greedy_select
+from optiseed.strategies._mixed import greedy
 
 
 def select_indices(
@@ -86,14 +88,14 @@ def select_indices(
             f"expected config to be a SelectConfig, got {type(config).__name__}"
         )
     try:
-        points = validate_points(candidates, space.bounds)
+        points = space._validate_points(candidates)
     except ValueError as error:
         raise ValueError(f"invalid candidates: {error}") from error
     count = validate_positive_int(n_samples, "n_samples")
     fixed: npt.NDArray[np.float64] | None = None
     if existing is not None:
         try:
-            fixed = validate_points(existing, space.bounds)
+            fixed = space._validate_points(existing)
         except ValueError as error:
             raise ValueError(f"invalid existing points: {error}") from error
     pool = selectable_rows(points, fixed)
@@ -102,6 +104,17 @@ def select_indices(
             f"expected n_samples <= {pool.size}, the number of distinct "
             f"candidates that differ from every existing point, got {count}"
         )
+    if space._mixed:
+        old = np.empty((0, space.n_dim)) if fixed is None else fixed
+        order = greedy(
+            Geometry(space),
+            points[pool],
+            old,
+            count,
+            projection=config.criterion == "maxpro",
+            select=True,
+        )
+        return points, pool[order], len(old)
     unit = np.ascontiguousarray(space.to_unit_cube(points[pool]))
     fixed_unit = (
         None if fixed is None else np.ascontiguousarray(space.to_unit_cube(fixed))

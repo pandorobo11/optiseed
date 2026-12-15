@@ -134,6 +134,9 @@ column, narrow the type before passing a value to a float-only function.
 
 .. autoclass:: QualityReport
 
+``QualityReport.centered_discrepancy`` now has type ``float | None``.
+Check for ``None`` before comparing or formatting this metric for mixed spaces.
+
 .. autoclass:: Selection
    :members: n_samples, to_records
 

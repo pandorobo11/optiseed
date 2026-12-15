@@ -99,10 +99,12 @@ FORMATTED_WIDGETS_KEY = "i18n:formatted_widgets"
 OPTION_VALUES_KEY = "i18n:option_values"
 
 # Message keys of the caption of the Generate and Augment tabs pointing to the
-# Select tab for constrained regions, of the error of Select without
+# Select tab for constrained regions, of the Select tab's hint pointing back
+# to them while a generated pool has no constraints, of the error of Select without
 # candidates (not shown until Select is pressed), and of the error when a tab
 # requires valid sidebar bounds.
 CONSTRAINED_HINT = "common.constrained_hint"
+UNCONSTRAINED_HINT = "select.unconstrained_hint"
 NO_CANDIDATES = "common.no_candidates"
 INVALID_BOUNDS = "common.invalid_bounds"
 
@@ -748,6 +750,9 @@ def _select_tab(inputs: SharedInputs) -> None:
     )
     generate = source == candidates.GENERATE
     constraint_text, constraint, constraint_error = _constraint_input(space)
+    if generate and space is not None and constraint is None and not constraint_error:
+        # Without constraints, Generate or Augment do at least as well.
+        st.info(t(UNCONSTRAINED_HINT))
     uploaded: npt.NDArray[np.float64] | None = None
     candidates_error = ""
     if generate:

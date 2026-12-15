@@ -273,6 +273,12 @@ disable **Select** until fixed. You can also enter **Existing points
 (optional)** in the typed table editor so new selections stay away from points
 you already have.
 
+While a generated pool has no constraints, the tab notes that the **Generate**
+tab (without existing points) or the **Augment** tab (with them) usually does
+better: they place points anywhere in the space, and their ``maxpro`` method
+optimizes the whole design rather than picking greedily from a pool (see
+:doc:`methods/choosing`).
+
 Set **Number of points to select**, pick a **Criterion** (``maximin`` or
 ``maxpro``), and press **Select**. Results show the selected points and their
 0-based candidate indices, scatter plots with unselected candidates as faint

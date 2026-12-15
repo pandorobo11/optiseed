@@ -120,6 +120,7 @@ def select_indices(
             points[pool],
             old,
             count,
+            total=len(old) + count,
             projection=config.criterion == "maxpro",
             select=True,
         )

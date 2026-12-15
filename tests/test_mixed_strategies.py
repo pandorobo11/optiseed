@@ -313,7 +313,7 @@ def test_blocks_and_gradient(start: int) -> None:
         h[start + i, (0, 4)[j]] = 1e-7
         expected = (reference(values + h) - reference(values - h)) / 2e-7
         assert grad[i, j] == pytest.approx(expected, abs=1e-7)
-    nearest, logs = geometry.scores(values[3:], values[:3], True)
+    nearest, _, logs = geometry.scores(values[3:], values[:3], True)
     delta = gaps(values[3:, None], values[None, :3])
     np.testing.assert_allclose(nearest, (delta**2).sum(axis=2).min(axis=1))
     np.testing.assert_allclose(
@@ -354,6 +354,57 @@ def test_nominal_permutation_and_select(criterion: api.SelectCriterion) -> None:
     ).indices.tolist() == [0, 2]
     with pytest.raises(ValueError, match="candidates"):
         api.select([[1, 0.5]], 1, space=SMALL)
+
+
+def test_maximin_spread_factor() -> None:
+    # Two numeric columns and 3 x 2 nominal slices, capped by the design size.
+    assert Geometry(MIX).spread(4) == pytest.approx((1.5 * 4**0.5) ** 2)
+    assert Geometry(MIX).spread(100) == pytest.approx((1.5 * 6**0.5) ** 2)
+    assert Geometry(SMALL).spread(10) == pytest.approx((1.5 * 2) ** 2)
+    numeric = api.Space.from_parameters(MIX.parameters[:2])
+    nominal = api.Space.from_parameters(MIX.parameters[2:])
+    assert math.isinf(Geometry(numeric).spread(10))
+    assert math.isinf(Geometry(nominal).spread(10))
+
+
+def test_maximin_avoids_numeric_coincidence_across_levels() -> None:
+    space = api.Space.from_parameters((api.Continuous("x", 0, 1), api.Boolean("b")))
+    existing = [[0.0, 0], [1.0, 0]]
+    # The other level at x = 0 is farther in the full distance (1 vs 0.25),
+    # but it repeats an existing numeric coordinate.
+    pool = [[0.0, 1], [0.5, 0]]
+    chosen = api.select(pool, 1, space=space, existing=existing)
+    assert chosen.indices.tolist() == [1]
+
+
+def test_maximin_breaks_numeric_ties_by_full_distance() -> None:
+    space = api.Space.from_parameters(
+        (api.Integer("i", 0, 1), api.Boolean("a"), api.Boolean("b"))
+    )
+    existing = [[0, 0, 0], [1, 0, 0]]
+    # Both candidates repeat a numeric value; the second differs in more
+    # nominal columns from its nearest existing point.
+    pool = [[0, 1, 0], [1, 1, 1]]
+    assert api.select(pool, 1, space=space, existing=existing).indices.tolist() == [1]
+    # Numeric ties are unavoidable once both integers are used.
+    for method in ("gfp", "best-candidate"):
+        full = api.augment(existing, 6, space, method, seed=0)
+        assert len({tuple(row) for row in full.points}) == 8
+
+
+@pytest.mark.parametrize("method", ["gfp", "best-candidate"])
+def test_maximin_numeric_projection_is_space_filling(method: api.Method) -> None:
+    space = api.Space.from_parameters(
+        (api.Continuous("x", 0, 1), api.Continuous("y", 0, 1), api.Boolean("b"))
+    )
+    gaps = []
+    for seed in range(5):
+        points = api.sample(20, space, method, seed=seed).points
+        delta = points[:, None, :2] - points[None, :, :2]
+        distances = np.sqrt((delta**2).sum(axis=2))
+        gaps.append(distances[np.triu_indices(20, 1)].min())
+    # Plain mixed maximin averaged about 0.045 here (research note).
+    assert np.mean(gaps) > 0.09
 
 
 def test_maxpro_infinite_step_and_refinement() -> None:

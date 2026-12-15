@@ -5,6 +5,20 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Changed
+
+- In spaces with both numeric and categorical or boolean columns, `"gfp"`,
+  `"best-candidate"` and `select` with `"maximin"` no longer let points with
+  different levels repeat nearly the same numeric values. A candidate scores
+  the smaller of its nearest mixed distance and κ times its nearest distance
+  over the numeric columns, with κ = 1.5 · min(T, n)^(1/p) for T level
+  combinations, p numeric columns and n points (as in optimal sliced Latin
+  hypercube designs). In the 2 to 5 numeric dimensions studied, the smallest
+  numeric gap grows 1.5 to 7 times on average, while `min_distance` drops by
+  up to 13% and `covering_radius` grows by up to 9%. Fixed-seed points of these methods
+  change in such spaces; continuous-only spaces, and spaces without numeric
+  or without nominal columns, keep their points.
+
 ## [0.3.0] - 2026-12-16
 
 Parameters can be integer, discrete, categorical or boolean as well as

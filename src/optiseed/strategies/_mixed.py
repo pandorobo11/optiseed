@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import numpy.typing as npt
 from scipy.stats import qmc
@@ -99,19 +101,34 @@ def _lhs(space: Space, n: int, config: LHSConfig, rng: np.random.Generator) -> P
     raise ValueError(f"expected {n} distinct LHS rows, got {distinct}")
 
 
+def _floor(best: float, select: bool) -> float:
+    """Smallest score that ties with ``best`` (relative tolerance in select)."""
+    return best * (1 - TIE_TOLERANCE) if select else best
+
+
+def _farthest(nearest: Points, select: bool) -> int:
+    return int(np.argmax(nearest >= _floor(nearest.max(), select)))
+
+
 def greedy(
     geometry: Geometry,
     pool: Points,
     fixed: Points,
     n: int,
     *,
+    total: int,
     projection: bool,
     select: bool = False,
     first: int | None = None,
 ) -> npt.NDArray[np.intp]:
-    """Accumulate nearest distances and inverse-product sums per candidate."""
+    """Accumulate nearest distances and inverse-product sums per candidate.
+
+    Maximin maximizes ``min(D2, spread * N2)`` (see :meth:`Geometry.spread`)
+    for a design of ``total`` points and breaks its ties by ``D2``.
+    """
     values = geometry.encode(pool)
-    nearest, logs = geometry.scores(values, geometry.encode(fixed), projection)
+    nearest, numeric, logs = geometry.scores(values, geometry.encode(fixed), projection)
+    spread = geometry.spread(total)
     order = []
     if not len(fixed) and first is None:
         first = _nearest_to_centre(values[:, ~geometry.nominal])
@@ -122,14 +139,20 @@ def greedy(
             k = _tolerant_argmin(logs) if select else int(np.nanargmin(logs))
         elif projection and not select:
             break
-        elif select:
-            k = int(np.argmax(nearest >= nearest.max() * (1 - TIE_TOLERANCE)))
+        elif math.isinf(spread):
+            k = _farthest(nearest, select)
         else:
-            k = int(np.argmax(nearest))
+            score = np.minimum(nearest, spread * numeric)
+            ties = score >= _floor(score.max(), select)
+            k = _farthest(np.where(ties, nearest, -np.inf), select)
         order.append(k)
         gaps = geometry.gaps(values, values[k])
-        nearest = np.minimum(nearest, (gaps**2).sum(axis=1))
+        squares = gaps**2
+        nearest = np.minimum(nearest, squares.sum(axis=1))
         nearest[k] = -np.inf
+        if geometry.split:
+            numeric = np.minimum(numeric, squares[:, ~geometry.nominal].sum(axis=1))
+            numeric[k] = -np.inf
         if projection:
             with np.errstate(invalid="ignore"):
                 logs = np.logaddexp(logs, geometry.logs(gaps))
@@ -156,6 +179,7 @@ def _choose(
     count: int,
     rng: np.random.Generator,
     *,
+    total: int,
     projection: bool = False,
 ) -> Points:
     chosen = fixed
@@ -185,6 +209,7 @@ def _choose(
                 pool,
                 chosen,
                 min(need, len(pool)),
+                total=total,
                 projection=projection,
                 first=first,
             )
@@ -210,19 +235,32 @@ def generate(
     geometry = Geometry(space)
     fixed = np.empty((0, space.n_dim)) if existing is None else existing
     if isinstance(config, GFPConfig):
-        return _choose(geometry, fixed, n, n * config.candidate_ratio, rng)
+        return _choose(
+            geometry, fixed, n, n * config.candidate_ratio, rng, total=len(fixed) + n
+        )
     if isinstance(config, BestCandidateConfig):
         points = np.empty((len(fixed) + n, space.n_dim))
         points[: len(fixed)] = fixed
         for i in range(len(fixed), len(points)):
             points[i] = _choose(
-                geometry, points[:i], 1, max(1, i * config.candidates_per_point), rng
+                geometry,
+                points[:i],
+                1,
+                max(1, i * config.candidates_per_point),
+                rng,
+                total=len(points),
             )[0]
         return points[len(fixed) :]
     if existing is None:
         initial = _lhs(space, n, LHSConfig(optimization=None), rng)
     else:
         initial = _choose(
-            geometry, fixed, n, n * maxpro.AUGMENT_CANDIDATE_RATIO, rng, projection=True
+            geometry,
+            fixed,
+            n,
+            n * maxpro.AUGMENT_CANDIDATE_RATIO,
+            rng,
+            total=len(fixed) + n,
+            projection=True,
         )
     return optimize(geometry, fixed, initial, config, rng)

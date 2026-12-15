@@ -76,7 +76,9 @@ ranges count equally.
    At each step, picks the candidate farthest (in Euclidean distance) from its
    nearest existing or already-selected point. This greedily maximizes the
    minimum spacing between points—the same rule as :doc:`methods/gfp` applied
-   to your candidate set.
+   to your candidate set. In a space with both numeric and nominal columns,
+   the score also keeps points with different levels apart in the numeric
+   columns (see :ref:`choosing-mixed-spaces`).
 ``"maxpro"``
    At each step, picks the candidate that adds the least to the MaxPro
    criterion of the existing and selected points. This keeps points well

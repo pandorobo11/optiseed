@@ -15,6 +15,14 @@ from optiseed.core.space import Boolean, Categorical, Continuous, Space, _count
 from optiseed.metrics import covering
 
 _BLOCK_ELEMENTS = 262144
+SLICE_ALLOWANCE = 1.5
+"""Factor by which the numeric projection may be denser than one slice.
+
+See :meth:`Geometry.spread`. ``1`` balances the two nearest-neighbor
+scales and costs accuracy when the response differs entirely between
+nominal levels; ``1.5`` kept the gains for shared responses without such
+losses in ``devdocs/research/categorical-distance.md``.
+"""
 
 
 class Geometry:
@@ -25,6 +33,8 @@ class Geometry:
         self.nominal = np.array(
             [isinstance(p, (Boolean, Categorical)) for p in space.parameters]
         )
+        # Maximin also tracks the numeric projection when both kinds exist.
+        self.split = bool(self.nominal.any() and not self.nominal.all())
         self.offset = np.array(
             [
                 0.0 if isinstance(p, Continuous) else 1 / _count(p)
@@ -45,14 +55,42 @@ class Geometry:
         delta[..., self.nominal] = delta[..., self.nominal] != 0
         return delta
 
+    def spread(self, total: int) -> float:
+        """Squared factor between numeric-projection and full maximin distances.
+
+        A nominal mismatch adds 1 to the squared distance, far more than the
+        nearest-neighbor gaps of a typical design, so plain maximin spreads
+        points only within each combination of nominal levels (slice) and
+        lets points of different slices coincide in the numeric columns.
+        As in the optimal sliced LHD criterion of Ba, Myers & Brenneman
+        (2015, *Technometrics* 57(4), 479-487), the numeric projection of
+        the whole design should stay space-filling too. With ``T`` slices,
+        ``p`` numeric columns, and ``total`` points, the numeric projection
+        holds about ``min(T, total)`` times as many points as a slice, so its
+        nearest-neighbor distances are smaller by ``min(T, total) ** (1/p)``.
+        Candidates score ``min(D2, spread * N2)``, where ``N2`` is the squared
+        distance over numeric columns and
+        ``spread = (SLICE_ALLOWANCE * min(T, total) ** (1/p)) ** 2``.
+        """
+        if not self.split:
+            return math.inf
+        slices = 1
+        for p in self.space.parameters:
+            if isinstance(p, (Boolean, Categorical)):
+                slices = min(slices * _count(p), max(total, 1))
+        ratio = SLICE_ALLOWANCE * slices ** (1 / int((~self.nominal).sum()))
+        return float(ratio * ratio)
+
     def logs(self, gaps: Points) -> Points:
         with np.errstate(divide="ignore"):
             return np.asarray(-2 * np.log(gaps + self.offset).sum(axis=-1))
 
     def scores(
         self, pool: Points, fixed: Points, maxpro: bool
-    ) -> tuple[Points, Points]:
+    ) -> tuple[Points, Points, Points]:
+        """Nearest squared full and numeric distances and log MaxPro sums."""
         nearest = np.full(len(pool), np.inf)
+        numeric = np.full(len(pool), np.inf)
         logs = np.full(len(pool), -np.inf)
         width = min(len(pool), self.block)
         height = max(1, self.block // width)
@@ -60,14 +98,20 @@ class Geometry:
             rows = slice(i, i + width)
             for j in range(0, len(fixed), height):
                 gaps = self.gaps(pool[rows, None], fixed[None, j : j + height])
+                squares = gaps**2
                 nearest[rows] = np.minimum(
-                    nearest[rows], (gaps**2).sum(axis=-1).min(axis=1)
+                    nearest[rows], squares.sum(axis=-1).min(axis=1)
                 )
+                if self.split:
+                    numeric[rows] = np.minimum(
+                        numeric[rows],
+                        squares[..., ~self.nominal].sum(axis=-1).min(axis=1),
+                    )
                 if maxpro:
                     logs[rows] = np.logaddexp(
                         logs[rows], np.logaddexp.reduce(self.logs(gaps), axis=1)
                     )
-        return nearest, logs
+        return nearest, numeric, logs
 
     def pairs(
         self, points: Points, start: int

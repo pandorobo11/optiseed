@@ -183,6 +183,8 @@ SciPy versions):
              np.mean([r.projection_2d_min_distance for r in reports]),
              np.mean([r.maxpro_criterion for r in reports]))
 
+.. _choosing-mixed-spaces:
+
 Mixed parameter spaces
 ----------------------
 
@@ -239,9 +241,21 @@ Method behavior in mixed spaces:
    counts or after deduplication/fallback.
 ``"gfp"`` and ``"best-candidate"``
    Score candidates in returned coordinates using the mixed Euclidean distance
-   (normalized numeric gaps and mismatch ``1`` for nominal columns; see
-   :doc:`metrics`). On finite discrete products, candidate pools are drawn
-   without replacement up to the remaining capacity.
+   :math:`D` (normalized numeric gaps and mismatch ``1`` for nominal columns;
+   see :doc:`metrics`). When the space has both numeric and nominal columns,
+   :math:`D` alone would let points with different levels repeat the same
+   numeric values. Each candidate is therefore scored by the smaller of its
+   nearest :math:`D` and :math:`\kappa N`, where :math:`N` is its nearest
+   distance over the numeric columns only and
+   :math:`\kappa = 1.5 \min(T, n)^{1/p}`, with :math:`T` nominal-level
+   combinations, :math:`p` numeric columns, and :math:`n` points in the final
+   design (including existing points). Ties go to the larger :math:`D`. This
+   keeps the numeric projection of the whole design space-filling, as in
+   optimal sliced Latin hypercube designs (Ba, Myers, and Brenneman 2015), at
+   the cost of a slightly smaller ``min_distance`` and a slightly larger
+   ``covering_radius``, since both metrics measure :math:`D`. ``select`` with
+   ``"maximin"`` uses the same scoring rule. On finite discrete products,
+   candidate pools are drawn without replacement up to the remaining capacity.
 ``"maxpro"``
    Starts from a balanced mixed LHS (or greedy MaxPro initialization in
    ``augment``), optimizes the mixed MaxPro criterion of Joseph, Gul, and Ba

@@ -247,10 +247,13 @@ class SelectConfig:
     criterion : {"maximin", "maxpro"}, default "maximin"
         ``"maximin"`` uses farthest-first selection: each point is the
         candidate farthest from its nearest existing or already selected
-        point. ``"maxpro"`` picks each point to minimize the MaxPro criterion
-        of the existing and selected points. Mixed spaces use declared
-        types and level counts. Only continuous-only spaces infer discrete
-        factors from repeated values (such as grids).
+        point. In spaces with both numeric and nominal columns, it also keeps
+        points with different levels apart in the numeric columns (see
+        :func:`optiseed.api.select`). ``"maxpro"`` picks each point to
+        minimize the MaxPro criterion of the existing and selected points.
+        Mixed spaces use declared types and level counts. Only
+        continuous-only spaces infer discrete factors from repeated values
+        (such as grids).
 
     Raises
     ------

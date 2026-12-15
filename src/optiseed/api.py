@@ -351,9 +351,15 @@ def select(
     of the unit cube.
 
     In mixed spaces the center uses numeric columns only (first candidate
-    if none). Nominal mismatches contribute one to squared distance. MaxPro
-    uses declared level counts in equation (9) of Joseph, Gul and Ba (2020).
-    A step with only infinite scores falls back to maximin.
+    if none). Nominal mismatches contribute one to squared distance. When
+    the space has both numeric and nominal columns, ``"maximin"`` scores
+    each candidate by the smaller of its squared mixed distance and
+    ``kappa**2`` times its squared distance over numeric columns, where
+    ``kappa = 1.5 * min(T, n) ** (1/p)`` for ``T`` nominal-level
+    combinations, ``p`` numeric columns, and ``n`` existing plus selected
+    points. Ties in this score go to the larger squared mixed distance.
+    MaxPro uses declared level counts in equation (9) of Joseph, Gul and Ba
+    (2020). A step with only infinite scores falls back to maximin.
 
     In continuous spaces, for ``"maxpro"``, a dimension repeated among distinct rows
     of the candidates and existing points (such as a discrete grid)

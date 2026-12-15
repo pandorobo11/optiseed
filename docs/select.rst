@@ -76,7 +76,9 @@ ranges count equally.
    At each step, picks the candidate farthest (in Euclidean distance) from its
    nearest existing or already-selected point. This greedily maximizes the
    minimum spacing between points—the same rule as :doc:`methods/gfp` applied
-   to your candidate set.
+   to your candidate set. In a space with both numeric and nominal columns,
+   the score also keeps points with different levels apart in the numeric
+   columns (see :ref:`choosing-mixed-spaces`).
 ``"maxpro"``
    At each step, picks the candidate that adds the least to the MaxPro
    criterion of the existing and selected points. This keeps points well
@@ -116,7 +118,9 @@ versions).
 
 - When no ``existing`` points are provided, the first selected point is the
   candidate closest to the center of the unit cube.
-- Ties go to the candidate with the earlier row index.
+- Ties go to the candidate with the earlier row index. With ``"maximin"`` in a
+  space with both numeric and nominal columns, tied scores are broken first in
+  favor of the larger mixed distance (see :ref:`choosing-mixed-spaces`).
 - Duplicate candidates and candidates equal to an ``existing`` point are
   skipped automatically (for duplicate candidates, only the first occurrence
   can be chosen). If fewer than ``n_samples`` distinct selectable candidates

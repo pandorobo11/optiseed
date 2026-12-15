@@ -59,8 +59,8 @@ msgstr "基準は :class:`~optiseed.api.SelectConfig` で指定します。い�
 msgid "``\"maximin\"`` (default)"
 msgstr "``\"maximin\"`` （デフォルト）"
 
-msgid "At each step, picks the candidate farthest (in Euclidean distance) from its nearest existing or already-selected point. This greedily maximizes the minimum spacing between points—the same rule as :doc:`methods/gfp` applied to your candidate set."
-msgstr "各ステップで、既存点および選択済みの点のうち最も近い点からのユークリッド距離が最大となる候補点を選びます。これは点間の最小間隔を貪欲に最大化するルールであり、 :doc:`methods/gfp` と同じ考え方を任意の候補集合に適用したものです。"
+msgid "At each step, picks the candidate farthest (in Euclidean distance) from its nearest existing or already-selected point. This greedily maximizes the minimum spacing between points—the same rule as :doc:`methods/gfp` applied to your candidate set. In a space with both numeric and nominal columns, the score also keeps points with different levels apart in the numeric columns (see :ref:`choosing-mixed-spaces`)."
+msgstr "各ステップで、既存点および選択済みの点のうち最も近い点からのユークリッド距離が最大となる候補点を選びます。これは点間の最小間隔を貪欲に最大化するルールであり、 :doc:`methods/gfp` と同じ考え方を任意の候補集合に適用したものです。数値列と名義列が混在する空間では、水準の異なる点どうしも数値列で離れるようにスコアを計算します（ :ref:`choosing-mixed-spaces` を参照）。"
 
 msgid "``\"maxpro\"``"
 msgstr "``\"maxpro\"``"
@@ -83,8 +83,8 @@ msgstr "選択処理は完全に決定論的であり、乱数もシードも使
 msgid "When no ``existing`` points are provided, the first selected point is the candidate closest to the center of the unit cube."
 msgstr "``existing`` が指定されていない場合、最初に選ばれる点は単位超立方体の中心に最も近い候補点です。"
 
-msgid "Ties go to the candidate with the earlier row index."
-msgstr "同点の場合は、行インデックスが小さい候補点が選ばれます。"
+msgid "Ties go to the candidate with the earlier row index. With ``\"maximin\"`` in a space with both numeric and nominal columns, tied scores are broken first in favor of the larger mixed distance (see :ref:`choosing-mixed-spaces`)."
+msgstr "同点の場合は、行インデックスが小さい候補点が選ばれます。数値列と名義列が混在する空間で ``\"maximin\"`` を用いる場合、スコアが同点であればまず混合距離の大きい候補点が選ばれます（ :ref:`choosing-mixed-spaces` を参照）。"
 
 msgid "Duplicate candidates and candidates equal to an ``existing`` point are skipped automatically (for duplicate candidates, only the first occurrence can be chosen). If fewer than ``n_samples`` distinct selectable candidates remain, :class:`ValueError` is raised."
 msgstr "重複する候補点および ``existing`` と一致する候補点は自動的にスキップされます（重複する候補点については最初に出現した行のみが選択対象となります）。選択可能な相異なる候補点が ``n_samples`` 未満しか残らない場合は :class:`ValueError` が送出されます。"

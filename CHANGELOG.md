@@ -5,6 +5,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+Parameters can be integer, discrete, categorical or boolean as well as
+continuous, in the Python API, the GUI and the saved files. Continuous-only
+spaces keep their fixed-seed points and file formats; mixed spaces use schema
+v2 space and design JSON.
+
 ### Added
 
 - Define columns with `Continuous`, `Integer`, `Discrete`, `Categorical` and
@@ -56,7 +63,6 @@ uses Semantic Versioning, including during the pre-1.0 period.
   now displays a hint suggesting the Generate tab (or the Augment tab when
   existing points are provided), which is not limited to a finite pool.
 - Capacity errors for finite discrete spaces now state the number of combinations.
-
 - GitHub Releases now use the corresponding version's changelog section as
   release notes.
 - `QualityReport.centered_discrepancy` now has type `float | None`. It is

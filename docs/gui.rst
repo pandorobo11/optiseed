@@ -112,7 +112,9 @@ producing the exact same points as the Python API for the same inputs.
      boolean dimensions, axes show declared levels in declaration order and
      diagonal cells show frequency bar charts counting points per level
      (excluded from the strata coverage table); numeric discrete levels use
-     their actual numeric values. For more than six dimensions, pick up to six
+     their actual numeric values in the **Real** view and the centers of
+     equal-width bins in the **Unit cube** view. For more than six dimensions,
+     pick up to six
      in **Dimensions**. For very large designs, scatter plots display a
      representative subset for responsiveness while histograms, the strata
      coverage table, and metrics always use all points;
@@ -211,10 +213,15 @@ builds designs inside a constrained region (see :doc:`constraints`).
 Choose a candidate source under **Candidates**:
 
 - **Generate in the space** (default): generates a pool of feasible candidates
-  from a scrambled Sobol' sequence in the sidebar space using the sidebar seed.
-  Adjust **Candidates per selected point** (default 10) or open **Generation
-  budget** to raise **Maximum points evaluated** if your feasible region is
-  small.
+  in the sidebar space using the sidebar seed—from a scrambled Sobol' sequence
+  when the space has any continuous dimension, or by sampling distinct
+  combinations without replacement on finite discrete products. Adjust
+  **Candidates per selected point** (default 10), or open **Generation budget**
+  to raise **Maximum points evaluated** if a small feasible region runs out of
+  budget. On a finite discrete product with too few distinct feasible
+  combinations, raising the budget does not help once the space is exhausted;
+  lower **Candidates per selected point** (or **Number of points to select**)
+  instead.
 - **Upload CSV or JSON**: upload candidates from a points CSV or saved design
   JSON. Every row is numbered from 0 in file order.
 

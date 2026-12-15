@@ -176,13 +176,20 @@ Pool size and evaluation budget
   ``n`` points (matching ``gfp``'s default ``candidate_ratio=10``). Much
   larger pools can push ``"maximin"`` selections toward the boundary of the
   region and reduce uniformity.
-- **Small feasible regions:** :func:`~optiseed.api.feasible_candidates`
-  filters points from a scrambled Sobol' sequence up to a default budget of
-  ``2**20`` evaluated points. If your feasible region occupies a tiny fraction
-  of the box, raise the budget with
-  ``config=optiseed.FeasibleConfig(max_candidates=2**22)``. If the budget runs
-  out before enough feasible points are found, ``ValueError`` is raised with
-  the count and observed feasible fraction.
+- **Small feasible regions and finite spaces:** When the space has any
+  continuous dimension, :func:`~optiseed.api.feasible_candidates` filters
+  points from a scrambled Sobol' sequence up to a default budget of ``2**20``
+  evaluated points; if your feasible region occupies a tiny fraction of the
+  box, raise the budget with
+  ``config=optiseed.FeasibleConfig(max_candidates=2**22)``. On finite discrete
+  products, distinct combinations are sampled without replacement up to
+  ``min(M, max_candidates)``; once the finite space is exhausted, raising
+  ``max_candidates`` does not help—lower ``n_feasible`` (or the candidate
+  ratio in the GUI) instead. When too few feasible points are found,
+  ``ValueError`` is raised: continuous-only spaces report the count and
+  observed feasible fraction, whereas mixed spaces report counts
+  (``evaluated``, ``accepted``, and ``unique``) and whether the finite space or
+  the evaluation budget was exhausted.
 - **Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates`
   records the effective seed in ``pool.seed``. Passing that seed back to
   :func:`~optiseed.api.feasible_candidates` reproduces the same candidate pool

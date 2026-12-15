@@ -14,8 +14,8 @@ msgstr ""
 msgid "Quality metrics"
 msgstr "品質指標"
 
-msgid ":func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points` return a :class:`~optiseed.api.QualityReport` with five space-filling metrics. Before computing any metric, ``optiseed`` scales each dimension from its bounds to ``[0, 1]`` (the unit cube) using :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`, so the results do not depend on the units or scales of your parameters."
-msgstr ":func:`~optiseed.api.evaluate` および :func:`~optiseed.api.evaluate_points` は、5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します。いずれの指標を計算する前にも、 ``optiseed`` は :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>` を用いて各次元をその範囲から ``[0, 1]`` （単位超立方体）へスケーリングするため、結果はパラメータの単位やスケールに依存しません。"
+msgid ":func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points` return a :class:`~optiseed.api.QualityReport` with five space-filling metrics. For continuous-only spaces, before computing any metric ``optiseed`` scales each dimension from its bounds to ``[0, 1]`` (the unit cube) using :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`, so the results do not depend on the units or scales of your parameters. Mixed spaces bypass :meth:`~optiseed.api.Space.to_unit_cube` and use mixed per-column gaps instead (see :ref:`metrics-mixed-spaces` below)."
+msgstr ":func:`~optiseed.api.evaluate` と :func:`~optiseed.api.evaluate_points` は、5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します。連続列のみの空間では、各指標の計算前に :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>` を用いて各次元をその範囲から ``[0, 1]`` （単位超立方体）へスケーリングするため、結果はパラメータの単位やスケールに依存しません。混合空間では :meth:`~optiseed.api.Space.to_unit_cube` を経由せず、列ごとの混合差を用いて計算します（後述の :ref:`metrics-mixed-spaces` を参照）。"
 
 msgid "Centered discrepancy (``centered_discrepancy``)"
 msgstr "中心化乖離度（ ``centered_discrepancy`` ）"
@@ -60,8 +60,8 @@ msgstr "計画をすべての 2 次元の組に射影したときの、任意の
 msgid "MaxPro criterion (``maxpro_criterion``)"
 msgstr "MaxPro 基準（ ``maxpro_criterion`` ）"
 
-msgid "The maximum projection score :math:`\\psi` from :doc:`maxpro`, measuring how well points stay separated across *every* subset of dimensions. **Lower is better.** Returns ``inf`` if any two points share an exact coordinate in any dimension, and ``None`` for a single point."
-msgstr ":doc:`maxpro` で定義される最大射影スコア :math:`\\psi` であり、 *あらゆる* 座標軸の組み合わせからなる部分空間にわたって点同士がどれだけ十分に離れているかを測ります。 **小さいほど良い指標です。** いずれかの次元で 2 点が厳密に同じ座標を共有する場合は ``inf`` 、点が 1 つしかない場合は ``None`` を返します。"
+msgid "The maximum projection score :math:`\\psi` from :doc:`maxpro`, measuring how well points stay separated across *every* subset of dimensions. **Lower is better.** In continuous-only spaces, returns ``inf`` if any two points share an exact coordinate in any dimension (in mixed spaces, only shared continuous coordinates produce ``inf``; see :ref:`metrics-mixed-spaces` below), and ``None`` for a single point."
+msgstr ":doc:`maxpro` で定義される最大射影スコア :math:`\\psi` であり、あらゆる座標軸の組み合わせからなる部分空間において点がどれだけよく離れているかを測ります。 **小さいほど良い指標です。** 連続列のみの空間では、任意の次元で 2 点が完全に同じ座標を共有する場合に ``inf`` を返し（混合空間では連続座標が一致した場合のみ ``inf`` になります。後述の :ref:`metrics-mixed-spaces` を参照）、点が 1 つしかない場合は ``None`` を返します。"
 
 msgid "Example"
 msgstr "使用例"
@@ -77,8 +77,8 @@ msgstr ":class:`~optiseed.api.Space` に非連続パラメータが 1 つでも�
 msgid "**Numeric columns** (:class:`~optiseed.api.Continuous`, :class:`~optiseed.api.Integer`, :class:`~optiseed.api.Discrete`): the absolute difference linearly normalized by the declared range (``upper - lower``, or ``levels[-1] - levels[0]`` for ``Discrete``), so :math:`\\delta_{ijk} \\in [0, 1]`. For example, in ``Discrete(\"step\", (0.1, 0.2, 1.0))``, the gap between ``0.1`` and ``0.2`` is :math:`1 / 9`."
 msgstr "**数値列** （ :class:`~optiseed.api.Continuous` 、 :class:`~optiseed.api.Integer` 、 :class:`~optiseed.api.Discrete` ）: 宣言された範囲（ ``upper - lower`` 、 ``Discrete`` では ``levels[-1] - levels[0]`` ）で線形正規化した差の絶対値を取り、 :math:`\\delta_{ijk} \\in [0, 1]` とします。たとえば ``Discrete(\"step\", (0.1, 0.2, 1.0))`` では、 ``0.1`` と ``0.2`` の差は :math:`1 / 9` です。"
 
-msgid "**Nominal columns** (:class:`~optiseed.api.Categorical`, :class:`~optiseed.api.Boolean`): ``0`` when two points have the same value and ``1`` when they differ. Because nominal gaps depend only on equality, permuting category labels never changes the metrics."
-msgstr "**名義列** （ :class:`~optiseed.api.Categorical` 、 :class:`~optiseed.api.Boolean` ）: 2 点の値が一致すれば ``0`` 、異なれば ``1`` とします。一致・不一致のみに依存するため、カテゴリラベルの順序を入れ替えても品質指標は変わりません。"
+msgid "**Nominal columns** (:class:`~optiseed.api.Categorical`, :class:`~optiseed.api.Boolean`): ``0`` when two points have the same value and ``1`` when they differ. Because nominal gaps depend only on equality, permuting category labels never changes pairwise distances (``min_distance`` and ``projection_2d_min_distance``), ``maxpro_criterion``, or the exact (exhaustive) ``covering_radius``. However, the probe-based (estimated) ``covering_radius`` can vary slightly with the declaration order because fixed probe coordinates are mapped through equal-width bins in declaration order."
+msgstr "**名義列** （ :class:`~optiseed.api.Categorical` 、 :class:`~optiseed.api.Boolean` ）: 2 点の値が一致すれば ``0`` 、異なれば ``1`` とします。名義列の差は一致・不一致のみに依存するため、カテゴリラベルの順序を入れ替えても点間距離（ ``min_distance`` および ``projection_2d_min_distance`` ）、 ``maxpro_criterion`` 、および厳密（全数評価）な ``covering_radius`` は変わりません。一方、固定プローブ座標が宣言順の等幅ビンを通して写像されるため、プローブ点に基づく推定の ``covering_radius`` は宣言順によってわずかに変動する場合があります。"
 
 msgid "The mixed distance between points :math:`i` and :math:`j` is :math:`D_{ij} = \\sqrt{\\sum_{k=1}^{p} \\delta_{ijk}^2}`, so every column has the same maximum contribution of ``1``:"
 msgstr "2 点 :math:`i, j` 間の混合距離は :math:`D_{ij} = \\sqrt{\\sum_{k=1}^{p} \\delta_{ijk}^2}` と定義され、すべての列の最大寄与は ``1`` で統一されます。"

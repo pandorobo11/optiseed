@@ -180,14 +180,19 @@ When a :class:`~optiseed.api.Space` contains any non-continuous parameter
 augmentation methods work directly on the mixed space while preserving the
 following guarantees:
 
-- **Equal-probability levels.** Non-continuous columns map uniform coordinates
-  in ``[0, 1]`` through equal-width bins so that every level has equal
-  probability :math:`1 / m` (even when numeric levels are unevenly spaced). On
-  binary grids (Sobol' and PCG64), level counts per bin differ by at most one
-  for :math:`m \le 2^{20}` (relative bias at most :math:`2^{-10}` on the 30-bit
-  Sobol' grid); larger integer ranges (:math:`m > 2^{20}`) draw extra PCG64
-  digits for exact equal probability on a uniform grid. Note that a short
-  unscrambled Sobol' prefix need not have uniform level counts.
+- **Equal-probability level mapping (input and candidates).** Non-continuous
+  columns map uniform coordinates in ``[0, 1]`` through equal-width bins so
+  that every level has equal probability :math:`1 / m` during coordinate
+  mapping and candidate generation (even when numeric levels are unevenly
+  spaced). On binary grids (Sobol' and PCG64), level counts per bin differ by
+  at most one for :math:`m \le 2^{20}` (relative bias at most :math:`2^{-10}`
+  on the 30-bit Sobol' grid); larger integer ranges (:math:`m > 2^{20}`) draw
+  extra PCG64 digits for exact equal probability on a uniform grid. Note that
+  a short unscrambled Sobol' prefix need not have uniform level counts. This
+  mapping does not guarantee uniform frequencies in the final selected points:
+  criterion-driven methods (``"gfp"``, ``"best-candidate"``, and ``"maxpro"``)
+  score candidates by their criterion, which can strongly favor certain levels
+  (for example, points farther from existing points).
 - **Uniqueness of new rows.** In mixed spaces, :func:`~optiseed.api.sample` and
   :func:`~optiseed.api.augment` always return distinct new rows (and new rows
   never duplicate existing rows in ``augment``). Continuous-only spaces keep
@@ -206,7 +211,9 @@ Method behavior in mixed spaces:
    assigns :math:`q + 1` points to :math:`r` randomly chosen levels and
    :math:`q` points to the rest, so level counts differ by at most 1 (and
    :math:`n < m` has no repeated levels). Continuous columns keep exact
-   one-point-per-stratum coverage. ``random-cd`` runs before discretization; on
+   one-point-per-stratum coverage in the latent unit-cube coordinates (though
+   extremely narrow floating-point bounds can collapse adjacent strata after
+   scaling). ``random-cd`` runs before discretization; on
    finite discrete products, duplicate rows are repaired without losing level
    balance.
 ``"sobol"``

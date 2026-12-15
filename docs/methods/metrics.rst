@@ -3,10 +3,12 @@ Quality metrics
 
 :func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points`
 return a :class:`~optiseed.api.QualityReport` with five space-filling metrics.
-Before computing any metric, ``optiseed`` scales each dimension from its bounds
-to ``[0, 1]`` (the unit cube) using :meth:`Space.to_unit_cube
-<optiseed.api.Space.to_unit_cube>`, so the results do not depend on the units
-or scales of your parameters.
+For continuous-only spaces, before computing any metric ``optiseed`` scales
+each dimension from its bounds to ``[0, 1]`` (the unit cube) using
+:meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`, so the results do
+not depend on the units or scales of your parameters. Mixed spaces bypass
+:meth:`~optiseed.api.Space.to_unit_cube` and use mixed per-column gaps instead
+(see :ref:`metrics-mixed-spaces` below).
 
 Centered discrepancy (``centered_discrepancy``)
    Measures how evenly the points are spread compared to a perfectly uniform
@@ -73,8 +75,10 @@ Minimum distance over 2-D projections (``projection_2d_min_distance``)
 MaxPro criterion (``maxpro_criterion``)
    The maximum projection score :math:`\psi` from :doc:`maxpro`, measuring
    how well points stay separated across *every* subset of dimensions.
-   **Lower is better.** Returns ``inf`` if any two points share an exact
-   coordinate in any dimension, and ``None`` for a single point.
+   **Lower is better.** In continuous-only spaces, returns ``inf`` if any two
+   points share an exact coordinate in any dimension (in mixed spaces, only
+   shared continuous coordinates produce ``inf``; see :ref:`metrics-mixed-spaces`
+   below), and ``None`` for a single point.
 
    .. diagram:: metric-maxpro
 
@@ -96,6 +100,8 @@ Example
    >>> optiseed.evaluate_points([[0.0, 0.0], [5.0, 0.0]], space=space).maxpro_criterion
    inf
 
+.. _metrics-mixed-spaces:
+
 Mixed parameter spaces
 ----------------------
 
@@ -113,7 +119,12 @@ gaps :math:`\delta_{ijk}`:
 - **Nominal columns** (:class:`~optiseed.api.Categorical`,
   :class:`~optiseed.api.Boolean`): ``0`` when two points have the same value
   and ``1`` when they differ. Because nominal gaps depend only on equality,
-  permuting category labels never changes the metrics.
+  permuting category labels never changes pairwise distances
+  (``min_distance`` and ``projection_2d_min_distance``), ``maxpro_criterion``,
+  or the exact (exhaustive) ``covering_radius``. However, the probe-based
+  (estimated) ``covering_radius`` can vary slightly with the declaration order
+  because fixed probe coordinates are mapped through equal-width bins in
+  declaration order.
 
 The mixed distance between points :math:`i` and :math:`j` is
 :math:`D_{ij} = \sqrt{\sum_{k=1}^{p} \delta_{ijk}^2}`, so every column has the

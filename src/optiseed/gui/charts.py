@@ -1130,6 +1130,8 @@ def strata_table(
         Role of each point. With more than one role, a column ``"with
         <role>"`` per role (in order of first appearance) counts the strata
         that hold at least one point of that role.
+    unit_cube : bool, default False
+        Whether the strata are taken in unit-cube coordinates.
 
     Returns
     -------
@@ -1137,8 +1139,6 @@ def strata_table(
         Columns ``"dimension"`` (names), ``"strata"``, ``"one point"``,
         ``"empty"`` and ``"several points"`` (numbers of strata), then the
         role columns, if any.
-    unit_cube : bool, default False
-        Whether the strata are taken in unit-cube coordinates.
 
     Raises
     ------

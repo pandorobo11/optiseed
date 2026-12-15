@@ -23,7 +23,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   discrepancy, and distance metrics with too few dimensions or points) are
   shown as "not applicable" with the reason. Changing a kind or the order of
   levels makes results, including a generated design, and cached
-  comparisons stale. Continuous GUI results and downloads are unchanged.
+  comparisons stale, also while a table that declares a non-continuous kind
+  is invalid. Continuous GUI results and downloads are unchanged.
 
 ### Changed
 

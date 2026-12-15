@@ -727,14 +727,17 @@ def is_mixed(space: api.Space) -> bool:
     return any(not isinstance(p, api.Continuous) for p in space.parameters)
 
 
-def is_design_current(design: api.Design, space: api.Space | None) -> bool:
+def is_design_current(
+    design: api.Design, space: api.Space | None, *, mixed_input: bool = False
+) -> bool:
     """Return whether a generated design still matches the current space.
 
     A design of a continuous-only space stays current while the space
-    stays continuous-only (or invalid), as the Generate tab always did. A
-    design of a mixed space, or a current mixed space, must equal the
-    design's space parameter for parameter: a changed kind or level order
-    makes the design stale.
+    stays continuous-only (or invalid with continuous rows only), as the
+    Generate tab always did. A design of a mixed space, or a current mixed
+    space, must equal the design's space parameter for parameter: a changed
+    kind or level order makes the design stale. Invalid inputs that declare
+    a non-continuous kind (``mixed_input``) make every design stale.
 
     Parameters
     ----------
@@ -742,6 +745,10 @@ def is_design_current(design: api.Design, space: api.Space | None) -> bool:
         The last generated design.
     space : Space or None
         The space of the current inputs, or ``None`` if they are invalid.
+    mixed_input : bool, default False
+        Whether the current inputs declare a non-continuous kind (see
+        :meth:`BoundsInput.declares_mixed`). It matters only while ``space``
+        is ``None``.
 
     Returns
     -------
@@ -756,10 +763,18 @@ def is_design_current(design: api.Design, space: api.Space | None) -> bool:
     >>> mixed = api.Space.from_parameters((api.Categorical("c", ("a", "b")),))
     >>> is_design_current(design, mixed)
     False
+    >>> is_design_current(design, None)
+    True
+    >>> is_design_current(design, None, mixed_input=True)
+    False
     """
     if space is not None and space == design.space:
         return True
-    return not is_mixed(design.space) and (space is None or not is_mixed(space))
+    if is_mixed(design.space):
+        return False
+    if space is None:
+        return not mixed_input
+    return not is_mixed(space)
 
 
 def is_nominal(parameter: Parameter) -> bool:
@@ -1355,6 +1370,34 @@ class BoundsInput:
         if self.mode == "text":
             return parse_space(self.text)
         return parse_bounds_rows(self.rows)
+
+    def declares_mixed(self) -> bool:
+        """Return whether a row of the table declares a non-continuous kind.
+
+        The kinds are read even while the table is invalid, so that the GUI
+        can tell an invalid mixed space from an invalid continuous one.
+
+        Returns
+        -------
+        bool
+            ``True`` in table mode if a row's ``kind`` cell is neither empty
+            nor ``"continuous"``; ``False`` in text mode, which accepts
+            continuous bounds only.
+
+        Examples
+        --------
+        >>> rows = {"kind": ["continuous", "integer"]}
+        >>> BoundsInput("table", rows=rows).declares_mixed()
+        True
+        >>> BoundsInput("table", rows={"lower": [0.0]}).declares_mixed()
+        False
+        """
+        if self.mode == "text":
+            return False
+        return any(
+            not is_empty_cell(cell) and cell != PARAMETER_KINDS[0]
+            for cell in self.rows.get("kind", ())
+        )
 
 
 def _parse_bound(text: str, line: int) -> float:

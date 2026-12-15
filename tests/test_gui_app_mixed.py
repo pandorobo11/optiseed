@@ -783,3 +783,95 @@ def test_metrics_of_a_single_boolean_say_why_they_are_not_applicable(
     assert (
         "対象外: `projection_2d_min_distance` には 2 次元以上が必要です。" in captions
     )
+
+
+def test_point_editor_converts_integers_to_fractional_levels() -> None:
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    _edit_table(app, {"edited_rows": {1: {"kind": "integer"}}})
+    app.session_state[_points_key(app)] = {
+        "edited_rows": {0: {"d0": 0.25, "d1": 1}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert not app.exception
+    # Discrete without levels: the invalid space folds the edits as integers.
+    _edit_table(app, {"edited_rows": {1: {"kind": "discrete"}}})
+    assert app.session_state["augment:rows"]["d1"] == [1]
+    # 1 == 1.0: the discrete column must still get float cells, so that a
+    # fractional level is not truncated by an integer editor column.
+    _edit_table(
+        app, {"edited_rows": {1: {"kind": "discrete", "levels": "[0, 0.5, 1]"}}}
+    )
+    assert [type(cell) for cell in app.session_state["augment:rows"]["d1"]] == [float]
+    app.session_state[_points_key(app)] = {
+        "edited_rows": {0: {"d0": 0.25, "d1": 0.5}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.number_input(key="augment:n_new").set_value(3).run()
+    app.button(key="augment_run").click().run()
+    assert not app.exception
+    assert _errors(app) == []
+    result = app.session_state["augment_result"]
+    assert result.design.points[0].tolist() == [0.25, 0.5]
+
+
+def test_point_editor_keeps_labels_through_the_text_mode(tmp_path: Path) -> None:
+    space = api.Space.from_parameters(
+        (api.Continuous("rate", 0, 1), api.Categorical("solver", LABELS))
+    )
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    design = api.sample(4, space, "lhs", seed=1)
+    app.file_uploader(key="augment:upload").upload(
+        "existing.json", state.design_json(design), "application/json"
+    ).run()
+    app.button(key="augment:load_space").click().run()
+    assert not app.exception
+    labels = [r["solver"] for r in space.to_records(design.points)]
+    assert app.session_state["augment:rows"]["d1"] == labels
+    # The text mode is continuous-only and has as many dimensions.
+    app.segmented_control(key="space:mode").set_value("text").run()
+    app.segmented_control(key="space:mode").set_value("table").run()
+    assert not app.exception
+    assert app.session_state["augment:rows"]["d1"] == labels
+    app.text_input(key="seed").input("3").run()
+    app.button(key="augment_run").click().run()
+    assert not app.exception
+    assert _errors(app) == []
+    result = app.session_state["augment_result"]
+    assert result.design == api.augment(
+        design.points, state.DEFAULT_N_SAMPLES, space, "gfp", seed=3
+    )
+
+
+@pytest.mark.parametrize(
+    "edits",
+    [
+        [{1: {"kind": "integer"}}, {1: {"kind": "integer", "upper": 1.5}}],
+        [{1: {"kind": "categorical"}}],
+    ],
+)
+def test_generated_design_stays_stale_while_a_mixed_space_is_invalid(
+    edits: list[dict[int, dict[str, Any]]],
+) -> None:
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    _generate(app)
+    for edit in edits:
+        _edit_table(app, {"edited_rows": edit})
+        assert len(app.tabs[0].get("download_button")) == 0
+        assert len(app.tabs[0].dataframe) == 0
+        assert app.tabs[0].info[0].value.startswith("The space changed")
+
+
+def test_generated_continuous_design_stays_while_continuous_bounds_are_invalid() -> (
+    None
+):
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    _generate(app)
+    _edit_table(app, {"edited_rows": {1: {"upper": -1.0}}})
+    assert len(app.tabs[0].get("download_button")) == 2

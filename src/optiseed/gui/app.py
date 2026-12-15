@@ -514,7 +514,9 @@ def _generate_tab(inputs: SharedInputs) -> None:
     design = st.session_state.get(DESIGN_KEY)
     if not isinstance(design, api.Design):
         st.info(t("generate.empty"))
-    elif state.is_design_current(design, _current_space(inputs)):
+    elif state.is_design_current(
+        design, _current_space(inputs), mixed_input=inputs.bounds.declares_mixed()
+    ):
         _show_design(design)
     else:
         st.info(t("generate.stale"))
@@ -1054,6 +1056,7 @@ class _PointsKeys:
         self.rows = f"{prefix}:rows"
         self.version = f"{prefix}:version"
         self.labels = f"{prefix}:labels"
+        self.typed = f"{prefix}:typed"
         self.upload = f"{prefix}:upload"
         self.pending = f"{prefix}:pending"
         self.mismatch = f"{prefix}:mismatch"
@@ -1208,6 +1211,12 @@ def _fold_point_edits(
     number of columns differs from ``labels``, the cells keep the types of
     the parameters the editor was last rendered with, so that typed values
     survive until the number of dimensions matches again.
+
+    Rows converted away from parameters of other kinds than continuous (for
+    example by the continuous-only text mode of the bounds) are kept as
+    they were. If the parameters come back before the table is edited, the
+    kept rows are used again, so that a temporary change does not lose
+    labels and truth values.
     """
     import streamlit as st
 
@@ -1216,24 +1225,59 @@ def _fold_point_edits(
     edits = st.session_state.get(keys.table(version))
     if not isinstance(rows, dict):
         return
+    previous = _column_parameters(st.session_state.get(keys.labels), len(rows))
+    target = _column_parameters(labels, len(rows))
     folded: Mapping[str, Sequence[object]] = rows
-    if edits:
-        try:
-            folded = state.apply_column_edits(rows, edits, list(rows))
-        except ValueError as error:
-            _add_points_message(keys, "error", str(error))
-            return
+    typed = st.session_state.pop(keys.typed, None)
+    unedited = (
+        isinstance(typed, tuple) and typed[2] == version and not _has_edits(edits)
+    )
+    if unedited and target is not None and typed[0] == target:
+        folded = typed[1]
+    else:
+        if unedited:
+            # Still unedited, under other parameters: keep it for later.
+            st.session_state[keys.typed] = typed
+        if edits:
+            try:
+                folded = state.apply_column_edits(rows, edits, list(rows))
+            except ValueError as error:
+                _add_points_message(keys, "error", str(error))
+                return
     # The editor's columns keep the types of their parameters (see
     # editor_cells).
-    parameters = _column_parameters(labels, len(rows))
-    if parameters is None:
-        parameters = _column_parameters(st.session_state.get(keys.labels), len(rows))
+    parameters = target if target is not None else previous
     names = () if parameters is None else tuple(p.name for p in parameters)
     cells, problems = augmentation.editor_cells(folded, names, parameters=parameters)
     for problem in problems:
         _add_points_message(keys, "error", problem)
-    if edits or problems or cells != rows:
+    # Types too: 1 == 1.0, but Streamlit infers an integer column from int
+    # cells and would truncate the fractional levels of a new discrete kind.
+    if edits or problems or _cell_types(cells) != _cell_types(rows) or cells != rows:
         _store_points(keys, cells)
+        if (
+            target is not None
+            and previous is not None
+            and target != previous
+            and any(not isinstance(p, api.Continuous) for p in previous)
+        ):
+            st.session_state[keys.typed] = (
+                previous,
+                {column: list(values) for column, values in folded.items()},
+                st.session_state[keys.version],
+            )
+
+
+def _has_edits(edits: object) -> bool:
+    """Return whether the state of a table editor holds any edit."""
+    return isinstance(edits, Mapping) and any(
+        edits.get(change) for change in ("edited_rows", "added_rows", "deleted_rows")
+    )
+
+
+def _cell_types(rows: Mapping[str, Sequence[object]]) -> dict[str, list[type]]:
+    """Return the Python types of the cells of a points table."""
+    return {column: [type(cell) for cell in cells] for column, cells in rows.items()}
 
 
 def _column_parameters(

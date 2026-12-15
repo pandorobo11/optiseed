@@ -40,7 +40,7 @@ v2 space and design JSON.
   metrics, constraints, reproducibility, optimizer recipes, and the GUI guide.
 - Download the sidebar's space as `space.json` from the GUI ("Download space
   (JSON)" under "Fill, load or save the table"). The file is written by
-  `save_space` (schema v2 for mixed spaces; continuous files are unchanged)
+  `save_space` (schema v2 for mixed spaces; continuous file formats are unchanged)
   and loads back through the same expander or `load_space`. The button is
   disabled while the table is invalid, and a caption under the table says
   why.
@@ -66,10 +66,10 @@ v2 space and design JSON.
 - GitHub Releases now use the corresponding version's changelog section as
   release notes.
 - `QualityReport.centered_discrepancy` now has type `float | None`. It is
-  `None` for mixed spaces. Continuous fixed-seed points and files are unchanged.
+  `None` for mixed spaces. Continuous fixed-seed points and file formats are unchanged.
 - Record value annotations widen from `float` to `float | int | str | bool`.
   Integer, categorical and boolean columns return integers, labels and truth
-  values. Continuous-only outputs and files are unchanged.
+  values. Continuous-only outputs and file formats are unchanged.
 - While the bounds are invalid, the GUI's Generate tab says "Fix the bounds
   in the sidebar first." instead of asking to press Generate. A failed
   Generate shows its error instead, and a design generated from a

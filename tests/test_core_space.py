@@ -80,6 +80,15 @@ def test_csv_formula_characters_are_only_forbidden_at_the_start(character: str) 
     assert Space(bounds, (embedded,)).names == (embedded,)
 
 
+@pytest.mark.parametrize("name", [" =x", "  +x", "\u3000@x", " \t-x"])
+def test_csv_formula_characters_are_forbidden_after_leading_whitespace(
+    name: str,
+) -> None:
+    with pytest.raises(ValueError, match="even after leading whitespace") as error:
+        Space(np.array([[0.0, 1.0]]), (name,))
+    assert str(error.value).endswith(f"got {name!r}")
+
+
 def test_names_default_and_list_input() -> None:
     assert _space([[0.0, 1.0]] * 3).names == ("x0", "x1", "x2")
     space = Space(np.array([[0.0, 1.0]]), ["speed"])  # type: ignore[arg-type]

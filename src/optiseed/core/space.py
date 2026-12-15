@@ -30,7 +30,8 @@ class Space:
     names : tuple of str, optional
         One unique, non-empty UTF-8 name per dimension. When omitted or empty,
         defaults to ``("x0", "x1", ...)``. Names appear in CSV headers and must
-        not start with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return.
+        not start with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return,
+        also after leading whitespace.
 
     Raises
     ------
@@ -183,10 +184,13 @@ def _validate_names(names: object, n_dim: int) -> tuple[str, ...]:
     for name in names:
         if not isinstance(name, str) or name == "":
             raise ValueError(f"expected every name to be a non-empty str, got {name!r}")
-        if name.startswith(_FORBIDDEN_CSV_PREFIXES):
+        # Some spreadsheet imports trim leading spaces before evaluating.
+        if name.startswith(_FORBIDDEN_CSV_PREFIXES) or name.lstrip().startswith(
+            _FORBIDDEN_CSV_PREFIXES
+        ):
             raise ValueError(
                 "expected names not starting with '=', '+', '-', '@', tab or "
-                f"carriage return, got {name!r}"
+                f"carriage return, even after leading whitespace, got {name!r}"
             )
         try:
             name.encode("utf-8")

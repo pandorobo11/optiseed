@@ -34,9 +34,23 @@ MESSAGES: Final[dict[str, str]] = {
     "sidebar.bounds.text": "Bounds text",
     "sidebar.bounds.text.help": (
         "One dimension per line: 'lower, upper' or 'name, lower, upper'. "
-        "Give a name on every line or on none."
+        "Give a name on every line or on none. Text defines continuous "
+        "dimensions only; use the table for other kinds."
+    ),
+    "sidebar.bounds.text.continuous_only": (
+        "Text input supports continuous dimensions only. "
+        "Change all kinds to continuous to use it."
     ),
     "sidebar.bounds.name.help": "Optional; give a name on every row or on none.",
+    "sidebar.bounds.kind.help": (
+        "continuous and integer use lower and upper; discrete and categorical "
+        "use levels; boolean needs only a name. Changing the kind clears the "
+        "values it does not use."
+    ),
+    "sidebar.bounds.levels.help": (
+        "A JSON array: increasing numbers for discrete, such as [0, 1, 3], "
+        'or text labels for categorical, such as ["low", "high"].'
+    ),
     "sidebar.bounds.fill": "Fill or load the table",
     "sidebar.bounds.fill.n_dim": "Dimensions",
     "sidebar.bounds.fill.lower": "Lower",
@@ -111,6 +125,9 @@ MESSAGES: Final[dict[str, str]] = {
     "generate.button": "Generate",
     "generate.spinner": "Generating...",
     "generate.empty": "Set the inputs and press Generate.",
+    "generate.stale": (
+        "The space changed — press Generate to sample the current space."
+    ),
     "generate.subheader": "{n_samples} points ({method})",
     "generate.download_json": "Download design (JSON)",
     "generate.download_csv": "Download points (CSV)",
@@ -140,6 +157,11 @@ MESSAGES: Final[dict[str, str]] = {
         "Showing {shown} of {total} unselected candidates in scatter plots for "
         "responsiveness."
     ),
+    "plot.levels_caption": (
+        "Categorical and boolean dimensions show their levels in declaration "
+        "order; their diagonal cells count the points per level and are not "
+        "in the strata table."
+    ),
     "plot.strata": "**Strata coverage ({n_samples} equal intervals)**",
     "plot.no_dimensions": "Choose at least one dimension to plot.",
     "plot.nearest_neighbor": "**Nearest-neighbor distances**",
@@ -148,6 +170,13 @@ MESSAGES: Final[dict[str, str]] = {
         "tail toward zero indicates clustered points; check `covering_radius` "
         "in the quality report for empty gaps."
     ),
+    "plot.nearest_neighbor.caption.mixed": (
+        "Distance from each point to its nearest neighbor, measured as in the "
+        "quality report: numeric differences relative to the declared range, "
+        "and 1 for a different category or boolean value. A tail toward zero "
+        "indicates clustered points; check `covering_radius` in the quality "
+        "report for empty gaps."
+    ),
     # Chart axis, legend and tooltip titles.
     "chart.count": "count",
     "chart.points": "points",
@@ -155,6 +184,7 @@ MESSAGES: Final[dict[str, str]] = {
     "chart.to": "to",
     "chart.role": "role",
     "chart.nearest_neighbor": "nearest-neighbor distance (unit cube)",
+    "chart.nearest_neighbor.mixed": "nearest-neighbor distance (normalized)",
     # Legend and tooltip labels of the point roles (charts.*_ROLE).
     "chart.role.design": "design",
     "chart.role.existing": "existing",
@@ -164,6 +194,18 @@ MESSAGES: Final[dict[str, str]] = {
     # Display column headers of the result tables (not of downloaded files).
     "table.metric": "metric",
     "table.value": "value",
+    # Metrics that are not defined for the kinds of a space.
+    "metrics.not_applicable": "not applicable",
+    "metrics.not_applicable.kinds": (
+        "Not applicable: {metrics} is defined only for spaces whose dimensions "
+        "are all continuous."
+    ),
+    "metrics.not_applicable.dimensions": (
+        "Not applicable with fewer than two dimensions: {metrics}."
+    ),
+    "metrics.not_applicable.samples": (
+        "Not applicable with fewer than two points: {metrics}."
+    ),
     "table.method": "method",
     "table.mean_rank": "mean rank",
     "table.pareto": "Pareto",

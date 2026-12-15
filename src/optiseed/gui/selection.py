@@ -360,7 +360,6 @@ def build_select_request(
     """  # noqa: E501
     if not isinstance(space, api.Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
-    state._check_gui_space(space)
     points: npt.NDArray[np.float64] | None = None
     filtered: candidate_sources.FilteredCandidates | None = None
     if pool is not None:
@@ -522,7 +521,9 @@ def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectR
     )
 
 
-def selected_points_table(selection: api.Selection) -> dict[str, list[int | float]]:
+def selected_points_table(
+    selection: api.Selection,
+) -> dict[str, list[int] | list[state.RecordValue]]:
     """Return the selected points as columns, led by their candidate index.
 
     Parameters
@@ -534,9 +535,10 @@ def selected_points_table(selection: api.Selection) -> dict[str, list[int | floa
     -------
     dict
         An ``"index"`` column (0-based candidate row numbers, in selection
-        order), then one column per dimension name. When a dimension is
-        itself named ``"index"``, the index column gets trailing underscores
-        until its name is unique.
+        order), then one column per dimension name (record values in a
+        mixed space, see :func:`optiseed.gui.state.records_table`). When a
+        dimension is itself named ``"index"``, the index column gets
+        trailing underscores until its name is unique.
 
     Examples
     --------
@@ -544,16 +546,17 @@ def selected_points_table(selection: api.Selection) -> dict[str, list[int | floa
     ...                        space=api.Space([[0.0, 1.0]], ("index",)))
     >>> selected_points_table(selection)
     {'index_': [1, 0], 'index': [0.5, 0.0]}
+    >>> space = api.Space.from_parameters((api.Categorical("c", ("a", "b")),))
+    >>> selected_points_table(api.select([[0.0], [1.0]], 1, space=space))
+    {'index': [0], 'c': ['a']}
     """
-    state._check_gui_space(selection.space)
     index_column = "index"
     while index_column in selection.space.names:
         index_column += "_"
-    table: dict[str, list[int | float]] = {
+    table: dict[str, list[int] | list[state.RecordValue]] = {
         index_column: [int(index) for index in selection.indices.tolist()]
     }
-    for column, name in enumerate(selection.space.names):
-        table[name] = [float(value) for value in selection.points[:, column]]
+    table.update(state.records_table(selection.points, selection.space))
     return table
 
 

@@ -253,8 +253,10 @@ def test_bounds_table_round_trips_space() -> None:
     rows = state.space_rows(space)
     assert rows == {
         "name": ["a", "x:y"],
+        "kind": ["continuous", "continuous"],
         "lower": [0.1 + 0.2, -5.0],
         "upper": [1.0, 5.0],
+        "levels": ["", ""],
     }
     assert state.parse_bounds_rows(rows) == space
 
@@ -353,8 +355,10 @@ def test_uniform_rows() -> None:
     rows = state.uniform_rows(3, -2, 2)
     assert rows == {
         "name": ["x0", "x1", "x2"],
+        "kind": ["continuous"] * 3,
         "lower": [-2.0, -2.0, -2.0],
         "upper": [2.0, 2.0, 2.0],
+        "levels": [""] * 3,
     }
     assert state.parse_bounds_rows(rows).n_dim == 3
 
@@ -394,13 +398,17 @@ def test_editor_rows_keep_a_text_name_column() -> None:
     }
     assert state.editor_rows(rows) == {
         "name": ["a", "", ""],
+        "kind": ["continuous"] * 3,
         "lower": [0.0, None, 1.0],
         "upper": [1.0, None, 2.0],
+        "levels": [""] * 3,
     }
     assert state.editor_rows({"upper": [1.0]}) == {
         "name": [""],
+        "kind": ["continuous"],
         "lower": [None],
         "upper": [1.0],
+        "levels": [""],
     }
 
 
@@ -408,7 +416,13 @@ def test_editor_rows_keep_a_text_name_column() -> None:
 def test_editor_rows_of_empty_table_have_one_blank_row(
     rows: dict[str, list[object]],
 ) -> None:
-    assert state.editor_rows(rows) == {"name": [""], "lower": [None], "upper": [None]}
+    assert state.editor_rows(rows) == {
+        "name": [""],
+        "kind": ["continuous"],
+        "lower": [None],
+        "upper": [None],
+        "levels": [""],
+    }
 
 
 def test_editor_rows_reject_uneven_columns() -> None:
@@ -418,8 +432,10 @@ def test_editor_rows_reject_uneven_columns() -> None:
 
 _BASE: dict[str, list[object]] = {
     "name": ["a", "b", "c"],
+    "kind": ["continuous"] * 3,
     "lower": [0.0, 1.0, 2.0],
     "upper": [1.0, 2.0, 3.0],
+    "levels": [""] * 3,
 }
 
 
@@ -431,8 +447,10 @@ def test_apply_table_edits_follows_streamlit_order() -> None:
     }
     assert state.apply_table_edits(_BASE, edits) == {
         "name": ["a", "z", "d", None],
+        "kind": ["continuous", "continuous", None, None],
         "lower": [0.0, 2.0, 7.0, None],
         "upper": [5.0, 3.0, 8.0, None],
+        "levels": ["", "", None, None],
     }
     assert _BASE["upper"] == [1.0, 2.0, 3.0]  # not modified
 
@@ -444,7 +462,7 @@ def test_apply_table_edits_without_edits_returns_rows(edits: object) -> None:
 
 def test_apply_table_edits_deleting_every_row_leaves_empty_table() -> None:
     table = state.apply_table_edits(_BASE, {"deleted_rows": [0, 1, 2]})
-    assert table == {"name": [], "lower": [], "upper": []}
+    assert table == {name: [] for name in state.BOUNDS_COLUMNS}
     assert state.editor_rows(table) == state.editor_rows({})
 
 
@@ -588,7 +606,13 @@ def test_editor_rows_give_numeric_bounds_as_float() -> None:
         "upper": [2, 3.5],
     }
     table = state.editor_rows(rows)
-    assert table == {"name": ["a", "b"], "lower": [0.0, None], "upper": [2.0, 3.5]}
+    assert table == {
+        "name": ["a", "b"],
+        "kind": ["continuous"] * 2,
+        "lower": [0.0, None],
+        "upper": [2.0, 3.5],
+        "levels": [""] * 2,
+    }
     assert all(type(cell) is float for cell in (*table["upper"], table["lower"][0]))
 
 

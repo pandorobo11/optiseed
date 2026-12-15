@@ -247,6 +247,19 @@ def _table_key(app: AppTest) -> str:
     return f"space:table:{app.session_state['space:version']}"
 
 
+def _continuous_rows(
+    name: list[str], lower: list[float | None], upper: list[float | None]
+) -> dict[str, list[Any]]:
+    """Return the base rows of a bounds table of continuous dimensions."""
+    return {
+        "name": name,
+        "kind": ["continuous"] * len(name),
+        "lower": lower,
+        "upper": upper,
+        "levels": [""] * len(name),
+    }
+
+
 def test_language_change_keeps_pending_table_edits() -> None:
     # The editor's translated help gives it a new identity in the browser,
     # which drops its edits; they are folded into its base rows first.
@@ -260,11 +273,9 @@ def test_language_change_keeps_pending_table_edits() -> None:
     version = app.session_state["space:version"]
     _switch(app, "ja")
     assert app.session_state["space:version"] == version + 1
-    assert app.session_state["space:rows"] == {
-        "name": ["width", "angle"],
-        "lower": [0.0, 0.0],
-        "upper": [9.0, 0.5],
-    }
+    assert app.session_state["space:rows"] == _continuous_rows(
+        ["width", "angle"], [0.0, 0.0], [9.0, 0.5]
+    )
     app.text_input(key="seed").input("4")
     app.button(key="generate").click().run()
     space = api.Space(np.array([[0.0, 9.0], [0.0, 0.5]]), ("width", "angle"))
@@ -278,11 +289,9 @@ def test_language_change_keeps_pending_table_edits() -> None:
     }
     app.run()
     _switch(app, "en")
-    assert app.session_state["space:rows"] == {
-        "name": ["angle", "depth"],
-        "lower": [0.25, 1.0],
-        "upper": [0.5, 2.0],
-    }
+    assert app.session_state["space:rows"] == _continuous_rows(
+        ["angle", "depth"], [0.25, 1.0], [0.5, 2.0]
+    )
     app.button(key="generate").click().run()
     space = api.Space(np.array([[0.25, 0.5], [1.0, 2.0]]), ("angle", "depth"))
     assert app.session_state["design"] == api.sample(16, space, "sobol", seed=4)

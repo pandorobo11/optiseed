@@ -27,6 +27,7 @@ True
 from __future__ import annotations
 
 import hashlib
+import json
 import keyword
 import math
 from dataclasses import dataclass
@@ -129,8 +130,12 @@ def constraint_placeholder(
     Returns
     -------
     str
-        A condition on the first one or two dimensions that cuts the space
-        roughly in half, and a comment line.
+        A condition on the first one or two numeric (continuous, integer or
+        discrete) dimensions that cuts their range roughly in half, and a
+        comment line. Without a numeric dimension, the condition tests the
+        first categorical dimension for its first label, or is the first
+        boolean dimension itself; codes of categories and booleans never
+        enter arithmetic.
 
     Examples
     --------
@@ -141,15 +146,42 @@ def constraint_placeholder(
     >>> print(constraint_placeholder(api.Space([[0.0, 1.0]], ("a b",))))
     `a b` <= 0.5
     # one condition per line; every line must hold
+    >>> mixed = api.Space.from_parameters(
+    ...     (api.Categorical("solver", ("lbfgs", "adam")), api.Integer("depth", 1, 8)))
+    >>> print(constraint_placeholder(mixed, comment="..."))
+    depth <= 4.5
+    # ...
+    >>> print(constraint_placeholder(api.Space.from_parameters(
+    ...     (api.Categorical("solver", ("lbfgs", "adam")),)), comment="..."))
+    solver == "lbfgs"
+    # ...
     """
-    state._check_gui_space(space)
+    numeric = [
+        column
+        for column, parameter in enumerate(space.parameters)
+        if not state.is_nominal(parameter)
+    ]
     centers = space.bounds.mean(axis=1)
-    if space.n_dim == 1:
-        condition = f"{quote_name(space.names[0], 0)} <= {_rounded(centers[0])}"
+    if len(numeric) == 1:
+        (column,) = numeric
+        condition = (
+            f"{quote_name(space.names[column], column)} <= {_rounded(centers[column])}"
+        )
+    elif numeric:
+        first, second = numeric[:2]
+        condition = (
+            f"{quote_name(space.names[first], first)} + "
+            f"{quote_name(space.names[second], second)} <= "
+            f"{_rounded(centers[first] + centers[second])}"
+        )
     else:
-        first = quote_name(space.names[0], 0)
-        second = quote_name(space.names[1], 1)
-        condition = f"{first} + {second} <= {_rounded(centers[0] + centers[1])}"
+        parameter = space.parameters[0]
+        name = quote_name(parameter.name, 0)
+        if isinstance(parameter, api.Categorical):
+            label = json.dumps(parameter.levels[0], ensure_ascii=False)
+            condition = f"{name} == {label}"
+        else:
+            condition = name
     return f"{condition}\n# {comment}"
 
 
@@ -215,7 +247,6 @@ def parse_constraint(text: str, space: api.Space) -> api.ConstraintExpression | 
     ...
     ValueError: line 1, column 5: unknown name 'c', expected one of ('a', 'b')
     """
-    state._check_gui_space(space)
     if is_blank(text):
         return None
     return api.parse_constraint(text, space)

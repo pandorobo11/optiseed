@@ -33,7 +33,7 @@ import re
 import tempfile
 import types
 import typing
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
@@ -52,8 +52,43 @@ DEFAULT_N_SAMPLES: Final[int] = 16
 DEFAULT_BOUNDS_TEXT: Final[str] = "x0, 0.0, 1.0\nx1, 0.0, 1.0"
 """Initial value of the bounds text area (one dimension per line)."""
 
-BOUNDS_COLUMNS: Final[tuple[str, str, str]] = ("name", "lower", "upper")
+BOUNDS_COLUMNS: Final[tuple[str, ...]] = ("name", "kind", "lower", "upper", "levels")
 """Columns of the bounds table, in display order."""
+
+ParameterKind = Literal["continuous", "integer", "discrete", "categorical", "boolean"]
+"""Kind of a parameter in the bounds table.
+
+These ids are the same in every language of the page.
+"""
+
+PARAMETER_KINDS: Final[tuple[ParameterKind, ...]] = typing.get_args(ParameterKind)
+"""Choices of the ``kind`` column of the bounds table; the first one is the default."""
+
+KIND_COLUMNS: Final[Mapping[ParameterKind, tuple[str, ...]]] = {
+    "continuous": ("lower", "upper"),
+    "integer": ("lower", "upper"),
+    "discrete": ("levels",),
+    "categorical": ("levels",),
+    "boolean": (),
+}
+"""Value columns of the bounds table that each kind uses.
+
+Interval kinds use ``lower`` and ``upper``. Enumerated kinds use ``levels``,
+a JSON array. A boolean parameter needs only its name.
+"""
+
+_VALUE_COLUMNS: Final[tuple[str, ...]] = ("lower", "upper", "levels")
+
+_LEVEL_EXAMPLES: Final[Mapping[str, str]] = {
+    "discrete": "[0, 0.5, 2]",
+    "categorical": '["a", "b"]',
+}
+
+Parameter = api.Continuous | api.Integer | api.Discrete | api.Categorical | api.Boolean
+"""A parameter of :meth:`optiseed.api.Space.from_parameters`."""
+
+RecordValue = float | int | str | bool
+"""Value of one coordinate in :meth:`optiseed.api.Space.to_records`."""
 
 BoundsMode = Literal["table", "text"]
 """How the bounds are entered: the table editor or the text area."""
@@ -230,26 +265,37 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
     Parameters
     ----------
     rows : Mapping of str to sequence
-        Cells per column, with the columns ``"name"``, ``"lower"`` and
-        ``"upper"`` (a missing column counts as empty). An empty cell is
-        ``None``, NaN or blank text. Rows whose cells are all empty are
-        skipped. Either every remaining row has a name or none has; without
-        names, ``x0, x1, ...`` are used. Names are kept exactly as given,
-        including leading or trailing whitespace; only a whitespace-only name
-        counts as empty.
+        Cells per column, with the columns of :data:`BOUNDS_COLUMNS` (a
+        missing column counts as empty). An empty cell is ``None``, NaN or
+        blank text. Rows whose cells other than ``kind`` are all empty are
+        skipped unless their kind is another than ``"continuous"``. An
+        empty ``kind`` means ``"continuous"``. Continuous and
+        integer rows use ``lower`` and ``upper`` (integral values for
+        integer rows); discrete and categorical rows use ``levels``, a JSON
+        array of numbers or of text labels; boolean rows use only the name.
+        Either every remaining row has a name or none has; without names,
+        ``x0, x1, ...`` are used. Names are kept exactly as given, including
+        leading or trailing whitespace; only a whitespace-only name counts
+        as empty.
 
     Returns
     -------
     Space
-        The validated space, one dimension per non-empty row.
+        The validated space, one dimension per non-empty row. Without
+        other kinds than ``"continuous"``, it is the space of the bounds;
+        otherwise :meth:`optiseed.api.Space.from_parameters` builds and
+        validates it.
 
     Raises
     ------
     ValueError
-        If there is an unknown column, columns of different lengths, no
-        non-empty row, an empty or non-finite bound, a lower bound that is not
-        below the upper bound, names on only some rows, or duplicate names.
-        Row numbers in messages start at 1 and count every row of the table.
+        If there is an unknown column or kind, columns of different lengths,
+        no non-empty row, an empty, non-finite or (for an integer row)
+        fractional bound, a lower bound that is not below the upper bound,
+        invalid levels, a value in a column that the row's kind does not
+        use, names on only some rows, duplicate names, or a parameter that
+        :mod:`optiseed.api` rejects. Row numbers in messages start at 1 and
+        count every row of the table.
 
     Examples
     --------
@@ -262,6 +308,18 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
     Traceback (most recent call last):
     ...
     ValueError: row 2: expected a finite number for upper, got an empty cell
+    >>> space = parse_bounds_rows({"name": ["n", "solver", "on"],
+    ...                            "kind": ["integer", "categorical", "boolean"],
+    ...                            "lower": [1, None, None],
+    ...                            "upper": [4, None, None],
+    ...                            "levels": [None, '["a", "b"]', None]})
+    >>> space.parameters  # doctest: +NORMALIZE_WHITESPACE
+    (Integer(name='n', lower=1, upper=4),
+     Categorical(name='solver', levels=('a', 'b')), Boolean(name='on'))
+    >>> parse_bounds_rows({"kind": ["integer"], "lower": [0.5], "upper": [3]})
+    Traceback (most recent call last):
+    ...
+    ValueError: row 1: expected an integer for lower, got 0.5
     """
     unknown = sorted(set(rows) - set(BOUNDS_COLUMNS))
     if unknown:
@@ -279,20 +337,43 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
     names: list[str] = []
     named: list[int] = []
     unnamed: list[int] = []
-    bounds: list[tuple[float, float]] = []
+    entries: list[tuple[int, ParameterKind, object]] = []
     for index in range(n_rows):
         number = index + 1
-        name, lower, upper = (columns[column][index] for column in BOUNDS_COLUMNS)
-        if is_empty_cell(name) and is_empty_cell(lower) and is_empty_cell(upper):
+        cells = {column: columns[column][index] for column in BOUNDS_COLUMNS}
+        name = cells["name"]
+        kind = cell_kind(cells["kind"], number)
+        if (
+            kind == PARAMETER_KINDS[0]
+            and is_empty_cell(name)
+            and all(is_empty_cell(cells[column]) for column in _VALUE_COLUMNS)
+        ):
             continue
-        low = cell_number(lower, number, "lower")
-        high = cell_number(upper, number, "upper")
-        if not low < high:
-            raise ValueError(
-                f"row {number}: expected lower < upper, got lower={low!r} >= "
-                f"upper={high!r}"
-            )
-        bounds.append((low, high))
+        for column in _VALUE_COLUMNS:
+            if column not in KIND_COLUMNS[kind] and not is_empty_cell(cells[column]):
+                raise ValueError(
+                    f"row {number}: expected {column} to be empty for a {kind} "
+                    f"parameter, got {cells[column]!r}"
+                )
+        value: object = None
+        if kind in ("continuous", "integer"):
+            low = cell_number(cells["lower"], number, "lower")
+            high = cell_number(cells["upper"], number, "upper")
+            if not low < high:
+                raise ValueError(
+                    f"row {number}: expected lower < upper, got lower={low!r} >= "
+                    f"upper={high!r}"
+                )
+            if kind == "integer":
+                value = (
+                    _integral(low, cells["lower"], number, "lower"),
+                    _integral(high, cells["upper"], number, "upper"),
+                )
+            else:
+                value = (low, high)
+        elif kind in ("discrete", "categorical"):
+            value = cell_levels(cells["levels"], number, kind)
+        entries.append((number, kind, value))
         if is_empty_cell(name):
             unnamed.append(number)
         elif isinstance(name, str):
@@ -302,7 +383,7 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
             raise ValueError(
                 f"row {number}: expected the name to be text, got {name!r}"
             )
-    if not bounds:
+    if not entries:
         raise ValueError("expected at least one row of bounds, got none")
     if names and unnamed:
         raise ValueError(
@@ -310,7 +391,151 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
             + ", ".join(str(number) for number in unnamed)
         )
     _check_unique_names(names, named)
-    return api.Space(np.array(bounds, dtype=np.float64), tuple(names))
+    if all(kind == "continuous" for _, kind, _ in entries):
+        bounds = [value for _, _, value in entries]
+        return api.Space(np.array(bounds, dtype=np.float64), tuple(names))
+    if not names:
+        names = [f"x{dim}" for dim in range(len(entries))]
+    parameters: list[Parameter] = []
+    for (number, kind, value), name in zip(entries, names, strict=True):
+        try:
+            parameters.append(_parameter(kind, name, value))
+        except ValueError as error:
+            raise ValueError(f"row {number}: {error}") from None
+    return api.Space.from_parameters(parameters)
+
+
+def _parameter(kind: ParameterKind, name: str, value: object) -> Parameter:
+    """Build the parameter of one bounds-table row from its parsed value."""
+    if kind == "boolean":
+        return api.Boolean(name)
+    if kind == "categorical":
+        return api.Categorical(name, typing.cast(tuple[str, ...], value))
+    if kind == "discrete":
+        return api.Discrete(name, typing.cast(tuple[float, ...], value))
+    if kind == "integer":
+        low, high = typing.cast(tuple[int, int], value)
+        return api.Integer(name, low, high)
+    lower, upper = typing.cast(tuple[float, float], value)
+    return api.Continuous(name, lower, upper)
+
+
+def _integral(value: float, cell: object, row: int, column: str) -> int:
+    if not value.is_integer():
+        raise ValueError(f"row {row}: expected an integer for {column}, got {cell!r}")
+    return int(value)
+
+
+def cell_kind(cell: object, row: int) -> ParameterKind:
+    """Return the kind of a bounds-table row.
+
+    Parameters
+    ----------
+    cell : object
+        Cell of the ``kind`` column; an empty cell means ``"continuous"``.
+    row : int
+        Row number shown in error messages, counting from 1.
+
+    Returns
+    -------
+    str
+        One of :data:`PARAMETER_KINDS`.
+
+    Raises
+    ------
+    ValueError
+        If the cell holds another value.
+
+    Examples
+    --------
+    >>> cell_kind(None, 1), cell_kind("boolean", 2)
+    ('continuous', 'boolean')
+    >>> cell_kind("Integer", 3)
+    Traceback (most recent call last):
+    ...
+    ValueError: row 3: expected kind to be one of ['continuous', 'integer', \
+'discrete', 'categorical', 'boolean'], got 'Integer'
+    """
+    if is_empty_cell(cell):
+        return PARAMETER_KINDS[0]
+    for kind in PARAMETER_KINDS:
+        if cell == kind:
+            return kind
+    raise ValueError(
+        f"row {row}: expected kind to be one of {list(PARAMETER_KINDS)}, got {cell!r}"
+    )
+
+
+def cell_levels(
+    cell: object, row: int, kind: ParameterKind
+) -> tuple[float, ...] | tuple[str, ...]:
+    """Return the levels of a discrete or categorical bounds-table row.
+
+    Parameters
+    ----------
+    cell : object
+        Cell of the ``levels`` column: a JSON array of numbers (discrete)
+        or of strings (categorical).
+    row : int
+        Row number shown in error messages, counting from 1.
+    kind : {"discrete", "categorical"}
+        Kind of the row.
+
+    Returns
+    -------
+    tuple
+        The levels in the order given; numbers as ``float``. Their order
+        and distinctness are checked by the parameter.
+
+    Raises
+    ------
+    ValueError
+        If the cell is empty, not a JSON array, or holds values of another
+        type.
+
+    Examples
+    --------
+    >>> cell_levels("[0, 1, 3]", 1, "discrete")
+    (0.0, 1.0, 3.0)
+    >>> cell_levels('["低", "高"]', 2, "categorical")
+    ('低', '高')
+    >>> cell_levels("a, b", 3, "categorical")
+    Traceback (most recent call last):
+    ...
+    ValueError: row 3: expected levels as a JSON array such as ["a", "b"], \
+got 'a, b'
+    """
+    example = _LEVEL_EXAMPLES[kind]
+    shown = "an empty cell" if is_empty_cell(cell) else repr(cell)
+    content: object = None
+    if isinstance(cell, str) and not is_empty_cell(cell):
+        try:
+            content = json.loads(cell, parse_constant=_reject_constant)
+        except (ValueError, RecursionError):
+            content = None
+    if not isinstance(content, list):
+        raise ValueError(
+            f"row {row}: expected levels as a JSON array such as {example}, got {shown}"
+        )
+    if kind == "categorical":
+        labels: list[str] = []
+        for item in content:
+            if not isinstance(item, str):
+                raise ValueError(
+                    f"row {row}: expected text labels in levels, got {item!r}"
+                )
+            labels.append(item)
+        return tuple(labels)
+    values: list[float] = []
+    for item in content:
+        if isinstance(item, bool) or not isinstance(item, int | float):
+            raise ValueError(f"row {row}: expected numbers in levels, got {item!r}")
+        values.append(float(item))
+    return tuple(values)
+
+
+def _reject_constant(name: str) -> typing.NoReturn:
+    raise ValueError(f"non-finite number {name} is not allowed")
 
 
 def _check_unique_names(names: Sequence[str], numbers: Sequence[int]) -> None:
@@ -414,24 +639,172 @@ def space_rows(space: api.Space) -> BoundsRows:
     Returns
     -------
     dict of str to list
-        ``{"name": [...], "lower": [...], "upper": [...]}``, one row per
-        dimension; :func:`parse_bounds_rows` turns it back into ``space``.
+        The columns of :data:`BOUNDS_COLUMNS`, one row per dimension;
+        :func:`parse_bounds_rows` turns it back into ``space``. Cells that a
+        row's kind does not use are ``None`` (``""`` for ``levels``), and
+        levels are JSON arrays.
 
     Examples
     --------
     >>> space_rows(api.Space([[0.0, 1.0], [-5.0, 5.0]], ("a", "b")))
-    {'name': ['a', 'b'], 'lower': [0.0, -5.0], 'upper': [1.0, 5.0]}
+    ... # doctest: +NORMALIZE_WHITESPACE
+    {'name': ['a', 'b'], 'kind': ['continuous', 'continuous'],
+     'lower': [0.0, -5.0], 'upper': [1.0, 5.0], 'levels': ['', '']}
+    >>> space_rows(api.Space.from_parameters(
+    ...     (api.Discrete("d", (0, 1, 3)), api.Boolean("on"))))
+    ... # doctest: +NORMALIZE_WHITESPACE
+    {'name': ['d', 'on'], 'kind': ['discrete', 'boolean'],
+     'lower': [None, None], 'upper': [None, None],
+     'levels': ['[0.0, 1.0, 3.0]', '']}
     """
-    _check_gui_space(space)
-    return {
-        "name": list(space.names),
-        "lower": space.bounds[:, 0].tolist(),
-        "upper": space.bounds[:, 1].tolist(),
-    }
+    rows: BoundsRows = {column: [] for column in BOUNDS_COLUMNS}
+    for parameter in space.parameters:
+        lower: object = None
+        upper: object = None
+        levels = ""
+        if isinstance(parameter, api.Continuous | api.Integer):
+            lower, upper = parameter.lower, parameter.upper
+        elif isinstance(parameter, api.Discrete | api.Categorical):
+            levels = json.dumps(list(parameter.levels), ensure_ascii=False)
+        rows["name"].append(parameter.name)
+        rows["kind"].append(parameter_kind(parameter))
+        rows["lower"].append(lower)
+        rows["upper"].append(upper)
+        rows["levels"].append(levels)
+    return rows
+
+
+def parameter_kind(parameter: Parameter) -> ParameterKind:
+    """Return the kind of a parameter, as shown in the bounds table.
+
+    Parameters
+    ----------
+    parameter : Continuous, Integer, Discrete, Categorical or Boolean
+        A parameter of a space.
+
+    Returns
+    -------
+    str
+        One of :data:`PARAMETER_KINDS`.
+
+    Examples
+    --------
+    >>> parameter_kind(api.Integer("n", 1, 3))
+    'integer'
+    """
+    if isinstance(parameter, api.Integer):
+        return "integer"
+    if isinstance(parameter, api.Discrete):
+        return "discrete"
+    if isinstance(parameter, api.Categorical):
+        return "categorical"
+    if isinstance(parameter, api.Boolean):
+        return "boolean"
+    return "continuous"
+
+
+def is_mixed(space: api.Space) -> bool:
+    """Return whether a space has parameters other than continuous ones.
+
+    Parameters
+    ----------
+    space : Space
+        A search space.
+
+    Returns
+    -------
+    bool
+        ``True`` if any parameter is integer, discrete, categorical or
+        boolean.
+
+    Examples
+    --------
+    >>> is_mixed(api.Space([[0.0, 1.0]]))
+    False
+    >>> is_mixed(api.Space.from_parameters((api.Boolean("on"),)))
+    True
+    """
+    return any(not isinstance(p, api.Continuous) for p in space.parameters)
+
+
+def is_design_current(
+    design: api.Design, space: api.Space | None, *, mixed_input: bool = False
+) -> bool:
+    """Return whether a generated design still matches the current space.
+
+    A design of a continuous-only space stays current while the space
+    stays continuous-only (or invalid with continuous rows only), as the
+    Generate tab always did. A design of a mixed space, or a current mixed
+    space, must equal the design's space parameter for parameter: a changed
+    kind or level order makes the design stale. Invalid inputs that declare
+    a non-continuous kind (``mixed_input``) make every design stale.
+
+    Parameters
+    ----------
+    design : Design
+        The last generated design.
+    space : Space or None
+        The space of the current inputs, or ``None`` if they are invalid.
+    mixed_input : bool, default False
+        Whether the current inputs declare a non-continuous kind (see
+        :meth:`BoundsInput.declares_mixed`). It matters only while ``space``
+        is ``None``.
+
+    Returns
+    -------
+    bool
+        ``True`` if the design can be shown for the current inputs.
+
+    Examples
+    --------
+    >>> design = api.sample(2, api.Space([[0.0, 1.0]]), "sobol", seed=0)
+    >>> is_design_current(design, api.Space([[0.0, 2.0]]))
+    True
+    >>> mixed = api.Space.from_parameters((api.Categorical("c", ("a", "b")),))
+    >>> is_design_current(design, mixed)
+    False
+    >>> is_design_current(design, None)
+    True
+    >>> is_design_current(design, None, mixed_input=True)
+    False
+    """
+    if space is not None and space == design.space:
+        return True
+    if is_mixed(design.space):
+        return False
+    if space is None:
+        return not mixed_input
+    return not is_mixed(space)
+
+
+def is_nominal(parameter: Parameter) -> bool:
+    """Return whether a parameter is categorical or boolean.
+
+    The values of such a parameter are labels without an order of
+    magnitude: charts show them as categories in declaration order, and
+    constraints compare them only for equality.
+
+    Parameters
+    ----------
+    parameter : Continuous, Integer, Discrete, Categorical or Boolean
+        A parameter of a space.
+
+    Returns
+    -------
+    bool
+        ``True`` for :class:`~optiseed.api.Categorical` and
+        :class:`~optiseed.api.Boolean`.
+
+    Examples
+    --------
+    >>> is_nominal(api.Boolean("on")), is_nominal(api.Integer("n", 0, 2))
+    (True, False)
+    """
+    return isinstance(parameter, api.Categorical | api.Boolean)
 
 
 def uniform_rows(n_dim: int, lower: float, upper: float) -> BoundsRows:
-    """Return a bounds table of ``n_dim`` dimensions with the same bounds.
+    """Return a bounds table of ``n_dim`` continuous dimensions with the same bounds.
 
     Parameters
     ----------
@@ -453,8 +826,9 @@ def uniform_rows(n_dim: int, lower: float, upper: float) -> BoundsRows:
 
     Examples
     --------
-    >>> uniform_rows(2, -1.0, 1.0)
-    {'name': ['x0', 'x1'], 'lower': [-1.0, -1.0], 'upper': [1.0, 1.0]}
+    >>> uniform_rows(2, -1.0, 1.0)  # doctest: +NORMALIZE_WHITESPACE
+    {'name': ['x0', 'x1'], 'kind': ['continuous', 'continuous'],
+     'lower': [-1.0, -1.0], 'upper': [1.0, 1.0], 'levels': ['', '']}
     """
     if isinstance(n_dim, bool) or not isinstance(n_dim, int) or n_dim < 1:
         raise ValueError(
@@ -462,8 +836,10 @@ def uniform_rows(n_dim: int, lower: float, upper: float) -> BoundsRows:
         )
     return {
         "name": [f"x{dim}" for dim in range(n_dim)],
+        "kind": [PARAMETER_KINDS[0]] * n_dim,
         "lower": [float(lower)] * n_dim,
         "upper": [float(upper)] * n_dim,
+        "levels": [""] * n_dim,
     }
 
 
@@ -472,10 +848,11 @@ def editor_rows(rows: Mapping[str, Sequence[object]]) -> BoundsRows:
 
     The editor infers column types from the cells, so a ``"name"`` column
     without any text would become numeric and could no longer hold names.
-    Empty name cells are therefore given as ``""``, and a table without rows
-    gets one blank row. For the same reason numeric bound cells are given as
-    ``float``: a column of integers only would be inferred as an integer
-    column and would truncate fractional values entered later.
+    Empty name and level cells are therefore given as ``""``, an empty kind
+    as ``"continuous"``, and a table without rows gets one blank row. For
+    the same reason numeric bound cells are given as ``float``: a column of
+    integers only would be inferred as an integer column and would truncate
+    fractional values entered later.
 
     Parameters
     ----------
@@ -497,24 +874,38 @@ def editor_rows(rows: Mapping[str, Sequence[object]]) -> BoundsRows:
     Examples
     --------
     >>> editor_rows({"name": [], "lower": [], "upper": []})
-    {'name': [''], 'lower': [None], 'upper': [None]}
-    >>> editor_rows({"lower": [0.0], "upper": [1.0]})
-    {'name': [''], 'lower': [0.0], 'upper': [1.0]}
+    ... # doctest: +NORMALIZE_WHITESPACE
+    {'name': [''], 'kind': ['continuous'], 'lower': [None], 'upper': [None],
+     'levels': ['']}
     >>> editor_rows({"name": ["a"], "lower": [0], "upper": [2]})
-    {'name': ['a'], 'lower': [0.0], 'upper': [2.0]}
+    ... # doctest: +NORMALIZE_WHITESPACE
+    {'name': ['a'], 'kind': ['continuous'], 'lower': [0.0], 'upper': [2.0],
+     'levels': ['']}
     """
     lengths = {column: len(cells) for column, cells in rows.items()}
     if len(set(lengths.values())) > 1:
         raise ValueError(f"expected columns of equal length, got lengths {lengths}")
     n_rows = max(lengths.values(), default=0)
     if n_rows == 0:
-        return {"name": [""], "lower": [None], "upper": [None]}
-    names = list(rows.get("name", [None] * n_rows))
+        return editor_rows({column: [None] for column in BOUNDS_COLUMNS})
+    empty: list[object] = [None] * n_rows
     return {
-        "name": [name if isinstance(name, str) else "" for name in names],
-        "lower": [_float_cell(cell) for cell in rows.get("lower", [None] * n_rows)],
-        "upper": [_float_cell(cell) for cell in rows.get("upper", [None] * n_rows)],
+        "name": [_text_cell(cell) for cell in rows.get("name", empty)],
+        "kind": [
+            PARAMETER_KINDS[0] if is_empty_cell(cell) else cell
+            for cell in rows.get("kind", empty)
+        ],
+        "lower": [_float_cell(cell) for cell in rows.get("lower", empty)],
+        "upper": [_float_cell(cell) for cell in rows.get("upper", empty)],
+        "levels": [_text_cell(cell) for cell in rows.get("levels", empty)],
     }
+
+
+def _text_cell(cell: object) -> object:
+    """Return a text cell, ``""`` for an empty cell; leave other cells unchanged."""
+    if isinstance(cell, str):
+        return cell
+    return "" if is_empty_cell(cell) else cell
 
 
 def _float_cell(cell: object) -> object:
@@ -522,6 +913,194 @@ def _float_cell(cell: object) -> object:
     if isinstance(cell, int | float) and not isinstance(cell, bool):
         return float(cell)
     return cell
+
+
+def clear_switched_cells(
+    rows: Mapping[str, Sequence[object]],
+    edits: object,
+    previous: object = None,
+) -> BoundsRows | None:
+    """Apply the table editor's edits when a kind switch leaves stale values.
+
+    When the ``kind`` of a row changes, its values in the columns that the
+    new kind does not use (:data:`KIND_COLUMNS`) no longer apply. This
+    clears them, both in the edited cells and in the base rows, and returns
+    the edited table as new base rows. Without such values it returns
+    ``None`` and the editor keeps its edits.
+
+    A row counts as switched only when its kind differs from its kind before
+    the current edit: the kind in ``previous`` edits if they set it, else
+    the base row's kind (``continuous`` for a row added since). A value
+    entered in an unused column on a later edit is therefore kept, and
+    reported when the table is parsed.
+
+    Parameters
+    ----------
+    rows : Mapping of str to sequence
+        Base rows of the editor (see :func:`apply_table_edits`).
+    edits : object
+        The editor's session-state value, or ``None`` for no edits.
+    previous : object, default None
+        The editor's session-state value as last seen, before the current
+        edit; ``None`` if there was none.
+
+    Returns
+    -------
+    dict of str to list or None
+        The edited table with the stale values cleared, or ``None``.
+
+    Raises
+    ------
+    ValueError
+        If ``edits`` is malformed or refers to a row that does not exist.
+
+    Examples
+    --------
+    >>> rows = {"name": ["a"], "kind": ["continuous"], "lower": [0.0],
+    ...         "upper": [1.0], "levels": [""]}
+    >>> clear_switched_cells(rows, {"edited_rows": {0: {"kind": "boolean"}}})
+    ... # doctest: +NORMALIZE_WHITESPACE
+    {'name': ['a'], 'kind': ['boolean'], 'lower': [None], 'upper': [None],
+     'levels': ['']}
+    >>> print(clear_switched_cells(rows, {"edited_rows": {0: {"upper": 2.0}}}))
+    None
+
+    A value entered after the switch is not cleared:
+
+    >>> switched = {"edited_rows": {0: {"kind": "integer"}}}
+    >>> later = {"edited_rows": {0: {"kind": "integer", "levels": "[1]"}}}
+    >>> print(clear_switched_cells(rows, later, switched))
+    None
+    """
+    base = editor_rows(rows)
+    if not isinstance(edits, Mapping):
+        return None
+    edited = edits.get("edited_rows") or {}
+    added = edits.get("added_rows") or []
+    if not isinstance(edited, Mapping) or isinstance(added, str | bytes):
+        # Reported by apply_table_edits when the edits are folded.
+        return None
+    previous_edited, previous_added = _previous_kinds(previous)
+    cleared = dict(edits)
+    new_edited: dict[object, object] = {}
+    stale = False
+    n_rows = len(base["name"])
+    for position, changes in edited.items():
+        if isinstance(changes, Mapping) and "kind" in changes:
+            index = _row_position(position, n_rows)
+            before = previous_edited.get(position, base["kind"][index])
+            kind = changes["kind"]
+            if _same_kind(kind, before):
+                new_edited[position] = changes
+                continue
+            changes = dict(changes)
+            for column in _stale_columns(kind):
+                value = changes.get(column, base[column][index])
+                if not is_empty_cell(value):
+                    stale = True
+                    changes[column] = "" if column == "levels" else None
+        new_edited[position] = changes
+    new_added: list[object] = []
+    for number, row in enumerate(added if isinstance(added, Sequence) else []):
+        before = (
+            previous_added[number]
+            if number < len(previous_added)
+            else PARAMETER_KINDS[0]
+        )
+        if isinstance(row, Mapping) and not _same_kind(row.get("kind"), before):
+            row = dict(row)
+            for column in _stale_columns(row.get("kind")):
+                if not is_empty_cell(row.get(column)):
+                    stale = True
+                    row[column] = None
+        new_added.append(row)
+    if not stale:
+        return None
+    cleared["edited_rows"] = new_edited
+    cleared["added_rows"] = new_added
+    return apply_table_edits(base, cleared)
+
+
+def fold_table_edits(
+    rows: Mapping[str, Sequence[object]],
+    edits: object,
+    previous: object = None,
+) -> BoundsRows:
+    """Return the table editor's edits applied to its base rows.
+
+    As :func:`apply_table_edits`, but the values that a kind switch in the
+    edits left without use are cleared as by :func:`clear_switched_cells`.
+
+    Parameters
+    ----------
+    rows : Mapping of str to sequence
+        Base rows of the editor.
+    edits : object
+        The editor's session-state value, or ``None`` for no edits.
+    previous : object, default None
+        The editor's session-state value as last seen (see
+        :func:`clear_switched_cells`).
+
+    Returns
+    -------
+    dict of str to list
+        The edited table with the columns of :data:`BOUNDS_COLUMNS`.
+
+    Raises
+    ------
+    ValueError
+        If ``edits`` is malformed or refers to a row that does not exist.
+
+    Examples
+    --------
+    >>> rows = {"name": ["a"], "kind": ["continuous"], "lower": [0.0],
+    ...         "upper": [1.0], "levels": [""]}
+    >>> fold_table_edits(rows, {"edited_rows": {0: {"kind": "boolean"}}})
+    ... # doctest: +NORMALIZE_WHITESPACE
+    {'name': ['a'], 'kind': ['boolean'], 'lower': [None], 'upper': [None],
+     'levels': ['']}
+    """
+    cleared = clear_switched_cells(rows, edits, previous)
+    return apply_table_edits(rows, edits) if cleared is None else cleared
+
+
+def _previous_kinds(previous: object) -> tuple[dict[object, object], list[object]]:
+    """Return the kinds that earlier edits set, per edited and per added row."""
+    edited: dict[object, object] = {}
+    added: list[object] = []
+    if not isinstance(previous, Mapping):
+        return edited, added
+    previous_edited = previous.get("edited_rows")
+    if isinstance(previous_edited, Mapping):
+        for position, changes in previous_edited.items():
+            if isinstance(changes, Mapping) and "kind" in changes:
+                edited[position] = changes["kind"]
+    previous_added = previous.get("added_rows")
+    if isinstance(previous_added, Sequence) and not isinstance(
+        previous_added, str | bytes
+    ):
+        for row in previous_added:
+            added.append(row.get("kind") if isinstance(row, Mapping) else None)
+    return edited, added
+
+
+def _same_kind(kind: object, before: object) -> bool:
+    """Return whether two kind cells name the same kind (empty is continuous)."""
+
+    def normal(cell: object) -> object:
+        return PARAMETER_KINDS[0] if is_empty_cell(cell) else cell
+
+    return bool(normal(kind) == normal(before))
+
+
+def _stale_columns(kind: object) -> tuple[str, ...]:
+    """Return the value columns that ``kind`` does not use (none if unknown)."""
+    if is_empty_cell(kind):
+        kind = PARAMETER_KINDS[0]
+    for known in PARAMETER_KINDS:
+        if kind == known:
+            return tuple(c for c in _VALUE_COLUMNS if c not in KIND_COLUMNS[known])
+    return ()
 
 
 def apply_table_edits(
@@ -563,8 +1142,9 @@ def apply_table_edits(
     ...     {"edited_rows": {0: {"upper": 2.0}},
     ...      "added_rows": [{"name": "c", "lower": 5.0}],
     ...      "deleted_rows": [1]},
-    ... )
-    {'name': ['a', 'c'], 'lower': [0.0, 5.0], 'upper': [2.0, None]}
+    ... )  # doctest: +NORMALIZE_WHITESPACE
+    {'name': ['a', 'c'], 'kind': ['continuous', None], 'lower': [0.0, 5.0],
+     'upper': [2.0, None], 'levels': ['', None]}
     """
     return apply_column_edits(editor_rows(rows), edits, BOUNDS_COLUMNS)
 
@@ -711,7 +1291,6 @@ def space_from_file(name: str, data: bytes) -> api.Space:
         except ValueError as error:
             message = str(error).replace(repr(str(path)), repr(name))
             raise ValueError(message) from None
-    _check_gui_space(space)
     blank = [dim for dim, text in enumerate(space.names) if not text.strip()]
     if blank:
         raise ValueError(
@@ -720,11 +1299,6 @@ def space_from_file(name: str, data: bytes) -> api.Space:
             + ", ".join(str(dim) for dim in blank)
         )
     return space
-
-
-def _check_gui_space(space: api.Space) -> None:
-    if any(not isinstance(p, api.Continuous) for p in space.parameters):
-        raise ValueError("the GUI expects continuous parameters, got a mixed space")
 
 
 def _is_design_file(data: bytes) -> bool:
@@ -796,6 +1370,34 @@ class BoundsInput:
         if self.mode == "text":
             return parse_space(self.text)
         return parse_bounds_rows(self.rows)
+
+    def declares_mixed(self) -> bool:
+        """Return whether a row of the table declares a non-continuous kind.
+
+        The kinds are read even while the table is invalid, so that the GUI
+        can tell an invalid mixed space from an invalid continuous one.
+
+        Returns
+        -------
+        bool
+            ``True`` in table mode if a row's ``kind`` cell is neither empty
+            nor ``"continuous"``; ``False`` in text mode, which accepts
+            continuous bounds only.
+
+        Examples
+        --------
+        >>> rows = {"kind": ["continuous", "integer"]}
+        >>> BoundsInput("table", rows=rows).declares_mixed()
+        True
+        >>> BoundsInput("table", rows={"lower": [0.0]}).declares_mixed()
+        False
+        """
+        if self.mode == "text":
+            return False
+        return any(
+            not is_empty_cell(cell) and cell != PARAMETER_KINDS[0]
+            for cell in self.rows.get("kind", ())
+        )
 
 
 def _parse_bound(text: str, line: int) -> float:
@@ -1154,7 +1756,6 @@ def build_request(
         raise ValueError(f"expected the number of points to be >= 1, got {n_samples}")
     if not isinstance(space, api.Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
-    _check_gui_space(space)
     return SampleRequest(
         n_samples=n_samples,
         space=space,
@@ -1164,7 +1765,7 @@ def build_request(
     )
 
 
-def points_table(design: api.Design) -> dict[str, list[float]]:
+def points_table(design: api.Design) -> dict[str, list[RecordValue]]:
     """Return the points as columns keyed by dimension name, for display.
 
     Parameters
@@ -1174,8 +1775,11 @@ def points_table(design: api.Design) -> dict[str, list[float]]:
 
     Returns
     -------
-    dict of str to list of float
-        ``{name: column}`` in dimension order.
+    dict of str to list
+        ``{name: column}`` in dimension order. Continuous columns hold
+        floats; in a mixed space every column holds the values of
+        :meth:`optiseed.api.Space.to_records`, so that categories show as
+        their labels and booleans as ``True`` or ``False``.
 
     Examples
     --------
@@ -1183,27 +1787,131 @@ def points_table(design: api.Design) -> dict[str, list[float]]:
     ...                     config=api.LHSConfig(scramble=False), seed=0)
     >>> sorted(points_table(design)["a"])
     [0.25, 0.75]
+    >>> space = api.Space.from_parameters((api.Categorical("c", ("x", "y")),))
+    >>> points_table(api.sample(2, space, "sobol", seed=0))["c"] in (
+    ...     ["x", "y"], ["y", "x"])
+    True
     """
-    _check_gui_space(design.space)
-    return {
-        name: design.points[:, column].tolist()
-        for column, name in enumerate(design.space.names)
-    }
+    return records_table(design.points, design.space)
 
 
-def report_table(report: api.QualityReport) -> dict[str, list[str]]:
+def records_table(
+    points: npt.ArrayLike, space: api.Space
+) -> dict[str, list[RecordValue]]:
+    """Return points of a space as columns keyed by dimension name, for display.
+
+    Parameters
+    ----------
+    points : array_like
+        Points of shape ``(n_points, space.n_dim)``; ``n_points`` may be 0.
+    space : Space
+        Space of the points.
+
+    Returns
+    -------
+    dict of str to list
+        ``{name: column}`` in dimension order: floats for a continuous
+        space, the values of :meth:`optiseed.api.Space.to_records` for a
+        mixed one.
+
+    Examples
+    --------
+    >>> space = api.Space.from_parameters((api.Integer("n", 0, 3), api.Boolean("on")))
+    >>> records_table([[2.0, 1.0], [0.0, 0.0]], space)
+    {'n': [2, 0], 'on': [True, False]}
+    """
+    array = np.asarray(points, dtype=np.float64).reshape(-1, space.n_dim)
+    if not is_mixed(space) or array.shape[0] == 0:
+        return {
+            name: array[:, column].tolist() for column, name in enumerate(space.names)
+        }
+    records = space.to_records(array)
+    return {name: [record[name] for record in records] for name in space.names}
+
+
+NOT_APPLICABLE: Final[str] = "not applicable"
+"""Value shown for a metric that is not defined for the kinds of a space."""
+
+
+NOT_APPLICABLE_REASONS = ("kinds", "dimensions", "samples")
+"""Reasons why a metric is not applicable, as returned by :func:`inapplicable_metrics`.
+
+``"kinds"``: the metric needs all-continuous dimensions; ``"dimensions"``:
+it needs at least two dimensions; ``"samples"``: it needs at least two
+points.
+"""
+
+
+def inapplicable_metrics(space: api.Space, n_samples: int = 2) -> dict[str, str]:
+    """Return the quality metrics of a mixed space that are not applicable.
+
+    A mixed space never has ``centered_discrepancy``. With fewer than two
+    dimensions it has no ``projection_2d_min_distance``, and with fewer
+    than two points no distance-based metric (``min_distance``,
+    ``projection_2d_min_distance``, ``maxpro_criterion``). A continuous
+    space reports none, so that its undefined metrics show as ``None``, as
+    they always did.
+
+    Parameters
+    ----------
+    space : Space
+        Space of the evaluated points.
+    n_samples : int, default 2
+        Number of evaluated points.
+
+    Returns
+    -------
+    dict of str to str
+        The reason (one of :data:`NOT_APPLICABLE_REASONS`) of each metric
+        that is not applicable, in the order of the quality report; empty
+        for a continuous space.
+
+    Examples
+    --------
+    >>> inapplicable_metrics(api.Space([[0.0, 1.0]]), 1)
+    {}
+    >>> inapplicable_metrics(api.Space.from_parameters((api.Boolean("on"),)))
+    {'centered_discrepancy': 'kinds', 'projection_2d_min_distance': 'dimensions'}
+    """
+    if not is_mixed(space):
+        return {}
+    reasons = {"centered_discrepancy": "kinds"}
+    if space.n_dim < 2:
+        reasons["projection_2d_min_distance"] = "dimensions"
+    if n_samples < 2:
+        for metric in (
+            "min_distance",
+            "projection_2d_min_distance",
+            "maxpro_criterion",
+        ):
+            reasons.setdefault(metric, "samples")
+    order = [field.name for field in dataclasses.fields(api.QualityReport)]
+    return {metric: reasons[metric] for metric in order if metric in reasons}
+
+
+def report_table(
+    report: api.QualityReport,
+    *,
+    inapplicable: Collection[str] = (),
+    not_applicable: str = NOT_APPLICABLE,
+) -> dict[str, list[str]]:
     """Return the quality report as two columns of text, for display.
 
     Parameters
     ----------
     report : QualityReport
         Report from :func:`optiseed.api.evaluate`.
+    inapplicable : collection of str, default ()
+        Metrics not defined for the space (see :func:`inapplicable_metrics`).
+    not_applicable : str, default NOT_APPLICABLE
+        Text shown as the value of those metrics, in the page's language.
 
     Returns
     -------
     dict of str to list of str
         ``{"metric": [...], "value": [...]}``; values are formatted with
-        ``repr`` and undefined metrics are shown as ``None``.
+        ``repr``, inapplicable metrics are shown as ``not_applicable`` and
+        other undefined metrics as ``None``.
 
     Examples
     --------
@@ -1211,11 +1919,16 @@ def report_table(report: api.QualityReport) -> dict[str, list[str]]:
     >>> table = report_table(report)
     >>> table["metric"][3], table["value"][3]
     ('min_distance', '1.0')
+    >>> report_table(report, inapplicable={"centered_discrepancy": "kinds"})["value"][2]
+    'not applicable'
     """
     names = [field.name for field in dataclasses.fields(report)]
     return {
         "metric": names,
-        "value": [repr(getattr(report, name)) for name in names],
+        "value": [
+            not_applicable if name in inapplicable else repr(getattr(report, name))
+            for name in names
+        ],
     }
 
 

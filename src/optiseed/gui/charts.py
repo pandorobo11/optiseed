@@ -31,6 +31,14 @@ The charts accept any :class:`PointSet` (points in a space), such as a
 faintly and small behind the point set, with the role :data:`CANDIDATE_ROLE`;
 they are not counted in the histograms, the strata, or the nearest-neighbor distances.
 
+In a mixed space, integer and discrete dimensions are numeric: they use the
+real values on their axes (and the equal-width level bins of
+:meth:`optiseed.api.Space.to_unit_cube` in unit-cube coordinates).
+Categorical and boolean dimensions are *nominal*: their fields hold the
+labels (``"false"`` and ``"true"`` for booleans), their axes list the levels
+in declaration order in either coordinates, and their diagonal cells are
+frequency bar charts (:func:`frequency_records`) instead of histograms.
+
 Examples
 --------
 >>> design = api.sample(4, api.Space([[0.0, 1.0], [0.0, 2.0]], ("a", "b")),
@@ -248,6 +256,9 @@ class ChartText:
         Tooltip title of a histogram bar's role.
     nearest_neighbor : str, default "nearest-neighbor distance (unit cube)"
         Title of the nearest-neighbor distance axis.
+    nearest_neighbor_mixed : str, optional
+        Title of that axis for a mixed space, whose distance is the one of
+        the quality report (:func:`mixed_distance_coordinates`).
     roles : Mapping of str to str, default {}
         Label of a role in the legends and tooltips; a role without a label,
         or labeled with itself, is shown as it is.
@@ -268,6 +279,9 @@ class ChartText:
     end: str = "to"
     role: str = "role"
     nearest_neighbor: str = "nearest-neighbor distance (unit cube)"
+    nearest_neighbor_mixed: str = (
+        "nearest-neighbor distance (range-normalized; a category mismatch counts 1)"
+    )
     roles: Mapping[str, str] = field(default_factory=dict)
 
 
@@ -808,7 +822,9 @@ def point_records(
     Returns
     -------
     list of dict
-        ``{"d<i>": coordinate, ..., "role": role}`` for each point.
+        ``{"d<i>": coordinate, ..., "role": role}`` for each point; the
+        coordinate of a categorical or boolean dimension is its label
+        (:func:`level_labels`).
 
     Raises
     ------
@@ -822,9 +838,11 @@ def point_records(
     ...                     config=api.LHSConfig(scramble=False), seed=0)
     >>> sorted(r["d0"] for r in point_records(design, [0], unit_cube=True))
     [0.25, 0.75]
+    >>> space = api.Space.from_parameters((api.Boolean("on"),))
+    >>> sorted(r["d0"] for r in point_records(api.sample(2, space, "sobol",
+    ...                                                  seed=0), [0]))
+    ['false', 'true']
     """
-    if any(not isinstance(p, api.Continuous) for p in design.space.parameters):
-        raise ValueError("the GUI expects continuous parameters, got a mixed space")
     _check_dimensions(dimensions, design.space.n_dim)
     all_roles = _roles(design, roles)
     rows = (
@@ -832,8 +850,9 @@ def point_records(
         if indices is None
         else np.asarray(indices, dtype=np.intp)
     )
-    points = _coordinates(design, unit_cube)[rows]
-    columns = {field_name(d): points[:, d].tolist() for d in dimensions}
+    columns = _field_values(
+        design.space, np.asarray(design.points)[rows], dimensions, unit_cube
+    )
     return [
         {
             **{name: values[i] for name, values in columns.items()},
@@ -841,6 +860,172 @@ def point_records(
         }
         for i, row in enumerate(rows.tolist())
     ]
+
+
+def level_labels(parameter: object) -> list[str] | None:
+    """Return the axis labels of a nominal parameter, in declaration order.
+
+    Parameters
+    ----------
+    parameter : object
+        A parameter of a space.
+
+    Returns
+    -------
+    list of str or None
+        The labels of a categorical parameter, ``["false", "true"]`` for a
+        boolean one (as written in CSV files), and ``None`` for numeric
+        parameters.
+
+    Examples
+    --------
+    >>> level_labels(api.Categorical("c", ("b", "a")))
+    ['b', 'a']
+    >>> level_labels(api.Boolean("on")), level_labels(api.Integer("n", 0, 2))
+    (['false', 'true'], None)
+    """
+    if isinstance(parameter, api.Categorical):
+        return list(parameter.levels)
+    if isinstance(parameter, api.Boolean):
+        return ["false", "true"]
+    return None
+
+
+def _field_values(
+    space: api.Space,
+    points: npt.NDArray[np.float64],
+    dimensions: Sequence[int],
+    unit_cube: bool,
+) -> dict[str, list[float] | list[str]]:
+    """Return the chart field of each dimension for points in real coordinates."""
+    coordinates = space.to_unit_cube(points) if unit_cube and points.size else points
+    columns: dict[str, list[float] | list[str]] = {}
+    for d in dimensions:
+        labels = level_labels(space.parameters[d])
+        if labels is None:
+            columns[field_name(d)] = np.asarray(coordinates[:, d]).tolist()
+        else:
+            # Codes of categories and booleans are 0, 1, ... in level order.
+            columns[field_name(d)] = [labels[int(code)] for code in points[:, d]]
+    return columns
+
+
+def frequency_records(
+    design: PointSet,
+    dimension: int,
+    *,
+    roles: Sequence[str] | None = None,
+) -> list[dict[str, float | int | str]]:
+    """Return the bars of a frequency bar chart of a nominal dimension.
+
+    Each non-empty (level, role) pair gives one bar; bars of the same level
+    are stacked in order of first appearance of the role.
+
+    Parameters
+    ----------
+    design : PointSet
+        Generated design, or another point set.
+    dimension : int
+        Index of a categorical or boolean dimension.
+    roles : sequence of str or None, default None
+        Role of each point; ``None`` gives every point :data:`DESIGN_ROLE`.
+
+    Returns
+    -------
+    list of dict
+        ``{"level", "base", "top", "count", "role"}`` per bar: the level's
+        label (:func:`level_labels`), the stacked extent ``[base, top]`` and
+        the number of points.
+
+    Raises
+    ------
+    ValueError
+        If the dimension is out of range or not nominal, or ``roles`` does
+        not have one entry per point.
+
+    Examples
+    --------
+    >>> space = api.Space.from_parameters((api.Categorical("c", ("b", "a")),))
+    >>> design = api.sample(2, space, "sobol", seed=0)
+    >>> [(r["level"], r["count"]) for r in frequency_records(design, 0)]
+    [('b', 1), ('a', 1)]
+    """
+    _check_dimensions([dimension], design.space.n_dim)
+    labels = level_labels(design.space.parameters[dimension])
+    if labels is None:
+        raise ValueError(
+            f"expected a categorical or boolean dimension, got dimension {dimension}"
+        )
+    all_roles = _roles(design, roles)
+    codes = np.asarray(design.points)[:, dimension].astype(np.intp)
+    role_array = np.asarray(all_roles, dtype=object)
+    base = np.zeros(len(labels), dtype=np.int64)
+    records: list[dict[str, float | int | str]] = []
+    for role in dict.fromkeys(all_roles):
+        counts = np.bincount(codes[role_array == role], minlength=len(labels))
+        for level in np.flatnonzero(counts).tolist():
+            count = int(counts[level])
+            records.append(
+                {
+                    "level": labels[level],
+                    "base": int(base[level]),
+                    "top": int(base[level]) + count,
+                    "count": count,
+                    "role": role,
+                }
+            )
+        base += counts
+    return records
+
+
+def mixed_distance_coordinates(
+    space: api.Space, points: npt.ArrayLike
+) -> npt.NDArray[np.float64]:
+    """Return coordinates whose Euclidean distances are the mixed-space distance.
+
+    The quality report of a mixed space measures numeric differences
+    relative to the declared range and counts a category or boolean
+    mismatch as one (see :class:`optiseed.api.QualityReport`). Numeric
+    columns are therefore scaled to ``(x - lower) / (upper - lower)``, and
+    each nominal column becomes one coordinate per level, ``1 / sqrt(2)``
+    for the point's level and 0 otherwise, so that two different levels lie
+    at distance one.
+
+    Parameters
+    ----------
+    space : Space
+        Space of the points.
+    points : array_like
+        Points of shape ``(n_samples, space.n_dim)`` in real coordinates
+        (codes for nominal columns).
+
+    Returns
+    -------
+    numpy.ndarray
+        Coordinates of shape ``(n_samples, n_coordinates)``.
+
+    Examples
+    --------
+    >>> space = api.Space.from_parameters(
+    ...     (api.Integer("n", 0, 4), api.Categorical("c", ("a", "b", "c"))))
+    >>> x = mixed_distance_coordinates(space, [[0, 0], [2, 2]])
+    >>> float(np.round(np.linalg.norm(x[0] - x[1]) ** 2, 12))
+    1.25
+    """
+    array = np.asarray(points, dtype=np.float64).reshape(-1, space.n_dim)
+    columns: list[npt.NDArray[np.float64]] = []
+    for d, parameter in enumerate(space.parameters):
+        labels = level_labels(parameter)
+        if labels is None:
+            lo, hi = (float(bound) for bound in space.bounds[d])
+            columns.append(((array[:, d] - lo) / (hi - lo))[:, np.newaxis])
+        else:
+            one_hot = np.zeros((array.shape[0], len(labels)), dtype=np.float64)
+            one_hot[np.arange(array.shape[0]), array[:, d].astype(np.intp)] = (
+                1 / np.sqrt(2)
+            )
+            columns.append(one_hot)
+    return np.hstack(columns)
 
 
 def histogram_records(
@@ -894,7 +1079,7 @@ def histogram_records(
         raise ValueError(f"expected a positive number of bins, got {n_bins}")
     all_roles = _roles(design, roles)
     lo, hi = _domains(design, unit_cube)[dimension]
-    bins = _bin_indices(design, dimension, n_bins)
+    bins = _bin_indices(design, dimension, n_bins, unit_cube=unit_cube)
     # Interpolate without multiplying (hi - lo) by b first, which overflows for
     # large finite bounds such as [0, 1e308].
     edges = [lo * (1 - b / n_bins) + hi * (b / n_bins) for b in range(n_bins)] + [hi]
@@ -924,11 +1109,16 @@ def strata_table(
     dimensions: Sequence[int],
     *,
     roles: Sequence[str] | None = None,
+    unit_cube: bool = False,
 ) -> dict[str, list[str | int]]:
     """Return how the points occupy the ``n_samples`` equal strata of dimensions.
 
     Each dimension is split into ``n_samples`` equal strata over its bounds; a
-    Latin hypercube has exactly one point in every stratum.
+    Latin hypercube has exactly one point in every stratum. The strata are
+    those of the histograms in the same coordinates: integer and discrete
+    dimensions are binned by real value, or by their unit-cube positions
+    (:meth:`~optiseed.api.Space.to_unit_cube`) with ``unit_cube``. A
+    continuous dimension has the same strata in both coordinates.
 
     Parameters
     ----------
@@ -940,6 +1130,8 @@ def strata_table(
         Role of each point. With more than one role, a column ``"with
         <role>"`` per role (in order of first appearance) counts the strata
         that hold at least one point of that role.
+    unit_cube : bool, default False
+        Whether the strata are taken in unit-cube coordinates.
 
     Returns
     -------
@@ -981,7 +1173,7 @@ def strata_table(
     for role in role_names:
         table[f"with {role}"] = []
     for dimension in dimensions:
-        bins = _bin_indices(design, dimension, n)
+        bins = _bin_indices(design, dimension, n, unit_cube=unit_cube)
         counts = np.bincount(bins, minlength=n)
         table["dimension"].append(design.space.names[dimension])
         table["strata"].append(n)
@@ -1077,16 +1269,16 @@ def scatter_matrix_spec(
     opacity: Spec | None = None
     if k > 1:
         shown_extra = background_indices(extra.shape[0], n_cells, indices.size)
-        coordinates = extra[shown_extra]
-        if options.unit_cube and coordinates.size:
-            coordinates = design.space.to_unit_cube(coordinates)
+        columns = _field_values(
+            design.space, extra[shown_extra], dimensions, options.unit_cube
+        )
         # Drawn first, so the point set's own points lie on top.
         records = [
             {
-                **{field_name(d): float(point[d]) for d in dimensions},
+                **{name: values[i] for name, values in columns.items()},
                 "role": CANDIDATE_ROLE,
             }
-            for point in coordinates
+            for i in range(shown_extra.size)
         ]
         records += point_records(
             design,
@@ -1109,6 +1301,7 @@ def scatter_matrix_spec(
     histogram_color = _bar_color(color) if color is not None and k > 1 else color
     names = design.space.names
     domains = _domains(design, options.unit_cube)
+    levels = _levels(design.space)
     last = k - 1
 
     rows: list[Spec] = []
@@ -1116,7 +1309,21 @@ def scatter_matrix_spec(
         cells: list[Spec] = []
         for j, column_dim in enumerate(dimensions[: i + 1]):
             x_axis = _x_axis(names[column_dim] if i == last else None)
-            if i == j:
+            labels = levels[column_dim]
+            if i == j and labels is not None:
+                cells.append(
+                    _frequency_cell(
+                        frequency_records(design, column_dim, roles=all_roles),
+                        labels,
+                        title=names[column_dim],
+                        x_axis=x_axis,
+                        first_column=j == 0,
+                        size=cell,
+                        color=histogram_color,
+                        text=text,
+                    )
+                )
+            elif i == j:
                 cells.append(
                     _histogram_cell(
                         histogram_records(
@@ -1147,6 +1354,7 @@ def scatter_matrix_spec(
                         marker=marker,
                         color=color,
                         opacity=opacity,
+                        levels=levels,
                     )
                 )
         # "flush" keeps columns aligned whatever the width of axis titles.
@@ -1211,11 +1419,12 @@ def nearest_neighbor_spec(
     """Return a histogram of nearest-neighbor distances in the unit cube.
 
     For every point, the Euclidean distance to its nearest other point is
-    computed in unit-cube coordinates. A narrow distribution means the points
-    have similar local spacing; a long tail toward zero shows clustered
-    points. A narrow distribution does not imply full coverage (evenly
-    spaced clusters can leave large holes): the covering radius of the
-    quality report measures that.
+    computed in unit-cube coordinates. In a mixed space it is the distance
+    of the quality report instead (:func:`mixed_distance_coordinates`). A
+    narrow distribution means the points have similar local spacing; a long
+    tail toward zero shows clustered points. A narrow distribution does not
+    imply full coverage (evenly spaced clusters can leave large holes): the
+    covering radius of the quality report measures that.
 
     Parameters
     ----------
@@ -1246,7 +1455,13 @@ def nearest_neighbor_spec(
     all_roles = _roles(design, roles)
     if design.n_samples < 2:
         return None
-    distances = nearest_neighbor_distances(_coordinates(design, unit_cube=True))
+    mixed = any(not isinstance(p, api.Continuous) for p in design.space.parameters)
+    distances = nearest_neighbor_distances(
+        mixed_distance_coordinates(design.space, design.points)
+        if mixed
+        else design.space.to_unit_cube(design.points)
+    )
+    title = text.nearest_neighbor_mixed if mixed else text.nearest_neighbor
     records = [
         {"distance": distance, "role": role}
         for distance, role in zip(distances.tolist(), all_roles, strict=True)
@@ -1256,7 +1471,7 @@ def nearest_neighbor_spec(
             "field": "distance",
             "type": "quantitative",
             "bin": {"maxbins": NN_MAX_BINS, "extent": [0.0, float(distances.max())]},
-            "title": text.nearest_neighbor,
+            "title": title,
         },
         "y": {"aggregate": "count", "type": "quantitative", "title": text.points},
     }
@@ -1273,7 +1488,7 @@ def nearest_neighbor_spec(
                     "field": "distance",
                     "type": "quantitative",
                     "bin": encoding["x"]["bin"],
-                    "title": text.nearest_neighbor,
+                    "title": title,
                 },
                 {"aggregate": "count", "type": "quantitative", "title": text.points},
                 {"field": _ROLE_LABEL_FIELD, "type": "nominal", "title": text.role},
@@ -1333,7 +1548,8 @@ def comparison_spec(
     :func:`scatter_indices` with the display budget shared by all panels
     (:func:`comparison_shown_points`). With one dimension each panel is a
     histogram of that dimension over its bounds, with
-    :func:`histogram_bin_count` bins counted in Python from all points. Every
+    :func:`histogram_bin_count` bins counted in Python from all points (a
+    frequency bar chart for a categorical or boolean dimension). Every
     panel spans the bounds (or ``[0, 1]`` in unit-cube coordinates), so the
     panels share their scales; histogram panels also share one count axis from
     zero to the largest bin count of any panel, with integer ticks. Panels
@@ -1403,10 +1619,14 @@ def comparison_spec(
         raise ValueError(f"expected a positive int cell size, got {cell_size!r}")
 
     domains = _domains(designs[0], unit_cube)
+    levels = _levels(space)
     names = space.names
     histograms: list[list[dict[str, float | int | str]]] = []
     if len(dimensions) == 1:
         for design in designs:
+            if levels[dimensions[0]] is not None:
+                histograms.append(frequency_records(design, dimensions[0]))
+                continue
             n_bins = histogram_bin_count(design.n_samples, cell_size)
             histograms.append(
                 histogram_records(design, dimensions[0], n_bins, unit_cube=unit_cube)
@@ -1420,16 +1640,30 @@ def comparison_spec(
     for position, (design, title) in enumerate(zip(designs, labels, strict=True)):
         if len(dimensions) == 1:
             (dimension,) = dimensions
-            panel = _histogram_cell(
-                histograms[position],
-                domains[dimension],
-                x_axis=_x_axis(names[dimension]),
-                first_column=True,
-                size=cell_size,
-                color=None,
-                count_max=count_max,
-                text=text,
-            )
+            dimension_levels = levels[dimension]
+            if dimension_levels is not None:
+                panel = _frequency_cell(
+                    histograms[position],
+                    dimension_levels,
+                    title=names[dimension],
+                    x_axis=_x_axis(names[dimension]),
+                    first_column=True,
+                    size=cell_size,
+                    color=None,
+                    count_max=count_max,
+                    text=text,
+                )
+            else:
+                panel = _histogram_cell(
+                    histograms[position],
+                    domains[dimension],
+                    x_axis=_x_axis(names[dimension]),
+                    first_column=True,
+                    size=cell_size,
+                    color=None,
+                    count_max=count_max,
+                    text=text,
+                )
         else:
             x_dim, y_dim = dimensions
             indices = scatter_indices([DESIGN_ROLE] * design.n_samples, len(designs))
@@ -1443,6 +1677,7 @@ def comparison_spec(
                 size=cell_size,
                 marker=marker_style(int(indices.size)),
                 color=None,
+                levels=levels,
             )
             panel["data"] = {
                 "values": point_records(
@@ -1481,14 +1716,16 @@ def _roles(design: PointSet, roles: Sequence[str] | None) -> list[str]:
     return list(roles)
 
 
-def _coordinates(design: PointSet, unit_cube: bool) -> npt.NDArray[np.float64]:
-    if unit_cube:
-        return design.space.to_unit_cube(design.points)
-    return np.asarray(design.points, dtype=np.float64)
-
-
-def _bin_indices(design: PointSet, dimension: int, n_bins: int) -> npt.NDArray[np.intp]:
-    unit = design.space.to_unit_cube(design.points)[:, dimension]
+def _bin_indices(
+    design: PointSet, dimension: int, n_bins: int, *, unit_cube: bool = True
+) -> npt.NDArray[np.intp]:
+    parameter = design.space.parameters[dimension]
+    if unit_cube or isinstance(parameter, api.Continuous):
+        unit = design.space.to_unit_cube(design.points)[:, dimension]
+    else:
+        # Integer and discrete levels at their real positions on the axis.
+        lo, hi = (float(bound) for bound in design.space.bounds[dimension])
+        unit = (np.asarray(design.points)[:, dimension] - lo) / (hi - lo)
     bins = np.floor(unit * n_bins).astype(np.intp)
     return np.clip(bins, 0, n_bins - 1)
 
@@ -1581,16 +1818,24 @@ def _bar_color(color: Spec) -> Spec:
     }
 
 
-def _bar_description(text: ChartText, role: str) -> str:
+def _bar_description(text: ChartText, role: str, *, level: str | None = None) -> str:
     """Return a Vega expression describing a histogram bar for screen readers.
 
     It replaces Vega-Lite's default description, which lists every encoded
-    field and so would show the prefixed role of :func:`_bar_color`.
+    field and so would show the prefixed role of :func:`_bar_color`. With
+    ``level`` (the dimension's title), it describes a frequency bar by its
+    level instead of its range.
     """
 
     def title(value: str) -> str:
         return json.dumps(f"{value}: ", ensure_ascii=False)
 
+    if level is not None:
+        return (
+            f"{title(text.role)} + {role} + "
+            f"', ' + {title(level)} + datum.level + "
+            f"', ' + {title(text.points)} + datum.count"
+        )
     return (
         f"{title(text.role)} + {role} + "
         f"', ' + {title(text.start)} + format(datum.start, '.4~g') + "
@@ -1739,6 +1984,56 @@ def _histogram_cell(
     }
 
 
+def _levels(space: api.Space) -> list[list[str] | None]:
+    return [level_labels(parameter) for parameter in space.parameters]
+
+
+def _frequency_cell(
+    records: list[dict[str, float | int | str]],
+    labels: list[str],
+    *,
+    title: str,
+    x_axis: Spec,
+    first_column: bool,
+    size: int,
+    color: Spec | None,
+    count_max: int | None = None,
+    text: ChartText,
+) -> Spec:
+    """Return a frequency bar chart of a nominal dimension (levels in order)."""
+    cell = _histogram_cell(
+        records,
+        (0.0, 1.0),
+        x_axis=x_axis,
+        first_column=first_column,
+        size=size,
+        color=color,
+        count_max=count_max,
+        text=text,
+    )
+    encoding = cell["encoding"]
+    encoding["x"] = {
+        "field": "level",
+        "type": "ordinal",
+        "scale": {"domain": labels},
+        "axis": x_axis,
+    }
+    del encoding["x2"]
+    encoding["tooltip"] = [
+        {"field": "level", "type": "nominal", "title": title},
+        *encoding["tooltip"][2:],
+    ]
+    for step in cell.get("transform", []):
+        if step.get("as") == _DESCRIPTION_FIELD:
+            # Describe the bar by its level: it has no start or end.
+            role = "datum.role"
+            if any(s.get("as") == _ROLE_LABEL_FIELD for s in cell["transform"]):
+                role = f"datum.{_ROLE_LABEL_FIELD}"
+            step["calculate"] = _bar_description(text, role, level=title)
+    cell["mark"] = {"type": "bar", "stroke": "white", "strokeWidth": 0.5}
+    return cell
+
+
 def _role_size(role: str, size: float) -> float:
     area = size * ROLE_SIZE_FACTORS.get(role, 1.0)
     return max(area, PRIORITY_MIN_SIZE) if role in PRIORITY_ROLES else area
@@ -1756,9 +2051,23 @@ def _scatter_cell(
     marker: dict[str, float],
     color: Spec | None,
     opacity: Spec | None = None,
+    levels: Sequence[list[str] | None] | None = None,
 ) -> Spec:
     encoding: Spec = {}
+    kinds: dict[int, str] = {}
     for channel, dimension, axis in (("x", x_dim, x_axis), ("y", y_dim, y_axis)):
+        labels = None if levels is None else levels[dimension]
+        if labels is not None:
+            # Levels in declaration order, evenly spaced.
+            kinds[dimension] = "nominal"
+            encoding[channel] = {
+                "field": field_name(dimension),
+                "type": "ordinal",
+                "scale": {"domain": labels},
+                "axis": axis,
+            }
+            continue
+        kinds[dimension] = "quantitative"
         lo, hi = domains[dimension]
         encoding[channel] = {
             "field": field_name(dimension),
@@ -1767,7 +2076,7 @@ def _scatter_cell(
             "axis": axis,
         }
     encoding["tooltip"] = [
-        {"field": field_name(d), "type": "quantitative", "title": title}
+        {"field": field_name(d), "type": kinds[d], "title": title}
         for d, title in ((x_dim, names[x_dim]), (y_dim, names[y_dim]))
     ]
     mark: Spec = {"type": "circle", **marker}

@@ -15,6 +15,31 @@ from optiseed.core.validation import (
 
 # Spreadsheet applications can interpret CSV headers as formulas.
 _FORBIDDEN_CSV_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+# Separators that spreadsheet imports may use instead of commas.
+_ALTERNATE_CSV_SEPARATORS = (";", "\t")
+
+
+def _starts_formula(text: str) -> bool:
+    # Some imports trim leading spaces before evaluating a cell.
+    stripped = text.lstrip()
+    leading = text[: len(text) - len(stripped)]
+    return stripped.startswith(_FORBIDDEN_CSV_PREFIXES) or any(
+        character in "\t\r" for character in leading
+    )
+
+
+def _could_be_csv_formula(text: str) -> bool:
+    """Return whether a spreadsheet could read ``text`` in a CSV as a formula.
+
+    ``text`` is unsafe when it, or any part of it after a semicolon or a tab
+    (separators that imports may use), starts with ``=``, ``+``, ``-``,
+    ``@``, a tab or a carriage return, also after leading whitespace.
+    """
+    return _starts_formula(text) or any(
+        _starts_formula(part)
+        for separator in _ALTERNATE_CSV_SEPARATORS
+        for part in text.split(separator)[1:]
+    )
 
 
 @dataclass(frozen=True, eq=False)
@@ -31,7 +56,8 @@ class Space:
         One unique, non-empty UTF-8 name per dimension. When omitted or empty,
         defaults to ``("x0", "x1", ...)``. Names appear in CSV headers and must
         not start with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return,
-        also after leading whitespace.
+        also after leading whitespace or after a ``;`` or a tab inside the
+        name, since spreadsheets may import CSV files with those separators.
 
     Raises
     ------
@@ -184,13 +210,11 @@ def _validate_names(names: object, n_dim: int) -> tuple[str, ...]:
     for name in names:
         if not isinstance(name, str) or name == "":
             raise ValueError(f"expected every name to be a non-empty str, got {name!r}")
-        # Some spreadsheet imports trim leading spaces before evaluating.
-        if name.startswith(_FORBIDDEN_CSV_PREFIXES) or name.lstrip().startswith(
-            _FORBIDDEN_CSV_PREFIXES
-        ):
+        if _could_be_csv_formula(name):
             raise ValueError(
                 "expected names not starting with '=', '+', '-', '@', tab or "
-                f"carriage return, even after leading whitespace, got {name!r}"
+                "carriage return, also after leading whitespace, ';' or tab, "
+                f"got {name!r}"
             )
         try:
             name.encode("utf-8")

@@ -393,7 +393,8 @@ def test_table_edits_are_used() -> None:
         (
             {"name": "=x"},
             "expected names not starting with '=', '+', '-', '@', tab or "
-            "carriage return, got '=x'",
+            "carriage return, also after leading whitespace, ';' or tab, "
+            "got '=x'",
         ),
     ],
 )

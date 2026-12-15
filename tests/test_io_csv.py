@@ -1,6 +1,5 @@
 """Tests of :mod:`optiseed.io.csv_io`."""
 
-import csv
 from pathlib import Path
 from typing import Any
 
@@ -128,24 +127,3 @@ def test_name_starting_with_bom_round_trips(tmp_path: Path) -> None:
     path = tmp_path / "points.csv"
     write_points([[0.25, 0.75]], path, space)
     assert read_points(path, space).tolist() == [[0.25, 0.75]]
-
-
-@pytest.mark.parametrize("separator", [";", "\t"])
-def test_header_with_alternate_separator_stays_one_cell(
-    tmp_path: Path, separator: str
-) -> None:
-    space = Space(np.array([[0.0, 1.0], [0.0, 1.0]]), (f"a{separator}=1+1", "b"))
-    path = tmp_path / "points.csv"
-    write_points([[0.25, 0.75]], path, space)
-    first_line = path.read_text(encoding="utf-8").splitlines()[0]
-    assert first_line == f'"a{separator}=1+1","b"'
-    # A spreadsheet importing with this separator keeps the quoted name whole.
-    header = next(csv.reader([first_line], delimiter=separator))
-    assert not any(cell.lstrip().startswith("=") for cell in header)
-    assert read_points(path, space).tolist() == [[0.25, 0.75]]
-
-
-def test_plain_header_is_not_quoted(tmp_path: Path) -> None:
-    path = tmp_path / "points.csv"
-    write_points([[0.25, 0.75]], path, Space(np.array([[0.0, 1.0]] * 2), ("a", "b")))
-    assert path.read_text(encoding="utf-8").splitlines()[0] == "a,b"

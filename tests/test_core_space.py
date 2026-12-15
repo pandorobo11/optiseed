@@ -80,13 +80,32 @@ def test_csv_formula_characters_are_only_forbidden_at_the_start(character: str) 
     assert Space(bounds, (embedded,)).names == (embedded,)
 
 
-@pytest.mark.parametrize("name", [" =x", "  +x", "\u3000@x", " \t-x"])
-def test_csv_formula_characters_are_forbidden_after_leading_whitespace(
+@pytest.mark.parametrize(
+    "name",
+    [
+        " =x",
+        "  +x",
+        "\u3000@x",
+        " \t-x",
+        " \rx",
+        "a;=1+1",
+        "a; -1",
+        "b\t@x",
+        "a;b;=1+1;z",
+        "a;\tb",
+    ],
+)
+def test_names_that_can_start_a_formula_in_any_csv_cell_are_rejected(
     name: str,
 ) -> None:
-    with pytest.raises(ValueError, match="even after leading whitespace") as error:
+    with pytest.raises(ValueError, match="also after leading whitespace") as error:
         Space(np.array([[0.0, 1.0]]), (name,))
     assert str(error.value).endswith(f"got {name!r}")
+
+
+@pytest.mark.parametrize("name", ["a;b", "a b", "a\tb", "x=1", "a;", "a;;b", "1-2"])
+def test_names_with_separators_but_no_formula_are_accepted(name: str) -> None:
+    assert Space(np.array([[0.0, 1.0]]), (name,)).names == (name,)
 
 
 def test_names_default_and_list_input() -> None:

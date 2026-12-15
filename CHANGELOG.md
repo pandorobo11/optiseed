@@ -7,12 +7,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Fixed
 
-- `Space` rejects dimension names starting with `=`, `+`, `-`, `@`, a tab or a
-  carriage return, also after leading whitespace, to prevent spreadsheet
-  formulas in CSV headers. Existing space and design JSON files with such
-  names no longer load. Rename the affected dimensions before loading them.
-- Points CSV files quote the header row when a name contains a semicolon or a
-  tab, so spreadsheets importing with those separators do not split the name.
+- `Space` rejects dimension names that a spreadsheet could read as a formula
+  in a CSV header: names starting with `=`, `+`, `-`, `@`, a tab or a
+  carriage return, also after leading whitespace or after a `;` or a tab
+  inside the name (separators that spreadsheet imports may use). Existing
+  space and design JSON files with such names no longer load. Rename the
+  affected dimensions before loading them.
 
 ## [0.1.0] - 2026-12-14
 

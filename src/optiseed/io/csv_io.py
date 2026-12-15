@@ -60,13 +60,8 @@ def write_points(
     with open(path, "w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
         # The reader strips a leading UTF-8 BOM (utf-8-sig); quote the header
-        # when the first name itself starts with U+FEFF so it survives. Also
-        # quote it when a name contains a semicolon or tab: spreadsheets that
-        # import with those separators would otherwise split the name and could
-        # read the rest as a formula.
-        if space.names[0].startswith("\ufeff") or any(
-            ";" in name or "\t" in name for name in space.names
-        ):
+        # when the first name itself starts with U+FEFF so it survives.
+        if space.names[0].startswith("\ufeff"):
             csv.writer(stream, lineterminator="\n", quoting=csv.QUOTE_ALL).writerow(
                 space.names
             )

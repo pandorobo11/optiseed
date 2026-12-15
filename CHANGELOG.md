@@ -52,7 +52,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
   Integer, categorical and boolean columns return integers, labels and truth
   values. Continuous-only outputs and files are unchanged.
 - While the bounds are invalid, the GUI's Generate tab says "Fix the bounds
-  in the sidebar first." instead of asking to press Generate.
+  in the sidebar first." instead of asking to press Generate. A failed
+  Generate shows its error instead, and a design generated from a
+  continuous-only table stays visible while continuous bounds are edited, as
+  before.
 
 ### Removed
 

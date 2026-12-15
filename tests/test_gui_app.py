@@ -703,6 +703,22 @@ def test_misaligned_paste_is_warned_about(
     assert _space_download(app).proto.disabled
 
 
+def test_misaligned_paste_warning_does_not_block_a_valid_table() -> None:
+    app = _app()
+    set_bounds(app, "x1, 0, 1\n1e3, 0, 2")
+    app.run()
+    assert not app.exception
+    assert _sidebar_texts(app, "warning") == [
+        "Row(s) 2: the name is a number or 'name', so a paste may be "
+        "misaligned. Paste five columns (name, kind, lower, upper, levels) "
+        "without a header row, starting at the first name cell."
+    ]
+    assert not _space_download(app).proto.disabled
+    design = _generate(app)
+    assert design.space.names == ("x1", "1e3")
+    assert len(_generate_tab(app).get("download_button")) == 2
+
+
 def test_ordinary_names_are_not_warned_about() -> None:
     app = _app()
     set_bounds(app, "x1, 0, 1\n1st, 0, 1\nangle 2, 0, 1\ninf, 0, 1")

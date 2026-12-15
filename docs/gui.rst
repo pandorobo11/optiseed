@@ -83,7 +83,10 @@ Bounds
    While the table does not yet define a valid space, a caption below the table
    explains why (``The table is not a valid space yet: ...``), **Download space
    (JSON)** is disabled, and the **Generate** tab shows *Fix the bounds in the
-   sidebar first.*
+   sidebar first.* There are two exceptions: after you press **Generate** with
+   invalid bounds, the tab shows the error itself instead, and a design that
+   you generated from a continuous-only table stays visible, with its
+   downloads, while you edit continuous bounds.
 
    Dimension names and categorical labels must be unique and non-empty. Because
    they are written to CSV files, they must not start with a tab or a carriage

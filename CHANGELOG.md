@@ -15,7 +15,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
   are distinct and finite products have a capacity limit.
 - Use integer, discrete, categorical and boolean parameters in the GUI. The
   sidebar table has `kind` and `levels` columns: integer bounds, or levels
-  as a JSON array such as `[0, 1, 3]` or `["a", "b"]`. Mixed space, design,
+  as comma-separated values such as `0, 1, 3` or `"a, b", c` (quote a label
+  that contains a comma or `"`, or has leading or trailing spaces, and double
+  each `"` inside it). Mixed space, design,
   points and candidate files can be uploaded. Tables, existing-point editors
   and downloads show labels and truth values instead of codes.
   Categorical and boolean dimensions appear as frequency bars and level axes

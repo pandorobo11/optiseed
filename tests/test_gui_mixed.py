@@ -1,7 +1,6 @@
 """GUI helpers for mixed spaces: the typed space editor, records and charts."""
 
 import dataclasses
-import json
 import math
 from pathlib import Path
 from typing import Any
@@ -29,7 +28,7 @@ ROWS: dict[str, list[object]] = {
     "kind": ["continuous", "integer", "discrete", "categorical", "boolean"],
     "lower": [0.0, 1.0, None, None, None],
     "upper": [1.0, 4.0, None, None, None],
-    "levels": ["", "", "[0, 1, 3]", '["a", "b", "c"]', ""],
+    "levels": ["", "", "0, 1, 3", "a, b, c", ""],
 }
 
 
@@ -47,7 +46,7 @@ def _design(n_samples: int = 12, space: api.Space = SPACE) -> api.Design:
 def test_bounds_table_builds_every_kind() -> None:
     assert state.parse_bounds_rows(ROWS) == SPACE
     rows = state.space_rows(SPACE)
-    assert rows["levels"] == ["", "", "[0.0, 1.0, 3.0]", '["a", "b", "c"]', ""]
+    assert rows["levels"] == ["", "", "0, 1, 3", "a, b, c", ""]
     assert state.parse_bounds_rows(rows) == SPACE
     assert state.parse_bounds_rows(state.editor_rows(rows)) == SPACE
 
@@ -56,7 +55,7 @@ def test_bounds_table_keeps_unusual_labels() -> None:
     labels = ('日,"本"', "true", "  普通 ", "a\nb")
     space = api.Space.from_parameters((api.Categorical("c", labels),))
     rows = state.space_rows(space)
-    assert json.loads(str(rows["levels"][0])) == list(labels)
+    assert rows["levels"][0] == '"日,""本""", true, "  普通 ", "a\nb"'
     assert state.parse_bounds_rows(rows) == space
 
 
@@ -89,36 +88,38 @@ def test_rows_with_only_a_default_kind_are_skipped() -> None:
          "row 1: expected lower < upper"),
         ({"kind": "integer", "lower": 0, "upper": 2.0**60},
          r"^row 1: expected integer upper with magnitude < 2\*\*53"),
-        ({"kind": "discrete", "levels": "0, 1"},
-         r"^row 1: expected levels as a JSON array such as \[0, 0\.5, 2\], "
-         r"got '0, 1'$"),
+        ({"kind": "discrete", "levels": "[0, 1]"},
+         r"^row 1: expected levels as comma-separated values such as 0, 0\.5, 2, "
+         r"not a JSON array, got '\[0, 1\]'$"),
         ({"kind": "discrete", "levels": None},
-         "row 1: expected levels as a JSON array .*, got an empty cell$"),
+         "^row 1: expected levels as comma-separated values .*, got an empty cell$"),
         ({"kind": "discrete", "levels": '{"a": 1}'},
-         "row 1: expected levels as a JSON array"),
-        ({"kind": "discrete", "levels": "[0, NaN]"},
-         "row 1: expected levels as a JSON array"),
+         r"^row 1: expected levels .*\(field 1 has a \" but is not quoted"),
+        ({"kind": "discrete", "levels": "0, NaN"},
+         r"^row 1: .*\(field 2, 'NaN', is not a number\)$"),
+        ({"kind": "discrete", "levels": "0, inf"},
+         r"^row 1: .*\(field 2, 'inf', is not a number\)$"),
+        ({"kind": "discrete", "levels": "0, 1e309"},
+         r"^row 1: .*\(field 2, '1e309', is not finite\)$"),
         ({"kind": "discrete", "levels": 3.0},
-         "row 1: expected levels as a JSON array .*, got 3.0$"),
-        ({"kind": "discrete", "levels": '[0, "1"]'},
-         r"^row 1: expected numbers in levels, got '1'$"),
-        ({"kind": "discrete", "levels": "[0, true]"},
-         "^row 1: expected numbers in levels, got True$"),
-        ({"kind": "discrete", "levels": "[3, 1]"},
+         "^row 1: expected levels as comma-separated values .*, got 3.0$"),
+        ({"kind": "discrete", "levels": "0, true"},
+         r"^row 1: .*\(field 2, 'true', is not a number\)$"),
+        ({"kind": "discrete", "levels": "3, 1"},
          "^row 1: expected strictly increasing normalized levels for 'x0'"),
         ({"kind": "categorical", "levels": "[1, 2]"},
-         "^row 1: expected text labels in levels, got 1$"),
-        ({"kind": "categorical", "levels": '["a", "a"]'},
+         "^row 1: expected levels as comma-separated values .*not a JSON array"),
+        ({"kind": "categorical", "levels": "a, a"},
          "^row 1: invalid labels for 'x0'"),
-        ({"kind": "categorical", "levels": '["a"]'},
+        ({"kind": "categorical", "levels": "a"},
          "^row 1: expected at least two levels for 'x0'"),
-        ({"kind": "categorical", "levels": '["=a", "b"]'},
+        ({"kind": "categorical", "levels": "=a, b"},
          "^row 1: invalid labels for 'x0'"),
-        ({"kind": "categorical", "levels": '["a", "b"]', "lower": 0.0},
+        ({"kind": "categorical", "levels": "a, b", "lower": 0.0},
          "^row 1: expected lower to be empty for a categorical parameter, got 0.0$"),
         ({"kind": "boolean", "upper": 1.0},
          "^row 1: expected upper to be empty for a boolean parameter, got 1.0$"),
-        ({"kind": "continuous", "lower": 0.0, "upper": 1.0, "levels": "[0, 1]"},
+        ({"kind": "continuous", "lower": 0.0, "upper": 1.0, "levels": "0, 1"},
          "^row 1: expected levels to be empty for a continuous parameter"),
         ({"kind": "Integer", "lower": 0, "upper": 1},
          r"^row 1: expected kind to be one of \['continuous', 'integer', "),
@@ -141,6 +142,208 @@ def test_typed_row_errors_count_every_row() -> None:
     }
     with pytest.raises(ValueError, match=r"^row 3: expected an integer for lower"):
         state.parse_bounds_rows(rows)
+
+
+# --- levels cells -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("cell", "labels"),
+    [
+        ("a,b", ("a", "b")),
+        ("  a ,\tb  ", ("a", "b")),
+        ("low, middle value, high", ("low", "middle value", "high")),
+        ('"a, b", c', ("a, b", "c")),
+        ('  " a " , "b"  ', (" a ", "b")),
+        ('"12"" pipe", "say ""hi"" now"', ('12" pipe', 'say "hi" now')),
+        ('"""", x', ('"', "x")),
+        ('"a\nb", c', ("a\nb", "c")),
+        ("低, 高", ("低", "高")),
+        ("\u3000低\u3000, 高", ("低", "高")),
+        ("1, 2.0, true", ("1", "2.0", "true")),
+        ("[a], b", ("[a]", "b")),
+        ("[a]", ("[a]",)),
+        ('"[a", b]', ("[a", "b]")),
+        ("[]", ("[]",)),
+        ("a'b, c", ("a'b", "c")),
+    ],
+)
+def test_categorical_levels_are_comma_separated_labels(
+    cell: str, labels: tuple[str, ...]
+) -> None:
+    assert state.cell_levels(cell, 1, "categorical") == labels
+
+
+@pytest.mark.parametrize(
+    ("cell", "values"),
+    [
+        ("0, 1, 3", (0.0, 1.0, 3.0)),
+        ("-1.5,0,+2", (-1.5, 0.0, 2.0)),
+        ("1e3, 1E-3, .5, 5.", (1000.0, 0.001, 0.5, 5.0)),
+        ('"0", " 1"', None),
+        ('"0", "1"', (0.0, 1.0)),
+    ],
+)
+def test_discrete_levels_are_comma_separated_numbers(
+    cell: str, values: tuple[float, ...] | None
+) -> None:
+    if values is None:
+        with pytest.raises(ValueError, match=r"field 2, ' 1', is not a number"):
+            state.cell_levels(cell, 1, "discrete")
+    else:
+        assert state.cell_levels(cell, 1, "discrete") == values
+
+
+@pytest.mark.parametrize(
+    ("cell", "kind", "problem"),
+    [
+        ("a,,b", "categorical", r"\(field 2 is empty\)$"),
+        (",a", "categorical", r"\(field 1 is empty\)$"),
+        ("a,", "categorical", r"\(field 2 is empty\)$"),
+        ("a, b, ", "categorical", r"\(field 3 is empty\)$"),
+        ('"", a', "categorical", r"\(field 1 is empty\)$"),
+        ("0,,1", "discrete", r"\(field 2 is empty\)$"),
+        ("  ", "categorical", "got an empty cell$"),
+        ("", "discrete", "got an empty cell$"),
+        ('a"b, c', "categorical", r'\(field 1 has a " but is not quoted'),
+        ('a, b "c"', "categorical", r'\(field 2 has a " but is not quoted'),
+        ('"a"b, c', "categorical", r'\(field 1 has text after its closing "\)$'),
+        ('"a" "b"', "categorical", r'\(field 1 has text after its closing "\)$'),
+        ('"a, b', "categorical", r'\(field 1 has no closing "\)$'),
+        ('a, "b""', "categorical", r'\(field 2 has no closing "\)$'),
+        ("0, \uff10", "discrete", r"\(field 2, '\uff10', is not a number\)$"),
+        ("0, 1_000", "discrete", r"\(field 2, '1_000', is not a number\)$"),
+        ("0, \u22121", "discrete", r"\(field 2, '\u22121', is not a number\)$"),
+        ("0; 1", "discrete", r"\(field 1, '0; 1', is not a number\)$"),
+    ],
+)
+def test_malformed_levels_name_row_column_and_field(
+    cell: str, kind: state.ParameterKind, problem: str
+) -> None:
+    with pytest.raises(ValueError, match=r"^row 7: expected levels as ") as error:
+        state.cell_levels(cell, 7, kind)
+    assert error.match(problem)
+
+
+@pytest.mark.parametrize(
+    ("cell", "kind"),
+    [
+        ('["a", "b"]', "categorical"),
+        (' ["a"] ', "categorical"),
+        ("[a, b]", "categorical"),
+        ('["低", "高"]', "categorical"),
+        ("[0, 1, 3]", "discrete"),
+        ("[0.5,2]", "discrete"),
+    ],
+)
+def test_json_arrays_are_rejected_with_the_expected_format(
+    cell: str, kind: state.ParameterKind
+) -> None:
+    example = {"discrete": "0, 0.5, 2", "categorical": "a, b, c"}[kind]
+    message = (
+        f"row 2: expected levels as comma-separated values such as {example}, "
+        f"not a JSON array, got {cell!r}"
+    )
+    if kind == "categorical":
+        message += (
+            " (to keep the brackets in labels, quote the first one, such as "
+            '"[low", high])'
+        )
+    with pytest.raises(ValueError) as error:
+        state.cell_levels(cell, 2, kind)
+    assert str(error.value) == message
+
+
+def test_a_single_json_number_is_not_a_discrete_level() -> None:
+    with pytest.raises(ValueError, match=r"\(field 1, '\[0\]', is not a number\)$"):
+        state.cell_levels("[0]", 1, "discrete")
+
+
+def test_levels_text_writes_numbers_in_shortest_form() -> None:
+    values = (-0.0, 0.0, 1.0, -2.0, 0.1, 1 / 3, 1e-7, 2.5e16, 1e300, 123456789.0)
+    text = state.levels_text(values)
+    assert text == (
+        "-0, 0, 1, -2, 0.1, 0.3333333333333333, 1e-07, 2.5e+16, 1e+300, 123456789"
+    )
+    parsed = state.cell_levels(text, 1, "discrete")
+    assert [float(value).hex() for value in parsed] == [v.hex() for v in values]
+
+
+def test_levels_text_quotes_labels_only_when_needed() -> None:
+    assert state.levels_text(("a", "b c", "低", "[x]", "1")) == "a, b c, 低, [x], 1"
+    assert state.levels_text(("a,b", 'x"y', " a", "b ", "a\nb", "\tc")) == (
+        '"a,b", "x""y", " a", "b ", "a\nb", "\tc"'
+    )
+    # A cell that would read as a JSON array quotes its first label.
+    assert state.levels_text(("[a", "b]")) == '"[a", b]'
+    assert state.levels_text(("[a]", "[b]")) == '"[a]", [b]'
+
+
+TRICKY_LABELS = (
+    "a",
+    "a, b",
+    ",",
+    '"',
+    '""',
+    '"a"',
+    'a"',
+    ' "a" ',
+    " ",
+    "\u3000",
+    " lead",
+    "trail ",
+    "日本語",
+    "全角\u3000空白",
+    "「引用」",
+    "“curly”",
+    "a\nb",
+    "a\r\nb",
+    "a\rb",
+    "\ttab",
+    "[",
+    "]",
+    "[a",
+    "b]",
+    "[a, b]",
+    '["a", "b"]',
+    "1",
+    "-1.5",
+    "nan",
+    "true",
+    "a'b",
+    "😀",
+)
+
+
+def test_levels_cells_round_trip_tricky_labels() -> None:
+    for first in TRICKY_LABELS:
+        for second in TRICKY_LABELS:
+            if first == second:
+                continue
+            labels: tuple[str, ...] = (first, second, "z")
+            text = state.levels_text(labels)
+            assert state.cell_levels(text, 1, "categorical") == labels, text
+    # Every label at once, in both orders.
+    for labels in (TRICKY_LABELS, TRICKY_LABELS[::-1]):
+        text = state.levels_text(labels)
+        assert state.cell_levels(text, 1, "categorical") == labels
+
+
+def test_levels_cells_round_trip_through_spaces() -> None:
+    space = api.Space.from_parameters(
+        (
+            api.Discrete("d", (-2.5, 0.0, 1e-9, 1 / 3, 7.0)),
+            api.Categorical("c", ("[a", "b]", " x ", '12" pipe', "低, 高")),
+            api.Categorical("n", ("1", "2", "10")),
+        )
+    )
+    rows = state.space_rows(space)
+    assert rows["levels"] == [
+        "-2.5, 0, 1e-09, 0.3333333333333333, 7",
+        '[a, b], " x ", "12"" pipe", "低, 高"',
+        "1, 2, 10",
+    ]
+    assert state.parse_bounds_rows(rows) == space
 
 
 def test_editor_rows_fill_kind_and_levels() -> None:
@@ -624,7 +827,7 @@ def test_metrics_table_marks_inapplicable_metrics() -> None:
 
 def test_only_a_kind_changed_by_the_current_edit_is_a_switch() -> None:
     switched: dict[str, Any] = {"edited_rows": {0: {"kind": "integer"}}}
-    later: dict[str, Any] = {"edited_rows": {0: {"kind": "integer", "levels": "[1]"}}}
+    later: dict[str, Any] = {"edited_rows": {0: {"kind": "integer", "levels": "1"}}}
     assert state.clear_switched_cells(ROWS, later, switched) is None
     # Without the earlier edits, the same edits switch the kind.
     rows = state.clear_switched_cells(ROWS, later)
@@ -641,7 +844,7 @@ def test_only_a_kind_changed_by_the_current_edit_is_a_switch() -> None:
     assert rows["lower"][-1] is None
     # Clearing the kind of a boolean row makes it continuous.
     boolean = {"added_rows": [{"name": "z", "kind": "boolean"}]}
-    cleared = {"added_rows": [{"name": "z", "kind": None, "levels": "[1]"}]}
+    cleared = {"added_rows": [{"name": "z", "kind": None, "levels": "1"}]}
     rows = state.clear_switched_cells(ROWS, cleared, boolean)
     assert rows is not None
     assert rows["levels"][-1] is None

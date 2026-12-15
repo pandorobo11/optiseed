@@ -362,7 +362,7 @@ class Space:
         -------
         Space
             A space whose immutable parameters tuple defines its columns.
-            Mixed spaces currently support conversion and file I/O only.
+            The GUI does not support mixed spaces yet.
 
         Examples
         --------

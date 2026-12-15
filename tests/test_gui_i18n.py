@@ -116,7 +116,7 @@ def test_translate_fails_loudly() -> None:
     with pytest.raises(KeyError, match=r"'no\.such\.key'"):
         i18n.translate("en", "no.such.key")
     with pytest.raises(KeyError, match="'fr'"):
-        i18n.translate("fr", "sidebar.header")  # type: ignore[arg-type]
+        i18n.translate("fr", "sidebar.seed")  # type: ignore[arg-type]
     with pytest.raises(KeyError, match="n_dim"):
         i18n.translate("en", "sidebar.bounds.loaded", name="a.json")
 

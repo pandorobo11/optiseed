@@ -55,7 +55,9 @@ def _tab_labels(app: AppTest) -> list[str]:
 def _assert_language(app: AppTest, language: i18n.Language) -> None:
     assert app.radio(key="language").value == language
     assert _tab_labels(app) == (JAPANESE_TABS if language == "ja" else ENGLISH_TABS)
-    assert app.sidebar.header[0].value == i18n.translate(language, "sidebar.header")
+    assert app.number_input(key="n_samples").label == i18n.translate(
+        language, "sidebar.n_samples"
+    )
     assert app.caption[0].value == i18n.translate(language, "page.caption")
 
 

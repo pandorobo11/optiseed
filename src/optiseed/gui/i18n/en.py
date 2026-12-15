@@ -19,13 +19,17 @@ MESSAGES: Final[dict[str, str]] = {
     "tab.augment": "Augment",
     "tab.select": "Select",
     # Search-space section of the main area.
-    "space.section": "Search space ({summary})",
+    "space.section": "Search space: {summary} · {points} · {seed}",
     "space.section.dimension": "1 dimension",
     "space.section.dimensions": "{n_dim} dimensions",
-    "space.section.names": "{dimensions}: {names}",
+    "space.section.names": "{dimensions} ({names})",
     "space.section.invalid": "not a valid space yet",
-    # Sidebar.
-    "sidebar.header": "Settings",
+    "space.section.point": "1 point",
+    "space.section.points": "{n_samples} points",
+    "space.section.seed": "seed {seed}",
+    "space.section.seed.random": "random seed",
+    "space.section.seed.invalid": "invalid seed",
+    # Inputs of the search-space section.
     "sidebar.n_samples": "Number of points",
     "sidebar.seed": "Seed",
     "sidebar.seed.help": (
@@ -295,14 +299,14 @@ MESSAGES: Final[dict[str, str]] = {
     # Compare methods tab.
     "compare.caption": (
         "Sample every selected method in the search space with the number of "
-        "points and seed of the sidebar, and compare their quality metrics."
+        "points and the seed above, and compare their quality metrics."
     ),
     "compare.methods": "Methods",
     "compare.config": "Config: {method}",
     "compare.repeats": "Repeats",
     "compare.repeats.help": (
         "Sample every method with this many seeds and average the metrics. "
-        "Repeat 1 uses the sidebar seed; the others use seeds derived from "
+        "Repeat 1 uses the seed above; the others use seeds derived from "
         "it, the same for every method."
     ),
     "compare.button": "Compare",
@@ -371,7 +375,7 @@ MESSAGES: Final[dict[str, str]] = {
     # Augment tab.
     "augment.caption": (
         "Add new space-filling points around points you already have, keeping "
-        "existing points unchanged. Uses the search space and the sidebar seed."
+        "existing points unchanged. Uses the search space and the seed above."
     ),
     "augment.existing": "**Existing points**",
     "augment.n_new": "Number of new points",
@@ -460,8 +464,8 @@ MESSAGES: Final[dict[str, str]] = {
         "push maximin selections toward the boundary."
     ),
     "select.pool": (
-        "Pool: {n} candidates generated with the seed of the sidebar (blank: a "
-        "fresh seed on every Select)."
+        "Pool: {n} candidates generated with the seed above (blank: a fresh "
+        "seed on every Select)."
     ),
     "select.budget": "Generation budget",
     "select.max_candidates": "Maximum points evaluated",

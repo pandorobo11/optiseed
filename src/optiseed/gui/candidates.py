@@ -379,7 +379,7 @@ def build_pool_request(
     ratio : int
         Candidates per selected point.
     seed_text : str
-        Seed text of the sidebar; blank lets the library draw a seed.
+        Seed text of the search-space section; blank lets the library draw a seed.
     max_candidates : int, default DEFAULT_MAX_CANDIDATES
         Evaluation budget.
 

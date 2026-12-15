@@ -396,7 +396,7 @@ def test_select_tab_generated_in_japanese() -> None:
     assert "**既存点**（任意）" in _texts(app.tabs[3], "markdown")
     assert "入力を設定して「選択」を押してください。" in captions
     assert (
-        "候補プール: サイドバーのシードで生成する候補点 160 個（空欄の場合は"
+        "候補プール: 上で指定したシードで生成する候補点 160 個（空欄の場合は"
         "「選択」のたびに新しいシード）。"
     ) in captions
     app.selectbox(key="select:criterion").set_value("maxpro").run()

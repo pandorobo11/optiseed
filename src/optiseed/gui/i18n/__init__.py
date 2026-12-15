@@ -12,10 +12,10 @@ This module does not import Streamlit.
 
 Examples
 --------
->>> translate("en", "sidebar.header")
-'Settings'
->>> translate("ja", "sidebar.header")
-'設定'
+>>> translate("en", "sidebar.seed")
+'Seed'
+>>> translate("ja", "sidebar.seed")
+'シード'
 >>> resolve_language(query="ja", environment="en")
 'ja'
 >>> resolve_language(query="fr", locale="ja-JP")

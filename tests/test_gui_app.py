@@ -674,33 +674,83 @@ def test_space_section_is_above_the_tabs_and_open() -> None:
     # Title, caption, then the section: before the tabs, out of the sidebar.
     assert app.main.children[2] is section
     assert section.proto.expanded
+    # The number of points and the seed come first, side by side.
+    assert [element.key for element in section.columns[0].number_input] == ["n_samples"]
+    assert [element.key for element in section.columns[1].text_input] == ["seed"]
+    assert len(section.data_editor) == 1
+    # The sidebar keeps only the language selector and the manual's link.
+    assert [element.key for element in app.sidebar.radio] == ["language"]
+    assert len(app.sidebar.get("number_input")) == 0
+    assert len(app.sidebar.text_input) == 0
     assert len(app.sidebar.data_editor) == 0
-    assert [element.key for element in app.sidebar.get("number_input")] == ["n_samples"]
-    assert [element.key for element in app.sidebar.text_input] == ["seed"]
+
+
+RUN_LABEL = " · 16 points · random seed"
 
 
 @pytest.mark.parametrize(
     ("bounds", "label"),
     [
-        ("a, 0, 1\nb, 0, 1", "Search space (2 dimensions: a, b)"),
-        ("a, 0, 1", "Search space (1 dimension: a)"),
-        ("0, 1\n0, 1\n0, 1", "Search space (3 dimensions: x0, x1, x2)"),
+        ("a, 0, 1\nb, 0, 1", "Search space: 2 dimensions (a, b)"),
+        ("a, 0, 1", "Search space: 1 dimension (a)"),
+        ("0, 1\n0, 1\n0, 1", "Search space: 3 dimensions (x0, x1, x2)"),
         (
             "\n".join(f"d{dim}, 0, 1" for dim in range(8)),
-            "Search space (8 dimensions: d0, d1, d2, d3, d4, d5, …)",
+            "Search space: 8 dimensions (d0, d1, d2, d3, d4, d5, …)",
         ),
         # Markdown in names is shown as it is.
-        ("*a*, 0, 1\nb_c_, 0, 1", "Search space (2 dimensions: \\*a\\*, b\\_c\\_)"),
+        ("*a*, 0, 1\nb_c_, 0, 1", "Search space: 2 dimensions (\\*a\\*, b\\_c\\_)"),
     ],
 )
 def test_space_section_label_summarizes_the_space(bounds: str, label: str) -> None:
     app = _app()
-    assert space_section(app).label == "Search space (2 dimensions: x0, x1)"
+    assert space_section(app).label == (
+        "Search space: 2 dimensions (x0, x1)" + RUN_LABEL
+    )
     assert not space_section(app).proto.icon
     set_bounds(app, bounds)
     app.run()
     assert not app.exception
-    assert space_section(app).label == label
+    assert space_section(app).label == label + RUN_LABEL
+
+
+@pytest.mark.parametrize(
+    ("n_samples", "seed", "end"),
+    [
+        (12, "42", " · 12 points · seed 42"),
+        (1, " 7 ", " · 1 point · seed 7"),
+        (30, "", " · 30 points · random seed"),
+        (30, "abc", " · 30 points · invalid seed"),
+    ],
+)
+def test_space_section_label_gives_the_points_and_the_seed(
+    n_samples: int, seed: str, end: str
+) -> None:
+    app = _app()
+    app.number_input(key="n_samples").set_value(n_samples)
+    app.text_input(key="seed").input(seed).run()
+    assert not app.exception
+    assert space_section(app).label == "Search space: 2 dimensions (x0, x1)" + end
+    # An invalid seed does not mark the space invalid; Generate reports it.
+    assert not space_section(app).proto.icon
+
+
+def test_space_section_label_in_japanese() -> None:
+    app = _app()
+    app.radio(key="language").set_value("ja")
+    app.number_input(key="n_samples").set_value(1)
+    app.text_input(key="seed").input("42").run()
+    # Japanese text uses full-width parentheses.
+    names = "2 次元（x0, x1）"  # noqa: RUF001
+    assert space_section(app).label == f"探索空間: {names} · 1 点 · シード 42"
+    app.number_input(key="n_samples").set_value(30)
+    app.text_input(key="seed").input("").run()
+    assert space_section(app).label == f"探索空間: {names} · 30 点 · シードはランダム"
+    set_bounds(app, "a, 1, 0")
+    app.run()
+    assert space_section(app).label == (
+        "探索空間: まだ有効な空間ではありません · 30 点 · シードはランダム"
+    )
 
 
 def test_space_section_label_says_when_the_table_is_invalid() -> None:
@@ -709,12 +759,12 @@ def test_space_section_label_says_when_the_table_is_invalid() -> None:
     app.run()
     assert not app.exception
     section = space_section(app)
-    assert section.label == "Search space (not a valid space yet)"
+    assert section.label == "Search space: not a valid space yet" + RUN_LABEL
     assert section.proto.icon == ":material/error:"
     # Malformed edits make the label invalid too; the table reports them.
     app.session_state[_table_key(app)] = {"edited_rows": {"9": {"name": "x"}}}
     app.run()
-    assert space_section(app).label == "Search space (not a valid space yet)"
+    assert space_section(app).label == "Search space: not a valid space yet" + RUN_LABEL
 
 
 @pytest.mark.parametrize(
@@ -894,7 +944,7 @@ def _compare_tab(app: AppTest) -> Any:
     return tab
 
 
-def test_tabs_share_the_sidebar_inputs() -> None:
+def test_tabs_share_the_space_section_inputs() -> None:
     app = _app()
     assert [tab.label for tab in app.tabs] == [
         "Generate",

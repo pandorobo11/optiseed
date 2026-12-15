@@ -159,6 +159,10 @@ def _heading(page: Any) -> str:
 def _paste_bounds(page: Any, tsv: str) -> None:
     """Paste ``tsv`` into the bounds table, starting at its first name cell."""
     editor = page.locator("[class*='st-key-space-table-']").first
+    # The mouse clicks at viewport coordinates, so the table's first rows must
+    # be in view; a partly shown table is not scrolled by Playwright.
+    editor.evaluate("element => element.scrollIntoView({block: 'center'})")
+    page.wait_for_timeout(200)
     box = editor.bounding_box()
     # The first body cell of the name column, below the header row.
     page.mouse.click(box["x"] + 40, box["y"] + 52)
@@ -326,16 +330,24 @@ def test_space_section_keeps_its_open_state_across_reruns(page: Any, url: str) -
     ).first
     summary = section.locator("summary").first
     assert section.get_attribute("open") is not None
-    assert "Search space (2 dimensions: x0, x1)" in summary.inner_text()
+    assert (
+        "Search space: 2 dimensions (x0, x1) · 16 points · random seed"
+        in summary.inner_text()
+    )
+    # The number of points and the seed are in the section and in its label.
+    _fill(page, "n_samples", "12")
+    _fill(page, "seed", "42")
+    assert "· 12 points · seed 42" in summary.inner_text()
+    assert section.get_attribute("open") is not None
     summary.click()
     _settle(page)
     assert section.get_attribute("open") is None
-    # A rerun from another input, and one that changes the section's label.
-    _fill(page, "n_samples", "12")
+    # A rerun from an input of a tab, and one that changes the section's label.
+    _choose(page, "method", "lhs")
     assert section.get_attribute("open") is None
     _click(page, "language", "日本語")
     _settle(page)
-    assert "探索空間（2 次元: x0, x1）" in summary.inner_text()
+    assert "探索空間: 2 次元（x0, x1） · 12 点 · シード 42" in summary.inner_text()
     assert section.get_attribute("open") is None
     summary.click()
     _settle(page)
@@ -346,7 +358,7 @@ def test_space_section_keeps_its_open_state_across_reruns(page: Any, url: str) -
     _fill(page, "space:fill_n_dim", "3")
     page.get_by_role("button", name="表に入力").click()
     _settle(page)
-    assert "探索空間（3 次元: x0, x1, x2）" in summary.inner_text()
+    assert "探索空間: 3 次元（x0, x1, x2）" in summary.inner_text()
     assert section.get_attribute("open") is not None
 
 

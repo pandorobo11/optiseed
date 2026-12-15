@@ -193,7 +193,7 @@ SCATTER_SHAPES_CAPTION = "common.scatter_shapes"
 
 @dataclass(frozen=True)
 class SharedInputs:
-    """Inputs shared by every tab: the sidebar's and the search space."""
+    """Inputs shared by every tab, entered in the search-space section."""
 
     n_samples: int
     bounds: state.BoundsInput
@@ -203,9 +203,10 @@ class SharedInputs:
 def render() -> None:
     """Render the page: shared inputs, then one tab per workflow.
 
-    The number of points and the seed are in the sidebar; the search space
-    is in a collapsible section of the main area, above the tabs, where the
-    bounds table shows all its columns.
+    The number of points, the seed and the search space are in one
+    collapsible section of the main area, above the tabs, where the bounds
+    table shows all its columns. The sidebar holds the language selector and
+    the link to the manual.
 
     The page is shown in the language chosen by :func:`_resolve_language`;
     the sidebar's language selector switches it without changing any other
@@ -219,6 +220,9 @@ def render() -> None:
     st.title("optiseed")
     st.caption(t("page.caption"))
 
+    # The sidebar holds only the page's own settings; it starts expanded
+    # (Streamlit's "auto" on a wide screen), so the language selector is seen
+    # without opening it.
     with st.sidebar:
         st.radio(
             t("language.label"),
@@ -229,24 +233,9 @@ def render() -> None:
             on_change=_on_language_change,
         )
         documentation.render_home_link(_language())
-        st.header(t("sidebar.header"))
-        n_samples = st.number_input(
-            t("sidebar.n_samples"),
-            min_value=1,
-            value=state.DEFAULT_N_SAMPLES,
-            step=1,
-            key="n_samples",
-        )
-        seed_text = st.text_input(
-            t("sidebar.seed"),
-            value="",
-            help=t("sidebar.seed.help"),
-            key="seed",
-        )
-    # The space input sits in the main area, where the bounds table has room
-    # for all its columns, above the tabs that all use it.
-    bounds = space_input(SPACE_PREFIX)
-    inputs = SharedInputs(int(n_samples), bounds, seed_text)
+    # Every shared input sits in one section of the main area, above the tabs
+    # that all use it, where the bounds table has room for all its columns.
+    inputs = space_input(SPACE_PREFIX)
 
     # The tabs do not track their state: a tracked tab change would rerun
     # the script and so stop a computation in progress (Streamlit stops the
@@ -1460,26 +1449,30 @@ def _show_points_message(keys: _PointsKeys) -> None:
             st.success(text)
 
 
-def space_input(prefix: str) -> state.BoundsInput:
-    """Render the bounds table and return its value.
+def space_input(prefix: str) -> SharedInputs:
+    """Render the search-space section and return the inputs it holds.
 
-    One row per dimension; many dimensions are entered by pasting
+    The section starts with the number of points and the seed, side by side,
+    then the bounds table. Its label sums up all three. In the table, one row
+    per dimension; many dimensions are entered by pasting
     tab-separated rows into the table. A row whose name looks like a
     misaligned paste is warned about. Below the table, a quick fill resets
     it to equal bounds, a file uploader loads the space of a space or design
     JSON file into it, and a download button saves it as a space JSON file.
-    All session-state keys start with ``prefix``, so several pages can share
-    or separate their spaces.
+    The session-state keys of the table start with ``prefix``, so several
+    pages can share or separate their spaces; the number of points and the
+    seed keep the keys ``n_samples`` and ``seed``.
 
     Parameters
     ----------
     prefix : str
-        Session-state key prefix of the widgets.
+        Session-state key prefix of the table's widgets.
 
     Returns
     -------
-    optiseed.gui.state.BoundsInput
-        The entered bounds; parse them with ``to_space()``.
+    SharedInputs
+        The number of points, the entered bounds (parse them with
+        ``to_space()``) and the seed text.
     """
     import streamlit as st
 
@@ -1504,6 +1497,22 @@ def space_input(prefix: str) -> state.BoundsInput:
         key=keys.section,
         icon=":material/error:" if invalid else None,
     ):
+        # Two of three columns: wide enough for a 19-digit seed when the
+        # sidebar narrows the main area, without stretching the inputs.
+        run_columns = st.columns(3)
+        n_samples = run_columns[0].number_input(
+            t("sidebar.n_samples"),
+            min_value=1,
+            value=state.DEFAULT_N_SAMPLES,
+            step=1,
+            key="n_samples",
+        )
+        seed_text = run_columns[1].text_input(
+            t("sidebar.seed"),
+            value="",
+            help=t("sidebar.seed.help"),
+            key="seed",
+        )
         st.markdown(t("sidebar.bounds"), help=t("sidebar.bounds.help"))
         number_help = t("sidebar.bounds.number.help")
         value = st.data_editor(
@@ -1612,17 +1621,18 @@ def space_input(prefix: str) -> state.BoundsInput:
                 st.caption(text)
             else:
                 st.success(text)
-    return bounds
+    return SharedInputs(int(n_samples), bounds, seed_text)
 
 
 def _space_section_label(keys: _SpaceKeys) -> tuple[str, bool]:
     """Return the label of the space section, and whether the table is invalid.
 
-    The label is needed before the table editor is created, so it is read
-    from the editor's base rows and its pending edits, as the editor will
-    show them. It gives the number of dimensions and their first names
-    (unnamed rows are named ``x0, x1, ...``), or says that the table is not
-    a valid space.
+    The label is needed before the section's widgets are created, so it is
+    read from their session state: the number of points, the seed, and the
+    table editor's base rows with its pending edits, as the editor will show
+    them. It gives the number of dimensions and their first names (unnamed
+    rows are named ``x0, x1, ...``) or says that the table is not a valid
+    space, then the number of points and the seed (or that a seed is drawn).
     """
     import streamlit as st
 
@@ -1631,18 +1641,38 @@ def _space_section_label(keys: _SpaceKeys) -> tuple[str, bool]:
         rows = state.apply_table_edits(
             st.session_state[keys.rows], st.session_state.get(keys.table(version))
         )
-        space = state.BoundsInput(rows).to_space()
+        space: api.Space | None = state.BoundsInput(rows).to_space()
     except ValueError:
-        return t("space.section", summary=t("space.section.invalid")), True
-    if space.n_dim == 1:
-        dimensions = t("space.section.dimension")
+        space = None
+    if space is None:
+        summary = t("space.section.invalid")
     else:
-        dimensions = t("space.section.dimensions", n_dim=space.n_dim)
-    names = ", ".join(_escape_markdown(name) for name in space.names[:SECTION_NAMES])
-    if space.n_dim > SECTION_NAMES:
-        names += ", …"
-    summary = t("space.section.names", dimensions=dimensions, names=names)
-    return t("space.section", summary=summary), False
+        if space.n_dim == 1:
+            dimensions = t("space.section.dimension")
+        else:
+            dimensions = t("space.section.dimensions", n_dim=space.n_dim)
+        names = ", ".join(
+            _escape_markdown(name) for name in space.names[:SECTION_NAMES]
+        )
+        if space.n_dim > SECTION_NAMES:
+            names += ", …"
+        summary = t("space.section.names", dimensions=dimensions, names=names)
+    n_samples = int(st.session_state.get("n_samples", state.DEFAULT_N_SAMPLES))
+    if n_samples == 1:
+        points = t("space.section.point")
+    else:
+        points = t("space.section.points", n_samples=n_samples)
+    try:
+        seed = state.parse_seed(str(st.session_state.get("seed", "")))
+    except ValueError:
+        seed_label = t("space.section.seed.invalid")
+    else:
+        if seed is None:
+            seed_label = t("space.section.seed.random")
+        else:
+            seed_label = t("space.section.seed", seed=seed)
+    label = t("space.section", summary=summary, points=points, seed=seed_label)
+    return label, space is None
 
 
 def _escape_markdown(text: str) -> str:

@@ -20,13 +20,17 @@ MESSAGES: Final[dict[str, str]] = {
     "tab.augment": "追加配置",
     "tab.select": "選択",
     # Search-space section of the main area.
-    "space.section": "探索空間（{summary}）",
+    "space.section": "探索空間: {summary} · {points} · {seed}",
     "space.section.dimension": "1 次元",
     "space.section.dimensions": "{n_dim} 次元",
-    "space.section.names": "{dimensions}: {names}",
+    "space.section.names": "{dimensions}（{names}）",
     "space.section.invalid": "まだ有効な空間ではありません",
-    # Sidebar.
-    "sidebar.header": "設定",
+    "space.section.point": "1 点",
+    "space.section.points": "{n_samples} 点",
+    "space.section.seed": "シード {seed}",
+    "space.section.seed.random": "シードはランダム",
+    "space.section.seed.invalid": "シードが無効",
+    # Inputs of the search-space section.
     "sidebar.n_samples": "点の数",
     "sidebar.seed": "シード",
     "sidebar.seed.help": (
@@ -286,7 +290,7 @@ MESSAGES: Final[dict[str, str]] = {
     "points.loaded": "{name} から {n} 点を読み込みました。",
     # Compare methods tab.
     "compare.caption": (
-        "選択したすべての手法で、探索空間とサイドバーの点の数・シードを使って"
+        "選択したすべての手法で、探索空間と上で指定した点の数・シードを使って"
         "サンプリングし、品質指標を比較します。"
     ),
     "compare.methods": "手法",
@@ -294,7 +298,7 @@ MESSAGES: Final[dict[str, str]] = {
     "compare.repeats": "反復回数",
     "compare.repeats.help": (
         "各手法をこの数のシードでサンプリングし、品質指標を平均します。"
-        "1 回目はサイドバーのシードを使い、残りはそこから派生したシードを"
+        "1 回目は上で指定したシードを使い、残りはそこから派生したシードを"
         "すべての手法で共通に使います。"
     ),
     "compare.button": "比較",
@@ -362,7 +366,7 @@ MESSAGES: Final[dict[str, str]] = {
     # Augment tab.
     "augment.caption": (
         "既存点を変えずに、その周りに空間充填性の高い新しい点を追加配置します。"
-        "探索空間とサイドバーのシードを使います。"
+        "探索空間と上で指定したシードを使います。"
     ),
     "augment.existing": "**既存点**",
     "augment.n_new": "新しい点の数",
@@ -449,7 +453,7 @@ MESSAGES: Final[dict[str, str]] = {
         "10 程度が適しています。大きすぎると maximin の選択が境界に偏ります。"
     ),
     "select.pool": (
-        "候補プール: サイドバーのシードで生成する候補点 {n} 個（空欄の場合は"
+        "候補プール: 上で指定したシードで生成する候補点 {n} 個（空欄の場合は"
         "「選択」のたびに新しいシード）。"
     ),
     "select.budget": "生成の上限",

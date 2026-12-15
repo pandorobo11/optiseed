@@ -13,6 +13,9 @@ from optiseed.core.validation import (
     validate_points,
 )
 
+# Spreadsheet applications can interpret CSV headers as formulas.
+_FORBIDDEN_CSV_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
 
 @dataclass(frozen=True, eq=False)
 class Space:
@@ -26,7 +29,8 @@ class Space:
         read-only ``float64`` array.
     names : tuple of str, optional
         One unique, non-empty UTF-8 name per dimension. When omitted or empty,
-        defaults to ``("x0", "x1", ...)``.
+        defaults to ``("x0", "x1", ...)``. Names appear in CSV headers and must
+        not start with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return.
 
     Raises
     ------
@@ -179,6 +183,11 @@ def _validate_names(names: object, n_dim: int) -> tuple[str, ...]:
     for name in names:
         if not isinstance(name, str) or name == "":
             raise ValueError(f"expected every name to be a non-empty str, got {name!r}")
+        if name.startswith(_FORBIDDEN_CSV_PREFIXES):
+            raise ValueError(
+                "expected names not starting with '=', '+', '-', '@', tab or "
+                f"carriage return, got {name!r}"
+            )
         try:
             name.encode("utf-8")
         except UnicodeEncodeError:

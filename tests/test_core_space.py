@@ -68,6 +68,18 @@ def test_names_are_validated(names: object, message: str) -> None:
         Space(np.array([[0.0, 1.0], [0.0, 1.0]]), names)  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("character", ["=", "+", "-", "@", "\t", "\r"])
+def test_csv_formula_characters_are_only_forbidden_at_the_start(character: str) -> None:
+    bounds = np.array([[0.0, 1.0]])
+    name = f"{character}x"
+    with pytest.raises(ValueError, match="expected names not starting") as error:
+        Space(bounds, (name,))
+    assert str(error.value).endswith(f"got {name!r}")
+
+    embedded = f"a{character}b"
+    assert Space(bounds, (embedded,)).names == (embedded,)
+
+
 def test_names_default_and_list_input() -> None:
     assert _space([[0.0, 1.0]] * 3).names == ("x0", "x1", "x2")
     space = Space(np.array([[0.0, 1.0]]), ["speed"])  # type: ignore[arg-type]

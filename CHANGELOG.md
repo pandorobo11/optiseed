@@ -5,6 +5,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Fixed
+
+- `Space` rejects dimension names starting with `=`, `+`, `-`, `@`, a tab or a
+  carriage return to prevent spreadsheet formulas in CSV headers. Existing
+  space and design JSON files with such names no longer load. Rename the
+  affected dimensions before loading them.
+
 ## [0.1.0] - 2026-12-14
 
 First release.

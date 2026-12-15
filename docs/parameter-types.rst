@@ -164,7 +164,7 @@ raises :class:`ValueError` before drawing any random numbers:
    >>> optiseed.sample(7, finite, "lhs", seed=0)
    Traceback (most recent call last):
    ...
-   ValueError: expected at most 6 remaining rows, got 7
+   ValueError: expected at most 6 points, got 7. The space has 3 × 2 = 6 distinct combinations.
 
 File formats and compatibility
 ------------------------------

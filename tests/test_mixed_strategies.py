@@ -1,6 +1,7 @@
 """Mixed strategy acceptance cases and independent grid and pair references."""
 
 import math
+from typing import Any
 from unittest.mock import patch
 
 import numpy as np
@@ -144,13 +145,69 @@ def test_capacity_and_replay(method: api.Method) -> None:
         design = api.sample(n, SMALL, method, seed=7)
         assert len(set(map(tuple, design.points))) == n
         assert design == api.sample(n, SMALL, method, seed=7)
-    with pytest.raises(ValueError, match=r"6 remaining.*7"):
+    with pytest.raises(ValueError) as error:
         api.sample(7, SMALL, method)
+    assert str(error.value) == (
+        "expected at most 6 points, got 7. "
+        "The space has 2 \u00d7 3 = 6 distinct combinations."
+    )
     with pytest.raises(ValueError, match="distinct"):
         api.sample(5, NARROW, method, seed=7)
     mixed = api.sample(7, MIX, method, seed=7)
     assert mixed == api.sample(7, MIX, method, seed=7)
     assert api.evaluate(mixed) == api.evaluate_points(mixed.points, space=MIX)
+
+
+def test_capacity_counts_distinct_existing_combinations() -> None:
+    old = [[1, 1], [1, 1], [0, 9]]
+    detail = (
+        "The space has 2 \u00d7 3 = 6 distinct combinations. "
+        "Existing points use 2, leaving 4 available."
+    )
+    with pytest.raises(ValueError) as error:
+        api.augment(old, 5, SMALL, "gfp")
+    assert str(error.value) == f"expected at most 4 new points, got 5. {detail}"
+    with pytest.raises(ValueError) as error:
+        api.select([*old, [0, 0], [0, 0]], 2, space=SMALL, existing=old)
+    assert str(error.value) == (
+        f"expected n_samples <= 1, got 2. {detail} "
+        "The candidate pool covers 1 of the available combinations."
+    )
+
+
+def test_no_feasible_combination() -> None:
+    space = api.Space.from_parameters((api.Boolean("flag"),))
+    with pytest.raises(ValueError) as error:
+        api.feasible_candidates(space, "flag and not flag", 1, seed=2)
+    assert str(error.value) == (
+        "expected 1 feasible point, got 0 (evaluated 2, accepted 0, unique 0). "
+        "The finite space is exhausted. The space has 2 distinct combinations. "
+        "Relax the constraint."
+    )
+
+
+def test_capacity_beyond_integer_string_limit() -> None:
+    space = api.Space.from_parameters(
+        tuple(api.Integer(f"x{i}", 0, 2**51 - 1) for i in range(281))
+    )
+    with pytest.raises(ValueError) as error:
+        api.select([[0] * 281], 2, space=space, existing=[[1] * 281])
+    assert str(error.value) == (
+        "expected n_samples <= 1, got 2. "
+        "The space has about 1.150e+4314 distinct combinations. "
+        "Existing points use 1, leaving about 1.150e+4314 available. "
+        "The candidate pool covers 1 of the available combinations."
+    )
+
+
+def test_capacity_omits_long_product() -> None:
+    space = api.Space.from_parameters(tuple(api.Boolean(f"x{i}") for i in range(12)))
+    with pytest.raises(ValueError) as error:
+        api.sample(4097, space, "lhs")
+    assert str(error.value) == (
+        "expected at most 4096 points, got 4097. "
+        "The space has 4096 distinct combinations."
+    )
 
 
 @pytest.mark.parametrize("method", api.list_augment_methods())
@@ -160,7 +217,10 @@ def test_saturated_augmentation(method: api.Method) -> None:
     np.testing.assert_array_equal(result.points[:2], old)
     assert len(set(map(tuple, result.points))) == 6
     assert result == api.augment(old, 5, SMALL, method, seed=4)
-    with pytest.raises(ValueError, match=r"0 remaining.*1"):
+    with pytest.raises(
+        ValueError,
+        match=r"expected at most 0 new points, got 1.*use 6, leaving 0 available",
+    ):
         api.augment(result.points, 1, SMALL, method)
     fixed = np.array([[0.2, 0, 0, 0]] * 2)
     design = api.augment(fixed, 4, MIX, method, seed=9)
@@ -368,12 +428,45 @@ def test_constraint_labels_and_boolean_logic() -> None:
     assert result.feasible_fraction == 0.5 and len(set(map(tuple, result.points))) == 3
     replay = api.feasible_candidates(space, predicate.text, 3, seed=2)
     np.testing.assert_array_equal(result.points, replay.points)
-    with pytest.raises(
-        ValueError, match=r"evaluated 8.*accepted 4.*unique 4.*finite space"
-    ):
+    with pytest.raises(ValueError) as error:
         api.feasible_candidates(space, predicate, 5, seed=2)
+    assert str(error.value) == (
+        "expected 5 feasible points, got 4 (evaluated 8, accepted 4, unique 4). "
+        "The finite space is exhausted. "
+        "The space has 2 \u00d7 2 \u00d7 2 = 8 distinct combinations. "
+        "Request at most 4 candidates or relax the constraint."
+    )
     with pytest.raises(ValueError, match=r"evaluated 3.*budget"):
         api.feasible_candidates(space, "d < 0", 1, seed=2, config=api.FeasibleConfig(3))
+
+
+@pytest.mark.parametrize(
+    ("constraint", "n_feasible", "hint"),
+    [
+        ("", 3, "Request at most 2 candidates."),
+        ("flag", 2, "Request at most 1 candidate or relax the constraint."),
+        (
+            "flag",
+            3,
+            "Request at most 1 candidate, or relax the constraint and request "
+            "at most 2 candidates.",
+        ),
+        ("flag and not flag", 1, "Relax the constraint."),
+        (
+            "flag and not flag",
+            3,
+            "Relax the constraint and request at most 2 candidates.",
+        ),
+    ],
+)
+def test_exhaustion_hint_names_possible_remedies(
+    constraint: str, n_feasible: int, hint: str
+) -> None:
+    space = api.Space.from_parameters((api.Boolean("flag"),))
+    condition: Any = constraint or (lambda rows: np.ones(len(rows), dtype=np.bool_))
+    with pytest.raises(ValueError) as error:
+        api.feasible_candidates(space, condition, n_feasible, seed=0)
+    assert str(error.value).endswith("The space has 2 distinct combinations. " + hint)
 
 
 def test_unique_stopping_and_final_batch() -> None:

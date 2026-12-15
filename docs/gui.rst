@@ -244,7 +244,8 @@ Choose a candidate source under **Candidates**:
   budget. On a finite discrete product with too few distinct feasible
   combinations, raising the budget does not help once the space is exhausted;
   lower **Candidates per selected point** (or **Number of points to select**)
-  instead.
+  instead, or relax the constraints. The error message names the remedies
+  that can work, for example when no combination satisfies the constraints.
 - **Upload CSV or JSON**: upload candidates from a points CSV or saved design
   JSON. Every row is numbered from 0 in file order.
 

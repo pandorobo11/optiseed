@@ -348,6 +348,18 @@ def test_pool_request_without_constraint_samples_the_whole_space() -> None:
     np.testing.assert_array_equal(pool.points, expected.points)
 
 
+def test_unconstrained_finite_pool_exhaustion() -> None:
+    space = api.Space.from_parameters((api.Boolean("flag"),))
+    request = _pool(space=space, constraint_text="", n_select=1, ratio=10)
+    with pytest.raises(ValueError) as error:
+        request.run()
+    assert str(error.value) == (
+        "expected 10 feasible points, got 2 (evaluated 2, accepted 2, unique 2). "
+        "The finite space is exhausted. The space has 2 distinct combinations. "
+        "Request at most 2 candidates."
+    )
+
+
 def test_build_pool_request_validates() -> None:
     request = _pool()
     assert request.n_feasible == 12

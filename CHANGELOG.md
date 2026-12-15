@@ -44,6 +44,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- Capacity errors for finite discrete spaces now state the number of combinations.
+
 - GitHub Releases now use the corresponding version's changelog section as
   release notes.
 - `QualityReport.centered_discrepancy` now has type `float | None`. It is

@@ -18,7 +18,7 @@ from optiseed.api import (
     Integer,
     Space,
 )
-from optiseed.gui import augmentation, state
+from optiseed.gui import augmentation, candidates, comparison, selection, state
 
 LABELS = ('日,"本"', "true", "  普通 ", " \t普通", "a\rb", "a\nb")
 SPACE = Space.from_parameters(
@@ -47,7 +47,10 @@ def _design(space: Space = SPACE) -> Design:
 def test_parameters_are_copied_and_compared() -> None:
     labels: Any = ["a", "b"]
     levels: Any = [0, 1, 3]
-    params = [Categorical("a", labels), Discrete("b", levels)]
+    params: list[Categorical | Discrete] = [
+        Categorical("a", labels),
+        Discrete("b", levels),
+    ]
     space = Space.from_parameters(params)
     labels.reverse()
     levels[1] = 2
@@ -196,7 +199,7 @@ def test_array_validation(col: int, value: float, tmp_path: Path) -> None:
     points = d.points.copy()
     points[0, col] = value
     for operation in (SPACE.to_records, SPACE.to_unit_cube):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=SPACE.names[col]):
             operation(points)
     with pytest.raises(ValueError):
         replace(d, points=points)
@@ -286,6 +289,13 @@ def test_bad_csv(tmp_path: Path, row: str) -> None:
         {"schema_version": 3},
         {"names": []},
         {"parameters": {}},
+        {"parameters": []},
+        {"parameters": [{"kind": "categorical", "name": "cat", "levels": "ab"}]},
+        {
+            "parameters": [
+                {"kind": "continuous", "name": "rate", "lower": True, "upper": 2}
+            ]
+        },
         {"parameters": [None]},
         {"parameters": [{"kind": "other"}]},
         {"parameters": [{"kind": "boolean", "name": "a", "levels": []}]},
@@ -309,6 +319,11 @@ def test_bad_space(tmp_path: Path, update: dict[str, Any]) -> None:
         {"space": {"parameters": [], "schema_version": 2}},
         {"extra": 0},
         {"points": {}},
+        {"points": []},
+        {"points": ["abcde"]},
+        {"points": [[0, 1, 1, "unknown", True]]},
+        {"points": [[0, 1, 0.3, "true", True]]},
+        {"points": [[0, 1.0, 1, "true", True]]},
         {"points": [[1]]},
         {"points": [[1] * 6]},
         {"points": [[0, True, 1, "true", True]]},
@@ -345,6 +360,24 @@ def test_unsupported_operations() -> None:
         lambda: api.parse_constraint("rate > 0", SPACE),
         lambda: api.feasible_candidates(SPACE, "rate > 0", 1),
         lambda: state.space_rows(SPACE),
+        lambda: state.build_request(
+            n_samples=1, space=SPACE, method="lhs", config_values={}, seed_text=""
+        ),
+        lambda: augmentation.build_augment_request(
+            existing=d.points,
+            n_new=1,
+            space=SPACE,
+            method="gfp",
+            config_values={},
+            seed_text="",
+        ),
+        lambda: selection.build_select_request(
+            candidates=d.points, n_samples=1, space=SPACE, criterion="maximin"
+        ),
+        lambda: candidates.build_pool_request(
+            space=SPACE, constraint_text="", n_select=1, ratio=2, seed_text=""
+        ),
+        lambda: comparison.cache_key(1, SPACE, "sobol", api.SobolConfig(), 1),
     ):
         with pytest.raises(ValueError, match="mixed"):
             operation()
@@ -352,7 +385,7 @@ def test_unsupported_operations() -> None:
 
 @pytest.mark.parametrize("case", ["normal", "narrow"])
 def test_main_bytes(case: str, tmp_path: Path) -> None:
-    # Captured on 6bca7a2 with NumPy 2.5.5 and SciPy 1.18.1. Avoid
+    # Captured on 5d6715c with NumPy 2.5.5 and SciPy 1.18.1. Avoid
     # platform-dependent L-BFGS-B rounding in the ordinary 2D case.
     reference = json.loads(
         Path(__file__).with_name("continuous_main.json").read_bytes()
@@ -389,3 +422,43 @@ def test_main_bytes(case: str, tmp_path: Path) -> None:
             space, lambda x: np.ones(len(x), bool), 3, seed=1
         )
         assert pool.points.tobytes().hex() == reference["pool"]
+
+        if case == "normal":
+            for method in api.list_augment_methods():
+                config = (
+                    api.MaxProConfig(continuous=False) if method == "maxpro" else None
+                )
+                augmented = api.augment(
+                    [[0.0, 0.0]], 3, space, method, seed=1, config=config
+                )
+                assert (
+                    augmented.points.tobytes().hex() == reference[f"augment-{method}"]
+                )
+            for criterion in (api.SelectConfig(), api.SelectConfig(criterion="maxpro")):
+                selected = api.select(
+                    np.array([[0, 0], [0, 1], [2, 0], [2, 1], [1, 0.5]]),
+                    3,
+                    space=space,
+                    config=criterion,
+                )
+                assert (
+                    selected.points.tobytes().hex()
+                    == reference[f"select-{criterion.criterion}"]
+                )
+
+
+@pytest.mark.parametrize(
+    ("lo", "hi"), [(1, 1), (0, np.inf), (-1e308, 1e308), (0, 10**400)]
+)
+def test_invalid_continuous(lo: float, hi: float) -> None:
+    with pytest.raises(ValueError, match="rate"):
+        Continuous("rate", lo, hi)
+
+
+def test_mixed_exact_bounds() -> None:
+    space = Space.from_parameters((Continuous("rate", 0, 2**53), Boolean("flag")))
+    with pytest.raises(ValueError, match="rate"):
+        space.from_records([{"flag": False, "rate": 2**53 + 1}])
+    for value in (np.nextafter(1.0, 2.0), np.nan):
+        with pytest.raises(ValueError, match="rate"):
+            SPACE.from_records([{**ROW, "rate": value}])

@@ -532,6 +532,9 @@ def list_methods() -> list[Method]:
 def save_design(design: Design, path: str | PathLike[str]) -> None:
     """Save a design as JSON.
 
+    Mixed designs use schema v2 with typed point values. Continuous designs
+    retain schema v1.
+
     Parameters
     ----------
     design : Design
@@ -599,6 +602,9 @@ def save_points(
 ) -> None:
     """Save points as CSV with a header row of ``space.names``.
 
+    Integer columns use decimal integers, categories use their labels and
+    booleans use lowercase ``true`` and ``false``.
+
     Parameters
     ----------
     points : array_like
@@ -648,8 +654,7 @@ def load_points(path: str | PathLike[str], *, space: Space) -> npt.NDArray[np.fl
     ------
     ValueError
         If the header does not match, rows have inconsistent column counts, or
-        a value is not a finite number within the bounds. The message names
-        the offending line.
+        a value is invalid for its parameter. The message names the offending line.
     OSError
         If the file cannot be read.
 
@@ -709,8 +714,8 @@ def load_space(path: str | PathLike[str]) -> Space:
     Parameters
     ----------
     path : str or os.PathLike
-        A version 2 file with ``parameters``, or an object with the key ``"bounds"`` (a list of
-        ``[lower, upper]`` pairs, one per dimension) and optionally
+        A version 2 file with ``parameters``, or an object with the key ``"bounds"``
+        (a list of ``[lower, upper]`` pairs, one per dimension) and optionally
         ``"names"`` (a list of strings), for example
         ``{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}``.
 
@@ -722,7 +727,8 @@ def load_space(path: str | PathLike[str]) -> Space:
     Raises
     ------
     ValueError
-        If the file is not UTF-8 text, is not valid JSON, has invalid keys, or does not describe a valid space.
+        If the file is not UTF-8 text, is not valid JSON, has invalid keys,
+        or does not describe a valid space.
     OSError
         If the file cannot be read.
 

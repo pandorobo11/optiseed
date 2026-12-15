@@ -679,7 +679,7 @@ def space_from_file(name: str, data: bytes) -> api.Space:
         File content: either a space file as read by
         :func:`optiseed.api.load_space` or a
         design file written by :func:`optiseed.api.save_design`, recognized by
-        its ``"schema_version"`` key.
+        a schema version without a top-level ``"parameters"`` key.
 
     Returns
     -------
@@ -1154,6 +1154,7 @@ def build_request(
         raise ValueError(f"expected the number of points to be >= 1, got {n_samples}")
     if not isinstance(space, api.Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
+    _check_gui_space(space)
     return SampleRequest(
         n_samples=n_samples,
         space=space,

@@ -214,6 +214,7 @@ def parse_constraint(text: str, space: api.Space) -> api.ConstraintExpression | 
     ...
     ValueError: line 1, column 5: unknown name 'c', expected one of ('a', 'b')
     """
+    state._check_gui_space(space)
     if is_blank(text):
         return None
     return api.parse_constraint(text, space)

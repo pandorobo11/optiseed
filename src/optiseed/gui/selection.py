@@ -360,6 +360,7 @@ def build_select_request(
     """  # noqa: E501
     if not isinstance(space, api.Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
+    state._check_gui_space(space)
     points: npt.NDArray[np.float64] | None = None
     filtered: candidate_sources.FilteredCandidates | None = None
     if pool is not None:

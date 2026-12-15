@@ -531,6 +531,7 @@ def build_augment_request(
     """  # noqa: E501
     if not isinstance(space, api.Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
+    state._check_gui_space(space)
     points = np.asarray(existing, dtype=np.float64)
     if points.ndim != 2 or points.shape[1] != space.n_dim:
         raise ValueError(

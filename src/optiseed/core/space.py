@@ -81,7 +81,8 @@ class Continuous:
         lower, upper = _number(self.name, self.lower), _number(self.name, self.upper)
         if not 0 < upper - lower < float("inf"):
             raise ValueError(
-                f"expected positive finite width for {self.name!r}, got {lower}, {upper}"
+                f"expected positive finite width for {self.name!r}, "
+                f"got {lower}, {upper}"
             )
         object.__setattr__(self, "lower", lower)
         object.__setattr__(self, "upper", upper)
@@ -119,12 +120,14 @@ class Integer:
                 or abs(int(value)) >= 2**53
             ):
                 raise ValueError(
-                    f"expected integer {key} with magnitude < 2**53 for {self.name!r}, got {value!r}"
+                    f"expected integer {key} with magnitude < 2**53 for {self.name!r}, "
+                    f"got {value!r}"
                 )
             object.__setattr__(self, key, int(value))
         if not 2 <= self.upper - self.lower + 1 <= 2**51:
             raise ValueError(
-                f"expected 2 to 2**51 levels for {self.name!r}, got [{self.lower}, {self.upper}]"
+                f"expected 2 to 2**51 levels for {self.name!r}, "
+                f"got [{self.lower}, {self.upper}]"
             )
 
 
@@ -164,7 +167,8 @@ class Discrete:
             for a, b in pairwise(levels)
         ):
             raise ValueError(
-                f"expected increasing levels with distinct normalized values for {self.name!r}, got {levels!r}"
+                f"expected strictly increasing normalized levels for {self.name!r}, "
+                f"got {levels!r}"
             )
         object.__setattr__(self, "levels", levels)
 
@@ -252,7 +256,9 @@ def _decode(parameter: Parameter, value: float) -> RecordValue:
     return float(value)
 
 
-def _encode(parameter: Parameter, value: object, index: int) -> float:
+def _encode(
+    parameter: Integer | Discrete | Categorical | Boolean, value: object, index: int
+) -> float:
     if isinstance(parameter, Categorical):
         if isinstance(value, str) and value in parameter.levels:
             return float(parameter.levels.index(value))
@@ -269,7 +275,7 @@ def _encode(parameter: Parameter, value: object, index: int) -> float:
         ):
             return float(value)
         expected = f"an integer in [{parameter.lower}, {parameter.upper}]"
-    elif isinstance(parameter, Discrete):
+    else:
         if (
             isinstance(value, int | float)
             and not isinstance(value, bool)
@@ -277,8 +283,6 @@ def _encode(parameter: Parameter, value: object, index: int) -> float:
         ):
             return float(value)
         expected = f"one of {parameter.levels!r}"
-    else:
-        return _number(parameter.name, value)
     raise ValueError(
         f"expected {expected} for {parameter.name!r} at record {index}, got {value!r}"
     )
@@ -302,6 +306,14 @@ class Space:
         with ``=``, ``+``, ``-`` or ``@`` after optional whitespace and double
         quotes (spreadsheets may import CSV files with other separators).
 
+    Attributes
+    ----------
+    parameters : tuple
+        Columns in declaration order. The bounds constructor creates a
+        Continuous parameter for every column. Use ``from_parameters`` for
+        other kinds. Integer and Discrete coordinates are actual values,
+        Categorical coordinates are zero-based indices and Boolean uses 0/1.
+
     Raises
     ------
     ValueError
@@ -311,7 +323,8 @@ class Space:
     -----
     Instances are immutable: ``bounds`` is a private read-only copy, so
     neither assignment to its elements nor changes to the caller's array
-    affect the space. Two spaces are equal when their ordered parameters, including kinds and levels, are equal. Spaces are unhashable.
+    affect the space. Two spaces are equal when their ordered parameters,
+    including kinds and levels, are equal. Spaces are unhashable.
 
     Examples
     --------
@@ -375,7 +388,9 @@ class Space:
             raise ValueError("expected only continuous parameters, got a mixed space")
 
     def _validate_points(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
-        array = validate_points(points, self.bounds)
+        array = validate_points(
+            points, self.bounds, names=self.names if self._mixed else ()
+        )
         if self._mixed:
             for i, p in enumerate(self.parameters):
                 if isinstance(p, Continuous):
@@ -390,7 +405,8 @@ class Space:
                 if not valid.all():
                     row = int(np.flatnonzero(~valid)[0])
                     raise ValueError(
-                        f"expected {expected} for {p.name!r} at row {row}, got {values[row]!r}"
+                        f"expected {expected} for {p.name!r} at row {row}, "
+                        f"got {values[row]!r}"
                     )
         return array
 
@@ -552,7 +568,13 @@ class Space:
                         f"expected a real number for {name!r} at record {index}, "
                         f"got {type(value).__name__}"
                     )
-                _check_exact_bounds(value, self.bounds[column], index, column)
+                _check_exact_bounds(
+                    value,
+                    self.bounds[column],
+                    index,
+                    column,
+                    name if self._mixed else None,
+                )
                 row.append(value)
             rows.append(row)
         return self._validate_points(rows)
@@ -681,7 +703,11 @@ def _validate_names(names: object, n_dim: int) -> tuple[str, ...]:
 
 
 def _check_exact_bounds(
-    value: Real, bounds: npt.NDArray[np.float64], row: int, column: int
+    value: Real,
+    bounds: npt.NDArray[np.float64],
+    row: int,
+    column: int,
+    name: str | None,
 ) -> None:
     """Check ``value`` against ``bounds`` before float64 rounding.
 
@@ -709,4 +735,5 @@ def _check_exact_bounds(
     raise ValueError(
         f"expected points within bounds, got {exact!r} at row {row}, "
         f"dimension {column} outside [{lower!r}, {upper!r}]"
+        + (f" ({name!r})" if name else "")
     )

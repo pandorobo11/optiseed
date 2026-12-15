@@ -392,6 +392,19 @@ def test_maximin_breaks_numeric_ties_by_full_distance() -> None:
         assert len({tuple(row) for row in full.points}) == 8
 
 
+def test_maxpro_select_fallback_uses_mixed_maximin() -> None:
+    space = api.Space.from_parameters(
+        (api.Continuous("x", 0, 1), api.Continuous("y", 0, 1), api.Boolean("b"))
+    )
+    existing = [[0.0, 0.0, 0], [0.0, 1.0, 0]]
+    # Both candidates share x with the existing rows, so every MaxPro score is
+    # infinite. The first is farther in D but repeats an existing (x, y).
+    pool = [[0.0, 0.0, 1], [0.0, 0.5, 0]]
+    config = api.SelectConfig("maxpro")
+    chosen = api.select(pool, 1, space=space, existing=existing, config=config)
+    assert chosen.indices.tolist() == [1]
+
+
 @pytest.mark.parametrize("method", ["gfp", "best-candidate"])
 def test_maximin_numeric_projection_is_space_filling(method: api.Method) -> None:
     space = api.Space.from_parameters(

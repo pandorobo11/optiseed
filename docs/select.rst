@@ -118,7 +118,9 @@ versions).
 
 - When no ``existing`` points are provided, the first selected point is the
   candidate closest to the center of the unit cube.
-- Ties go to the candidate with the earlier row index.
+- Ties go to the candidate with the earlier row index. With ``"maximin"`` in a
+  space with both numeric and nominal columns, a tie in the score first goes
+  to the larger mixed distance (see :ref:`choosing-mixed-spaces`).
 - Duplicate candidates and candidates equal to an ``existing`` point are
   skipped automatically (for duplicate candidates, only the first occurrence
   can be chosen). If fewer than ``n_samples`` distinct selectable candidates

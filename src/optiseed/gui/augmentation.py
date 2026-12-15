@@ -460,7 +460,8 @@ def read_points_file(
     >>> read_points_file("points.csv", b"a\\n0.25\\n", space).tolist()
     [[0.25]]
     >>> design = api.sample(2, api.Space([[0.0, 2.0]], ("a",)), "sobol", seed=0)
-    >>> read_points_file("design.json", state.design_json(design), space)
+    >>> data = state.design_json(design)
+    >>> read_points_file("design.json", data, space)  # doctest: +ELLIPSIS
     Traceback (most recent call last):
     ...
     optiseed.gui.augmentation.SpaceMismatchError: the space of 'design.json' ...

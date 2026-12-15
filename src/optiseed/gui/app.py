@@ -751,7 +751,8 @@ def _select_tab(inputs: SharedInputs) -> None:
     generate = source == candidates.GENERATE
     constraint_text, constraint, constraint_error = _constraint_input(space)
     if generate and space is not None and constraint is None and not constraint_error:
-        # Without constraints, Generate or Augment do at least as well.
+        # Without constraints, point to Generate and Augment, which are not
+        # limited to a finite pool.
         st.info(t(UNCONSTRAINED_HINT))
     uploaded: npt.NDArray[np.float64] | None = None
     candidates_error = ""

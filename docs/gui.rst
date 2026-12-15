@@ -274,10 +274,11 @@ disable **Select** until fixed. You can also enter **Existing points
 you already have.
 
 When no constraints are set on a generated pool, the tab shows a note
-recommending the **Generate** tab—or the **Augment** tab if you have existing
+suggesting the **Generate** tab—or the **Augment** tab if you have existing
 points. Those tabs can place points anywhere in the space, and their
-``maxpro`` method optimizes the whole design rather than picking greedily from
-a pool (see :doc:`methods/choosing`).
+``maxpro`` method keeps improving the new points together rather than only
+picking them greedily from a pool; existing points stay fixed (see
+:doc:`methods/choosing`).
 
 Set **Number of points to select**, pick a **Criterion** (``maximin`` or
 ``maxpro``), and press **Select**. Results show the selected points and their

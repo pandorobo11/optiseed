@@ -47,8 +47,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
 ### Changed
 
 - When the GUI's Select tab generates a candidate pool without constraints, it
-  now displays a hint recommending the Generate tab (or the Augment tab when
-  existing points are provided), which usually produces a better design.
+  now displays a hint suggesting the Generate tab (or the Augment tab when
+  existing points are provided), which is not limited to a finite pool.
 - Capacity errors for finite discrete spaces now state the number of combinations.
 
 - GitHub Releases now use the corresponding version's changelog section as

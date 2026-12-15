@@ -474,7 +474,8 @@ def cell_levels(
     Traceback (most recent call last):
     ...
     ValueError: row 3: expected levels as comma-separated values such as \
-a, b, c, not a JSON array, got '["a", "b"]'
+a, b, c, not a JSON array, got '["a", "b"]' (to keep the brackets in labels, \
+quote the first one, such as "[low", high])
     >>> cell_levels("0, , 2", 4, "discrete")
     Traceback (most recent call last):
     ...
@@ -499,10 +500,13 @@ a, b, c, not a JSON array, got '["a", "b"]'
         and text.endswith("]")
         and (fields is None or len(fields) > 1)
     ):
-        raise ValueError(
-            f"{expected}, not a JSON array, got {cell!r} (to keep the brackets in "
-            'labels, quote the first one, such as "[low", high])'
+        hint = (
+            ' (to keep the brackets in labels, quote the first one, such as "[low", '
+            "high])"
+            if kind == "categorical"
+            else ""
         )
+        raise ValueError(f"{expected}, not a JSON array, got {cell!r}{hint}")
     if fields is None:
         raise ValueError(f"{expected}, got {cell!r} ({problem})")
     if kind == "categorical":

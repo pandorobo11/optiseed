@@ -200,8 +200,7 @@ def test_kind_switch_clears_values_and_builds_the_space() -> None:
         (
             {2: {"levels": "[0, 1, 3]"}},
             "row 3: expected levels as comma-separated values such as 0, 0.5, 2, "
-            "not a JSON array, got '[0, 1, 3]' (to keep the brackets in labels, "
-            'quote the first one, such as "[low", high])',
+            "not a JSON array, got '[0, 1, 3]'",
             {2: {"levels": "0, 1, 3"}},
         ),
         (

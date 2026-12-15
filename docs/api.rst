@@ -114,7 +114,7 @@ Data types
 
 .. autoclass:: Boolean
 
-.. autoclass:: Space
+.. autoclass:: Space(bounds, names=())
    :members: from_parameters, n_dim, to_unit_cube, from_unit_cube, to_records, from_records
 
 Record values now have type ``float | int | str | bool``. For a continuous

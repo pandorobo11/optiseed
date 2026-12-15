@@ -1184,6 +1184,7 @@ def points_table(design: api.Design) -> dict[str, list[float]]:
     >>> sorted(points_table(design)["a"])
     [0.25, 0.75]
     """
+    _check_gui_space(design.space)
     return {
         name: design.points[:, column].tolist()
         for column, name in enumerate(design.space.names)

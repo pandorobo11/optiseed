@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from itertools import pairwise
 from numbers import Integral, Rational, Real
@@ -197,7 +197,10 @@ class Categorical:
     def __post_init__(self) -> None:
         _check_levels(self.name, self.levels)
         try:
-            labels = _validate_names(self.levels, len(self.levels))
+            labels = _validate_names(
+                tuple(str.__str__(v) if isinstance(v, str) else v for v in self.levels),
+                len(self.levels),
+            )
         except ValueError as error:
             raise ValueError(f"invalid labels for {self.name!r}: {error}") from error
         object.__setattr__(self, "levels", labels)
@@ -340,7 +343,10 @@ class Space:
     bounds: npt.NDArray[np.float64]
     names: tuple[str, ...] = ()
     parameters: tuple[Parameter, ...] = field(init=False, repr=False)
-    _mixed: bool = field(init=False, repr=False)
+    # dataclasses.replace forwards init fields, including this private one.
+    _mixed_parameters: tuple[Parameter, ...] = field(
+        default=(), kw_only=True, repr=False
+    )
 
     @classmethod
     def from_parameters(cls, parameters: Sequence[Parameter]) -> Space:
@@ -373,15 +379,17 @@ class Space:
                 f"expected a non-empty sequence of parameters, got {parameters!r}"
             )
         params = tuple(parameters)
-        space = cls(
+        return cls(
             np.array([_bounds(p) for p in params], dtype=np.float64),
             tuple(p.name for p in params),
+            _mixed_parameters=params
+            if any(not isinstance(p, Continuous) for p in params)
+            else (),
         )
-        object.__setattr__(space, "parameters", params)
-        object.__setattr__(
-            space, "_mixed", any(not isinstance(p, Continuous) for p in params)
-        )
-        return space
+
+    @property
+    def _mixed(self) -> bool:
+        return bool(self._mixed_parameters)
 
     def _require_continuous(self) -> None:
         if self._mixed:
@@ -412,6 +420,13 @@ class Space:
 
     def __post_init__(self) -> None:
         bounds = as_float_array(self.bounds, "bounds")
+        if self._mixed and not np.array_equal(
+            bounds, [_bounds(p) for p in self._mixed_parameters]
+        ):
+            raise ValueError(
+                "expected bounds matching the mixed space parameters, got different "
+                "bounds. Use Space.from_parameters to change them"
+            )
         if bounds.ndim != 2 or bounds.shape[1] != 2 or bounds.shape[0] < 1:
             raise ValueError(
                 f"expected bounds of shape (n_dim, 2) with n_dim >= 1, "
@@ -436,15 +451,18 @@ class Space:
         bounds.setflags(write=False)
         object.__setattr__(self, "bounds", bounds)
         object.__setattr__(self, "names", _validate_names(self.names, len(bounds)))
-        object.__setattr__(
-            self,
-            "parameters",
-            tuple(
+        if self._mixed:
+            parameters = tuple(
+                p if p.name == name else replace(p, name=name)
+                for p, name in zip(self._mixed_parameters, self.names, strict=True)
+            )
+            object.__setattr__(self, "_mixed_parameters", parameters)
+        else:
+            parameters = tuple(
                 Continuous(name, lo, hi)
                 for name, (lo, hi) in zip(self.names, bounds.tolist(), strict=True)
-            ),
-        )
-        object.__setattr__(self, "_mixed", False)
+            )
+        object.__setattr__(self, "parameters", parameters)
 
     @property
     def n_dim(self) -> int:

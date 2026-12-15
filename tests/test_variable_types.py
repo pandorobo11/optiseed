@@ -1,7 +1,12 @@
 """Typed columns, external representations and continuous compatibility."""
 
+import copy
 import json
+import pickle
+import sys
+from collections.abc import Callable
 from dataclasses import FrozenInstanceError, replace
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +47,61 @@ def _design(space: Space = SPACE) -> Design:
         42,
         {"optiseed": "test", "numpy": "test", "scipy": "test"},
     )
+
+
+REPLACERS: list[Callable[..., Space]] = [replace]
+if sys.version_info >= (3, 13):
+    REPLACERS.append(copy.replace)
+
+
+@pytest.mark.parametrize("replace_space", REPLACERS)
+def test_replace_space(replace_space: Callable[..., Space]) -> None:
+    names = ("r", "d", "s", "solver2", "enabled")
+    renamed = replace_space(SPACE, names=names)
+    assert renamed.names == names
+    assert renamed.parameters == tuple(
+        replace(p, name=name) for p, name in zip(SPACE.parameters, names, strict=True)
+    )
+    with pytest.raises(ValueError, match="mixed"):
+        api.sample(2, renamed, "sobol", seed=1)
+    with pytest.raises(ValueError, match="unique"):
+        replace_space(SPACE, names=("x",) * SPACE.n_dim)
+    assert replace_space(renamed, bounds=SPACE.bounds.copy()) == renamed
+    changed = SPACE.bounds.copy()
+    changed[0, 1] = 2
+    with pytest.raises(ValueError, match=r"Space\.from_parameters"):
+        replace_space(SPACE, bounds=changed)
+    for space in (
+        Space(np.array([[0, 1]])),
+        Space.from_parameters([Continuous("x", 0, 1)]),
+    ):
+        assert replace_space(
+            space, bounds=[[2, 3]], names=("y",)
+        ) == Space.from_parameters([Continuous("y", 2, 3)])
+
+
+def test_copy_mixed_space() -> None:
+    for space in (
+        copy.copy(SPACE),
+        copy.deepcopy(SPACE),
+        pickle.loads(pickle.dumps(SPACE)),
+    ):
+        assert space.parameters == SPACE.parameters
+        assert space.to_records(_design().points) == [ROW]
+
+
+def test_enum_label_csv(tmp_path: Path) -> None:
+    class Solver(str, Enum):  # noqa: UP042 - StrEnum hides the formatting bug.
+        B = "b"
+
+    solver = Categorical("solver", ("a", Solver.B))
+    assert type(solver.levels[1]) is str
+    space = Space.from_parameters([solver])
+    path = tmp_path / "points.csv"
+    points = space.from_records([{"solver": "b"}])
+    api.save_points(points, path, space=space)
+    assert path.read_bytes() == b"solver\nb\n"
+    np.testing.assert_array_equal(api.load_points(path, space=space), points)
 
 
 def test_parameters_are_copied_and_compared() -> None:
@@ -360,6 +420,8 @@ def test_unsupported_operations() -> None:
         lambda: api.parse_constraint("rate > 0", SPACE),
         lambda: api.feasible_candidates(SPACE, "rate > 0", 1),
         lambda: state.space_rows(SPACE),
+        lambda: state.points_table(d),
+        lambda: candidates.constraint_placeholder(SPACE),
         lambda: state.build_request(
             n_samples=1, space=SPACE, method="lhs", config_values={}, seed_text=""
         ),

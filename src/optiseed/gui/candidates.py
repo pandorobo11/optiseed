@@ -142,6 +142,7 @@ def constraint_placeholder(
     `a b` <= 0.5
     # one condition per line; every line must hold
     """
+    state._check_gui_space(space)
     centers = space.bounds.mean(axis=1)
     if space.n_dim == 1:
         condition = f"{quote_name(space.names[0], 0)} <= {_rounded(centers[0])}"

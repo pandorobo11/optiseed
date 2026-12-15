@@ -16,12 +16,13 @@ from optiseed.metrics import covering
 
 _BLOCK_ELEMENTS = 262144
 SLICE_ALLOWANCE = 1.5
-"""Factor by which the numeric projection may be denser than one slice.
+"""Allowance factor on the numeric-projection spacing relative to one slice.
 
-See :meth:`Geometry.spread`. ``1`` balances the two nearest-neighbor
-scales and costs accuracy when the response differs entirely between
-nominal levels; ``1.5`` kept the gains for shared responses without such
-losses in ``devdocs/research/categorical-distance.md``.
+See :meth:`Geometry.spread`. A value of ``1`` matches the two
+nearest-neighbor scales but hurts accuracy when the response differs
+completely across nominal levels; ``1.5`` retained the gains for shared
+responses without those losses in
+``devdocs/research/categorical-distance.md``.
 """
 
 
@@ -59,17 +60,18 @@ class Geometry:
         """Squared factor between numeric-projection and full maximin distances.
 
         A nominal mismatch adds 1 to the squared distance, far more than the
-        nearest-neighbor gaps of a typical design, so plain maximin spreads
-        points only within each combination of nominal levels (slice) and
-        lets points of different slices coincide in the numeric columns.
-        As in the optimal sliced LHD criterion of Ba, Myers & Brenneman
-        (2015, *Technometrics* 57(4), 479-487), the numeric projection of
-        the whole design should stay space-filling too. With ``T`` slices,
-        ``p`` numeric columns, and ``total`` points, the numeric projection
-        holds about ``min(T, total)`` times as many points as a slice, so its
-        nearest-neighbor distances are smaller by ``min(T, total) ** (1/p)``.
-        Candidates score ``min(D2, spread * N2)``, where ``N2`` is the squared
-        distance over numeric columns and
+        typical nearest-neighbor squared distance, so plain maximin spreads
+        points only within each nominal-level combination (slice) and allows
+        points in different slices to coincide in the numeric columns. As in
+        the optimal sliced LHD criterion of Ba, Myers & Brenneman (2015,
+        *Technometrics* 57(4), 479-487), the numeric projection of the whole
+        design should stay space-filling too. With ``T`` slices, ``p``
+        numeric columns, and ``total`` points, the numeric projection holds
+        about ``min(T, total)`` times as many points as a slice, so its
+        nearest-neighbor distances scale down by ``min(T, total) ** (1/p)``.
+        Each candidate is scored by ``min(D2, spread * N2)``, where ``D2`` is
+        the squared mixed distance, ``N2`` is the squared distance over
+        numeric columns, and
         ``spread = (SLICE_ALLOWANCE * min(T, total) ** (1/p)) ** 2``.
         """
         if not self.split:

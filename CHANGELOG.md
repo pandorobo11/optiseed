@@ -8,18 +8,19 @@ uses Semantic Versioning, including during the pre-1.0 period.
 ### Changed
 
 - In spaces with both numeric and categorical or boolean columns, `"gfp"`,
-  `"best-candidate"` and `select` with `"maximin"` keep points with different
-  levels from repeating nearly the same numeric values where the numeric
-  columns leave room for it. A candidate scores the smaller of its nearest
+  `"best-candidate"`, and `select` with `"maximin"` now avoid placing points
+  with different levels at nearly the same numeric values when the numeric
+  columns have room. Each candidate is scored by the smaller of its nearest
   mixed distance and κ times its nearest distance over the numeric columns,
-  with κ = 1.5 · min(T, n)^(1/p) for T level combinations, p numeric columns
-  and n points (as in optimal sliced Latin hypercube designs). In the 2 to 5
-  numeric dimensions studied, the smallest numeric gap grows 1.5 to 7 times on
-  average, while `min_distance` drops by up to 13% and `covering_radius` grows
-  by up to 9%. Fixed-seed points of these methods change in such spaces, as do
-  `select` results with `"maxpro"` when a step falls back to maximin because
-  every candidate scores infinity; continuous-only spaces, and spaces without
-  numeric or without nominal columns, keep their points.
+  with κ = 1.5 · min(T, n)^(1/p) for T level combinations, p numeric columns,
+  and n points (as in optimal sliced Latin hypercube designs). Across the 2 to
+  5 numeric dimensions studied, the smallest numeric gap increases by a factor
+  of 1.5 to 7 on average, while `min_distance` drops by up to 13% and
+  `covering_radius` increases by up to 9%. Fixed-seed points for these methods
+  change in such spaces, as do `select` results with `"maxpro"` when a step
+  falls back to maximin because every candidate has an infinite score.
+  Continuous-only spaces, as well as spaces with only numeric or only nominal
+  columns, keep their fixed-seed points.
 
 ## [0.3.0] - 2026-12-16
 

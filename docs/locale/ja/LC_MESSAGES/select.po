@@ -83,8 +83,8 @@ msgstr "選択処理は完全に決定論的であり、乱数もシードも使
 msgid "When no ``existing`` points are provided, the first selected point is the candidate closest to the center of the unit cube."
 msgstr "``existing`` が指定されていない場合、最初に選ばれる点は単位超立方体の中心に最も近い候補点です。"
 
-msgid "Ties go to the candidate with the earlier row index. With ``\"maximin\"`` in a space with both numeric and nominal columns, a tie in the score first goes to the larger mixed distance (see :ref:`choosing-mixed-spaces`)."
-msgstr "同点の場合は、行インデックスが小さい候補点が選ばれます。数値列と名義列が混在する空間の ``\"maximin\"`` では、スコアが同点のとき、まず混合距離の大きい候補点が選ばれます（ :ref:`choosing-mixed-spaces` を参照）。"
+msgid "Ties go to the candidate with the earlier row index. With ``\"maximin\"`` in a space with both numeric and nominal columns, tied scores are broken first in favor of the larger mixed distance (see :ref:`choosing-mixed-spaces`)."
+msgstr "同点の場合は、行インデックスが小さい候補点が選ばれます。数値列と名義列が混在する空間で ``\"maximin\"`` を用いる場合、スコアが同点であればまず混合距離の大きい候補点が選ばれます（ :ref:`choosing-mixed-spaces` を参照）。"
 
 msgid "Duplicate candidates and candidates equal to an ``existing`` point are skipped automatically (for duplicate candidates, only the first occurrence can be chosen). If fewer than ``n_samples`` distinct selectable candidates remain, :class:`ValueError` is raised."
 msgstr "重複する候補点および ``existing`` と一致する候補点は自動的にスキップされます（重複する候補点については最初に出現した行のみが選択対象となります）。選択可能な相異なる候補点が ``n_samples`` 未満しか残らない場合は :class:`ValueError` が送出されます。"

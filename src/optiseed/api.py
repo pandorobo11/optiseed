@@ -352,11 +352,12 @@ def select(
 
     In mixed spaces the center uses numeric columns only (first candidate
     if none). Nominal mismatches contribute one to squared distance. When
-    the space has both numeric and nominal columns, ``"maximin"`` scores the
-    smaller of the squared distance and ``kappa**2`` times the squared
-    distance over numeric columns, ``kappa = 1.5 * min(T, n) ** (1/p)`` for
-    ``T`` level combinations, ``p`` numeric columns and ``n`` existing plus
-    selected points; ties in this score go to the larger squared distance.
+    the space has both numeric and nominal columns, ``"maximin"`` scores
+    each candidate by the smaller of its squared mixed distance and
+    ``kappa**2`` times its squared distance over numeric columns, where
+    ``kappa = 1.5 * min(T, n) ** (1/p)`` for ``T`` nominal-level
+    combinations, ``p`` numeric columns, and ``n`` existing plus selected
+    points. Ties in this score go to the larger squared mixed distance.
     MaxPro uses declared level counts in equation (9) of Joseph, Gul and Ba
     (2020). A step with only infinite scores falls back to maximin.
 

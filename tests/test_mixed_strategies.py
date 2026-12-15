@@ -181,7 +181,21 @@ def test_no_feasible_combination() -> None:
     assert str(error.value) == (
         "expected 1 feasible point, got 0 (evaluated 2, accepted 0, unique 0). "
         "The finite space is exhausted. The space has 2 distinct combinations. "
-        "Request fewer candidates or relax the constraint."
+        "Relax the constraint."
+    )
+
+
+def test_capacity_beyond_integer_string_limit() -> None:
+    space = api.Space.from_parameters(
+        tuple(api.Integer(f"x{i}", 0, 2**51 - 1) for i in range(281))
+    )
+    with pytest.raises(ValueError) as error:
+        api.select([[0] * 281], 2, space=space, existing=[[1] * 281])
+    assert str(error.value) == (
+        "expected n_samples <= 1, got 2. "
+        "The space has about 1.150e+4314 distinct combinations. "
+        "Existing points use 1, leaving about 1.150e+4314 available. "
+        "The candidate pool covers 1 of the available combinations."
     )
 
 

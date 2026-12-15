@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from bisect import bisect_right, insort
 from collections.abc import Iterable
+from decimal import Decimal
 
 import numpy as np
 import numpy.typing as npt
@@ -22,17 +23,25 @@ def capacity(space: Space) -> int | None:
     )
 
 
+def format_count(count: int) -> str:
+    """Keep large counts readable without converting huge integers to strings."""
+    if count >= 10**100:
+        return f"about {Decimal(count):.3e}"
+    return str(count)
+
+
 def capacity_description(space: Space, size: int, used: int = 0) -> str:
     """Explain a finite product, omitting long lists of factors."""
-    total = str(size)
+    total = format_count(size)
     if 2 <= space.n_dim <= 6:
         factors = " \u00d7 ".join(
             str(_count(p)) for p in space.parameters if not isinstance(p, Continuous)
         )
-        total = f"{factors} = {size}"
+        total = f"{factors} = {total}"
     description = f"The space has {total} distinct combinations."
     if used:
-        description += f" Existing points use {used}, leaving {size - used} available."
+        remaining = format_count(size - used)
+        description += f" Existing points use {used}, leaving {remaining} available."
     return description
 
 
@@ -46,7 +55,8 @@ def check_capacity(space: Space, n: int, existing: Points | None = None) -> None
             if used:
                 noun = f"new {noun}"
             raise ValueError(
-                f"expected at most {remaining} {noun}, got {n}. "
+                f"expected at most {format_count(remaining)} {noun}, "
+                f"got {format_count(n)}. "
                 f"{capacity_description(space, size, used)}"
             )
 

@@ -25,7 +25,7 @@ from __future__ import annotations
 import numpy as np
 import numpy.typing as npt
 
-from optiseed.core._mixed import capacity, capacity_description
+from optiseed.core._mixed import capacity, capacity_description, format_count
 from optiseed.core.config import SelectConfig
 from optiseed.core.space import Space
 from optiseed.core.validation import validate_positive_int
@@ -105,7 +105,7 @@ def select_indices(
         if size is not None:
             used = 0 if fixed is None else len(set(map(tuple, fixed)))
             raise ValueError(
-                f"expected n_samples <= {pool.size}, got {count}. "
+                f"expected n_samples <= {pool.size}, got {format_count(count)}. "
                 f"{capacity_description(space, size, used)} "
                 f"The candidate pool covers {pool.size} of the available combinations."
             )

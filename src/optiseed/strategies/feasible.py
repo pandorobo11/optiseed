@@ -13,6 +13,7 @@ from optiseed.core._mixed import (
     capacity_description,
     decode_ids,
     draw_ids,
+    format_count,
     from_grid,
 )
 from optiseed.core.constraint import ConstraintExpression, parse_constraint
@@ -168,12 +169,17 @@ def feasible_candidates(
     if space._mixed:
         if size_limit is not None and evaluated == size_limit:
             noun = "point" if target == 1 else "points"
+            if not collected:
+                hint = "Relax the constraint."
+            elif accepted < evaluated:
+                hint = "Request fewer candidates or relax the constraint."
+            else:
+                hint = "Request fewer candidates."
             raise ValueError(
-                f"expected {target} feasible {noun}, got {collected} "
+                f"expected {format_count(target)} feasible {noun}, got {collected} "
                 f"(evaluated {evaluated}, accepted {accepted}, unique {collected}). "
                 "The finite space is exhausted. "
-                f"{capacity_description(space, size_limit)} "
-                "Request fewer candidates or relax the constraint."
+                f"{capacity_description(space, size_limit)} {hint}"
             )
         raise ValueError(
             f"expected {target} feasible points, evaluated {evaluated}, "

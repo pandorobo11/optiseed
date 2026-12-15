@@ -3,8 +3,8 @@ optiseed
 
 ``optiseed`` generates space-filling initial designs (seeds) for optimization
 algorithms such as Bayesian optimization, CMA-ES, and genetic algorithms. It
-depends only on NumPy and SciPy and offers three interfaces over one API: the
-Python package, the ``optiseed`` command, and an optional Streamlit GUI.
+depends only on NumPy and SciPy and offers two interfaces over one API: the
+Python package and an optional Streamlit GUI.
 
 .. doctest::
 
@@ -38,6 +38,5 @@ Python package, the ``optiseed`` command, and an optional Streamlit GUI.
    :maxdepth: 2
    :caption: Interfaces and reference
 
-   cli
    gui
    api

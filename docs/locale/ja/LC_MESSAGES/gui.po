@@ -17,8 +17,8 @@ msgstr "グラフィカルインターフェース（GUI）"
 msgid "The optional GUI is a Streamlit app. Install the ``gui`` extra (see :doc:`getting-started`) and launch it from a terminal:"
 msgstr "オプションの GUI は Streamlit アプリとして提供されます。 ``gui`` extra をインストールし（ :doc:`getting-started` を参照）、ターミナルから起動してください。"
 
-msgid "Any extra flags are forwarded to ``streamlit run``, for example ``optiseed-gui --server.port 8502``. The library and the ``optiseed`` CLI work without the ``gui`` extra installed."
-msgstr "追加のフラグはそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。ライブラリと ``optiseed`` CLI は ``gui`` extra なしでも動作します。"
+msgid "Any extra flags are forwarded to ``streamlit run``, for example ``optiseed-gui --server.port 8502``. The Python library works without the ``gui`` extra installed."
+msgstr "追加のフラグはそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。Python ライブラリは ``gui`` extra なしでも動作します。"
 
 msgid "The page is available in English and Japanese. Switch it at any time with **Language / 言語** at the top of the sidebar; your inputs and results are kept, and the page shows the **Generate** tab. The choice is added to the page URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it, and the browser's Back and Forward buttons return to the previous language. To choose the language at launch, use ``--lang``:"
 msgstr "画面は英語と日本語に対応しています。サイドバー上部の **Language / 言語** でいつでも切り替えられ、入力内容と結果はそのまま保持されます（切り替え後は **生成** （Generate）タブが表示されます）。選択はページの URL に ``?lang=en`` または ``?lang=ja`` として追加されるため、ページを再読み込みしても維持され、ブラウザーの「戻る」「進む」で前の言語に戻ります。起動時に言語を指定するには ``--lang`` を使います:"
@@ -68,8 +68,8 @@ msgstr "``0`` 以上 ``2**63 - 1`` 以下の整数です。空欄にすると新
 msgid "Generate"
 msgstr "生成"
 
-msgid "The **Generate** tab creates a single design with :func:`~optiseed.api.sample`, producing the exact same points as the CLI and Python API for the same inputs."
-msgstr "**生成** タブは :func:`~optiseed.api.sample` を用いて単一の計画を生成します。同じ入力に対して CLI や Python API とまったく同一の点集合を生成します。"
+msgid "The **Generate** tab creates a single design with :func:`~optiseed.api.sample`, producing the exact same points as the Python API for the same inputs."
+msgstr "**生成** タブは :func:`~optiseed.api.sample` を用いて単一の計画を生成します。同じ入力に対して Python API とまったく同一の点集合を生成します。"
 
 msgid "Pick a **Method** (see :doc:`methods/index`) and optionally open **Config** to adjust method settings. Hover each option's help icon for a short description. For ``maxpro``, leave **Auto** checked next to ``swap_iterations`` to scale automatically with the problem size, or uncheck it to enter a custom value."
 msgstr "**手法** を選び（ :doc:`methods/index` を参照）、必要に応じて **設定** を開いて手法の設定を調整します。各オプションのヘルプアイコンにカーソルを合わせると短い説明が表示されます。 ``maxpro`` では ``swap_iterations`` の横の **自動** をオンのままにすると問題サイズに応じて自動設定され、オフにすると任意の値を入力できます。"

@@ -110,16 +110,6 @@ under the same ``optiseed``, NumPy, and SciPy versions and environment (see
    >>> again == design
    True
 
-Command line
-------------
-
-.. code-block:: console
-
-   $ optiseed augment --existing points.csv --space space.json --method gfp --n 10 --seed 1 --out augmented.json
-   wrote 30 points (20 existing + 10 new; gfp, n_dim=2, seed=1) to augmented.json
-
-See :doc:`cli` for all command-line options.
-
 References
 ----------
 

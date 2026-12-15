@@ -17,8 +17,8 @@ msgstr "はじめに"
 msgid "Installation"
 msgstr "インストール"
 
-msgid "``optiseed`` requires Python 3.12 or newer. The library and command-line tool depend only on NumPy and SciPy. The package is not published on PyPI; download the wheel from the repository's GitHub Releases page and install it:"
-msgstr "``optiseed`` には Python 3.12 以上が必要です。ライブラリおよびコマンドラインツールの依存関係は NumPy と SciPy のみです。パッケージは PyPI には公開されていないため、リポジトリの GitHub Releases ページから wheel をダウンロードしてインストールしてください。"
+msgid "``optiseed`` requires Python 3.12 or newer. The library depends only on NumPy and SciPy. The package is not published on PyPI; download the wheel from the repository's GitHub Releases page and install it:"
+msgstr "``optiseed`` には Python 3.12 以上が必要です。ライブラリの依存関係は NumPy と SciPy のみです。パッケージは PyPI には公開されていないため、リポジトリの GitHub Releases ページから wheel をダウンロードしてインストールしてください。"
 
 msgid "To use the optional Streamlit GUI, install the ``gui`` extra:"
 msgstr "オプションの Streamlit GUI を使用する場合は、 ``gui`` extra を併せてインストールしてください。"
@@ -80,8 +80,8 @@ msgstr "**制約領域内でサンプリングする**: :doc:`constraints` で�
 msgid "**Choosing from a grid or candidate pool**: :doc:`select` picks space-filling points from any finite list of allowed points."
 msgstr "**格子や候補プールから選択する**: :doc:`select` では、あらかじめ用意された有限個の候補点から空間充填性の高い点を選択します。"
 
-msgid "**Command line and GUI**: run designs from the terminal with :doc:`cli` or explore them interactively in the browser with :doc:`gui`."
-msgstr "**コマンドラインと GUI**: ターミナルから実行する場合は :doc:`cli` 、ブラウザ上で対話的に探索する場合は :doc:`gui` を参照してください。"
+msgid "**GUI**: explore designs interactively in the browser with :doc:`gui`."
+msgstr "**GUI**: ブラウザ上で計画を対話的に探索する場合は :doc:`gui` を参照してください。"
 
 msgid "Errors"
 msgstr "エラー"

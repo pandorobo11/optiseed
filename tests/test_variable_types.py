@@ -312,8 +312,8 @@ def test_mixed_round_trip(tmp_path: Path) -> None:
         ],
     }
     assert api.load_space(path) == SPACE
-    with pytest.raises(ValueError, match="mixed"):
-        state.space_from_file("space.json", path.read_bytes())
+    assert state.space_from_file("space.json", path.read_bytes()) == SPACE
+    assert state.parse_bounds_rows(state.space_rows(SPACE)) == SPACE
     api.save_design(design, path)
     saved = json.loads(path.read_bytes())
     assert saved["schema_version"] == 2
@@ -321,9 +321,10 @@ def test_mixed_round_trip(tmp_path: Path) -> None:
     assert saved["points"] == [list(r.values()) for r in rows]
     assert list(map(type, saved["points"][0])) == [float, int, float, str, bool]
     assert api.load_design(path) == design
-    with pytest.raises(ValueError, match="mixed"):
-        state.space_from_file("design.json", path.read_bytes())
-    with pytest.raises(ValueError, match="mixed"):
+    assert state.space_from_file("design.json", path.read_bytes()) == SPACE
+    loaded = augmentation.read_points_file("design.json", path.read_bytes(), SPACE)
+    assert loaded.tobytes() == design.points.tobytes()
+    with pytest.raises(augmentation.SpaceMismatchError, match="parameters"):
         augmentation.read_points_file(
             "design.json", path.read_bytes(), Space(np.array([[0, 1]]))
         )
@@ -336,6 +337,9 @@ def test_mixed_round_trip(tmp_path: Path) -> None:
         )
     )
     assert api.load_points(path, space=SPACE).tobytes() == design.points.tobytes()
+    assert state.points_csv(design) == path.read_bytes()
+    uploaded = augmentation.read_points_file("points.csv", path.read_bytes(), SPACE)
+    assert uploaded.tobytes() == design.points.tobytes()
 
 
 @pytest.mark.parametrize(
@@ -424,37 +428,43 @@ def test_v2_continuous_reverts_to_legacy(tmp_path: Path) -> None:
     assert d.space == space and d.to_dict()["schema_version"] == 1
 
 
-def test_unsupported_gui_operations() -> None:
+def test_gui_operations_accept_mixed_spaces() -> None:
     d = _design()
-    for operation in (
-        lambda: state.space_rows(SPACE),
-        lambda: state.points_table(d),
-        lambda: candidates.constraint_placeholder(SPACE),
-        lambda: selection.selected_points_table(
-            api.Selection(np.array([0]), d.points, SPACE, api.SelectConfig())
-        ),
-        lambda: charts.point_records(d, [0]),
-        lambda: state.build_request(
-            n_samples=1, space=SPACE, method="lhs", config_values={}, seed_text=""
-        ),
-        lambda: augmentation.build_augment_request(
-            existing=d.points,
-            n_new=1,
-            space=SPACE,
-            method="gfp",
-            config_values={},
-            seed_text="",
-        ),
-        lambda: selection.build_select_request(
-            candidates=d.points, n_samples=1, space=SPACE, criterion="maximin"
-        ),
-        lambda: candidates.build_pool_request(
-            space=SPACE, constraint_text="", n_select=1, ratio=2, seed_text=""
-        ),
-        lambda: comparison.cache_key(1, SPACE, "sobol", api.SobolConfig(), 1),
-    ):
-        with pytest.raises(ValueError, match="mixed"):
-            operation()
+    assert state.points_table(d) == {name: [value] for name, value in ROW.items()}
+    assert state.parse_bounds_rows(state.space_rows(SPACE)) == SPACE
+    assert (
+        candidates.constraint_placeholder(SPACE, comment="c")
+        == "rate + depth <= 2.5\n# c"
+    )
+    table = selection.selected_points_table(
+        api.Selection(np.array([0]), d.points, SPACE, api.SelectConfig())
+    )
+    assert table == {"index": [0], **{name: [value] for name, value in ROW.items()}}
+    records = charts.point_records(d, [0, 3, 4])
+    assert records == [{"d0": 0.25, "d3": LABELS[0], "d4": "true", "role": "design"}]
+    request = state.build_request(
+        n_samples=2, space=SPACE, method="lhs", config_values={}, seed_text="1"
+    )
+    assert request.run() == api.sample(2, SPACE, "lhs", seed=1)
+    augmented = augmentation.build_augment_request(
+        existing=d.points,
+        n_new=1,
+        space=SPACE,
+        method="gfp",
+        config_values={},
+        seed_text="1",
+    ).run()
+    assert augmented == api.augment(d.points, 1, SPACE, "gfp", seed=1)
+    chosen = selection.build_select_request(
+        candidates=d.points, n_samples=1, space=SPACE, criterion="maximin"
+    ).run()
+    assert np.array_equal(chosen.points, d.points)
+    pool = candidates.build_pool_request(
+        space=SPACE, constraint_text="flag", n_select=1, ratio=2, seed_text="1"
+    ).run()
+    assert pool.points[:, 4].all()
+    key = comparison.cache_key(1, SPACE, "sobol", api.SobolConfig(), 1)
+    assert SPACE.parameters in key
 
 
 @pytest.mark.parametrize("case", ["normal", "narrow"])

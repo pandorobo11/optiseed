@@ -36,9 +36,19 @@ MESSAGES: Final[dict[str, str]] = {
     "sidebar.bounds.text.help": (
         "1 行に 1 次元を 'lower, upper' または 'name, lower, upper' の形式で"
         "入力します。名前はすべての行に付けるか、どの行にも付けないでください。"
+        "テキストで定義できるのは連続の次元だけです。ほかの型は表を使ってください。"
     ),
     "sidebar.bounds.name.help": (
         "省略可能です。名前はすべての行に付けるか、どの行にも付けないでください。"
+    ),
+    "sidebar.bounds.kind.help": (
+        "continuous と integer は lower と upper、discrete と categorical は "
+        "levels を使います。boolean は名前だけで定義できます。型を変えると、"
+        "その型で使わない値は消去されます。"
+    ),
+    "sidebar.bounds.levels.help": (
+        "JSON 配列です。discrete は [0, 1, 3] のような昇順の数値、categorical は "
+        '["low", "high"] のようなテキストのラベルを並べます。'
     ),
     "sidebar.bounds.fill": "表の一括入力・読み込み",
     "sidebar.bounds.fill.n_dim": "次元数",
@@ -142,12 +152,22 @@ MESSAGES: Final[dict[str, str]] = {
         "応答性のため、散布図には選択されなかった候補点 {total} 個のうち "
         "{shown} 個を表示しています。"
     ),
+    "plot.levels_caption": (
+        "カテゴリと真偽の次元は水準を宣言順に表示します。対角のグラフは水準ごとの"
+        "点の数を数え、層被覆の表には含めません。"
+    ),
     "plot.strata": "**層被覆（{n_samples} 個の等間隔の層）**",
     "plot.no_dimensions": "プロットする次元を 1 つ以上選んでください。",
     "plot.nearest_neighbor": "**最近傍距離**",
     "plot.nearest_neighbor.caption": (
         "各点から最も近い点までの、単位超立方体での距離です。0 に向かう裾は"
         "点が集中していることを示します。空いた領域は品質レポートの "
+        "`covering_radius` で確認してください。"
+    ),
+    "plot.nearest_neighbor.caption.mixed": (
+        "各点から最も近い点までの距離を、品質レポートと同じ方法で測ります。"
+        "数値の差は宣言した範囲に対する比、カテゴリや真偽の値の違いは 1 です。"
+        "0 に向かう裾は点が集中していることを示します。空いた領域は品質レポートの "
         "`covering_radius` で確認してください。"
     ),
     # Chart axis, legend and tooltip titles.
@@ -157,6 +177,7 @@ MESSAGES: Final[dict[str, str]] = {
     "chart.to": "終点",
     "chart.role": "役割",
     "chart.nearest_neighbor": "最近傍距離（単位超立方体）",
+    "chart.nearest_neighbor.mixed": "最近傍距離（正規化）",
     # Legend and tooltip labels of the point roles (charts.*_ROLE).
     "chart.role.design": "計画",
     "chart.role.existing": "既存点",
@@ -166,6 +187,11 @@ MESSAGES: Final[dict[str, str]] = {
     # Display column headers of the result tables (not of downloaded files).
     "table.metric": "指標",
     "table.value": "値",
+    # Metrics that are not defined for the kinds of a space.
+    "metrics.not_applicable": "対象外",
+    "metrics.not_applicable.reason": (
+        "対象外: {metrics} は、すべての次元が連続の探索空間でのみ定義されます。"
+    ),
     "table.method": "手法",
     "table.mean_rank": "平均順位",
     "table.pareto": "パレート",

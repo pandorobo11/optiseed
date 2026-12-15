@@ -116,6 +116,19 @@ def _table_key(app: AppTest) -> str:
     return f"space:table:{app.session_state['space:version']}"
 
 
+def _continuous_rows(
+    name: list[str], lower: list[float | None], upper: list[float | None]
+) -> dict[str, list[Any]]:
+    """Return the base rows of a bounds table of continuous dimensions."""
+    return {
+        "name": name,
+        "kind": ["continuous"] * len(name),
+        "lower": lower,
+        "upper": upper,
+        "levels": [""] * len(name),
+    }
+
+
 def _table(app: AppTest) -> dict[str, list[Any]]:
     """Return the base rows of the visible bounds table editor."""
     assert len(app.sidebar.data_editor) == 1
@@ -357,11 +370,7 @@ def test_many_points_show_strata_table_and_scatter_subset(
 def test_table_mode_is_default_and_generates_default_space() -> None:
     app = _app()
     assert app.segmented_control(key="space:mode").value == "table"
-    assert _table(app) == {
-        "name": ["x0", "x1"],
-        "lower": [0.0, 0.0],
-        "upper": [1.0, 1.0],
-    }
+    assert _table(app) == _continuous_rows(["x0", "x1"], [0.0, 0.0], [1.0, 1.0])
     assert len(app.sidebar.text_area) == 0
     app.text_input(key="seed").input("7").run()
     design = _generate(app)
@@ -436,11 +445,7 @@ def test_switching_modes_keeps_text_and_table_edits() -> None:
     _text_mode(app)
     app.text_area(key="space:text").input("a, 0, 2").run()
     app.segmented_control(key="space:mode").set_value("table").run()
-    assert _table(app) == {
-        "name": ["w", "h"],
-        "lower": [0.0, 0.0],
-        "upper": [1.0, 9.0],
-    }
+    assert _table(app) == _continuous_rows(["w", "h"], [0.0, 0.0], [1.0, 9.0])
     _text_mode(app)
     assert app.text_area(key="space:text").value == "a, 0, 2"
 
@@ -454,11 +459,9 @@ def test_quick_fill_resets_table() -> None:
     app.button(key="space:fill").click().run()
     assert not app.exception
     assert app.segmented_control(key="space:mode").value == "table"
-    assert _table(app) == {
-        "name": ["x0", "x1", "x2"],
-        "lower": [-2.5, -2.5, -2.5],
-        "upper": [4.0, 4.0, 4.0],
-    }
+    assert _table(app) == _continuous_rows(
+        ["x0", "x1", "x2"], [-2.5, -2.5, -2.5], [4.0, 4.0, 4.0]
+    )
     app.text_input(key="seed").input("1").run()
     design = _generate(app)
     assert design.space == api.Space(np.full((3, 2), [-2.5, 4.0]))
@@ -492,11 +495,9 @@ def test_file_load_replaces_table(tmp_path: Path, kind: str) -> None:
     ).run()
     assert not app.exception
     assert app.segmented_control(key="space:mode").value == "table"
-    assert _table(app) == {
-        "name": ["width", "height", "angle"],
-        "lower": [-5.0, 100.0, 0.0],
-        "upper": [5.0, 200.0, 0.001],
-    }
+    assert _table(app) == _continuous_rows(
+        ["width", "height", "angle"], [-5.0, 100.0, 0.0], [5.0, 200.0, 0.001]
+    )
     assert [success.value for success in app.success] == [
         f"Loaded 3 dimension(s) from {path.name}."
     ]
@@ -531,7 +532,7 @@ def test_deleting_every_row_then_switching_modes_keeps_table_usable() -> None:
     _text_mode(app)
     app.segmented_control(key="space:mode").set_value("table").run()
     assert not app.exception
-    assert _table(app) == {"name": [""], "lower": [None], "upper": [None]}
+    assert _table(app) == _continuous_rows([""], [None], [None])
     app.button(key="generate").click().run()
     assert [error.value for error in app.error] == [
         "expected at least one row of bounds, got none"
@@ -561,7 +562,7 @@ def test_table_edit_sent_with_mode_change_is_kept() -> None:
     assert len(app.sidebar.data_editor) == 0
     app.segmented_control(key="space:mode").set_value("table").run()
     assert not app.exception
-    expected = {"name": ["h", "z"], "lower": [0.0, 2.0], "upper": [9.0, 3.0]}
+    expected = _continuous_rows(["h", "z"], [0.0, 2.0], [9.0, 3.0])
     assert _table(app) == expected
     app.text_input(key="seed").input("5").run()
     design = _generate(app)

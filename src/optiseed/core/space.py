@@ -362,7 +362,6 @@ class Space:
         -------
         Space
             A space whose immutable parameters tuple defines its columns.
-            The GUI does not support mixed spaces yet.
 
         Examples
         --------

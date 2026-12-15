@@ -12,8 +12,17 @@ uses Semantic Versioning, including during the pre-1.0 period.
   cube conversion, typed CSV and schema v2 space and design JSON.
 - Sample, augment, select and evaluate mixed spaces in the Python API.
   Constraints accept categorical labels and boolean logic. New mixed rows
-  are distinct and finite products have a capacity limit. The GUI still
-  requires continuous spaces.
+  are distinct and finite products have a capacity limit.
+- Use integer, discrete, categorical and boolean parameters in the GUI. The
+  sidebar table has `kind` and `levels` columns: integer bounds, or levels
+  as a JSON array such as `[0, 1, 3]` or `["a", "b"]`. Mixed space, design,
+  points and candidate files can be uploaded. Tables, existing-point editors
+  and downloads show labels and truth values instead of codes.
+  Categorical and boolean dimensions appear as frequency bars and level axes
+  in declaration order. The centered discrepancy of a mixed space is shown as
+  "not applicable". Changing a kind or the order of levels makes results
+  and cached comparisons stale. Continuous GUI results and downloads are
+  unchanged.
 
 ### Changed
 

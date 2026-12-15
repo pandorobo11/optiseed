@@ -221,7 +221,7 @@ def test_cache_is_trimmed_to_most_recently_used(
     # Using sobol again makes it the most recent; lhs is the oldest.
     comparison.run_comparison(_request(("sobol", "maxpro")), cache)
     assert len(cache) == 4
-    assert [key[3] for key in cache] == ["gfp", "best-candidate", "sobol", "maxpro"]
+    assert [key[2] for key in cache] == ["gfp", "best-candidate", "sobol", "maxpro"]
 
 
 def test_cache_stays_within_limit_when_a_comparison_fails(

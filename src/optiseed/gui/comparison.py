@@ -570,7 +570,7 @@ def cache_key(
     n_samples : int
         Number of points.
     space : Space
-        Search space (bounds and names).
+        Search space.
     method : Method
         Sampling method.
     config : Config
@@ -581,7 +581,9 @@ def cache_key(
     Returns
     -------
     tuple
-        A hashable key; equal keys give equal designs.
+        A hashable key; equal keys give equal designs. The space enters as
+        its immutable ``parameters`` tuple: names and bounds alone cannot
+        tell apart kinds, level orders or middle levels.
 
     Examples
     --------
@@ -591,10 +593,13 @@ def cache_key(
     True
     >>> key == cache_key(4, space, "sobol", api.SobolConfig(), 2)
     False
+    >>> def levels(*values):
+    ...     space = api.Space.from_parameters((api.Discrete("d", values),))
+    ...     return cache_key(4, space, "sobol", api.SobolConfig(), 1)
+    >>> levels(0, 1, 3) == levels(0, 2, 3)
+    False
     """
-    state._check_gui_space(space)
-    bounds = tuple(tuple(float(value) for value in row) for row in space.bounds)
-    return (n_samples, bounds, space.names, method, config, seed)
+    return (n_samples, space.parameters, method, config, seed)
 
 
 def run_comparison(
@@ -761,7 +766,9 @@ class Assessment:
         Metrics of the focus that were assessed (defined for every method).
     excluded : tuple of str
         Metrics of the focus left out because their mean is undefined for at
-        least one method.
+        least one method. Metrics that are not applicable to the space at all
+        (:func:`optiseed.gui.state.inapplicable_metrics`) are in neither
+        ``metrics`` nor ``excluded``.
     pareto : tuple of bool
         Whether each method, in comparison order, is on the Pareto front;
         empty when no metric was assessed.
@@ -1052,7 +1059,10 @@ def assess(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> Assessment:
 
     The metrics of ``focus`` (:data:`FOCUS_METRICS`) whose mean
     (:func:`summarize`) is defined for every method are assessed; the others
-    are listed in :attr:`Assessment.excluded`. The time is never assessed.
+    are listed in :attr:`Assessment.excluded`, except metrics that are not
+    applicable to the compared space
+    (:func:`optiseed.gui.state.inapplicable_metrics`), which are left out of
+    both. The time is never assessed.
     The assessment is relative to the compared methods only.
 
     Parameters
@@ -1092,12 +1102,14 @@ def assess(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> Assessment:
             f"expected focus to be one of {', '.join(FOCUS_METRICS)}, got {focus!r}"
         )
     summaries = summarize(comparison)
+    inapplicable = _inapplicable(comparison)
+    applicable = [m for m in FOCUS_METRICS[focus] if m not in inapplicable]
     metrics = tuple(
         metric
-        for metric in FOCUS_METRICS[focus]
+        for metric in applicable
         if all(summary.means[metric] is not None for summary in summaries)
     )
-    excluded = tuple(metric for metric in FOCUS_METRICS[focus] if metric not in metrics)
+    excluded = tuple(metric for metric in applicable if metric not in metrics)
     if not metrics:
         return Assessment(focus, metrics, excluded, (), ())
     values = [
@@ -1114,6 +1126,11 @@ def assess(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> Assessment:
     )
 
 
+def _inapplicable(comparison: Comparison) -> tuple[str, ...]:
+    """Return the metrics not applicable to the space of a comparison."""
+    return state.inapplicable_metrics(comparison.results[0].design.space)
+
+
 def _defined(value: float | None) -> float:
     if value is None:  # pragma: no cover - filtered by the caller
         raise ValueError("expected a defined metric value, got None")
@@ -1121,7 +1138,10 @@ def _defined(value: float | None) -> float:
 
 
 def metrics_table(
-    comparison: Comparison, assessment: Assessment | None = None
+    comparison: Comparison,
+    assessment: Assessment | None = None,
+    *,
+    not_applicable: str = state.NOT_APPLICABLE,
 ) -> dict[str, list[str]]:
     """Return one row per method with every metric and the time, for display.
 
@@ -1129,7 +1149,9 @@ def metrics_table(
     over the repeats (:func:`summarize`), formatted with six significant
     digits and, with more than one repeat, followed by ``± <sd>`` (the sample
     standard deviation with two significant digits). Undefined metrics are
-    shown as ``None``; the best mean of each metric (:func:`best_indices`) is
+    shown as ``None``, and metrics that are not applicable to the compared
+    space (:func:`optiseed.gui.state.inapplicable_metrics`) as
+    ``not_applicable``; the best mean of each metric (:func:`best_indices`) is
     followed by :data:`BEST_MARK`. With an ``assessment`` that assessed at
     least one metric, the columns :data:`MEAN_RANK_COLUMN` (the best mean rank
     marked) and :data:`PARETO_COLUMN` (:data:`PARETO_MARK` for methods on the
@@ -1143,6 +1165,8 @@ def metrics_table(
     assessment : Assessment or None, default None
         Result of :func:`assess` for ``comparison``, or ``None`` for no
         assessment columns.
+    not_applicable : str, default "not applicable"
+        Text of a metric that is not applicable, in the page's language.
 
     Returns
     -------
@@ -1180,7 +1204,11 @@ def metrics_table(
             PARETO_MARK if on_front else "" for on_front in assessment.pareto
         ]
     repeated = comparison.n_repeats > 1
+    inapplicable = _inapplicable(comparison)
     for metric in metric_names():
+        if metric in inapplicable:
+            table[metric_header(metric)] = [not_applicable] * len(summaries)
+            continue
         means = [summary.means[metric] for summary in summaries]
         best = best_indices(means, METRIC_DIRECTIONS[metric])
         table[metric_header(metric)] = [

@@ -92,7 +92,9 @@ def point_columns(n_dim: int) -> list[str]:
     return [charts.field_name(dimension) for dimension in range(n_dim)]
 
 
-def point_rows(points: npt.ArrayLike, n_dim: int) -> PointRows:
+def point_rows(
+    points: npt.ArrayLike, n_dim: int, *, space: api.Space | None = None
+) -> PointRows:
     """Return points as base rows of the points table.
 
     Parameters
@@ -102,17 +104,23 @@ def point_rows(points: npt.ArrayLike, n_dim: int) -> PointRows:
         to type into.
     n_dim : int
         Number of dimensions (the number of columns).
+    space : Space or None, default None
+        Space of the points. For a mixed space, the cells hold the values of
+        :meth:`optiseed.api.Space.to_records` (labels, booleans and
+        integers), so that the table shows labels rather than codes and
+        keeps them when the order of the levels changes.
 
     Returns
     -------
     dict of str to list
-        ``{"d<i>": column}`` with ``float`` cells (``None`` in the blank row).
+        ``{"d<i>": column}`` with ``float`` cells (``None`` in the blank row),
+        or record values for a mixed ``space``.
 
     Raises
     ------
     ValueError
         If ``points`` is neither empty (``[]`` or shape ``(0, n_dim)``) nor
-        of shape ``(n_points, n_dim)``.
+        of shape ``(n_points, n_dim)``, or not valid for a mixed ``space``.
 
     Examples
     --------
@@ -124,6 +132,10 @@ def point_rows(points: npt.ArrayLike, n_dim: int) -> PointRows:
     Traceback (most recent call last):
     ...
     ValueError: expected points of shape (n_points, 2), got (1, 4)
+    >>> space = api.Space.from_parameters(
+    ...     (api.Categorical("c", ("a", "b")), api.Boolean("on")))
+    >>> point_rows([[1, 0]], 2, space=space)
+    {'d0': ['b'], 'd1': [False]}
     """
     array = np.asarray(points, dtype=np.float64)
     if array.shape in ((0,), (0, n_dim)):
@@ -132,6 +144,12 @@ def point_rows(points: npt.ArrayLike, n_dim: int) -> PointRows:
         raise ValueError(
             f"expected points of shape (n_points, {n_dim}), got {array.shape}"
         )
+    if space is not None and state.is_mixed(space):
+        table = state.records_table(array, space)
+        return {
+            column: list(cells)
+            for column, cells in zip(point_columns(n_dim), table.values(), strict=True)
+        }
     return {
         column: array[:, index].tolist()
         for index, column in enumerate(point_columns(n_dim))
@@ -161,7 +179,10 @@ def rows_are_empty(rows: Mapping[str, Sequence[object]]) -> bool:
 
 
 def editor_cells(
-    rows: Mapping[str, Sequence[object]], names: Sequence[str]
+    rows: Mapping[str, Sequence[object]],
+    names: Sequence[str],
+    *,
+    parameters: Sequence[state.Parameter] | None = None,
 ) -> tuple[PointRows, list[str]]:
     """Return the cells of a points table as base rows for the table editor.
 
@@ -171,17 +192,25 @@ def editor_cells(
     strings therefore become ``float``, empty cells ``None`` (a NaN float is
     kept), and every other cell is cleared to ``None`` and reported.
 
+    With ``parameters``, each column takes the cells of its parameter's
+    editor column instead: integers as ``int``, a label of a categorical
+    parameter as text, and a boolean as ``bool``. A cell that does not fit
+    (such as a label that is no longer a level) is cleared and reported.
+
     Parameters
     ----------
     rows : Mapping of str to sequence
         Cells per data column (``d0``, ``d1``, ...).
     names : sequence of str
         Dimension names of the columns, used in the messages.
+    parameters : sequence of parameters or None, default None
+        Parameter of each column; ``None`` treats every column as continuous.
 
     Returns
     -------
     rows : dict of str to list
-        The same columns with ``float`` or ``None`` cells.
+        The same columns with ``float`` or ``None`` cells, or the cells of
+        each parameter's column.
     problems : list of str
         One message per cleared cell, naming its row (counting from 1) and
         dimension, in row order.
@@ -193,9 +222,21 @@ def editor_cells(
     ({'d0': [1.0, 2.0, None], 'd1': [3.0, None, None]},
      ['row 3: expected a number for a, got True; the cell was cleared',
       "row 3: expected a number for b, got 'x'; the cell was cleared"])
+    >>> editor_cells({"d0": ["b", "z"], "d1": [2.0, 0.5]}, ["c", "n"],
+    ...              parameters=[api.Categorical("c", ("a", "b")),
+    ...                          api.Integer("n", 0, 3)])
+    ... # doctest: +NORMALIZE_WHITESPACE
+    ({'d0': ['b', None], 'd1': [2, None]},
+     ["row 2: expected one of ('a', 'b') for c, got 'z'; the cell was cleared",
+      'row 2: expected an integer for n, got 0.5; the cell was cleared'])
     """
     columns = list(rows)
     labels = dict(zip(point_columns(len(names)), names, strict=True))
+    kinds: dict[str, state.Parameter] = (
+        {}
+        if parameters is None
+        else dict(zip(point_columns(len(parameters)), parameters, strict=True))
+    )
     converted: PointRows = {column: [] for column in columns}
     problems: list[str] = []
     n_rows = max((len(cells) for cells in rows.values()), default=0)
@@ -205,11 +246,12 @@ def editor_cells(
             if row >= len(cells):
                 continue
             cell = cells[row]
-            value = _editor_cell(cell)
+            parameter = kinds.get(column)
+            value = _editor_cell(cell, parameter)
             if value is _INVALID:
                 shown = cell.item() if isinstance(cell, np.generic) else cell
                 problems.append(
-                    f"row {row + 1}: expected a number for "
+                    f"row {row + 1}: expected {_expected(parameter)} for "
                     f"{labels.get(column, column)}, got {shown!r}; the cell was "
                     "cleared"
                 )
@@ -221,7 +263,38 @@ def editor_cells(
 _INVALID = object()
 
 
-def _editor_cell(cell: object) -> object:
+def _expected(parameter: state.Parameter | None) -> str:
+    """Describe the cells of a parameter's editor column, for messages."""
+    if isinstance(parameter, api.Categorical):
+        return f"one of {parameter.levels!r}"
+    if isinstance(parameter, api.Boolean):
+        return "true or false"
+    if isinstance(parameter, api.Integer):
+        return "an integer"
+    return "a number"
+
+
+def _editor_cell(cell: object, parameter: state.Parameter | None = None) -> object:
+    """Return a cell for the editor column of ``parameter``, or ``_INVALID``."""
+    if parameter is None or isinstance(parameter, api.Continuous):
+        return _number_cell(cell)
+    if state.is_empty_cell(cell):
+        return None
+    if isinstance(parameter, api.Categorical):
+        if isinstance(cell, str) and cell in parameter.levels:
+            return str(cell)
+        return _INVALID
+    if isinstance(parameter, api.Boolean):
+        return bool(cell) if isinstance(cell, bool | np.bool_) else _INVALID
+    value = _number_cell(cell)
+    if isinstance(parameter, api.Integer) and isinstance(value, float):
+        if not value.is_integer():
+            return _INVALID
+        return int(value)
+    return value
+
+
+def _number_cell(cell: object) -> object:
     """Return a cell as ``float`` or ``None``, or ``_INVALID`` for other cells."""
     if isinstance(cell, bool | np.bool_):
         return _INVALID
@@ -238,13 +311,16 @@ def _editor_cell(cell: object) -> object:
 
 
 def parse_point_rows(
-    rows: Mapping[str, Sequence[object]], names: Sequence[str]
+    rows: Mapping[str, Sequence[object]],
+    names: Sequence[str],
+    *,
+    space: api.Space | None = None,
 ) -> npt.NDArray[np.float64]:
     """Convert the points table into an array.
 
     Rows whose cells are all empty are ignored, so the table may end with a
-    blank row. Bounds are not checked here; :func:`optiseed.api.augment`
-    checks them.
+    blank row. For a continuous space, bounds are not checked here;
+    :func:`optiseed.api.augment` checks them.
 
     Parameters
     ----------
@@ -254,6 +330,12 @@ def parse_point_rows(
     names : sequence of str
         Dimension names, used in error messages; their number is the number
         of columns.
+    space : Space or None, default None
+        Space of the points. For a mixed space, the cells are record values
+        (see :func:`point_rows`): numbers for continuous, integer and
+        discrete columns, labels for categorical columns and ``bool`` for
+        boolean columns. They are converted to codes with
+        :meth:`optiseed.api.Space.from_records`, which also checks them.
 
     Returns
     -------
@@ -264,8 +346,9 @@ def parse_point_rows(
     ------
     ValueError
         If the columns have different lengths, or a row is partly empty or
-        holds a cell that is not a finite number. The message names the row,
-        counting from 1, and the dimension.
+        holds a cell that is not a finite number (or, for a mixed space, not
+        a valid value of its column). The message names the row, counting
+        from 1, and the dimension.
 
     Examples
     --------
@@ -276,6 +359,10 @@ def parse_point_rows(
     Traceback (most recent call last):
     ...
     ValueError: row 1: expected a finite number for b, got an empty cell
+    >>> space = api.Space.from_parameters(
+    ...     (api.Categorical("c", ("a", "b")), api.Boolean("on")))
+    >>> parse_point_rows({"d0": ["b"], "d1": [True]}, space.names, space=space)
+    array([[1., 1.]])
     """
     columns = point_columns(len(names))
     lengths = {column: len(rows[column]) for column in columns if column in rows}
@@ -288,6 +375,9 @@ def parse_point_rows(
         cells = [column[row] for column in table]
         if all(state.is_empty_cell(cell) for cell in cells):
             continue
+        if space is not None and state.is_mixed(space):
+            points.append(_record_point(cells, row + 1, space))
+            continue
         points.append(
             [
                 state.cell_number(cell, row + 1, name)
@@ -295,6 +385,43 @@ def parse_point_rows(
             ]
         )
     return np.array(points, dtype=np.float64).reshape(-1, len(names))
+
+
+def _record_point(cells: Sequence[object], row: int, space: api.Space) -> list[float]:
+    """Return the codes of one row of record values of a mixed space."""
+    record = {
+        parameter.name: _record_value(cell, row, parameter)
+        for cell, parameter in zip(cells, space.parameters, strict=True)
+    }
+    try:
+        point = space.from_records([record])[0]
+    except ValueError as error:
+        message = str(error).replace(" at record 0", "")
+        raise ValueError(f"row {row}: {message}") from None
+    return [float(value) for value in point]
+
+
+def _record_value(
+    cell: object, row: int, parameter: state.Parameter
+) -> state.RecordValue:
+    """Return one cell of a mixed space's points table as a record value."""
+    name = parameter.name
+    if isinstance(parameter, api.Categorical):
+        if isinstance(cell, str) and not state.is_empty_cell(cell):
+            return str(cell)
+        shown = "an empty cell" if state.is_empty_cell(cell) else repr(cell)
+        raise ValueError(f"row {row}: expected a label for {name}, got {shown}")
+    if isinstance(parameter, api.Boolean):
+        if isinstance(cell, bool | np.bool_):
+            return bool(cell)
+        shown = "an empty cell" if state.is_empty_cell(cell) else repr(cell)
+        raise ValueError(f"row {row}: expected true or false for {name}, got {shown}")
+    value = state.cell_number(cell, row, name)
+    if isinstance(parameter, api.Integer):
+        if not value.is_integer():
+            raise ValueError(f"row {row}: expected an integer for {name}, got {cell!r}")
+        return int(value)
+    return value
 
 
 def read_points_file(
@@ -338,16 +465,24 @@ def read_points_file(
     ...
     optiseed.gui.augmentation.SpaceMismatchError: the space of 'design.json' ...
     """
-    state._check_gui_space(space)
     if name.lower().endswith(".json"):
         design = _read_upload(name, data, api.load_design)
-        state._check_gui_space(design.space)
         if design.space != space:
+            if state.is_mixed(design.space) or state.is_mixed(space):
+                # Names and bounds cannot tell kinds or level orders apart.
+                detail = (
+                    f"the design has parameters {design.space.parameters}, the "
+                    f"sidebar has parameters {space.parameters}."
+                )
+            else:
+                detail = (
+                    f"the design has names {list(design.space.names)} and bounds "
+                    f"{design.space.bounds.tolist()}, the sidebar has names "
+                    f"{list(space.names)} and bounds {space.bounds.tolist()}."
+                )
             raise SpaceMismatchError(
                 f"the space of {name!r} differs from the space in the sidebar: "
-                f"the design has names {list(design.space.names)} and bounds "
-                f"{design.space.bounds.tolist()}, the sidebar has names "
-                f"{list(space.names)} and bounds {space.bounds.tolist()}.",
+                + detail,
                 design.space,
             )
         return np.array(design.points, dtype=np.float64)
@@ -531,7 +666,6 @@ def build_augment_request(
     """  # noqa: E501
     if not isinstance(space, api.Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
-    state._check_gui_space(space)
     points = np.asarray(existing, dtype=np.float64)
     if points.ndim != 2 or points.shape[1] != space.n_dim:
         raise ValueError(
@@ -594,7 +728,7 @@ def run_augment(request: AugmentRequest) -> AugmentResult:
     return AugmentResult(design=design, report=api.evaluate(design))
 
 
-def role_points_table(design: api.Design) -> dict[str, list[str | float]]:
+def role_points_table(design: api.Design) -> dict[str, list[state.RecordValue]]:
     """Return the points of a design as columns, led by the role of each point.
 
     Parameters
@@ -607,7 +741,8 @@ def role_points_table(design: api.Design) -> dict[str, list[str | float]]:
     -------
     dict
         A ``"role"`` column (:func:`optiseed.gui.charts.design_roles`), then
-        one column per dimension name. When a dimension is itself named
+        one column per dimension name (record values in a mixed space, see
+        :func:`optiseed.gui.state.points_table`). When a dimension is itself named
         ``"role"``, the role column gets trailing underscores until its name
         is unique.
 
@@ -622,7 +757,7 @@ def role_points_table(design: api.Design) -> dict[str, list[str | float]]:
     role_column = "role"
     while role_column in design.space.names:
         role_column += "_"
-    table: dict[str, list[str | float]] = {
+    table: dict[str, list[state.RecordValue]] = {
         role_column: list(charts.design_roles(design))
     }
     for name, column in state.points_table(design).items():

@@ -1,0 +1,565 @@
+"""End-to-end tests of the GUI with mixed spaces, driven by ``AppTest``.
+
+A mixed space is typed into the sidebar table (kind, bounds and JSON
+levels) or loaded from a file. The designs, comparisons, augmentations and
+selections made through the widgets must equal the library results, and
+the tables show labels rather than codes.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+pytest.importorskip("streamlit")
+
+from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
+from streamlit.testing.v1 import AppTest, app_test
+
+from optiseed import api
+from optiseed.gui import APP_PATH, candidates, comparison, selection, state
+from optiseed.gui.launcher import DOCS_URL_ENV
+
+TIMEOUT = 120.0
+
+LABELS = ("a", "b", "c")
+SPACE = api.Space.from_parameters(
+    (
+        api.Continuous("rate", 0, 1),
+        api.Integer("depth", 1, 4),
+        api.Discrete("step", (0, 1, 3)),
+        api.Categorical("solver", LABELS),
+        api.Boolean("flag"),
+    )
+)
+REVERSED = api.Space.from_parameters(
+    (
+        *SPACE.parameters[:3],
+        api.Categorical("solver", LABELS[::-1]),
+        SPACE.parameters[4],
+    )
+)
+MIDDLE_LEVEL = api.Space.from_parameters(
+    (*SPACE.parameters[:2], api.Discrete("step", (0, 2, 3)), *SPACE.parameters[3:])
+)
+N_SAMPLES = 8
+
+
+@pytest.fixture(autouse=True)
+def _no_documentation_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(DOCS_URL_ENV, raising=False)
+
+
+@pytest.fixture
+def media(monkeypatch: pytest.MonkeyPatch) -> list[MemoryMediaFileStorage]:
+    """Record the in-memory media storage of each run, to read downloads."""
+    storages: list[MemoryMediaFileStorage] = []
+
+    class Recording(MemoryMediaFileStorage):
+        def __init__(self, media_endpoint: str) -> None:
+            super().__init__(media_endpoint)
+            storages.append(self)
+
+    monkeypatch.setattr(app_test, "MemoryMediaFileStorage", Recording)
+    return storages
+
+
+def _download_bytes(media: list[MemoryMediaFileStorage], button: Any) -> bytes:
+    name = button.proto.url.rsplit("/", 1)[-1]
+    return bytes(media[-1].get_file(name).content)
+
+
+def _space_json(space: api.Space, tmp_path: Path) -> bytes:
+    path = tmp_path / "space.json"
+    api.save_space(space, path)
+    return path.read_bytes()
+
+
+def _app(tmp_path: Path, space: api.Space = SPACE) -> AppTest:
+    """Return the page with ``space`` loaded into the sidebar table."""
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    app.file_uploader(key="space:upload").upload(
+        "space.json", _space_json(space, tmp_path), "application/json"
+    ).run()
+    app.number_input(key="n_samples").set_value(N_SAMPLES)
+    app.text_input(key="seed").input("3").run()
+    assert not app.exception
+    assert _errors(app) == []
+    return app
+
+
+def _table_key(app: AppTest) -> str:
+    return f"space:table:{app.session_state['space:version']}"
+
+
+def _edit_table(app: AppTest, edits: dict[str, Any]) -> None:
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {},
+        "added_rows": [],
+        "deleted_rows": [],
+        **edits,
+    }
+    app.run()
+    assert not app.exception
+
+
+def _errors(app: AppTest) -> list[str]:
+    return [error.value for error in app.error]
+
+
+def _generate(app: AppTest) -> api.Design:
+    app.button(key="generate").click().run()
+    assert not app.exception
+    assert _errors(app) == []
+    design = app.session_state["design"]
+    assert isinstance(design, api.Design)
+    return design
+
+
+def _chart_specs(element: Any) -> list[dict[str, Any]]:
+    return [json.loads(chart.proto.spec) for chart in element.get("vega_lite_chart")]
+
+
+# --- space editor -----------------------------------------------------------------
+
+
+def test_loaded_mixed_space_fills_the_typed_table(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    assert app.session_state["space:rows"] == state.editor_rows(state.space_rows(SPACE))
+    assert app.session_state["space:rows"]["kind"] == [
+        "continuous",
+        "integer",
+        "discrete",
+        "categorical",
+        "boolean",
+    ]
+    assert _generate(app) == api.sample(N_SAMPLES, SPACE, "sobol", seed=3)
+
+
+def test_kind_switch_clears_values_and_builds_the_space() -> None:
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    version = app.session_state["space:version"]
+    _edit_table(app, {"edited_rows": {1: {"kind": "categorical"}}})
+    # A fresh editor shows the row without its bounds.
+    assert app.session_state["space:version"] == version + 1
+    rows = app.session_state["space:rows"]
+    assert rows["kind"] == ["continuous", "categorical"]
+    assert (rows["lower"], rows["upper"]) == ([0.0, None], [1.0, None])
+    app.button(key="generate").click().run()
+    assert _errors(app) == [
+        'row 2: expected levels as a JSON array such as ["a", "b"], got an empty cell'
+    ]
+
+    _edit_table(
+        app,
+        {
+            "edited_rows": {1: {"levels": '["lo", "hi"]'}},
+            "added_rows": [{"name": "x2", "kind": "boolean"}],
+        },
+    )
+    assert app.session_state["space:version"] == version + 1  # nothing to clear
+    app.text_input(key="seed").input("2").run()
+    space = api.Space.from_parameters(
+        (
+            api.Continuous("x0", 0, 1),
+            api.Categorical("x1", ("lo", "hi")),
+            api.Boolean("x2"),
+        )
+    )
+    assert _generate(app) == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=2)
+
+    # Back to continuous: the levels go, the bounds must be entered again.
+    # (The editor keeps every edit since its base rows, as the browser does.)
+    _edit_table(
+        app,
+        {
+            "edited_rows": {1: {"levels": '["lo", "hi"]', "kind": "continuous"}},
+            "added_rows": [{"name": "x2", "kind": "boolean"}],
+        },
+    )
+    assert app.session_state["space:version"] == version + 2
+    rows = app.session_state["space:rows"]
+    assert rows["kind"] == ["continuous", "continuous", "boolean"]
+    assert rows["levels"] == ["", "", ""]
+    assert (rows["lower"][1], rows["upper"][1]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("edit", "error", "fix"),
+    [
+        (
+            {1: {"lower": 0.5}},
+            "row 2: expected an integer for lower, got 0.5",
+            {1: {"lower": 1.0}},
+        ),
+        (
+            {2: {"levels": "0, 1, 3"}},
+            "row 3: expected levels as a JSON array such as [0, 0.5, 2], got '0, 1, 3'",
+            {2: {"levels": "[0, 1, 3]"}},
+        ),
+        (
+            {3: {"levels": '["a", "a"]'}},
+            "row 4: invalid labels for 'solver': expected unique names, got "
+            "duplicates ['a']",
+            {3: {"levels": '["a", "b", "c"]'}},
+        ),
+        (
+            {4: {"lower": 0.0}},
+            "row 5: expected lower to be empty for a boolean parameter, got 0.0",
+            {4: {"lower": None}},
+        ),
+    ],
+)
+def test_table_errors_name_the_row_and_column_until_corrected(
+    tmp_path: Path, edit: dict[int, Any], error: str, fix: dict[int, Any]
+) -> None:
+    app = _app(tmp_path)
+    _edit_table(app, {"edited_rows": edit})
+    app.button(key="generate").click().run()
+    assert not app.exception
+    assert _errors(app) == [error]
+    assert "design" not in app.session_state
+    _edit_table(app, {"edited_rows": fix})
+    assert _generate(app) == api.sample(N_SAMPLES, SPACE, "sobol", seed=3)
+
+
+# --- generate -----------------------------------------------------------------------
+
+
+def test_generated_design_shows_records_charts_and_downloads(
+    tmp_path: Path, media: list[MemoryMediaFileStorage]
+) -> None:
+    app = _app(tmp_path)
+    app.selectbox(key="method").set_value("maxpro").run()
+    design = _generate(app)
+    assert design == api.sample(N_SAMPLES, SPACE, "maxpro", seed=3)
+    tab = app.tabs[0]
+    points = tab.dataframe[0].value
+    records = SPACE.to_records(design.points)
+    assert list(points.columns) == list(SPACE.names)
+    assert list(points["solver"]) == [r["solver"] for r in records]
+    assert list(points["flag"]) == [r["flag"] for r in records]
+    assert list(points["depth"]) == [r["depth"] for r in records]
+
+    report = tab.dataframe[-1].value
+    values = dict(zip(report["metric"], report["value"], strict=True))
+    assert values["centered_discrepancy"] == "not applicable"
+    assert values["min_distance"] == repr(api.evaluate(design).min_distance)
+    captions = [caption.value for caption in tab.caption]
+    assert (
+        "Not applicable: `centered_discrepancy` is defined only for spaces whose "
+        "dimensions are all continuous."
+    ) in captions
+    assert any("declaration order" in caption for caption in captions)
+    # Only the three numeric dimensions are in the strata table.
+    strata = [frame.value for frame in tab.dataframe if "strata" in frame.value]
+    assert [list(table.iloc[:, 0]) for table in strata] == [["rate", "depth", "step"]]
+
+    matrix, nearest = _chart_specs(tab)
+    diagonal = [row["hconcat"][-1] for row in matrix["vconcat"]]
+    assert [cell["mark"]["type"] for cell in diagonal] == [
+        "rect",
+        "rect",
+        "rect",
+        "bar",
+        "bar",
+    ]
+    assert diagonal[3]["encoding"]["x"]["scale"] == {"domain": list(LABELS)}
+    assert nearest["encoding"]["x"]["title"] == "nearest-neighbor distance (normalized)"
+
+    downloads = {button.proto.label: button for button in tab.get("download_button")}
+    path = tmp_path / "design.json"
+    api.save_design(design, path)
+    assert _download_bytes(media, downloads["Download design (JSON)"]) == (
+        path.read_bytes()
+    )
+    api.save_points(design.points, path, space=SPACE)
+    csv = _download_bytes(media, downloads["Download points (CSV)"])
+    assert csv == path.read_bytes()
+    assert csv.splitlines()[0] == b"rate,depth,step,solver,flag"
+
+
+def test_unit_cube_coordinates_keep_levels(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    _generate(app)
+    app.radio(key="plot_coordinates").set_value("unit-cube").run()
+    assert not app.exception
+    matrix = _chart_specs(app.tabs[0])[0]
+    flag = matrix["vconcat"][4]["hconcat"][4]
+    assert flag["encoding"]["x"]["scale"] == {"domain": ["false", "true"]}
+
+
+# --- compare ------------------------------------------------------------------------
+
+
+def _compare(app: AppTest) -> comparison.Comparison:
+    app.button(key="compare_run").click().run()
+    assert not app.exception
+    assert _errors(app) == []
+    result = app.session_state["comparison"]
+    assert isinstance(result, comparison.Comparison)
+    return result
+
+
+@pytest.mark.parametrize(
+    ("edit", "changed"),
+    [
+        ({3: {"levels": '["c", "b", "a"]'}}, REVERSED),
+        ({2: {"levels": "[0, 2, 3]"}}, MIDDLE_LEVEL),
+    ],
+)
+def test_comparison_is_not_reused_after_a_level_change(
+    tmp_path: Path, edit: dict[int, Any], changed: api.Space
+) -> None:
+    app = _app(tmp_path)
+    app.multiselect(key="compare:methods").set_value(["sobol", "lhs"]).run()
+    first = _compare(app)
+    tab = app.tabs[1]
+    metrics = tab.dataframe[0].value
+    assert list(metrics["centered_discrepancy ↓"]) == ["not applicable"] * 2
+    captions = [caption.value for caption in tab.caption]
+    assert any(caption.startswith("Not applicable:") for caption in captions)
+    assert not any("Excluded" in caption for caption in captions)
+    app.selectbox(key="compare:focus").set_value("Uniformity").run()
+    captions = [caption.value for caption in app.tabs[1].caption]
+    assert any(c.startswith("No focus metric is defined") for c in captions)
+    cache = app.session_state["comparison_cache"]
+    assert len(cache) == 2
+
+    # Same names and bounds, other levels: the stored results are stale.
+    _edit_table(app, {"edited_rows": edit})
+    assert changed.names == SPACE.names
+    assert np.array_equal(changed.bounds, SPACE.bounds)
+    assert any(info.value.startswith("Inputs changed") for info in app.tabs[1].info)
+    second = _compare(app)
+    assert len(cache) == 4
+    for old, new in zip(first.results, second.results, strict=True):
+        assert new is not old
+        assert new.design.space == changed
+        assert new.design == api.sample(N_SAMPLES, changed, new.design.method, seed=3)
+    (spec,) = _chart_specs(app.tabs[1])
+    panel = spec["vconcat"][0]["hconcat"][0]
+    assert panel["encoding"]["x"]["type"] == "quantitative"  # rate against depth
+
+
+def test_comparison_plots_nominal_dimensions(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    app.multiselect(key="compare:methods").set_value(["sobol", "lhs"]).run()
+    _compare(app)
+    for x, y in ((3, 3), (0, 4)):
+        app.selectbox(key="compare:x").set_value(x)
+        app.selectbox(key="compare:y").set_value(y).run()
+        assert not app.exception
+        (spec,) = _chart_specs(app.tabs[1])
+        panel = spec["vconcat"][0]["hconcat"][0]
+        if x == y:
+            assert panel["mark"]["type"] == "bar"
+            assert panel["encoding"]["x"]["scale"] == {"domain": list(LABELS)}
+        else:
+            assert panel["encoding"]["y"]["scale"] == {"domain": ["false", "true"]}
+
+
+# --- augment ------------------------------------------------------------------------
+
+
+def _augment_tab(app: AppTest) -> Any:
+    tab = app.tabs[2]
+    assert tab.label == "Augment"
+    return tab
+
+
+def test_augment_takes_labels_in_the_points_table(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    key = f"augment:table:{app.session_state['augment:version']}"
+    app.session_state[key] = {
+        "edited_rows": {
+            0: {"d0": 0.5, "d1": 2, "d2": 3.0, "d3": "c", "d4": True},
+        },
+        "added_rows": [{"d0": 0.25, "d1": 4, "d2": 0.0, "d3": "a", "d4": False}],
+        "deleted_rows": [],
+    }
+    app.number_input(key="augment:n_new").set_value(4).run()
+    app.button(key="augment_run").click().run()
+    assert not app.exception
+    assert _errors(app) == []
+    existing = SPACE.from_records(
+        [
+            {"rate": 0.5, "depth": 2, "step": 3.0, "solver": "c", "flag": True},
+            {"rate": 0.25, "depth": 4, "step": 0.0, "solver": "a", "flag": False},
+        ]
+    )
+    result = app.session_state["augment_result"]
+    assert result.design == api.augment(existing, 4, SPACE, "gfp", seed=3)
+    table = _augment_tab(app).dataframe[1].value
+    assert list(table["solver"])[:2] == ["c", "a"]
+    assert list(table["flag"])[:2] == [True, False]
+    matrix, _ = _chart_specs(_augment_tab(app))
+    flag = matrix["vconcat"][4]["hconcat"][4]
+    assert flag["encoding"]["x"]["scale"] == {"domain": ["false", "true"]}
+    assert flag["encoding"]["color"]["field"] == "bar"  # stacked by role
+
+    # Reversing the categories keeps the labels of the table, not the codes.
+    _edit_table(app, {"edited_rows": {3: {"levels": '["c", "b", "a"]'}}})
+    assert any(
+        info.value.startswith("Inputs changed") for info in _augment_tab(app).info
+    )
+    app.button(key="augment_run").click().run()
+    assert _errors(app) == []
+    again = app.session_state["augment_result"].design
+    assert REVERSED.to_records(again.points[: len(existing)]) == SPACE.to_records(
+        existing
+    )
+
+
+def test_augment_reports_an_invalid_label(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    key = f"augment:table:{app.session_state['augment:version']}"
+    app.session_state[key] = {
+        "edited_rows": {0: {"d0": 0.5, "d1": 2.5, "d2": 3.0, "d3": "c", "d4": True}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert "row 1: expected an integer for depth, got 2.5" in _errors(app)
+
+
+@pytest.mark.parametrize("kind", ["csv", "json"])
+def test_augment_reads_mixed_uploads(tmp_path: Path, kind: str) -> None:
+    app = _app(tmp_path)
+    design = api.sample(5, SPACE, "lhs", seed=1)
+    data = state.points_csv(design) if kind == "csv" else state.design_json(design)
+    app.file_uploader(key="augment:upload").upload(
+        f"existing.{kind}", data, "text/csv"
+    ).run()
+    assert not app.exception
+    assert _errors(app) == []
+    rows = app.session_state["augment:rows"]
+    assert rows["d3"] == [r["solver"] for r in SPACE.to_records(design.points)]
+    app.button(key="augment_run").click().run()
+    assert _errors(app) == []
+    result = app.session_state["augment_result"]
+    assert result.design == api.augment(design.points, 16, SPACE, "gfp", seed=3)
+
+
+def test_uploaded_design_of_other_levels_offers_its_space(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    design = api.sample(5, REVERSED, "lhs", seed=1)
+    app.file_uploader(key="augment:upload").upload(
+        "existing.json", state.design_json(design), "application/json"
+    ).run()
+    (error,) = _errors(app)
+    assert "differs from the space in the sidebar: the design has parameters" in error
+    app.button(key="augment:load_space").click().run()
+    assert not app.exception
+    assert app.session_state["space:rows"]["levels"][3] == '["c", "b", "a"]'
+    assert app.session_state["augment:rows"]["d3"] == [
+        r["solver"] for r in REVERSED.to_records(design.points)
+    ]
+
+
+# --- select -------------------------------------------------------------------------
+
+
+def _select(app: AppTest) -> selection.SelectResult:
+    app.button(key="select_run").click().run()
+    assert not app.exception
+    assert _errors(app) == []
+    result = app.session_state["select_result"]
+    assert isinstance(result, selection.SelectResult)
+    return result
+
+
+def test_select_from_a_constrained_pool_updates_after_level_changes(
+    tmp_path: Path,
+) -> None:
+    app = _app(tmp_path)
+    app.radio(key="select:source").set_value(candidates.GENERATE).run()
+    placeholder = app.text_area(key="select:constraints").placeholder
+    assert placeholder.startswith("rate + depth <= 3\n# ")
+    text = "solver == 'a' and not flag"
+    app.text_area(key="select:constraints").input(text)
+    app.number_input(key="select:n").set_value(4).run()
+    result = _select(app)
+    constraint = api.parse_constraint(text, SPACE)
+    pool = api.feasible_candidates(SPACE, constraint, 40, seed=3)
+    assert result.pool is not None
+    assert np.array_equal(result.pool.points, pool.points)
+    assert result.selection == api.select(pool.points, 4, space=SPACE)
+    table = app.tabs[3].dataframe[1].value
+    assert set(table["solver"]) == {"a"}
+    assert set(table["flag"]) == {False}
+    matrix, _ = _chart_specs(app.tabs[3])
+    solver = matrix["vconcat"][3]["hconcat"][3]
+    assert solver["encoding"]["x"]["scale"] == {"domain": list(LABELS)}
+
+    _edit_table(app, {"edited_rows": {3: {"levels": '["c", "b", "a"]'}}})
+    assert any(info.value.startswith("Inputs changed") for info in app.tabs[3].info)
+    again = _select(app)
+    assert again.pool is not None
+    assert again.pool.space == REVERSED
+    expected = api.feasible_candidates(
+        REVERSED, api.parse_constraint(text, REVERSED), 40, seed=3
+    )
+    assert np.array_equal(again.pool.points, expected.points)
+    assert app.session_state["select:pool"][0].space == REVERSED
+
+
+def test_select_from_uploaded_mixed_candidates(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    app.radio(key="select:source").set_value(candidates.UPLOAD).run()
+    pool = api.sample(30, SPACE, "sobol", seed=0)
+    csv = state.points_csv(pool)
+    app.file_uploader(key="select:candidates:upload").upload(
+        "candidates.csv", csv, "text/csv"
+    ).run()
+    app.text_area(key="select:constraints").input("flag").run()
+    app.number_input(key="select:n").set_value(3).run()
+    result = _select(app)
+    passed = np.flatnonzero(pool.points[:, 4] == 1)
+    expected = api.select(pool.points[passed], 3, space=SPACE)
+    assert result.selection.indices.tolist() == passed[expected.indices].tolist()
+    assert selection.selected_csv(result.selection) == state.array_csv(
+        expected.points, SPACE
+    )
+
+    # The candidates are read again with the reversed levels: the labels
+    # stay, so the codes change.
+    _edit_table(app, {"edited_rows": {3: {"levels": '["c", "b", "a"]'}}})
+    stored = app.session_state["select:candidates:read"]
+    assert stored[2] == REVERSED
+    assert REVERSED.to_records(stored[3][0]) == SPACE.to_records(pool.points)
+
+
+# --- language -------------------------------------------------------------------------
+
+
+def test_language_switch_keeps_kinds_and_translates_not_applicable(
+    tmp_path: Path,
+) -> None:
+    app = _app(tmp_path)
+    _edit_table(app, {"edited_rows": {0: {"upper": 2.0}}})
+    _generate(app)
+    rows_before = app.session_state["space:rows"]
+    app.radio(key="language").set_value("ja").run()
+    assert not app.exception
+    rows = app.session_state["space:rows"]
+    assert rows["kind"] == rows_before["kind"]
+    assert rows["upper"][0] == 2.0  # pending edits are carried over
+    report = app.tabs[0].dataframe[-1].value
+    assert "対象外" in list(report.iloc[:, 1])
+    assert any(caption.value.startswith("対象外:") for caption in app.tabs[0].caption)
+    # Generating in Japanese uses the same space.
+    space = api.Space.from_parameters(
+        (api.Continuous("rate", 0, 2), *SPACE.parameters[1:])
+    )
+    assert _generate(app) == api.sample(N_SAMPLES, space, "sobol", seed=3)
+    app.radio(key="language").set_value("en").run()
+    app.run()
+    assert not app.exception
+    assert app.session_state["space:rows"]["kind"] == rows_before["kind"]
+    report = app.tabs[0].dataframe[-1].value
+    assert "not applicable" in list(report.iloc[:, 1])

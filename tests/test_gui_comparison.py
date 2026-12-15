@@ -2,7 +2,6 @@
 
 import csv
 import dataclasses
-import doctest
 import io
 import math
 import sys
@@ -43,12 +42,6 @@ def _report(**values: Any) -> api.QualityReport:
 def _clock(step: float = 0.5) -> Any:
     ticks = iter(np.arange(1000) * step)
     return lambda: float(next(ticks))
-
-
-def test_module_doctests_pass() -> None:
-    result = doctest.testmod(comparison)
-    assert result.attempted > 0
-    assert result.failed == 0
 
 
 def test_every_metric_has_a_direction_in_report_order() -> None:

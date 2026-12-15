@@ -1,7 +1,6 @@
 """Tests of the Vega-Lite chart specifications in :mod:`optiseed.gui.charts`."""
 
 import dataclasses
-import doctest
 import math
 from fractions import Fraction
 from typing import Any
@@ -37,12 +36,6 @@ def _with_points(points: npt.NDArray[np.float64], space: api.Space) -> api.Desig
 
 def _cells(spec: dict[str, Any]) -> list[list[dict[str, Any]]]:
     return [row["hconcat"] for row in spec["vconcat"]]
-
-
-def test_module_doctests_pass() -> None:
-    result = doctest.testmod(charts)
-    assert result.attempted > 0
-    assert result.failed == 0
 
 
 def test_default_dimensions_and_cell_size() -> None:

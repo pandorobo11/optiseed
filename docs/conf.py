@@ -47,8 +47,8 @@ nitpick_ignore_regex = [
     (r"py:.*", r"(numpy|scipy|json|os|argparse|csv|tempfile)(\..*)?"),
 ]
 
-# Doctest blocks in autodoc'd docstrings run in the namespace of the public
-# API, matching the module namespace used by ``pytest --doctest-modules``.
+# Sphinx gives autodoc examples NumPy and the public API. The pytest suite
+# runs each docstring with the globals of its defining module.
 doctest_global_setup = """
 import numpy as np
 from optiseed.api import *

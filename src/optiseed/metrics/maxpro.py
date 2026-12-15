@@ -328,8 +328,8 @@ def free_log_products(
     Examples
     --------
     >>> import numpy as np
-    >>> free_log_products(np.array([[0.0]]), np.array([[0.5]])).round(6)
-    array([[-1.386294,        inf]])
+    >>> free_log_products(np.array([[0.0]]), np.array([[0.5]])).round(6).tolist()
+    [[-1.386294, inf]]
     """
     n_free, n_dim = free.shape
     n_fixed = fixed.shape[0]

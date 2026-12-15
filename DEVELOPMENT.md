@@ -43,6 +43,16 @@ scripts/check.sh --check-only  # never modifies source files
 scripts/check-coverage.sh      # tests and per-layer coverage thresholds only
 ```
 
+The normal pytest suite runs docstring examples in every Python module under
+`src/optiseed` except `gui/app.py`, which runs the Streamlit page on import.
+Run `uv run pytest --no-cov tests/test_module_doctests.py` to check just these
+examples. Each docstring starts with its defining module's globals. Import
+any other names it needs in the example itself.
+
+The gate also runs Sphinx's doctest builder on the manual, including the
+docstrings rendered by autodoc. Sphinx provides `np` and the public names
+from `optiseed.api` through `doctest_global_setup` in `docs/conf.py`.
+
 Coverage thresholds: at least 95% branch coverage for the library outside
 `gui/`, and at least 90% for `gui/`. `gui/app.py` (the Streamlit page itself)
 is excluded from measurement; its logic lives in `gui/state.py`, and the page

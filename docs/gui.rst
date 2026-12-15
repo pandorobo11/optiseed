@@ -46,29 +46,47 @@ Number of points
    A positive integer used by **Generate** and **Compare methods**. (**Augment**
    and **Select** have their own point-count inputs.)
 Bounds
-   The search space, entered in either **Table** mode (default) or **Text**
-   mode:
+   The search space, entered in the bounds table: one row per dimension with
+   ``name``, ``kind``, ``lower``, ``upper``, and ``levels`` columns. ``kind``
+   defaults to ``continuous`` and accepts ``continuous``, ``integer``,
+   ``discrete``, ``categorical``, or ``boolean`` (see :doc:`parameter-types`).
+   ``continuous`` and ``integer`` use ``lower`` and ``upper``; ``discrete`` and
+   ``categorical`` use ``levels`` as a JSON array (for example ``[0, 1, 3]`` or
+   ``["low", "high"]``); ``boolean`` needs only a name. Changing ``kind``
+   clears values that the new kind does not use, and changing a kind or the
+   order of levels marks existing results and cached comparisons stale. Add or
+   delete rows directly in the editor; blank rows are ignored. Provide names on
+   every row or leave all names blank to use ``x0, x1, ...``.
 
-   - **Table**: one row per dimension with ``name``, ``kind``, ``lower``,
-     ``upper``, and ``levels`` columns. ``kind`` defaults to ``continuous`` and
-     accepts ``continuous``, ``integer``, ``discrete``, ``categorical``, or
-     ``boolean`` (see :doc:`parameter-types`). ``continuous`` and ``integer``
-     use ``lower`` and ``upper``; ``discrete`` and ``categorical`` use
-     ``levels`` as a JSON array (for example ``[0, 1, 3]`` or
-     ``["low", "high"]``); ``boolean`` needs only a name. Changing ``kind``
-     clears values that the new kind does not use, and changing a kind or the
-     order of levels marks existing results and cached comparisons stale. Add
-     or delete rows directly in the editor; blank rows are ignored. Provide
-     names on every row or leave all names blank to use ``x0, x1, ...``.
-   - **Text**: continuous dimensions only—one dimension per line as
-     ``lower, upper`` or ``name, lower, upper``, convenient for pasting many
-     dimensions::
+   To enter many dimensions, copy tab-separated rows from a spreadsheet with
+   all five columns (``name``, ``kind``, ``lower``, ``upper``, ``levels``),
+   without a header row, and paste starting at the first ``name`` cell (rows
+   are added as needed); ``⇥`` marks a tab below::
 
-        width, -5, 5
-        height, 100, 200
+      width⇥continuous⇥-5⇥5⇥
+      depth⇥integer⇥1⇥5⇥
+      solver⇥categorical⇥⇥⇥["a", "b"]
 
-     **Text** mode cannot be opened while the table declares any non-continuous
-     kind, and loading a mixed space or design JSON switches to **Table** mode.
+   Only the five kinds above are accepted in ``kind``, and ``lower`` /
+   ``upper`` require ASCII numbers (such as ``-1.5`` or ``1e3``; full-width
+   digits and the Unicode minus sign are not accepted). Pasted values that do
+   not fit their column are ignored by the table editor.
+
+   If any row's ``name`` is a plain ASCII number or ``name`` (in any case), a
+   warning appears below the table listing the affected row numbers so you can
+   spot a paste that started in the wrong column, had too few columns, or
+   included a header row. Note that a three-column paste (``name``, ``lower``,
+   ``upper``) shifts values into the wrong columns—putting ``lower`` into
+   ``kind`` (where it is ignored) and ``upper`` into ``lower``—and is not
+   detected by this warning because ``name`` still looks valid.
+
+   While the table does not yet define a valid space, a caption below the table
+   explains why (``The table is not a valid space yet: ...``), **Download space
+   (JSON)** is disabled, and the **Generate** tab shows *Fix the bounds in the
+   sidebar first.* There are two exceptions: after you press **Generate** with
+   invalid bounds, the tab shows the error itself instead, and a design that
+   you generated from a continuous-only table stays visible, with its
+   downloads, while you edit continuous bounds.
 
    Dimension names and categorical labels must be unique and non-empty. Because
    they are written to CSV files, they must not start with a tab or a carriage
@@ -77,11 +95,16 @@ Bounds
    and double quotes), because spreadsheets could read the CSV cell as a
    formula.
 
-   Under **Fill or load the table**, **Fill table** populates uniform
-   continuous bounds for a chosen number of dimensions, and **Load space or
-   design JSON** loads a continuous or mixed space from a space file
+   Under **Fill, load or save the table**, **Fill table** populates uniform
+   continuous bounds for a chosen number of dimensions, **Load space or design
+   JSON** loads a continuous or mixed space from a space file
    (:func:`~optiseed.api.load_space`) or a saved design JSON
-   (:func:`~optiseed.api.save_design`).
+   (:func:`~optiseed.api.save_design`), and **Download space (JSON)** saves
+   the current table as ``space.json`` (written by
+   :func:`~optiseed.api.save_space`, using schema version 2 for mixed spaces
+   and the continuous format for continuous-only spaces). Reload that file
+   later through **Load space or design JSON** or in Python with
+   :func:`~optiseed.api.load_space`.
 Seed
    An integer from ``0`` to ``2**63 - 1``, or leave blank to draw a fresh
    seed automatically.

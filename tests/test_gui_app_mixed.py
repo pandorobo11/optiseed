@@ -675,8 +675,7 @@ def test_point_editor_keeps_typed_values_while_a_dimension_is_missing(
     assert _errors(app) == []
 
 
-@pytest.mark.parametrize("change", ["language", "mode"])
-def test_kind_switch_folded_by_a_callback_clears_values(change: str) -> None:
+def test_kind_switch_folded_by_a_callback_clears_values() -> None:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
     app.session_state[_table_key(app)] = {
@@ -684,12 +683,8 @@ def test_kind_switch_folded_by_a_callback_clears_values(change: str) -> None:
         "added_rows": [],
         "deleted_rows": [],
     }
-    if change == "language":
-        app.radio(key="language").set_value("ja").run()
-    else:
-        app.segmented_control(key="space:mode").set_value("text").run()
-        # The text mode is continuous-only: the switch is undone.
-        assert app.session_state["space:mode"] == "table"
+    # The language change folds the edits into the base rows.
+    app.radio(key="language").set_value("ja").run()
     assert not app.exception
     rows = app.session_state["space:rows"]
     assert rows["kind"] == ["continuous", "boolean"]
@@ -819,12 +814,6 @@ def test_point_editor_converts_integers_to_fractional_levels() -> None:
     assert result.design.points[0].tolist() == [0.25, 0.5]
 
 
-TEXT_ONLY_CONTINUOUS = (
-    "Text input supports continuous dimensions only. "
-    "Change all kinds to continuous to use it."
-)
-
-
 def _upload_existing(app: AppTest, design: api.Design, prefix: str) -> None:
     """Upload ``design`` as existing points of ``prefix`` and load its space."""
     app.file_uploader(key=f"{prefix}:upload").upload(
@@ -834,33 +823,8 @@ def _upload_existing(app: AppTest, design: api.Design, prefix: str) -> None:
     assert not app.exception
 
 
-def test_text_mode_cannot_be_entered_with_a_mixed_table(tmp_path: Path) -> None:
-    space = api.Space.from_parameters(
-        (api.Continuous("rate", 0, 1), api.Categorical("solver", LABELS))
-    )
-    app = _app(tmp_path, space)
-    rows = app.session_state["space:rows"]
-    app.segmented_control(key="space:mode").set_value("text").run()
-    assert not app.exception
-    assert app.session_state["space:mode"] == "table"
-    assert app.segmented_control(key="space:mode").value == "table"
-    assert TEXT_ONLY_CONTINUOUS in [caption.value for caption in app.caption]
-    assert app.session_state["space:rows"] == rows
-    assert _errors(app) == []
-    # The kind switched back to continuous in the same edit: the text opens.
-    app.session_state[_table_key(app)] = {
-        "edited_rows": {1: {"kind": "continuous", "lower": 0.0, "upper": 1.0}},
-        "added_rows": [],
-        "deleted_rows": [],
-    }
-    app.segmented_control(key="space:mode").set_value("text").run()
-    assert not app.exception
-    assert app.session_state["space:mode"] == "text"
-    assert TEXT_ONLY_CONTINUOUS not in [caption.value for caption in app.caption]
-
-
 @pytest.mark.parametrize("prefix", ["augment", "select:existing"])
-def test_loading_a_mixed_space_in_text_mode_opens_the_table(prefix: str) -> None:
+def test_loading_the_space_of_mixed_points_keeps_them(prefix: str) -> None:
     space = api.Space.from_parameters(
         (api.Boolean("flag"), api.Categorical("solver", LABELS))
     )
@@ -868,20 +832,12 @@ def test_loading_a_mixed_space_in_text_mode_opens_the_table(prefix: str) -> None
     records = space.to_records(design.points)
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
-    app.segmented_control(key="space:mode").set_value("text").run()
-    assert app.session_state["space:mode"] == "text"
     _upload_existing(app, design, prefix)
-    assert app.session_state["space:mode"] == "table"
     rows = app.session_state[f"{prefix}:rows"]
     assert rows == {
         "d0": [r["flag"] for r in records],
         "d1": [r["solver"] for r in records],
     }
-    assert _errors(app) == []
-    # Trying the text mode keeps the table and the points.
-    app.segmented_control(key="space:mode").set_value("text").run()
-    assert app.session_state["space:mode"] == "table"
-    assert app.session_state[f"{prefix}:rows"] == rows
     assert _errors(app) == []
     app.text_input(key="seed").input("3").run()
     if prefix == "augment":
@@ -910,19 +866,48 @@ def test_loading_a_mixed_space_in_text_mode_opens_the_table(prefix: str) -> None
         assert np.array_equal(result.combined.points[:4], design.points)
 
 
-def test_mixed_space_upload_in_text_mode_opens_the_table(tmp_path: Path) -> None:
+def test_mixed_space_upload_fills_the_table(tmp_path: Path) -> None:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
-    app.segmented_control(key="space:mode").set_value("text").run()
     app.file_uploader(key="space:upload").upload(
         "space.json", _space_json(SPACE, tmp_path), "application/json"
     ).run()
     assert not app.exception
-    assert app.session_state["space:mode"] == "table"
     assert (
         state.parse_bounds_rows(state.table_rows(app.session_state["space:rows"]))
         == SPACE
     )
+
+
+def test_mixed_space_download_matches_save_space_and_loads_back(
+    tmp_path: Path, media: list[MemoryMediaFileStorage]
+) -> None:
+    app = _app(tmp_path)
+    (button,) = [
+        b for b in app.sidebar.get("download_button") if b.key == "space:download"
+    ]
+    assert not button.proto.disabled
+    data = _download_bytes(media, button)
+    # Schema version 2, exactly as the library writes it.
+    assert data == _space_json(SPACE, tmp_path)
+    assert json.loads(data)["schema_version"] == 2
+    expected = api.sample(N_SAMPLES, SPACE, "lhs", seed=3)
+
+    # Loaded back into a fresh page, the file gives the same table and points.
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    app.file_uploader(key="space:upload").upload(
+        "space.json", data, "application/json"
+    ).run()
+    assert not app.exception
+    assert (
+        state.parse_bounds_rows(state.table_rows(app.session_state["space:rows"]))
+        == SPACE
+    )
+    app.number_input(key="n_samples").set_value(N_SAMPLES)
+    app.text_input(key="seed").input("3")
+    app.selectbox(key="method").set_value("lhs").run()
+    assert _generate(app) == expected
 
 
 def test_bound_change_keeps_the_labels_of_the_points(tmp_path: Path) -> None:
@@ -985,11 +970,18 @@ def test_generated_design_stays_stale_while_a_mixed_space_is_invalid(
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
     _generate(app)
-    for edit in edits:
+    for edit in edits[:-1]:
+        # A valid integer space: Generate samples it.
         _edit_table(app, {"edited_rows": edit})
         assert len(app.tabs[0].get("download_button")) == 0
-        assert len(app.tabs[0].dataframe) == 0
         assert app.tabs[0].info[0].value.startswith("The space changed")
+    _edit_table(app, {"edited_rows": edits[-1]})
+    assert len(app.tabs[0].get("download_button")) == 0
+    assert len(app.tabs[0].dataframe) == 0
+    # Pressing Generate would not help: the bounds are what to fix.
+    assert [info.value for info in app.tabs[0].info] == [
+        "Fix the bounds in the sidebar first."
+    ]
 
 
 def test_generated_continuous_design_stays_while_continuous_bounds_are_invalid() -> (

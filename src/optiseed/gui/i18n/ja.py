@@ -28,33 +28,32 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "sidebar.bounds": "範囲",
     "sidebar.bounds.help": (
-        "範囲を表で編集するか、多数の次元を貼り付けるためにテキストで編集します。"
-    ),
-    "sidebar.bounds.mode.table": "表",
-    "sidebar.bounds.mode.text": "テキスト",
-    "sidebar.bounds.text": "範囲のテキスト",
-    "sidebar.bounds.text.help": (
-        "1 行に 1 次元を 'lower, upper' または 'name, lower, upper' の形式で"
-        "入力します。名前はすべての行に付けるか、どの行にも付けないでください。"
-        "テキストで定義できるのは連続の次元だけです。ほかの型は表を使ってください。"
-    ),
-    "sidebar.bounds.text.continuous_only": (
-        "テキスト入力は連続次元のみに対応しています。"
-        "使うには、すべての種類を continuous にしてください。"
+        "1 行が 1 次元です。多数の次元は、表計算ソフトなどからコピーしたタブ区切りの"
+        "行を、name, kind, lower, upper, levels の 5 列で見出し行なしに、最初の "
+        "name のセルから貼り付けます。行は必要に応じて追加されます。kind は "
+        "continuous, integer, discrete, categorical, boolean のみ、数値は半角数字"
+        "のみを受け付け、ほかの値を貼り付けても無視されます。下で探索空間の JSON "
+        "ファイルを読み込んだりダウンロードしたりすることもできます。"
     ),
     "sidebar.bounds.name.help": (
         "省略可能です。名前はすべての行に付けるか、どの行にも付けないでください。"
+        "貼り付けはこの列から始めます。"
     ),
     "sidebar.bounds.kind.help": (
         "continuous と integer は lower と upper、discrete と categorical は "
         "levels を使います。boolean は名前だけで定義できます。型を変えると、"
-        "その型で使わない値は消去されます。"
+        "その型で使わない値は消去されます。受け付けるのはこの 5 つの型だけで、"
+        "ほかの値を貼り付けても無視されます。"
+    ),
+    "sidebar.bounds.number.help": (
+        "-1.5 や 1e3 のような半角数字の数値です。ほかの値（全角数字や − 記号など）"
+        "を貼り付けても無視されます。"
     ),
     "sidebar.bounds.levels.help": (
         "JSON 配列です。discrete は [0, 1, 3] のような昇順の数値、categorical は "
         '["low", "high"] のようなテキストのラベルを並べます。'
     ),
-    "sidebar.bounds.fill": "表の一括入力・読み込み",
+    "sidebar.bounds.fill": "表の一括入力・読み込み・保存",
     "sidebar.bounds.fill.n_dim": "次元数",
     "sidebar.bounds.fill.lower": "下限",
     "sidebar.bounds.fill.upper": "上限",
@@ -64,6 +63,18 @@ MESSAGES: Final[dict[str, str]] = {
         '{{"bounds": [[0, 1], [-5, 5]], "names": ["a", "b"]}} のような探索空間'
         "ファイル（optiseed.load_space が読む形式）、または optiseed で"
         "保存した計画の JSON です。"
+    ),
+    "sidebar.bounds.download": "探索空間をダウンロード（JSON）",
+    "sidebar.bounds.download.help": (
+        "表を探索空間ファイル（optiseed.save_space が書く形式）として保存します。"
+        "optiseed.load_space や上の読み込み欄で読み戻せます。"
+        "表が有効なときに使えます。"
+    ),
+    "sidebar.bounds.invalid": "表はまだ有効な探索空間ではありません: {message}",
+    "sidebar.bounds.misaligned": (
+        "{rows} 行目: 名前が数値か 'name' なので、貼り付けがずれている可能性が"
+        "あります。5 列（name, kind, lower, upper, levels）を見出し行なしで、"
+        "最初の name のセルから貼り付けてください。"
     ),
     "sidebar.bounds.loaded": "{name} から {n_dim} 次元を読み込みました。",
     # Shared hints and errors.

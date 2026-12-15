@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
+from gui_bounds import set_bounds
 from streamlit.testing.v1 import AppTest
 
 from optiseed import api
@@ -37,8 +38,7 @@ def _no_documentation_url(monkeypatch: pytest.MonkeyPatch) -> None:
 def _app(bounds: str = BOUNDS_TEXT, seed: str = "7") -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
-    app.segmented_control(key="space:mode").set_value("text").run()
-    app.text_area(key="space:text").input(bounds)
+    set_bounds(app, bounds)
     app.text_input(key="seed").input(seed)
     app.number_input(key="augment:n_new").set_value(N_NEW).run()
     assert not app.exception
@@ -191,7 +191,6 @@ def test_design_upload_with_other_space_offers_to_load_it() -> None:
     app.button(key="augment:load_space").click().run()
     assert not app.exception
     assert _errors(app) == []
-    assert app.segmented_control(key="space:mode").value == "table"
     assert app.session_state["augment:rows"] == {
         "d0": previous.points[:, 0].tolist(),
         "d1": previous.points[:, 1].tolist(),
@@ -206,7 +205,8 @@ def test_mismatched_design_loads_once_the_bounds_match() -> None:
     app = _app()
     _upload(app, "old.json", state.design_json(previous))
     assert len(_errors(app)) == 1
-    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 2").run()
+    set_bounds(app, "a, 0, 1\nb, 0, 2")
+    app.run()
     assert _errors(app) == []
     assert [s.value for s in _tab(app).success] == ["Loaded 3 point(s) from old.json."]
 
@@ -240,22 +240,28 @@ def test_table_entry_path() -> None:
 def test_renaming_dimensions_keeps_points_and_new_dimension_count_warns() -> None:
     app = _app()
     _upload(app, "points.csv", CSV)
-    app.text_area(key="space:text").input("u, -5, 5\nv, 100, 200").run()
+    set_bounds(app, "u, -5, 5\nv, 100, 200")
+    app.run()
     assert "3 existing point(s)." in [c.value for c in _tab(app).caption]
     design = _augment(app)
     assert design.space.names == ("u", "v")
     assert np.array_equal(design.points[:3], EXISTING)
 
-    app.text_area(key="space:text").input("u, -5, 5").run()
+    set_bounds(app, "u, -5, 5")
+
+    app.run()
     assert not app.exception
     warnings = [w.value for w in _tab(app).warning]
     assert len(warnings) == 1 and "have 2 column(s)" in warnings[0]
     assert len(_tab(app).data_editor) == 0
     # Restoring the space shows the points again.
-    app.text_area(key="space:text").input("u, -5, 5\nv, 100, 200").run()
+    set_bounds(app, "u, -5, 5\nv, 100, 200")
+    app.run()
     assert "3 existing point(s)." in [c.value for c in _tab(app).caption]
 
-    app.text_area(key="space:text").input("u, -5, 5").run()
+    set_bounds(app, "u, -5, 5")
+
+    app.run()
     app.button(key="augment:clear").click().run()
     assert app.session_state["augment:rows"] == {"d0": [None]}
     assert "0 existing point(s)." in [c.value for c in _tab(app).caption]
@@ -269,9 +275,11 @@ def test_table_edits_survive_a_dimension_change() -> None:
         "deleted_rows": [],
     }
     app.run()
-    app.text_area(key="space:text").input("width, -5, 5").run()
+    set_bounds(app, "width, -5, 5")
+    app.run()
     assert len(_tab(app).warning) == 1
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
     assert app.session_state["augment:rows"] == {"d0": [1.0], "d1": [120.0]}
 
 
@@ -286,8 +294,10 @@ def test_fractional_edits_after_invalid_bounds_are_kept() -> None:
     }
     app.run()
     # Invalid bounds hide the editor, whose edits are folded into its rows.
-    app.text_area(key="space:text").input("width, 5, -5").run()
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    set_bounds(app, "width, 5, -5")
+    app.run()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
     rows = app.session_state["augment:rows"]
     assert rows == {"d0": [1.0], "d1": [120.0]}
     assert all(type(cell) is float for cells in rows.values() for cell in cells)
@@ -316,13 +326,15 @@ def test_removed_mismatched_design_is_not_loaded_later() -> None:
     assert "augment:pending" not in app.session_state
     assert "augment:mismatch" not in app.session_state
     # The points loaded before stay; matching bounds do not load old.json.
-    app.text_area(key="space:text").input("a, -5, 5\nb, 100, 200").run()
+    set_bounds(app, "a, -5, 5\nb, 100, 200")
+    app.run()
     assert [s.value for s in _tab(app).success] == []
     assert app.session_state["augment:rows"] == {
         "d0": EXISTING[:, 0].tolist(),
         "d1": EXISTING[:, 1].tolist(),
     }
-    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 2").run()
+    set_bounds(app, "a, 0, 1\nb, 0, 2")
+    app.run()
     assert [s.value for s in _tab(app).success] == []
     assert app.session_state["augment:rows"] == {
         "d0": EXISTING[:, 0].tolist(),
@@ -357,7 +369,8 @@ def test_changed_inputs_hide_previous_result(change: str, value: Any) -> None:
             value
         ).run()
     elif change == "bounds":
-        app.text_area(key="space:text").input(value).run()
+        set_bounds(app, value)
+        app.run()
     else:
         app.session_state[_table_key(app)] = {
             "edited_rows": {1: {"d0": 0.5}},
@@ -470,14 +483,16 @@ def test_duplicate_exhaustion_error_is_shown() -> None:
 def test_invalid_bounds_disable_the_points_input() -> None:
     app = _app()
     _upload(app, "points.csv", CSV)
-    app.text_area(key="space:text").input("width, 5, -5").run()
+    set_bounds(app, "width, 5, -5")
+    app.run()
     assert not app.exception
     assert "Fix the bounds in the sidebar" in " ".join(_infos(app))
     assert len(_tab(app).data_editor) == 0
     app.button(key="augment_run").click().run()
     assert "Fix the bounds in the sidebar first." in _errors(app)[0]
     # The points are kept for when the bounds are valid again.
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
     assert "3 existing point(s)." in [c.value for c in _tab(app).caption]
 
 
@@ -485,14 +500,16 @@ def test_upload_with_invalid_bounds_is_read_once_they_are_valid() -> None:
     app = _app()
     _upload(app, "points.csv", CSV)
     _augment(app)
-    app.text_area(key="space:text").input("width, 5, -5").run()
+    set_bounds(app, "width, 5, -5")
+    app.run()
     _upload(app, "new.csv", b"width,height\n1.5,120.5\n")
     assert "Fix the bounds in the sidebar to read new.csv" in " ".join(_infos(app))
     assert app.session_state["augment:rows"] == {
         "d0": EXISTING[:, 0].tolist(),
         "d1": EXISTING[:, 1].tolist(),
     }
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
     assert not app.exception
     assert [s.value for s in _tab(app).success] == ["Loaded 1 point(s) from new.csv."]
     assert app.session_state["augment:rows"] == {"d0": [1.5], "d1": [120.5]}
@@ -523,7 +540,8 @@ def test_other_tabs_are_unaffected() -> None:
 
 
 def _rename(app: AppTest) -> None:
-    app.text_area(key="space:text").input("u, -5, 5\nv, 100, 200").run()
+    set_bounds(app, "u, -5, 5\nv, 100, 200")
+    app.run()
     assert not app.exception
 
 
@@ -561,7 +579,8 @@ def test_entered_points_survive_renaming_dimensions() -> None:
     _rename(app)
     assert "2 existing point(s)." in [c.value for c in _tab(app).caption]
     # Renaming back keeps them as well.
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
     assert "2 existing point(s)." in [c.value for c in _tab(app).caption]
     design = _augment(app)
     assert design.points[:2].tolist() == EXISTING[:2].tolist()
@@ -576,7 +595,8 @@ def test_non_numeric_edits_are_cleared_with_an_error() -> None:
     }
     app.run()
     # Invalid bounds hide the editor, whose edits are folded into its rows.
-    app.text_area(key="space:text").input("width, 5, -5").run()
+    set_bounds(app, "width, 5, -5")
+    app.run()
     assert not app.exception
     assert app.session_state["augment:rows"] == {
         "d0": [None, None],
@@ -590,7 +610,8 @@ def test_non_numeric_edits_are_cleared_with_an_error() -> None:
         errors
     )
     # The partly empty rows stay invalid until they are completed.
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
     assert any("row 1: expected a finite number for width" in e for e in _errors(app))
     app.button(key="augment_run").click().run()
     assert "augment_result" not in app.session_state
@@ -606,7 +627,8 @@ def test_clearing_the_table_keeps_a_selected_mismatched_design() -> None:
     assert not app.exception
     # old.json is still selected in the uploader, so it keeps waiting.
     assert len(_errors(app)) == 1
-    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 2").run()
+    set_bounds(app, "a, 0, 1\nb, 0, 2")
+    app.run()
     assert [s.value for s in _tab(app).success] == ["Loaded 3 point(s) from old.json."]
 
 

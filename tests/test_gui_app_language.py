@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
+from gui_bounds import set_bounds, table_space, text_space
 from streamlit.proto.WidgetStates_pb2 import WidgetState
 from streamlit.runtime.context import ContextProxy
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
@@ -59,8 +60,7 @@ def _assert_language(app: AppTest, language: i18n.Language) -> None:
 
 
 def _fill_and_generate(app: AppTest) -> api.Design:
-    app.segmented_control(key="space:mode").set_value("text").run()
-    app.text_area(key="space:text").input(BOUNDS_TEXT)
+    set_bounds(app, BOUNDS_TEXT)
     app.text_input(key="seed").input("11")
     app.number_input(key="n_samples").set_value(9)
     app.selectbox(key="method").set_value("lhs").run()
@@ -122,8 +122,7 @@ def test_selector_switches_language_and_keeps_inputs_and_results() -> None:
     _assert_language(app, "ja")
     assert app.query_params["lang"] == "ja"
     # Inputs, the generated design and the plot choice are kept.
-    assert app.segmented_control(key="space:mode").value == "text"
-    assert app.text_area(key="space:text").value == BOUNDS_TEXT
+    assert table_space(app) == text_space(BOUNDS_TEXT)
     assert app.text_input(key="seed").value == "11"
     assert app.number_input(key="n_samples").value == 9
     assert app.selectbox(key="method").value == "lhs"
@@ -131,7 +130,7 @@ def test_selector_switches_language_and_keeps_inputs_and_results() -> None:
     assert app.session_state["design"] is design
     assert app.subheader[0].value == "9 点（lhs）"
     assert app.radio(key="plot_coordinates").options == ["実座標", "単位超立方体"]
-    assert app.segmented_control(key="space:mode").options == ["表", "テキスト"]
+    assert "範囲" in [markdown.value for markdown in app.sidebar.markdown]
 
     app.radio(key="language").set_value("en").run()
     _assert_language(app, "en")
@@ -237,6 +236,32 @@ def test_bounds_file_message_in_japanese() -> None:
     assert app.error[0].value.startswith("エラー: ")
 
 
+def test_bounds_table_messages_in_japanese() -> None:
+    app = _app({"lang": "ja"})
+    (button,) = [
+        b for b in app.sidebar.get("download_button") if b.key == "space:download"
+    ]
+    assert button.proto.label == "探索空間をダウンロード（JSON）"
+    assert app.sidebar.expander[0].label == "表の一括入力・読み込み・保存"
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {1: {"name": "2", "upper": None}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert not app.exception
+    assert [element.value for element in app.sidebar.warning] == [
+        "2 行目: 名前が数値か 'name' なので、貼り付けがずれている可能性が"
+        "あります。5 列（name, kind, lower, upper, levels）を見出し行なしで、"
+        "最初の name のセルから貼り付けてください。"
+    ]
+    assert (
+        "表はまだ有効な探索空間ではありません: row 2: expected a finite number for "
+        "upper, got an empty cell"
+    ) in [element.value for element in app.sidebar.caption]
+    assert app.tabs[0].info[0].value == "先にサイドバーの範囲を修正してください。"
+
+
 def _switch(app: AppTest, language: i18n.Language) -> None:
     app.radio(key="language").set_value(language).run()
     assert not app.exception
@@ -325,8 +350,6 @@ def test_language_change_resends_translated_option_values() -> None:
     app.radio(key="plot_coordinates").set_value("unit-cube").run()
     app.radio(key="select:source").set_value("upload").run()
     _switch(app, "en")
-    assert app.segmented_control(key="space:mode").proto.set_value
-    assert app.segmented_control(key="space:mode").value == "text"
     assert _resent(app, app.radio(key="plot_coordinates")) == "Unit cube"
     assert _resent(app, app.radio(key="select:source")) == "Upload CSV or JSON"
     # The next rerun keeps them, and does not send them again.
@@ -334,7 +357,7 @@ def test_language_change_resends_translated_option_values() -> None:
     assert app.radio(key="plot_coordinates").value == "unit-cube"
     assert not app.radio(key="plot_coordinates").proto.set_value
     assert app.radio(key="select:source").value == "upload"
-    assert app.segmented_control(key="space:mode").value == "text"
+    assert table_space(app) == text_space(BOUNDS_TEXT)
 
 
 def _download(media: list[MemoryMediaFileStorage], key: str, app: AppTest) -> bytes:
@@ -452,14 +475,13 @@ def test_stale_option_labels_keep_inputs(source: str, coordinates: str) -> None:
     _switch(app, "ja")
     _StaleWidget(app.radio(key="select:source"), source)
     _StaleWidget(app.radio(key="plot_coordinates"), coordinates)
-    _StaleWidget(app.segmented_control(key="space:mode"), "Nowhere")
     version = app.session_state["space:version"]
     app.run()
     assert not app.exception
     _assert_language(app, "ja")
     assert app.radio(key="select:source").value == "upload"
     assert app.radio(key="plot_coordinates").value == "unit-cube"
-    assert app.segmented_control(key="space:mode").value == "text"
+    assert table_space(app) == text_space(BOUNDS_TEXT)
     assert app.session_state["space:version"] == version
     assert app.session_state["select:candidates:file"] == ("pool.csv", POOL_CSV)
     assert (

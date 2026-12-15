@@ -50,40 +50,70 @@ def test_seed_out_of_range_is_rejected() -> None:
 # --- space ------------------------------------------------------------------
 
 
-def test_default_bounds_text_is_valid() -> None:
-    space = state.parse_space(state.DEFAULT_BOUNDS_TEXT)
+def test_default_rows_are_a_valid_continuous_space() -> None:
+    rows = state.uniform_rows(state.DEFAULT_N_DIM, 0.0, 1.0)
+    space = state.parse_bounds_rows(rows)
     assert space == api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]))
 
 
-def test_space_with_names_and_blank_lines() -> None:
-    space = state.parse_space("\n a , -5 , 5 \n\n b, 1e2, 2e2\n")
-    assert space.names == ("a", "b")
-    assert space.bounds.tolist() == [[-5.0, 5.0], [100.0, 200.0]]
+@pytest.mark.parametrize(
+    "space",
+    [
+        api.Space(np.array([[-5.0, 5.0], [100.0, 200.0]]), ("width", "height")),
+        api.Space.from_parameters(
+            (
+                api.Continuous("x", 0.0, 1.0),
+                api.Integer("n", 1, 4),
+                api.Discrete("d", (0.0, 1.0, 3.0)),
+                api.Categorical("c", ("low", "high")),
+                api.Boolean("on"),
+            )
+        ),
+    ],
+    ids=["continuous", "mixed"],
+)
+def test_space_json_matches_save_space_and_round_trips(
+    tmp_path: Path, space: api.Space
+) -> None:
+    path = tmp_path / "space.json"
+    api.save_space(space, path)
+    data = state.space_json(space)
+    assert data == path.read_bytes()
+    assert state.space_from_file("space.json", data) == space
+    # The table that the upload fills parses back into the same space.
+    rows = state.editor_rows(state.space_rows(space))
+    assert state.parse_bounds_rows(rows) == space
 
 
-def test_space_without_names() -> None:
-    space = state.parse_space("0, 1")
-    assert space.names == ("x0",)
+def test_space_json_keeps_continuous_files_and_versions_mixed_ones() -> None:
+    continuous = api.Space(np.array([[0.0, 1.0]]), ("a",))
+    content = json.loads(state.space_json(continuous))
+    assert "parameters" not in content
+    mixed = api.Space.from_parameters((api.Boolean("on"),))
+    assert json.loads(state.space_json(mixed))["schema_version"] == 2
 
 
 @pytest.mark.parametrize(
-    ("text", "message"),
+    ("names", "expected"),
     [
-        ("", "at least one line"),
-        ("  \n ", "at least one line"),
-        ("0", "line 1: expected 'lower, upper'"),
-        ("0, 1\n0, 1, 2, 3", "line 2: expected 'lower, upper'"),
-        ("0, one", "line 1: expected a number, got 'one'"),
-        ("a, 0, 1\n0, 1", "on every line or on none"),
-        ("1, 0", "lower < upper"),
-        ("0, inf", "finite"),
-        ("a, 0, 1\na, 0, 1", "unique|duplicate"),
-        (", 0, 1", "empty|non-empty"),
+        (
+            ["0", "1.5", "-2", "+3e2", ".5", "7.", " 4 ", "1E-3"],
+            [1, 2, 3, 4, 5, 6, 7, 8],
+        ),
+        (["name", "Name", " NAME "], [1, 2, 3]),
+        (["width", "x0", "x1", "1st", "2d", "a1", "inf", "nan", "Infinity"], []),
+        (["\uff11", "\u22121", "1_000", "0x10", "1,5", "e3", "1e", "names", ""], []),
+        ([None, 1.0, float("nan"), "w", "3"], [5]),
     ],
 )
-def test_invalid_space_is_rejected(text: str, message: str) -> None:
-    with pytest.raises(ValueError, match=message):
-        state.parse_space(text)
+def test_misaligned_rows_flags_numeric_and_header_names(
+    names: list[object], expected: list[int]
+) -> None:
+    assert state.misaligned_rows({"name": names}) == expected
+
+
+def test_misaligned_rows_without_name_column_is_empty() -> None:
+    assert state.misaligned_rows({"lower": [0.0]}) == []
 
 
 # --- method and config ------------------------------------------------------
@@ -178,7 +208,7 @@ def test_literal_choices_supports_plain_literal_and_rejects_others() -> None:
 def test_build_request_matches_api_sample() -> None:
     request = state.build_request(
         n_samples=5,
-        space=state.parse_space("a, -5, 5\nb, 100, 200"),
+        space=api.Space(np.array([[-5.0, 5.0], [100.0, 200.0]]), ("a", "b")),
         method="best-candidate",
         config_values={"candidates_per_point": 3},
         seed_text=str(2**63 - 1),
@@ -200,7 +230,7 @@ def test_build_request_matches_api_sample() -> None:
 def test_build_request_with_blank_seed_has_none() -> None:
     request = state.build_request(
         n_samples=state.DEFAULT_N_SAMPLES,
-        space=state.parse_space(state.DEFAULT_BOUNDS_TEXT),
+        space=state.parse_bounds_rows(state.uniform_rows(2, 0.0, 1.0)),
         method="sobol",
         config_values={},
         seed_text="",
@@ -216,7 +246,7 @@ def test_build_request_rejects_invalid_n_samples(n_samples: Any) -> None:
     with pytest.raises(ValueError, match="number of points"):
         state.build_request(
             n_samples=n_samples,
-            space=state.parse_space("0, 1"),
+            space=api.Space(np.array([[0.0, 1.0]])),
             method="sobol",
             config_values={},
             seed_text="0",
@@ -227,7 +257,7 @@ def test_build_request_rejects_unknown_method() -> None:
     with pytest.raises(ValueError, match="unknown method"):
         state.build_request(
             n_samples=2,
-            space=state.parse_space("0, 1"),
+            space=api.Space(np.array([[0.0, 1.0]])),
             method="halton",
             config_values={},
             seed_text="0",
@@ -369,22 +399,13 @@ def test_uniform_rows_rejects_invalid_n_dim(n_dim: Any) -> None:
         state.uniform_rows(n_dim, 0.0, 1.0)
 
 
-def test_bounds_input_uses_selected_mode_only() -> None:
+def test_bounds_input_parses_the_table() -> None:
     rows: dict[str, list[object]] = {"name": ["a"], "lower": [0.0], "upper": [1.0]}
-    text = "b, -1, 1\nc, 2, 3"
-    assert state.BoundsInput("table", text="not parsed", rows=rows).to_space() == (
+    assert state.BoundsInput(rows).to_space() == (
         api.Space(np.array([[0.0, 1.0]]), ("a",))
     )
-    assert state.BoundsInput("text", text=text, rows={"x": []}).to_space() == (
-        state.parse_space(text)
-    )
     with pytest.raises(ValueError, match="at least one row"):
-        state.BoundsInput("table").to_space()
-
-
-def test_bounds_input_rejects_unknown_mode() -> None:
-    with pytest.raises(ValueError, match="bounds mode to be one of"):
-        state.BoundsInput("Grid")  # type: ignore[arg-type]
+        state.BoundsInput().to_space()
 
 
 # --- table editor rows ------------------------------------------------------

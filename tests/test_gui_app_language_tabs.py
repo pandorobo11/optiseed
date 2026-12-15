@@ -14,6 +14,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
+from gui_bounds import set_bounds, table_space, text_space
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
@@ -73,8 +74,7 @@ def _app(language: i18n.Language = "ja") -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.query_params["lang"] = language
     app.run()
-    app.segmented_control(key="space:mode").set_value("text").run()
-    app.text_area(key="space:text").input(BOUNDS_TEXT)
+    set_bounds(app, BOUNDS_TEXT)
     app.text_input(key="seed").input("7").run()
     assert not app.exception
     return app
@@ -339,14 +339,16 @@ def test_augment_upload_problems_in_japanese() -> None:
     # Other dimensions: the points no longer fit the space.
     app.button(key="augment:keep").click().run()
     _upload(app, "augment:upload", "points.csv", EXISTING_CSV)
-    app.text_area(key="space:text").input("a, 0, 1").run()
+    set_bounds(app, "a, 0, 1")
+    app.run()
     assert _texts(app.tabs[2], "warning") == [
         "既存点は 2 列ですが、サイドバーの探索空間は 1 次元です。探索空間を元に"
         "戻すか、既存点をクリアしてください。"
     ]
     assert app.button(key="augment:clear").label == "既存点をクリア"
     # Invalid bounds.
-    app.text_area(key="space:text").input("a, 1, 0").run()
+    set_bounds(app, "a, 1, 0")
+    app.run()
     assert "既存点を入力するには、サイドバーの範囲を修正してください。" in _texts(
         app.tabs[2], "info"
     )
@@ -501,7 +503,8 @@ def test_select_tab_uploaded_in_japanese() -> None:
     assert app.button(key="select:candidates:load_space").label == (
         "old.json の探索空間をサイドバーに読み込む"
     )
-    app.text_area(key="space:text").input("a, 1, 0").run()
+    set_bounds(app, "a, 1, 0")
+    app.run()
     assert "old.json の候補点を読み込むには、サイドバーの範囲を修正してください。" in (
         _texts(app.tabs[3], "info")
     )
@@ -599,8 +602,7 @@ def _assert_kept(app: AppTest, results: dict[str, Any]) -> None:
     assert not app.exception
     for key, value in results.items():
         assert app.session_state[key] is value, key
-    assert app.text_area(key="space:text").value == BOUNDS_TEXT
-    assert app.segmented_control(key="space:mode").value == "text"
+    assert table_space(app) == text_space(BOUNDS_TEXT)
     assert app.text_input(key="seed").value == "7"
     assert app.selectbox(key="method").value == "lhs"
     assert app.radio(key="plot_coordinates").value == "unit-cube"
@@ -619,7 +621,7 @@ def _assert_kept(app: AppTest, results: dict[str, Any]) -> None:
     for tab in app.tabs:
         assert not any("入力が変更されました" in text for text in _texts(tab, "info"))
         assert not any("Inputs changed" in text for text in _texts(tab, "info"))
-    assert len(app.get("download_button")) == 2 + (3 + 2 * 3) + 3 + 4
+    assert len(app.main.get("download_button")) == 2 + (3 + 2 * 3) + 3 + 4
 
 
 def test_round_trips_keep_inputs_and_results_on_every_tab() -> None:

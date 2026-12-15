@@ -14,6 +14,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
+from gui_bounds import set_bounds
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
@@ -62,8 +63,7 @@ def _all(points: npt.NDArray[np.float64]) -> npt.NDArray[np.bool_]:
 def _app(seed: str = str(SEED)) -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
-    app.segmented_control(key="space:mode").set_value("text").run()
-    app.text_area(key="space:text").input(BOUNDS_TEXT)
+    set_bounds(app, BOUNDS_TEXT)
     app.text_input(key="seed").input(seed)
     app.number_input(key="select:n").set_value(N_SELECT).run()
     assert not app.exception
@@ -196,7 +196,7 @@ def test_generate_inside_constraints_matches_library() -> None:
 
 def test_small_nonzero_feasible_fraction_not_rounded_to_zero() -> None:
     app = _app(seed="42")
-    app.text_area(key="space:text").input("x0, 0, 1")
+    set_bounds(app, "x0, 0, 1")
     app.number_input(key="select:n").set_value(1).run()
     _constrain(app, "x0 < 0.0001")
     result = _select(app)
@@ -392,7 +392,8 @@ def test_constraint_no_uploaded_candidate_satisfies() -> None:
 def test_constraint_with_invalid_bounds() -> None:
     app = _app()
     _constrain(app, CONSTRAINT)
-    app.text_area(key="space:text").input("width, 5, -5").run()
+    set_bounds(app, "width, 5, -5")
+    app.run()
     assert not app.exception
     assert _errors(app) == []
     app.button(key="select_run").click().run()

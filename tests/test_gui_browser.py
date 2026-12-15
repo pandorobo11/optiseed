@@ -1,11 +1,12 @@
-"""Browser regressions of the GUI's language switching (opt-in, Playwright).
+"""Browser regressions of the GUI (opt-in, Playwright).
 
 ``AppTest`` runs the page without a browser, so it cannot reproduce what the
 browser does between reruns: a tab click that reruns the script, labels the
-browser sends back before it has shown a language change, or the Back
-button. These tests start ``optiseed-gui`` headless and drive it with
-Chromium. They run only when ``OPTISEED_BROWSER_TESTS=1`` is set and
-Playwright is available (it is not a project dependency)::
+browser sends back before it has shown a language change, the Back button,
+or what the bounds table editor keeps of a paste. These tests start
+``optiseed-gui`` headless and drive it with Chromium. They run only when
+``OPTISEED_BROWSER_TESTS=1`` is set and Playwright is available (it is not a
+project dependency)::
 
     uv run --with playwright playwright install chromium
     OPTISEED_BROWSER_TESTS=1 uv run --with playwright \\
@@ -27,7 +28,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
+
+from optiseed import api
 
 pytestmark = [
     pytest.mark.browser,
@@ -38,7 +42,10 @@ pytestmark = [
 ]
 
 POOL_CSV = "width,height\n0,150\n1,120\n-2,180\n4,101\n"
-BOUNDS_TEXT = "width, -5, 5\nheight, 100, 200"
+# Rows of the bounds table as copied from a spreadsheet: tab-separated
+# name, kind, lower, upper, levels.
+SPACE = api.Space(np.array([[-5.0, 5.0], [100.0, 200.0]]), ("width", "height"))
+BOUNDS_TSV = "width\tcontinuous\t-5\t5\t\nheight\tcontinuous\t100\t200\t"
 
 
 def _free_port() -> int:
@@ -96,7 +103,12 @@ def page(url: str) -> Iterator[Any]:
         except sync_api.Error as error:
             pytest.skip(f"Chromium is not available: {error}")
         try:
-            yield browser.new_page(viewport={"width": 1400, "height": 1000})
+            context = browser.new_context(
+                viewport={"width": 1400, "height": 1000}, accept_downloads=True
+            )
+            # Pasting into the bounds table reads the clipboard.
+            context.grant_permissions(["clipboard-read", "clipboard-write"])
+            yield context.new_page()
         finally:
             browser.close()
 
@@ -119,7 +131,7 @@ def _key(key: str) -> str:
 def _fill(page: Any, key: str, value: str) -> None:
     field = page.locator(f"{_key(key)} input, {_key(key)} textarea").first
     field.fill(value)
-    field.press("Control+Enter" if key == "space:text" else "Enter")
+    field.press("Enter")
     _settle(page)
 
 
@@ -142,6 +154,34 @@ def _open_tab(page: Any, name: str) -> None:
 def _heading(page: Any) -> str:
     panel = page.get_by_role("tabpanel").filter(visible=True)
     return str(panel.get_by_test_id("stHeading").first.inner_text())
+
+
+def _paste_bounds(page: Any, tsv: str) -> None:
+    """Paste ``tsv`` into the bounds table, starting at its first name cell."""
+    editor = page.locator("[class*='st-key-space-table-']").first
+    box = editor.bounding_box()
+    # The first body cell of the name column, below the header row.
+    page.mouse.click(box["x"] + 40, box["y"] + 52)
+    page.wait_for_timeout(300)
+    page.evaluate("text => navigator.clipboard.writeText(text)", tsv)
+    page.keyboard.press("ControlOrMeta+v")
+    _settle(page)
+
+
+def _downloaded_space(page: Any, tmp_path: Path) -> api.Space:
+    """Download the sidebar's space JSON and return the space it holds."""
+    sidebar = page.get_by_test_id("stSidebar")
+    button = sidebar.get_by_test_id("stDownloadButton").locator("button").first
+    if not button.is_visible():
+        sidebar.get_by_test_id("stExpander").locator("summary").first.click()
+        _settle(page)
+    assert button.is_enabled()
+    with page.expect_download() as download:
+        button.click()
+    assert download.value.suggested_filename == "space.json"
+    path = tmp_path / "space.json"
+    download.value.save_as(path)
+    return api.load_space(path)
 
 
 def _choose_method(page: Any, method: str) -> None:
@@ -179,8 +219,7 @@ def test_rapid_language_changes_keep_inputs(
     pool.write_text(POOL_CSV)
     page.goto(f"{url}/?lang=ja")
     _settle(page)
-    _click(page, "space:mode", "テキスト")
-    _fill(page, "space:text", BOUNDS_TEXT)
+    _paste_bounds(page, BOUNDS_TSV)
     _fill(page, "n_samples", "9")
     page.locator(_key("generate")).get_by_role("button").click()
     _settle(page)
@@ -201,10 +240,8 @@ def test_rapid_language_changes_keep_inputs(
 
         assert "lang=ja" in page.url
         assert _checked(page, "language") == "日本語"
-        # The text mode of the bounds is kept: its text area is shown.
-        assert page.locator(f"{_key('space:text')} textarea").input_value() == (
-            BOUNDS_TEXT
-        )
+        # The bounds are kept.
+        assert _downloaded_space(page, tmp_path) == SPACE
         assert _checked(page, "plot_coordinates") == "単位超立方体"
         _open_tab(page, "選択")
         assert _checked(page, "select:source") == "CSV または JSON をアップロード"
@@ -236,6 +273,48 @@ def test_back_button_restores_the_language(page: Any, url: str) -> None:
 
 
 EXISTING_CSV = "width,height\n-4,110\n0,150\n3.5,190\n"
+
+
+def _warnings(page: Any) -> list[str]:
+    sidebar = page.get_by_test_id("stSidebar")
+    return [
+        str(text)
+        for text in sidebar.get_by_test_id("stAlertContentWarning").all_inner_texts()
+    ]
+
+
+def test_pasted_rows_fill_the_table_and_download_as_space_json(
+    page: Any, url: str, tmp_path: Path
+) -> None:
+    page.goto(f"{url}/?lang=en")
+    _settle(page)
+    # Five columns, more rows than the table has: rows are added.
+    _paste_bounds(
+        page,
+        "rate\tcontinuous\t0\t1\t\n"
+        "depth\tinteger\t1\t4\t\n"
+        'solver\tcategorical\t\t\t["a", "b"]\n'
+        "flag\tboolean\t\t\t",
+    )
+    assert _warnings(page) == []
+    expected = api.Space.from_parameters(
+        (
+            api.Continuous("rate", 0, 1),
+            api.Integer("depth", 1, 4),
+            api.Categorical("solver", ("a", "b")),
+            api.Boolean("flag"),
+        )
+    )
+    assert _downloaded_space(page, tmp_path) == expected
+
+    # Bounds without names, pasted at the name cell: the editor drops the
+    # values that land in kind, and the names that are numbers are warned
+    # about.
+    page.get_by_role("button", name="Fill table").click()
+    _settle(page)
+    _paste_bounds(page, "0\t1\n2\t3")
+    assert len(_warnings(page)) == 1
+    assert _warnings(page)[0].startswith("Row(s) 1, 2: the name is a number")
 
 
 def _panel_text(page: Any) -> str:
@@ -287,8 +366,7 @@ def test_language_changes_keep_every_tab_result(
     existing.write_text(EXISTING_CSV)
     page.goto(f"{url}/?lang=ja")
     _settle(page)
-    _click(page, "space:mode", "テキスト")
-    _fill(page, "space:text", BOUNDS_TEXT)
+    _paste_bounds(page, BOUNDS_TSV)
     _fill(page, "seed", "7")
 
     _open_tab(page, "手法の比較")

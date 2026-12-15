@@ -152,6 +152,7 @@ def test_table_editors_mark_empty_cells(tmp_path: Path) -> None:
     (bounds,) = app.sidebar.data_editor
     editors = [bounds, *app.tabs[2].data_editor, *app.tabs[3].data_editor]
     assert len(editors) == 3
+    assert all(editor.proto.HasField("placeholder") for editor in editors)
     assert [editor.proto.placeholder for editor in editors] == ["-", "", ""]
     assert (gui_app.UNUSED_BOUNDS_CELL, gui_app.EMPTY_CELL) == ("-", "")
 

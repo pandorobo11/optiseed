@@ -122,7 +122,7 @@ gaps :math:`\delta_{ijk}`:
   permuting category labels never changes pairwise distances
   (``min_distance`` and ``projection_2d_min_distance``), ``maxpro_criterion``,
   or the exact (exhaustive) ``covering_radius``. However, the probe-based
-  (estimated) ``covering_radius`` can vary slightly with the declaration order
+  (estimated) ``covering_radius`` can change with the declaration order
   because fixed probe coordinates are mapped through equal-width bins in
   declaration order.
 

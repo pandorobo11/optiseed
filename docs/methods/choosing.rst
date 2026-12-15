@@ -180,19 +180,23 @@ When a :class:`~optiseed.api.Space` contains any non-continuous parameter
 augmentation methods work directly on the mixed space while preserving the
 following guarantees:
 
-- **Equal-probability level mapping (input and candidates).** Non-continuous
-  columns map uniform coordinates in ``[0, 1]`` through equal-width bins so
-  that every level has equal probability :math:`1 / m` during coordinate
-  mapping and candidate generation (even when numeric levels are unevenly
-  spaced). On binary grids (Sobol' and PCG64), level counts per bin differ by
-  at most one for :math:`m \le 2^{20}` (relative bias at most :math:`2^{-10}`
-  on the 30-bit Sobol' grid); larger integer ranges (:math:`m > 2^{20}`) draw
-  extra PCG64 digits for exact equal probability on a uniform grid. Note that
-  a short unscrambled Sobol' prefix need not have uniform level counts. This
-  mapping does not guarantee uniform frequencies in the final selected points:
-  criterion-driven methods (``"gfp"``, ``"best-candidate"``, and ``"maxpro"``)
-  score candidates by their criterion, which can strongly favor certain levels
-  (for example, points farther from existing points).
+- **Equal-probability level mapping.** Non-continuous columns map uniform
+  coordinates in ``[0, 1]`` through equal-width bins, so a uniform coordinate
+  gives every level the same probability :math:`1 / m` (even when numeric
+  levels are unevenly spaced). On binary grids (Sobol' and PCG64), level
+  counts per bin differ by at most one for :math:`m \le 2^{20}` (relative
+  bias at most :math:`2^{-10}` on the 30-bit Sobol' grid); larger integer
+  ranges (:math:`m > 2^{20}`) draw extra PCG64 digits for exact equal
+  probability on a uniform grid. Note that a short unscrambled Sobol' prefix
+  need not have uniform level counts. This is a property of the coordinate
+  mapping, not of the generated points. When every column is non-continuous,
+  candidate pools and the Sobol' fallback draw uniformly from the
+  combinations not used yet, so level frequencies follow the remaining
+  combinations: in ``Boolean`` × ``Integer(0, 2)`` with existing rows
+  ``(False, 0)`` and ``(False, 1)``, most remaining combinations have
+  ``True``. Criterion-driven methods (``"gfp"``, ``"best-candidate"``, and
+  ``"maxpro"``) then score candidates by their criterion, which can strongly
+  favor certain levels (for example, points farther from existing points).
 - **Uniqueness of new rows.** In mixed spaces, :func:`~optiseed.api.sample` and
   :func:`~optiseed.api.augment` always return distinct new rows (and new rows
   never duplicate existing rows in ``augment``). Continuous-only spaces keep

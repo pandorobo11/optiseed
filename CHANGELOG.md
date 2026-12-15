@@ -5,6 +5,28 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Added
+
+- Convert points to named parameter dictionaries with `Space.to_records`,
+  `Design.to_records` and `Selection.to_records`. Use `Space.from_records` to
+  bring evaluated points back into `augment` or `select`.
+
+### Removed
+
+- The `optiseed` command line tool. Use the Python API (`optiseed.sample`,
+  `augment`, `select`, `evaluate`, `save_*`/`load_*`) or the GUI
+  (`optiseed-gui`) instead.
+
+### Fixed
+
+- `Space` rejects dimension names that a spreadsheet could read as a formula
+  in a CSV header: names starting with a tab or a carriage return, and names
+  in which the whole name or any part after a `;`, a tab or a line break
+  starts with `=`, `+`, `-` or `@` after optional whitespace and double
+  quotes (spreadsheets may import CSV files with other separators). Existing
+  space and design JSON files with such names no longer load. Rename the
+  affected dimensions before loading them.
+
 ## [0.1.0] - 2026-12-14
 
 First release.

@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 
 from optiseed import api
-from optiseed.cli import main
 from optiseed.gui import augmentation, candidates, charts, selection, state
 
 SPACE = api.Space(np.array([[0.0, 2.0], [0.0, 2.0]]), ("a", "b"))
@@ -139,36 +138,25 @@ def test_selected_points_table() -> None:
     ]
 
 
-def _cli_select(tmp_path: Path, *extra: str) -> tuple[bytes, bytes]:
+@pytest.mark.parametrize("criterion", ["maximin", "maxpro"])
+def test_downloads_equal_library_output(tmp_path: Path, criterion: str) -> None:
     space_file = tmp_path / "space.json"
     api.save_space(SPACE, space_file)
-    candidates = tmp_path / "candidates.csv"
-    api.save_points(GRID, candidates, space=SPACE)
+    candidates_file = tmp_path / "candidates.csv"
+    api.save_points(GRID, candidates_file, space=SPACE)
+    space = api.load_space(space_file)
+    expected = api.select(
+        api.load_points(candidates_file, space=space),
+        4,
+        space=space,
+        config=api.SelectConfig(criterion=criterion),  # type: ignore[arg-type]
+    )
     out = tmp_path / "out.csv"
-    indices = tmp_path / "indices.csv"
-    argv = [
-        "select",
-        str(candidates),
-        "--space",
-        str(space_file),
-        "--n",
-        "4",
-        "--out",
-        str(out),
-        "--indices-out",
-        str(indices),
-        *extra,
-    ]
-    assert main(argv) == 0
-    return out.read_bytes(), indices.read_bytes()
-
-
-@pytest.mark.parametrize("criterion", ["maximin", "maxpro"])
-def test_downloads_equal_cli_output(tmp_path: Path, criterion: str) -> None:
-    out, indices = _cli_select(tmp_path, "--criterion", criterion)
+    api.save_points(expected.points, out, space=space)
+    indices = "".join(f"{i}\n" for i in ["index", *expected.indices.tolist()])
     chosen = selection.run_select(_request(n_samples=4, criterion=criterion))
-    assert selection.selected_csv(chosen.selection) == out
-    assert selection.indices_csv(chosen.selection) == indices
+    assert selection.selected_csv(chosen.selection) == out.read_bytes()
+    assert selection.indices_csv(chosen.selection) == indices.encode("utf-8")
 
 
 def test_combined_csv_matches_save_points(tmp_path: Path) -> None:

@@ -45,7 +45,7 @@ MESSAGES: Final[dict[str, str]] = {
     "sidebar.bounds.upload": "Load space or design JSON",
     "sidebar.bounds.upload.help": (
         'A space file such as {{"bounds": [[0, 1], [-5, 5]], '
-        '"names": ["a", "b"]}} (as for the command line\'s --space), '
+        '"names": ["a", "b"]}} (as read by optiseed.load_space), '
         "or a design JSON saved by optiseed."
     ),
     "sidebar.bounds.loaded": "Loaded {n_dim} dimension(s) from {name}.",
@@ -192,7 +192,6 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.topic.constraints": "Constrained designs",
     "docs.topic.select": "Selecting from candidates",
     "docs.topic.reproducibility": "Reproducibility",
-    "docs.topic.cli": "Command line",
     "docs.topic.api": "Python API",
     # Shared result captions.
     "common.scatter_shapes": (

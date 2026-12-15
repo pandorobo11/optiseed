@@ -109,6 +109,22 @@ class Selection:
         """
         return int(self.indices.shape[0])
 
+    def to_records(self) -> list[dict[str, float]]:
+        """Return the selected points as named parameters.
+
+        Returns
+        -------
+        list of dict
+            One dictionary per point in selection order, excluding existing points.
+
+        Examples
+        --------
+        >>> selection = Selection([1], [[0.5]], Space([[0, 1]]), SelectConfig())
+        >>> selection.to_records()
+        [{'x0': 0.5}]
+        """
+        return self.space.to_records(self.points)
+
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Selection):
             return NotImplemented

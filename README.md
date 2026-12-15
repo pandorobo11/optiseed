@@ -21,9 +21,8 @@ Bayesian optimization, CMA-ES, and genetic algorithms.
   criterion.
 - Reproducible: every design records its method, config, effective seed, and
   package versions in JSON; point sets are saved as CSV.
-- Three interfaces over one API: Python (`optiseed.api`, re-exported from
-  `optiseed`), a CLI (`optiseed`), and an optional Streamlit GUI
-  (`optiseed-gui`).
+- Two interfaces over one API: Python (`optiseed.api`, re-exported from
+  `optiseed`) and an optional Streamlit GUI (`optiseed-gui`).
 
 ## Installation
 
@@ -87,42 +86,6 @@ and environment. For an augmented design, also pass the existing points it
 started from (`design.points[:design.n_existing]`), which the saved design
 contains. Saved JSON and CSV files restore coordinates bit for bit everywhere.
 
-## Command line
-
-The search space is given either inline with `--bounds` (a JSON list of
-`[lower, upper]` pairs; names default to `x0`, `x1`, ...) or with
-`--space FILE`, a JSON file with the bounds and optional names. The examples
-below use this `space.json`:
-
-```json
-{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}
-```
-
-```console
-$ optiseed methods
-sobol
-lhs
-gfp
-best-candidate
-maxpro
-$ optiseed sample --method lhs --n 20 --bounds '[[0, 1], [-5, 5]]' --seed 42 --out design.json
-wrote 20 points (lhs, n_dim=2, seed=42) to design.json
-$ optiseed sample --method gfp --n 20 --space space.json --config '{"candidate_ratio": 20}' --out points.csv
-$ optiseed evaluate design.json
-$ optiseed evaluate points.csv --space space.json
-$ optiseed augment --existing points.csv --space space.json --method gfp --n 10 --out augmented.json
-$ optiseed select points.csv --space space.json --n 5 --criterion maxpro --out selected.csv --indices-out indices.csv
-```
-
-A CSV file is evaluated against the space it was written with, since its
-header must match the space names; the same holds for `augment --existing`,
-which keeps the CSV points and adds `--n` new ones, and for `select`, which
-writes the selected candidates to `--out` and their 0-based row numbers to
-`--indices-out` (both CSV files, which must differ). For `sample` and
-`augment`, `--out` ending in `.json` writes the full design and `.csv` the
-points only. The exit status is 0 on success, 1 for invalid input values or
-unreadable files, and 2 for usage errors.
-
 ## GUI
 
 ```console
@@ -181,8 +144,8 @@ All metrics are computed on the points mapped to the unit cube.
 ## Documentation
 
 The Sphinx manual in `docs/` covers usage, every method with references, the
-CLI, the GUI, reproducibility, and the API reference. Build the English and
-Japanese manuals with:
+GUI, reproducibility, and the API reference. Build the English and Japanese
+manuals with:
 
 ```console
 scripts/build-docs.sh

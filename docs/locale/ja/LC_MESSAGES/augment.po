@@ -71,12 +71,6 @@ msgstr "再現性"
 msgid "All randomness comes from one PCG64 generator built from the effective seed, recorded in ``design.seed``. Calling ``augment`` again with the same existing points, count of new points, method, config, and seed reproduces the design under the same ``optiseed``, NumPy, and SciPy versions and environment (see :doc:`reproducibility`):"
 msgstr "すべての乱数処理は実効シードから構築された単一の PCG64 生成器によって行われ、実効シードは ``design.seed`` に記録されます。同じ既存点、追加点数、手法、設定、シードで ``augment`` を再実行すると、同一の ``optiseed`` 、NumPy、SciPy バージョンおよび環境下で同じ計画が再現されます（ :doc:`reproducibility` を参照）。"
 
-msgid "Command line"
-msgstr "コマンドライン"
-
-msgid "See :doc:`cli` for all command-line options."
-msgstr "すべてのコマンドラインオプションについては :doc:`cli` を参照してください。"
-
 msgid "References"
 msgstr "参考文献"
 

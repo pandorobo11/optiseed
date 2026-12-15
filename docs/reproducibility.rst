@@ -44,8 +44,8 @@ How reproducibility works across workflows
   the same candidates, existing points, space, and config always produce the
   same selection (see :doc:`select`).
 
-The command line and the GUI call the exact same Python API functions, so
-entering the same seed gives identical results across all three interfaces.
+The GUI calls the exact same Python API functions, so entering the same seed
+gives identical results in both interfaces.
 
 What is guaranteed
 ------------------
@@ -83,7 +83,7 @@ Saved file formats
   matching ``space.names`` at full floating-point precision.
 - **Space JSON** (:func:`~optiseed.api.save_space` /
   :func:`~optiseed.api.load_space`): stores ``"bounds"`` and optional
-  ``"names"``, reusable across Python, the CLI ``--space`` flag, and the GUI.
+  ``"names"``, reusable across Python and the GUI.
 
 Working with external CSV files
 -------------------------------

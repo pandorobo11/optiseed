@@ -128,6 +128,7 @@ def _drop_version(data: dict[str, Any]) -> None:
         (_set("points", [[0.5, "1"]]), "only numbers"),
         (_set_nested("space", "bounds", [[1.0, 0.0]]), "lower < upper"),
         (_set_nested("space", "names", ["a"]), "expected 2 names"),
+        (_set_nested("space", "names", ["a", "=x"]), "got '=x'"),
         (_set_nested("space", "extra", 1), "invalid space keys"),
     ],
 )
@@ -227,6 +228,7 @@ def test_write_space_rejects_non_space(tmp_path: Path) -> None:
         ('{"bounds": [[0, 1]], "names": "a"}', "'names' .* to be a list, got str"),
         ('{"bounds": [[1, 0]]}', "invalid space in .*lower < upper"),
         ('{"bounds": [[0, 1], [0, 1]], "names": ["a", "a"]}', "unique names"),
+        ('{"bounds": [[0, 1]], "names": ["@x"]}', "got '@x'"),
     ],
 )
 def test_invalid_space_files_are_rejected(

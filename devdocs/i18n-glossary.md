@@ -8,10 +8,9 @@ translations must follow these terms for consistency.
 
 - **Tone**: Use polite, clear technical Japanese (**です・ます調**).
 - **Method names**: Keep algorithm and method names in English
-  (`Sobol'`, `LHS`, `GFP`, `MaxPro`, `Best Candidate`, as well as their CLI/API
+  (`Sobol'`, `LHS`, `GFP`, `MaxPro`, `Best Candidate`, as well as their API
   identifiers `sobol`, `lhs`, `gfp`, `maxpro`, `best-candidate`).
-- **Identifiers and schemas**: Never translate Python symbol names, CLI
-  subcommands/flags, CSV/JSON column and key names (`n_samples`, `n_dim`,
+- **Identifiers and schemas**: Never translate Python symbol names, CSV/JSON column and key names (`n_samples`, `n_dim`,
   `n_existing`, `bounds`, `names`, `role`, `index`, `seed`, etc.), or library
   error messages.
 - **API reference**: `docs/api.rst` and autosummary-generated API pages remain

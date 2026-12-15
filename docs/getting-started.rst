@@ -4,8 +4,8 @@ Getting started
 Installation
 ------------
 
-``optiseed`` requires Python 3.12 or newer. The library and command-line tool
-depend only on NumPy and SciPy. The package is not published on PyPI; download
+``optiseed`` requires Python 3.12 or newer. The library depends only on NumPy
+and SciPy. The package is not published on PyPI; download
 the wheel from the repository's GitHub Releases page and install it:
 
 .. code-block:: console
@@ -153,8 +153,7 @@ your task:
   feasible candidates and picks a well-spaced subset.
 - **Choosing from a grid or candidate pool**: :doc:`select` picks space-filling
   points from any finite list of allowed points.
-- **Command line and GUI**: run designs from the terminal with :doc:`cli` or
-  explore them interactively in the browser with :doc:`gui`.
+- **GUI**: explore designs interactively in the browser with :doc:`gui`.
 
 Errors
 ------

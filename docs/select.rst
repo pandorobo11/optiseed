@@ -118,17 +118,6 @@ full pairwise distance matrix, so memory usage stays modest even for large
 candidate pools—for example, selecting from 100,000 candidates in ten
 dimensions uses only a few tens of megabytes.
 
-Command line
-------------
-
-.. code-block:: console
-
-   $ optiseed select feasible.csv --space space.json --n 10 --existing done.csv --out next.csv --indices-out next-rows.csv
-   selected 10 of 5000 candidates (3 existing; maximin, n_dim=2) to next.csv
-
-``--out`` writes the selected points as CSV, and ``--indices-out`` writes
-their 0-based row indices from the input CSV. See :doc:`cli` for all options.
-
 Graphical interface
 -------------------
 

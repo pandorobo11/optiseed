@@ -1,7 +1,7 @@
 # Optiseed agent instructions
 
-Optiseed is a Python library with a CLI and an optional Streamlit GUI for
-generating space-filling initial designs (seeds) for optimization algorithms.
+Optiseed is a Python library with an optional Streamlit GUI for generating
+space-filling initial designs (seeds) for optimization algorithms.
 The design and phased roadmap live in [`devdocs/plan.md`](devdocs/plan.md);
 contributor workflow details are in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
@@ -11,14 +11,13 @@ contributor workflow details are in [`DEVELOPMENT.md`](DEVELOPMENT.md).
   goes behind an extra and is imported inside functions, never at module top
   level. Do not import `pandas` anywhere under `src/optiseed`.
 - `optiseed.api` is the single public facade. Public data types are defined in
-  `optiseed.core` and re-exported by `api`. The CLI and the GUI use the library
-  only through `optiseed.api`. The allowed import directions between layers are
+  `optiseed.core` and re-exported by `api`. The GUI uses the library only
+  through `optiseed.api`. The allowed import directions between layers are
   listed in `devdocs/plan.md` (section 1) and enforced by
   `tests/test_architecture.py`.
 - Sampling is deterministic given the configuration object and seed: all
   randomness comes from one `numpy.random.Generator` (PCG64) built from the
-  effective seed. Side effects (I/O, printing) stay in `io/`, `cli.py`, and
-  `gui/`.
+  effective seed. Side effects (I/O, printing) stay in `io/` and `gui/`.
 - New behavior is configured through a frozen dataclass, not through many
   positional arguments.
 - Raise `ValueError` for invalid user input and `RuntimeError` when the

@@ -10,7 +10,6 @@ src/optiseed/
   __init__.py          # __version__ と api の再エクスポートのみ
   py.typed
   api.py               # 公開窓口。データ型を core から再エクスポートし、公開関数を定義する
-  cli.py               # console script `optiseed`（argparse）。optiseed.api だけを import
   core/
     space.py           # Space: bounds・names の検証、単位立方体との相互変換
     config.py          # Method と5手法の Config dataclass、候補選択の SelectConfig
@@ -57,10 +56,10 @@ src/optiseed/
 | `strategies/` | `core/`、`metrics/`（MaxPro が `metrics/maxpro.py` の基準計算を再利用するため） |
 | `io/` | `core/` |
 | `api.py` | `core/`、`metrics/`、`strategies/`、`io/` |
-| `cli.py` | `optiseed.api` のみ |
 | `gui/` | `optiseed.api` と `optiseed.gui.*`（GUI 内部どうしの依存は許可する） |
 
-- CLI と GUI がライブラリ本体を使うときは、必ず `optiseed.api` を通す。GUI 内部で `app.py` が `state.py` を使うことは、ライブラリ本体への依存ではないので許可する。
+- GUI がライブラリ本体を使うときは、必ず `optiseed.api` を通す。GUI 内部で `app.py` が `state.py` を使うことは、ライブラリ本体への依存ではないので許可する。
+- 2026-12-15: コマンドラインツール（`cli.py`、console script `optiseed`）は 0.2.0 で廃止した。GUI（`optiseed-gui`）と Python API（`optiseed.api`）だけを提供する。
 - 検査方法: `tests/test_architecture.py` で標準ライブラリの `ast` を使って `src/optiseed` 配下を走査し、各モジュールの絶対 import と相対 import（相対 import は絶対名に解決してから判定）が上の表に従うことをテストする。Ruff の `banned-api`（`TID251`）は、指定された `select`（`TID` を含まない）を変えずに済ませるため使わない。
 - 同じテストで、`src/optiseed` 配下に `pandas` の import がないことも検査する（Streamlit の推移依存として pandas が環境に入ることは許容し、環境に pandas が存在しないことはテストしない）。
 
@@ -104,7 +103,7 @@ class MaxProConfig:
 Config = SobolConfig | LHSConfig | GFPConfig | BestCandidateConfig | MaxProConfig
 ```
 
-- 手法名・Config 型・既定 Config・生成関数の対応は `strategies/registry.py` に一元化し、`sample`、`Design.from_dict`、`list_methods`、CLI、GUI がすべてこれを使う。
+- 手法名・Config 型・既定 Config・生成関数の対応は `strategies/registry.py` に一元化し、`sample`、`Design.from_dict`、`list_methods`、GUI がすべてこれを使う。
 - `Literal` は実行時に検証されないため、手法名と各 Config の値は registry と `core/validation.py` で検証する。整数の設定値は正の `int`（`bool` は拒否）でなければ `ValueError`。
 
 ### Space
@@ -203,7 +202,7 @@ def load_design(path: str | PathLike[str]) -> Design: ...
 def save_points(points: ArrayLike, path: str | PathLike[str], *, space: Space) -> None: ...  # CSV
 def load_points(path: str | PathLike[str], *, space: Space) -> npt.NDArray[np.float64]: ...
 def save_space(space: Space, path: str | PathLike[str]) -> None: ...      # JSON {"bounds", "names"}
-def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI の --space と同じ形式
+def load_space(path: str | PathLike[str]) -> Space: ...                   # save_space が書く形式
 ```
 
 - `config=None` なら、registry の既定 Config を使う。`config` の型が `method` と対応しなければ `ValueError`。
@@ -353,6 +352,8 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
 
 ### フェーズ 4: CLI
 
+> 2026-12-15 注記: CLI は 0.2.0 で廃止した（非推奨期間なし）。利用者は GUI を、スクリプトと AI エージェントは Python API（`optiseed.api`）を使う。以下は当時の計画の記録として残す。
+
 **タスク:**
 - [ ] `cli.py`: `sample`（`--method`、`--n`、`--bounds` または `--space` JSON、`--seed`、`--config` JSON、`--out` で `.json` なら Design、`.csv` なら点群）、`evaluate`（Design JSON、または CSV と `--space`）、`methods` の3コマンド。出力は短い要約だけ。
 - [ ] `pyproject.toml` に `optiseed = "optiseed.cli:main"` を登録する。
@@ -390,7 +391,7 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # CLI 
 
 ### テストの共通方針
 
-- 生成経路の比較（同じ seed、API と CLI と GUI）は `np.array_equal` で完全一致を求める。
+- 生成経路の比較（同じ seed、API と GUI）は `np.array_equal` で完全一致を求める。
 - 数学的な性質（並べ替えへの不変性、スケーリングの往復）は、浮動小数点の計算順序で値が揺れるため `np.testing.assert_allclose` に明示的な許容誤差を付けて比較する。
 
 ## 4. 各手法のアルゴリズム概要と参考文献

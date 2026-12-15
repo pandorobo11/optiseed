@@ -40,7 +40,6 @@ REQUIRED_PAGES: tuple[str, ...] = (
     "index",
     "getting-started",
     "gui",
-    "cli",
     "reproducibility",
     "augment",
     "constraints",

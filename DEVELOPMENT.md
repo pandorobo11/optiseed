@@ -206,7 +206,9 @@ This exports every locked dependency group and extra and audits them with
 ## Releases
 
 1. Update the version in `pyproject.toml` and `src/optiseed/__init__.py`, and
-   move the `CHANGELOG.md` Unreleased entries under the new version.
+   move the `CHANGELOG.md` Unreleased entries under `## [<version>] - YYYY-MM-DD`.
+   GitHub Release notes come from the body of this section. Before tagging,
+   make sure the section exists exactly once, is dated and contains release notes.
 2. Merge that change to `main` through a pull request.
 3. Tag the merge commit on `main` as `v<version>` and push the tag.
 

@@ -169,6 +169,13 @@ STRATA_COLUMNS: Mapping[str, str] = {
     "several points": "table.several_points",
 }
 
+EMPTY_CELL = ""
+"""Text the table editors show for an empty cell.
+
+Streamlit shows a missing value as a grey "None" by default, which reads like
+a value, for example in the bounds cells that a parameter kind does not use.
+"""
+
 # Key prefix of the sidebar space input, and the file name of its download.
 SPACE_PREFIX = "space"
 SPACE_FILE_NAME = "space.json"
@@ -1147,6 +1154,7 @@ def _existing_points_input(
         key=keys.table(st.session_state[keys.version]),
         num_rows="dynamic",
         hide_index=True,
+        placeholder=EMPTY_CELL,
         column_order=columns,
         column_config={
             column: _point_column(parameter)
@@ -1488,6 +1496,7 @@ def space_input(prefix: str) -> state.BoundsInput:
         key=keys.table(st.session_state[keys.version]),
         num_rows="dynamic",
         hide_index=True,
+        placeholder=EMPTY_CELL,
         column_order=state.BOUNDS_COLUMNS,
         column_config={
             "name": st.column_config.TextColumn(

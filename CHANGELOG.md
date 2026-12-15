@@ -64,6 +64,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
   the bounds table instead, which supports every kind, or load a space JSON
   file. Generated points for the same bounds are unchanged.
 
+### Fixed
+
+- The GUI's bounds table and existing-point editors show empty cells as
+  blank instead of a grey "None", which read like a value: for example
+  `lower` and `upper` on categorical and boolean rows, or `levels` on boolean
+  rows. Validation, pasting and generated points are unchanged.
+
 ## [0.2.0] - 2026-12-15
 
 The command line tool is removed in favor of the Python API and the GUI, and

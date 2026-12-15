@@ -20,6 +20,7 @@ from streamlit.testing.v1 import AppTest, app_test
 
 from optiseed import api
 from optiseed.gui import APP_PATH, candidates, comparison, selection, state
+from optiseed.gui import app as gui_app
 from optiseed.gui.launcher import DOCS_URL_ENV
 
 TIMEOUT = 120.0
@@ -137,6 +138,20 @@ def test_loaded_mixed_space_fills_the_typed_table(tmp_path: Path) -> None:
         "boolean",
     ]
     assert _generate(app) == api.sample(N_SAMPLES, SPACE, "sobol", seed=3)
+
+
+def test_table_editors_show_empty_cells_blank(tmp_path: Path) -> None:
+    # The bounds cells that a kind does not use, and the empty cells of the
+    # typed point editors, are missing values; Streamlit would show "None".
+    app = _app(tmp_path)
+    rows = app.session_state["space:rows"]
+    assert rows["lower"][3:] == [None, None]
+    assert rows["upper"][3:] == [None, None]
+    (bounds,) = app.sidebar.data_editor
+    editors = [bounds, *app.tabs[2].data_editor, *app.tabs[3].data_editor]
+    assert len(editors) == 3
+    assert [editor.proto.placeholder for editor in editors] == [gui_app.EMPTY_CELL] * 3
+    assert gui_app.EMPTY_CELL == ""
 
 
 def test_kind_switch_clears_values_and_builds_the_space() -> None:

@@ -90,7 +90,7 @@ def test_rows_with_only_a_default_kind_are_skipped() -> None:
          r"^row 1: expected integer upper with magnitude < 2\*\*53"),
         ({"kind": "discrete", "levels": "[0, 1]"},
          r"^row 1: expected levels as comma-separated values such as 0, 0\.5, 2, "
-         r"not a JSON array, got '\[0, 1\]'$"),
+         r"not a JSON array, got '\[0, 1\]' \(to keep the brackets"),
         ({"kind": "discrete", "levels": None},
          "^row 1: expected levels as comma-separated values .*, got an empty cell$"),
         ({"kind": "discrete", "levels": '{"a": 1}'},
@@ -99,6 +99,8 @@ def test_rows_with_only_a_default_kind_are_skipped() -> None:
          r"^row 1: .*\(field 2, 'NaN', is not a number\)$"),
         ({"kind": "discrete", "levels": "0, inf"},
          r"^row 1: .*\(field 2, 'inf', is not a number\)$"),
+        ({"kind": "discrete", "levels": "0, 1e309"},
+         r"^row 1: .*\(field 2, '1e309', is not finite\)$"),
         ({"kind": "discrete", "levels": 3.0},
          "^row 1: expected levels as comma-separated values .*, got 3.0$"),
         ({"kind": "discrete", "levels": "0, true"},
@@ -240,7 +242,8 @@ def test_json_arrays_are_rejected_with_the_expected_format(
     example = {"discrete": "0, 0.5, 2", "categorical": "a, b, c"}[kind]
     message = (
         f"row 2: expected levels as comma-separated values such as {example}, "
-        f"not a JSON array, got {cell!r}"
+        f"not a JSON array, got {cell!r} (to keep the brackets in labels, "
+        'quote the first one, such as "[low", high])'
     )
     with pytest.raises(ValueError) as error:
         state.cell_levels(cell, 2, kind)

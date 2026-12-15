@@ -200,7 +200,8 @@ def test_kind_switch_clears_values_and_builds_the_space() -> None:
         (
             {2: {"levels": "[0, 1, 3]"}},
             "row 3: expected levels as comma-separated values such as 0, 0.5, 2, "
-            "not a JSON array, got '[0, 1, 3]'",
+            "not a JSON array, got '[0, 1, 3]' (to keep the brackets in labels, "
+            'quote the first one, such as "[low", high])',
             {2: {"levels": "0, 1, 3"}},
         ),
         (
@@ -911,7 +912,8 @@ def test_loaded_levels_show_as_comma_text_and_can_be_edited(tmp_path: Path) -> N
     app.button(key="generate").click().run()
     assert _errors(app) == [
         "row 2: expected levels as comma-separated values such as a, b, c, not a "
-        """JSON array, got '["a", "b"]'"""
+        """JSON array, got '["a", "b"]' (to keep the brackets in labels, quote """
+        'the first one, such as "[low", high])'
     ]
 
 

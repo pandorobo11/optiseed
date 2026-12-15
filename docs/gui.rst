@@ -72,7 +72,8 @@ Bounds
    ``[0, 1]`` or ``["a"]``), whereas brackets are otherwise ordinary characters
    (``[a]`` alone, or ``"[low", high]`` with the first label quoted). Spaces
    loaded from files display levels in this format, and copied ``levels`` cells
-   can be pasted back unchanged.
+   can be pasted back unchanged, except that the clipboard turns line breaks
+   inside quoted labels into spaces.
 
    To enter many dimensions, copy tab-separated rows from a spreadsheet with
    all five columns (``name``, ``kind``, ``lower``, ``upper``, ``levels``),

@@ -499,7 +499,10 @@ a, b, c, not a JSON array, got '["a", "b"]'
         and text.endswith("]")
         and (fields is None or len(fields) > 1)
     ):
-        raise ValueError(f"{expected}, not a JSON array, got {cell!r}")
+        raise ValueError(
+            f"{expected}, not a JSON array, got {cell!r} (to keep the brackets in "
+            'labels, quote the first one, such as "[low", high])'
+        )
     if fields is None:
         raise ValueError(f"{expected}, got {cell!r} ({problem})")
     if kind == "categorical":
@@ -510,7 +513,12 @@ a, b, c, not a JSON array, got '["a", "b"]'
             raise ValueError(
                 f"{expected}, got {cell!r} (field {number}, {field!r}, is not a number)"
             )
-        values.append(float(field))
+        value = float(field)
+        if not math.isfinite(value):
+            raise ValueError(
+                f"{expected}, got {cell!r} (field {number}, {field!r}, is not finite)"
+            )
+        values.append(value)
     return tuple(values)
 
 

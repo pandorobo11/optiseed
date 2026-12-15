@@ -3,6 +3,7 @@
 from collections import UserString
 from fractions import Fraction
 from types import MappingProxyType
+from typing import Any
 
 import numpy as np
 import pytest
@@ -110,3 +111,21 @@ def test_from_records_checks_fractions_exactly() -> None:
     with pytest.raises(ValueError, match=r"within bounds.*outside"):
         space.from_records([{"x0": Fraction(10**18 + 1, 10**18)}])  # type: ignore[dict-item]
     assert space.from_records([{"x0": Fraction(1, 4)}]).tolist() == [[0.25]]  # type: ignore[dict-item]
+
+
+def test_from_records_checks_fractions_of_numpy_integers_exactly() -> None:
+    half: Any = Fraction(np.int32(1), np.int32(2))  # type: ignore[call-overload]
+    small: Any = Fraction(np.int64(1), np.int64(3000))  # type: ignore[call-overload]
+    assert Space(np.array([[0.0, 0.9]])).from_records([{"x0": half}]).tolist() == [
+        [0.5]
+    ]
+    assert Space(np.array([[0.0, 0.1]])).from_records([{"x0": small}]).shape == (1, 1)
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).nmant <= 52, reason="longdouble is float64 here"
+)
+def test_from_records_checks_wide_floats_in_their_precision() -> None:
+    above = np.nextafter(np.longdouble(1), np.longdouble(2))
+    with pytest.raises(ValueError, match=r"within bounds.*outside"):
+        Space(np.array([[0.0, 1.0]])).from_records([{"x0": above}])

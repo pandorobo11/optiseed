@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from numbers import Rational, Real
+from fractions import Fraction
+from numbers import Integral, Rational, Real
 
 import numpy as np
 import numpy.typing as npt
@@ -191,18 +192,7 @@ class Space:
                         f"expected a real number for {name!r} at record {index}, "
                         f"got {type(value).__name__}"
                     )
-                if isinstance(value, Rational):
-                    # Compare exactly before float64 rounding can move a value
-                    # onto a bound (e.g. 2**53 + 1 -> 2**53). NumPy integers
-                    # would compare in float64, so use Python integers.
-                    exact = int(value) if isinstance(value, np.integer) else value
-                    lower, upper = self.bounds[column].tolist()
-                    if not lower <= exact <= upper:
-                        raise ValueError(
-                            f"expected points within bounds, got {exact!r} at row "
-                            f"{index}, dimension {column} outside [{lower!r}, "
-                            f"{upper!r}]"
-                        )
+                _check_exact_bounds(value, self.bounds[column], index, column)
                 row.append(value)
             rows.append(row)
         return validate_points(rows, self.bounds)
@@ -299,3 +289,35 @@ def _validate_names(names: object, n_dim: int) -> tuple[str, ...]:
         duplicates = sorted({name for name in names if names.count(name) > 1})
         raise ValueError(f"expected unique names, got duplicates {duplicates}")
     return tuple(names)
+
+
+def _check_exact_bounds(
+    value: Real, bounds: npt.NDArray[np.float64], row: int, column: int
+) -> None:
+    """Check ``value`` against ``bounds`` before float64 rounding.
+
+    Rounding could otherwise move a value just outside onto a bound, such as
+    ``2**53 + 1`` onto ``2**53``. Integers and fractions are compared exactly
+    as Python numbers (NumPy integers would compare in float64), and wider
+    NumPy floats in their own precision.
+    """
+    lower, upper = bounds.tolist()
+    exact: object
+    if isinstance(value, Integral):
+        exact = int(value)
+    elif isinstance(value, Rational):
+        exact = Fraction(int(value.numerator), int(value.denominator))
+    elif isinstance(value, np.floating) and np.finfo(value.dtype).nmant > 52:
+        wide = value.dtype.type
+        # Non-finite values are reported by the shared point validation.
+        if not np.isfinite(value) or wide(lower) <= value <= wide(upper):
+            return
+        exact = value
+    else:
+        return
+    if isinstance(exact, int | Fraction) and lower <= exact <= upper:
+        return
+    raise ValueError(
+        f"expected points within bounds, got {exact!r} at row {row}, "
+        f"dimension {column} outside [{lower!r}, {upper!r}]"
+    )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from numbers import Real
+from numbers import Integral, Real
 
 import numpy as np
 import numpy.typing as npt
@@ -166,6 +166,12 @@ class Space:
                 raise ValueError(
                     f"expected a mapping at record {index}, got {type(record).__name__}"
                 )
+            for key in record:
+                if type(key) is not str:
+                    raise ValueError(
+                        f"expected str keys at record {index}, got "
+                        f"{type(key).__name__} key {key!r}"
+                    )
             keys = set(record)
             if keys != expected:
                 missing = sorted(expected - keys)
@@ -175,13 +181,24 @@ class Space:
                     f"missing keys {missing} and unexpected keys {unexpected}"
                 )
             row: list[float] = []
-            for name in self.names:
+            for column, name in enumerate(self.names):
                 value = record[name]
                 if isinstance(value, bool) or not isinstance(value, Real):
                     raise ValueError(
                         f"expected a real number for {name!r} at record {index}, "
                         f"got {type(value).__name__}"
                     )
+                if isinstance(value, Integral):
+                    # Compare exactly before float64 rounding can move a large
+                    # integer onto a bound (e.g. 2**53 + 1 -> 2**53).
+                    exact = int(value)
+                    lower, upper = self.bounds[column].tolist()
+                    if not lower <= exact <= upper:
+                        raise ValueError(
+                            f"expected points within bounds, got {exact!r} at row "
+                            f"{index}, dimension {column} outside [{lower!r}, "
+                            f"{upper!r}]"
+                        )
                 row.append(value)
             rows.append(row)
         return validate_points(rows, self.bounds)

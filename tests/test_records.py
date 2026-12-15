@@ -1,5 +1,6 @@
 """Named parameter conversions through the public API."""
 
+from collections import UserString
 from types import MappingProxyType
 
 import numpy as np
@@ -46,7 +47,9 @@ def test_to_records_validates_points(points: np.typing.ArrayLike) -> None:
         ("", "sequence of records"),
         ([None], "mapping at record 0"),
         ([{"x0": 1}, {"other": 0}], "record 1.*missing.*x0.*unexpected.*other"),
-        ([{"x0": 1, "extra": 2, 3: 0}], "unexpected.*3.*extra"),
+        ([{"x0": 1, "extra": 2}], "unexpected.*extra"),
+        ([{"x0": 1, 3: 0}], "str keys at record 0, got int key 3"),
+        ([{UserString("x0"): 1}], "str keys at record 0, got UserString key"),
         ([{"x0": True}], "real number"),
         ([{"x0": "0.5"}], "real number"),
         ([{"x0": 0j}], "real number"),
@@ -69,3 +72,23 @@ def test_existing_records_in_augmentation_and_selection() -> None:
     assert design.to_records()[0] == {"width": 0.0}
     selection = select([[1], [10], [5]], 2, space=space, existing=existing)
     assert selection.to_records() == [{"width": 10.0}, {"width": 5.0}]
+
+
+@pytest.mark.parametrize("value", [2**53 + 1, np.uint64(2**53 + 1), -(2**53) - 1])
+def test_from_records_checks_large_integers_exactly(value: int) -> None:
+    space = Space(np.array([[-(2.0**53), 2.0**53]]))
+    with pytest.raises(ValueError, match="within bounds.*outside"):
+        space.from_records([{"x0": value}])
+
+
+def test_from_records_accepts_integers_on_the_bounds() -> None:
+    space = Space(np.array([[-(2.0**53), 2.0**53]]))
+    records = [{"x0": 2**53}, {"x0": np.int64(-(2**53))}]
+    points = space.from_records(records)  # type: ignore[arg-type]
+    assert points.tolist() == [[2.0**53], [-(2.0**53)]]
+
+
+def test_from_records_reports_an_integer_key_matching_a_name_as_a_type_error() -> None:
+    space = Space(np.array([[0.0, 1.0]]), ("1",))
+    with pytest.raises(ValueError, match="got int key 1"):
+        space.from_records([{1: 0.5}])  # type: ignore[dict-item]

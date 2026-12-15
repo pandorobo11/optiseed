@@ -5,7 +5,7 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-15
+## [0.3.0] - 2026-12-16
 
 Parameters can be integer, discrete, categorical or boolean as well as
 continuous, in the Python API, the GUI and the saved files. Continuous-only

@@ -25,7 +25,7 @@ def capacity(space: Space) -> int | None:
 
 def format_count(count: int) -> str:
     """Keep large counts readable without converting huge integers to strings."""
-    if count >= 10**100:
+    if count > 10**100:
         return f"about {Decimal(count):.3e}"
     return str(count)
 

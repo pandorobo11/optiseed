@@ -169,12 +169,7 @@ def feasible_candidates(
     if space._mixed:
         if size_limit is not None and evaluated == size_limit:
             noun = "point" if target == 1 else "points"
-            if not collected:
-                hint = "Relax the constraint."
-            elif accepted < evaluated:
-                hint = "Request fewer candidates or relax the constraint."
-            else:
-                hint = "Request fewer candidates."
+            hint = _exhaustion_hint(target, collected, size_limit, accepted < evaluated)
             raise ValueError(
                 f"expected {format_count(target)} feasible {noun}, got {collected} "
                 f"(evaluated {evaluated}, accepted {accepted}, unique {collected}). "
@@ -191,3 +186,26 @@ def feasible_candidates(
         f"(feasible fraction {accepted / evaluated:.6g}). Increase max_candidates, "
         "reduce n_feasible or relax the constraint."
     )
+
+
+def _exhaustion_hint(target: int, found: int, size: int, rejected: bool) -> str:
+    """Name only the remedies that can work for an exhausted finite space.
+
+    ``found`` feasible combinations exist; relaxing the constraint can raise
+    that to at most ``size``, the number of combinations in the space.
+    """
+    fewer = f"request at most {_candidates(found)}"
+    if not rejected:
+        return f"{fewer.capitalize()}."
+    if target <= size:
+        return (
+            f"{fewer.capitalize()} or relax the constraint."
+            if found
+            else ("Relax the constraint.")
+        )
+    relax = f"relax the constraint and request at most {_candidates(size)}"
+    return f"{fewer.capitalize()}, or {relax}." if found else f"{relax.capitalize()}."
+
+
+def _candidates(count: int) -> str:
+    return f"{format_count(count)} candidate{'' if count == 1 else 's'}"

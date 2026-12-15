@@ -356,7 +356,7 @@ def test_unconstrained_finite_pool_exhaustion() -> None:
     assert str(error.value) == (
         "expected 10 feasible points, got 2 (evaluated 2, accepted 2, unique 2). "
         "The finite space is exhausted. The space has 2 distinct combinations. "
-        "Request fewer candidates."
+        "Request at most 2 candidates."
     )
 
 

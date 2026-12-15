@@ -1,6 +1,7 @@
 """Mixed strategy acceptance cases and independent grid and pair references."""
 
 import math
+from typing import Any
 from unittest.mock import patch
 
 import numpy as np
@@ -433,10 +434,39 @@ def test_constraint_labels_and_boolean_logic() -> None:
         "expected 5 feasible points, got 4 (evaluated 8, accepted 4, unique 4). "
         "The finite space is exhausted. "
         "The space has 2 \u00d7 2 \u00d7 2 = 8 distinct combinations. "
-        "Request fewer candidates or relax the constraint."
+        "Request at most 4 candidates or relax the constraint."
     )
     with pytest.raises(ValueError, match=r"evaluated 3.*budget"):
         api.feasible_candidates(space, "d < 0", 1, seed=2, config=api.FeasibleConfig(3))
+
+
+@pytest.mark.parametrize(
+    ("constraint", "n_feasible", "hint"),
+    [
+        ("", 3, "Request at most 2 candidates."),
+        ("flag", 2, "Request at most 1 candidate or relax the constraint."),
+        (
+            "flag",
+            3,
+            "Request at most 1 candidate, or relax the constraint and request "
+            "at most 2 candidates.",
+        ),
+        ("flag and not flag", 1, "Relax the constraint."),
+        (
+            "flag and not flag",
+            3,
+            "Relax the constraint and request at most 2 candidates.",
+        ),
+    ],
+)
+def test_exhaustion_hint_names_possible_remedies(
+    constraint: str, n_feasible: int, hint: str
+) -> None:
+    space = api.Space.from_parameters((api.Boolean("flag"),))
+    condition: Any = constraint or (lambda rows: np.ones(len(rows), dtype=np.bool_))
+    with pytest.raises(ValueError) as error:
+        api.feasible_candidates(space, condition, n_feasible, seed=0)
+    assert str(error.value).endswith("The space has 2 distinct combinations. " + hint)
 
 
 def test_unique_stopping_and_final_batch() -> None:

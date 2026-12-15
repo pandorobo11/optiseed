@@ -185,7 +185,9 @@ Pool size and evaluation budget
   products, distinct combinations are sampled without replacement up to
   ``min(M, max_candidates)``; once the finite space is exhausted, raising
   ``max_candidates`` does not help—lower ``n_feasible`` (or the candidate
-  ratio in the GUI) instead. When too few feasible points are found,
+  ratio in the GUI) to at most the number of feasible combinations found, or
+  relax the constraint; the error message names the remedies that can work.
+  When too few feasible points are found,
   ``ValueError`` is raised: continuous-only spaces report the count and
   observed feasible fraction, whereas mixed spaces report counts
   (``evaluated``, ``accepted``, and ``unique``) and whether the finite space or

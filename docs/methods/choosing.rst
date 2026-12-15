@@ -34,9 +34,10 @@ In plain words:
    boolean parameters. Declare them in the :class:`~optiseed.api.Space` (see
    :doc:`../parameter-types`), and ``sample`` and ``augment`` will handle them
    directly. Without constraints or a fixed candidate list, prefer ``sample``
-   or ``augment``: their ``"maxpro"`` method optimizes the whole design using
-   column swaps and continuous refinement, whereas ``select`` only picks one
-   point at a time greedily.
+   or ``augment``: after the greedy start, their ``"maxpro"`` method keeps
+   improving the new points together with column swaps and, for continuous
+   columns, a continuous refinement (``augment`` keeps existing points fixed).
+   ``select`` only picks one point at a time greedily.
 #. **Do you already have points?** If so, use :func:`~optiseed.api.augment`
    (:doc:`../augment`) to keep them and fill the space around them. It supports
    ``"maxpro"``, ``"best-candidate"``, and ``"gfp"``. Otherwise use

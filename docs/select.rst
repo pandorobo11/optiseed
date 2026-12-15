@@ -23,8 +23,9 @@ integer, discrete, categorical, and boolean parameters in the
 :func:`~optiseed.api.sample` and :func:`~optiseed.api.augment` will handle
 them directly. Without constraints or a fixed candidate list, those functions
 can place points anywhere in the box rather than only from a finite pool.
-Their ``"maxpro"`` method also optimizes the whole design instead of picking
-one point at a time greedily (see :doc:`methods/choosing`).
+Their ``"maxpro"`` method also keeps improving the new points together
+(column swaps, plus a continuous refinement of continuous columns) instead of
+only picking one point at a time greedily (see :doc:`methods/choosing`).
 
 .. doctest::
 

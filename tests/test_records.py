@@ -1,6 +1,7 @@
 """Named parameter conversions through the public API."""
 
 from collections import UserString
+from fractions import Fraction
 from types import MappingProxyType
 
 import numpy as np
@@ -77,7 +78,7 @@ def test_existing_records_in_augmentation_and_selection() -> None:
 @pytest.mark.parametrize("value", [2**53 + 1, np.uint64(2**53 + 1), -(2**53) - 1])
 def test_from_records_checks_large_integers_exactly(value: int) -> None:
     space = Space(np.array([[-(2.0**53), 2.0**53]]))
-    with pytest.raises(ValueError, match="within bounds.*outside"):
+    with pytest.raises(ValueError, match=r"within bounds.*outside"):
         space.from_records([{"x0": value}])
 
 
@@ -92,3 +93,20 @@ def test_from_records_reports_an_integer_key_matching_a_name_as_a_type_error() -
     space = Space(np.array([[0.0, 1.0]]), ("1",))
     with pytest.raises(ValueError, match="got int key 1"):
         space.from_records([{1: 0.5}])  # type: ignore[dict-item]
+
+
+def test_from_records_accepts_str_subclass_names() -> None:
+    space = Space(np.array([[0.0, 1.0]]), (np.str_("x0"),))
+    assert space.from_records(space.to_records([[0.5]])).tolist() == [[0.5]]
+
+
+def test_from_records_rejects_timedelta_values() -> None:
+    with pytest.raises(ValueError, match=r"real number.*timedelta64"):
+        Space(np.array([[0.0, 1.0]])).from_records([{"x0": np.timedelta64(1, "D")}])  # type: ignore[dict-item]
+
+
+def test_from_records_checks_fractions_exactly() -> None:
+    space = Space(np.array([[0.0, 1.0]]))
+    with pytest.raises(ValueError, match=r"within bounds.*outside"):
+        space.from_records([{"x0": Fraction(10**18 + 1, 10**18)}])  # type: ignore[dict-item]
+    assert space.from_records([{"x0": Fraction(1, 4)}]).tolist() == [[0.25]]  # type: ignore[dict-item]

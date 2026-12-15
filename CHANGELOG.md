@@ -5,6 +5,11 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+The command line tool is removed in favor of the Python API and the GUI, and
+designs are easier to pass to optimization libraries.
+
 ### Added
 
 - Convert points to named parameter dictionaries with `Space.to_records`,

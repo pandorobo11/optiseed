@@ -7,9 +7,9 @@ the library only through :mod:`optiseed.api` and does not import Streamlit.
 
 Examples
 --------
->>> bounds = BoundsInput("table", rows={"name": ["width", "angle"],
-...                                       "lower": [0.0, -5.0],
-...                                       "upper": [10.0, 5.0]})
+>>> bounds = BoundsInput({"name": ["width", "angle"],
+...                       "lower": [0.0, -5.0],
+...                       "upper": [10.0, 5.0]})
 >>> request = build_request(
 ...     n_samples=4,
 ...     space=bounds.to_space(),
@@ -49,8 +49,8 @@ SEED_LIMIT: Final[int] = 2**63
 DEFAULT_N_SAMPLES: Final[int] = 16
 """Initial value of the number-of-points widget."""
 
-DEFAULT_BOUNDS_TEXT: Final[str] = "x0, 0.0, 1.0\nx1, 0.0, 1.0"
-"""Initial value of the bounds text area (one dimension per line)."""
+DEFAULT_N_DIM: Final[int] = 2
+"""Number of rows of the initial bounds table, each continuous from 0 to 1."""
 
 BOUNDS_COLUMNS: Final[tuple[str, ...]] = ("name", "kind", "lower", "upper", "levels")
 """Columns of the bounds table, in display order."""
@@ -90,12 +90,6 @@ Parameter = api.Continuous | api.Integer | api.Discrete | api.Categorical | api.
 RecordValue = float | int | str | bool
 """Value of one coordinate in :meth:`optiseed.api.Space.to_records`."""
 
-BoundsMode = Literal["table", "text"]
-"""How the bounds are entered: the table editor or the text area."""
-
-BOUNDS_MODES: Final[tuple[BoundsMode, BoundsMode]] = ("table", "text")
-"""Choices of the bounds-mode control; the first one is the default."""
-
 BoundsRows = dict[str, list[object]]
 """Bounds table as ``{column: cells}`` with the columns of :data:`BOUNDS_COLUMNS`."""
 
@@ -106,6 +100,10 @@ FieldKind = Literal["bool", "int", "optional_int", "choice"]
 """Widget kind used for a config field."""
 
 _DIGITS = re.compile(r"[0-9]+")
+
+# A name made of an ASCII decimal number only, such as "0", "-1.5" or "1e3".
+# Names such as "x1", "1st", "inf" or full-width digits do not match.
+_NUMERIC_NAME = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
 def parse_seed(text: str) -> int | None:
@@ -153,62 +151,6 @@ def parse_seed(text: str) -> int | None:
     if seed >= SEED_LIMIT:
         raise ValueError(f"expected the seed to be below 2**63, got {seed}")
     return seed
-
-
-def parse_space(text: str) -> api.Space:
-    """Convert the bounds text area into a :class:`~optiseed.api.Space`.
-
-    Parameters
-    ----------
-    text : str
-        One dimension per non-blank line, either ``lower, upper`` or
-        ``name, lower, upper``. Either every line has a name or none has;
-        without names, ``x0, x1, ...`` are used.
-
-    Returns
-    -------
-    Space
-        The validated space.
-
-    Raises
-    ------
-    ValueError
-        If a line is malformed, a bound is not a number, names are given for
-        only some lines, or the bounds or names are invalid for a space.
-
-    Examples
-    --------
-    >>> parse_space("0, 1\\n-5, 5").bounds.tolist()
-    [[0.0, 1.0], [-5.0, 5.0]]
-    >>> parse_space("width, 0, 10\\nangle, -90, 90").names
-    ('width', 'angle')
-    """
-    names: list[str] = []
-    bounds: list[tuple[float, float]] = []
-    rows = [
-        (number, line)
-        for number, line in enumerate(text.splitlines(), 1)
-        if line.strip()
-    ]
-    if not rows:
-        raise ValueError("expected at least one line of bounds, got none")
-    for number, line in rows:
-        parts = [part.strip() for part in line.split(",")]
-        if len(parts) == 3:
-            names.append(parts[0])
-            parts = parts[1:]
-        elif len(parts) != 2:
-            raise ValueError(
-                f"line {number}: expected 'lower, upper' or 'name, lower, upper', "
-                f"got {line!r}"
-            )
-        bounds.append((_parse_bound(parts[0], number), _parse_bound(parts[1], number)))
-    if names and len(names) != len(bounds):
-        raise ValueError(
-            "expected a name on every line or on none, got names on "
-            f"{len(names)} of {len(bounds)} lines"
-        )
-    return api.Space(np.array(bounds, dtype=np.float64), tuple(names))
 
 
 def table_rows(value: object) -> BoundsRows:
@@ -1316,46 +1258,23 @@ def _is_design_file(data: bytes) -> bool:
 
 @dataclass(frozen=True)
 class BoundsInput:
-    """Bounds as entered in the GUI, in the mode the user selected.
+    """Bounds as entered in the GUI's bounds table.
 
     Parameters
     ----------
-    mode : {"table", "text"}
-        Which input is used.
-    text : str, optional
-        Value of the text area; used when ``mode`` is ``"text"``. See
-        :func:`parse_space`.
     rows : Mapping of str to sequence, optional
-        Value of the table editor; used when ``mode`` is ``"table"``. See
-        :func:`parse_bounds_rows`.
-
-    Raises
-    ------
-    ValueError
-        If ``mode`` is not one of :data:`BOUNDS_MODES`.
+        Value of the table editor; see :func:`parse_bounds_rows`.
 
     Examples
     --------
-    >>> BoundsInput("text", text="0, 1\\n2, 3").to_space().names
-    ('x0', 'x1')
-    >>> BoundsInput("table", text="ignored",
-    ...             rows={"lower": [0.0], "upper": [1.0]}).to_space().n_dim
+    >>> BoundsInput({"lower": [0.0], "upper": [1.0]}).to_space().n_dim
     1
     """
 
-    mode: BoundsMode
-    text: str = ""
     rows: Mapping[str, Sequence[object]] = dataclasses.field(default_factory=dict)
 
-    def __post_init__(self) -> None:
-        if self.mode not in BOUNDS_MODES:
-            raise ValueError(
-                f"expected the bounds mode to be one of {list(BOUNDS_MODES)}, "
-                f"got {self.mode!r}"
-            )
-
     def to_space(self) -> api.Space:
-        """Parse the input of the selected mode.
+        """Parse the table.
 
         Returns
         -------
@@ -1365,10 +1284,8 @@ class BoundsInput:
         Raises
         ------
         ValueError
-            If the selected input is invalid.
+            If the table is invalid.
         """
-        if self.mode == "text":
-            return parse_space(self.text)
         return parse_bounds_rows(self.rows)
 
     def declares_mixed(self) -> bool:
@@ -1380,31 +1297,59 @@ class BoundsInput:
         Returns
         -------
         bool
-            ``True`` in table mode if a row's ``kind`` cell is neither empty
-            nor ``"continuous"``; ``False`` in text mode, which accepts
-            continuous bounds only.
+            ``True`` if a row's ``kind`` cell is neither empty nor
+            ``"continuous"``.
 
         Examples
         --------
-        >>> rows = {"kind": ["continuous", "integer"]}
-        >>> BoundsInput("table", rows=rows).declares_mixed()
+        >>> BoundsInput({"kind": ["continuous", "integer"]}).declares_mixed()
         True
-        >>> BoundsInput("table", rows={"lower": [0.0]}).declares_mixed()
+        >>> BoundsInput({"lower": [0.0]}).declares_mixed()
         False
         """
-        if self.mode == "text":
-            return False
         return any(
             not is_empty_cell(cell) and cell != PARAMETER_KINDS[0]
             for cell in self.rows.get("kind", ())
         )
 
 
-def _parse_bound(text: str, line: int) -> float:
-    try:
-        return float(text)
-    except ValueError:
-        raise ValueError(f"line {line}: expected a number, got {text!r}") from None
+def misaligned_rows(rows: Mapping[str, Sequence[object]]) -> list[int]:
+    """Return the rows of the bounds table whose name suggests a misaligned paste.
+
+    The table editor drops pasted cells that do not fit their column (a
+    number in ``kind``, text in ``lower``) before the GUI sees them, so a
+    paste that started in the wrong column or with too few columns can only
+    be recognized by what is left. A name that is a plain ASCII number, such
+    as ``"0"`` or ``"-1.5e3"``, is the typical trace of bounds pasted into the
+    ``name`` column; the name ``"name"`` (in any case) is the trace of a
+    pasted header row. Other names, such as ``"x1"``, ``"1st"`` or ``"inf"``,
+    never match.
+
+    Parameters
+    ----------
+    rows : Mapping of str to sequence
+        Cells per column, as for :func:`parse_bounds_rows`.
+
+    Returns
+    -------
+    list of int
+        Row numbers, counting from 1, in table order; empty if no name
+        matches.
+
+    Examples
+    --------
+    >>> misaligned_rows({"name": ["width", "0", " 2.5 ", "x1", "Name", None]})
+    [2, 3, 5]
+    """
+    return [
+        number
+        for number, name in enumerate(rows.get("name", ()), 1)
+        if isinstance(name, str)
+        and (
+            _NUMERIC_NAME.fullmatch(name.strip()) is not None
+            or name.strip().casefold() == "name"
+        )
+    ]
 
 
 def parse_method(method: str) -> api.Method:
@@ -1743,7 +1688,7 @@ def build_request(
 
     Examples
     --------
-    >>> request = build_request(n_samples=8, space=parse_space("0, 1"),
+    >>> request = build_request(n_samples=8, space=api.Space([[0.0, 1.0]]),
     ...                         method="sobol", config_values={}, seed_text="")
     >>> request.config, request.seed is None
     (SobolConfig(scramble=True), True)
@@ -1986,6 +1931,30 @@ def design_json(design: api.Design) -> bytes:
     True
     """
     return _via_file(lambda path: api.save_design(design, path), "design.json")
+
+
+def space_json(space: api.Space) -> bytes:
+    """Serialize a space exactly as :func:`optiseed.api.save_space` writes it.
+
+    Parameters
+    ----------
+    space : Space
+        Space to serialize.
+
+    Returns
+    -------
+    bytes
+        UTF-8 JSON in the format read by :func:`optiseed.api.load_space`
+        (schema version 2 for a space with other kinds than continuous),
+        for a download button.
+
+    Examples
+    --------
+    >>> space = api.Space([[0.0, 1.0]], ("a",))
+    >>> space_from_file("space.json", space_json(space)) == space
+    True
+    """
+    return _via_file(lambda path: api.save_space(space, path), "space.json")
 
 
 def points_csv(design: api.Design, *, start: int = 0) -> bytes:

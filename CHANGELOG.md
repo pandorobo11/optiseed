@@ -24,13 +24,23 @@ uses Semantic Versioning, including during the pre-1.0 period.
   shown as "not applicable" with the reason. Changing a kind or the order of
   levels makes results, including a generated design, and cached
   comparisons stale, also while a table that declares a non-continuous kind
-  is invalid. The bounds text input stays continuous-only: it cannot be
-  opened while the table declares another kind, and loading a mixed space
-  opens the table. Continuous GUI results and downloads are unchanged.
+  is invalid. Continuous GUI results and downloads are unchanged.
 - Manual documentation (English and Japanese) for integer, discrete,
   categorical, and boolean parameters: a new "Parameter types" page
   (`docs/parameter-types.rst`) and updates to method selection, quality
   metrics, constraints, reproducibility, optimizer recipes, and the GUI guide.
+- Download the sidebar's space as `space.json` from the GUI ("Download space
+  (JSON)" under "Fill, load or save the table"). The file is written by
+  `save_space` (schema v2 for mixed spaces; continuous files are unchanged)
+  and loads back through the same expander or `load_space`. The button is
+  disabled while the table is invalid, and a caption under the table says
+  why.
+- The GUI warns, with row numbers, when a name in the bounds table is a
+  number or `name`, the usual trace of a paste that started in the wrong
+  column, had too few columns or included a header row. The table help
+  describes the paste format: five tab-separated columns (`name`, `kind`,
+  `lower`, `upper`, `levels`) without a header row, starting at the first
+  name cell, with `kind` one of the five kinds and numbers in ASCII digits.
 
 ### Changed
 
@@ -41,6 +51,15 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - Record value annotations widen from `float` to `float | int | str | bool`.
   Integer, categorical and boolean columns return integers, labels and truth
   values. Continuous-only outputs and files are unchanged.
+- While the bounds are invalid, the GUI's Generate tab says "Fix the bounds
+  in the sidebar first." instead of asking to press Generate.
+
+### Removed
+
+- The GUI's Text bounds mode (`lower, upper` or `name, lower, upper` lines,
+  continuous only) and its Table/Text switch. Paste tab-separated rows into
+  the bounds table instead, which supports every kind, or load a space JSON
+  file. Generated points for the same bounds are unchanged.
 
 ## [0.2.0] - 2026-12-15
 

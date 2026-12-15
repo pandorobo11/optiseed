@@ -169,7 +169,6 @@ def test_language_names() -> None:
 # independently of the mappings so that a missing or merged option fails.
 EXPECTED_OPTION_IDS: dict[str, tuple[str, ...]] = {
     "plot coordinates": ("real", "unit-cube"),
-    "bounds mode": ("table", "text"),
     "candidate source": ("generate", "upload"),
     "comparison focus": ("All metrics", "Coverage", "Projection", "Uniformity"),
 }
@@ -214,11 +213,9 @@ def test_option_labels_round_trip(widget: str) -> None:
 def test_option_label_mappings_cover_their_widgets() -> None:
     assert list(app.OPTION_LABELS.values()) == [
         app.COORDINATE_LABELS,
-        app.BOUNDS_MODE_LABELS,
         app.SOURCE_LABELS,
         app.FOCUS_LABELS,
     ]
-    assert tuple(app.BOUNDS_MODE_LABELS) == state.BOUNDS_MODES
     assert tuple(app.SOURCE_LABELS) == candidates.SOURCES
     assert tuple(app.FOCUS_LABELS) == tuple(comparison.FOCUS_METRICS)
 

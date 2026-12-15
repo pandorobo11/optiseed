@@ -14,6 +14,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
+from gui_bounds import set_bounds
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
@@ -46,8 +47,7 @@ def _csv(points: np.ndarray, space: api.Space = SPACE) -> bytes:
 def _app(bounds: str = BOUNDS_TEXT, source: str | None = candidates.UPLOAD) -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
-    app.segmented_control(key="space:mode").set_value("text").run()
-    app.text_area(key="space:text").input(bounds)
+    set_bounds(app, bounds)
     app.text_input(key="seed").input("7")
     app.number_input(key="select:n").set_value(N_SELECT).run()
     if source is not None:
@@ -335,7 +335,8 @@ def test_candidates_outside_new_bounds_show_an_error() -> None:
     app = _app()
     _upload(app, "candidates.csv", _csv(CANDIDATES))
     _select(app)
-    app.text_area(key="space:text").input("width, -4, 5\nheight, 100, 200").run()
+    set_bounds(app, "width, -4, 5\nheight, 100, 200")
+    app.run()
     errors = _errors(app)
     assert len(errors) == 1 and "within" in errors[0]
     assert _outputs(app) == (0, 0)
@@ -360,11 +361,13 @@ def test_select_without_candidates_or_with_invalid_bounds() -> None:
     assert not app.exception
     assert _errors(app) == ["Upload a candidates file (CSV or design JSON) first."]
     _upload(app, "candidates.csv", _csv(CANDIDATES))
-    app.text_area(key="space:text").input("width, 5, -5").run()
+    set_bounds(app, "width, 5, -5")
+    app.run()
     assert any("to read the candidates of candidates.csv" in i for i in _infos(app))
     app.button(key="select_run").click().run()
     assert "Fix the bounds in the sidebar first." in _errors(app)[0]
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
     assert _select(app).selection == api.select(CANDIDATES, N_SELECT, space=SPACE)
 
 
@@ -397,7 +400,8 @@ def test_changed_inputs_hide_previous_result(change: str) -> None:
     elif change == "criterion":
         app.selectbox(key="select:criterion").set_value("maxpro").run()
     elif change == "bounds":
-        app.text_area(key="space:text").input("width, -6, 5\nheight, 100, 200").run()
+        set_bounds(app, "width, -6, 5\nheight, 100, 200")
+        app.run()
     elif change == "existing":
         app.session_state[_existing_table_key(app)] = {
             "edited_rows": {0: {"d0": 0.0, "d1": 150.0}},
@@ -432,8 +436,10 @@ def test_existing_points_edits_survive_invalid_bounds() -> None:
     }
     app.run()
     # Invalid bounds hide the editor, whose edits are folded into its rows.
-    app.text_area(key="space:text").input("width, 5, -5").run()
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    set_bounds(app, "width, 5, -5")
+    app.run()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
     rows = app.session_state["select:existing:rows"]
     assert rows == {"d0": [1.0], "d1": [120.0]}
     assert all(type(cell) is float for cells in rows.values() for cell in cells)
@@ -593,7 +599,8 @@ def test_failed_candidates_are_not_read_again(
     assert _errors(app) == error
     assert calls == [name]
     # A changed space reads the file again.
-    app.text_area(key="space:text").input("width, -10, 10\nheight, 100, 200").run()
+    set_bounds(app, "width, -10, 10\nheight, 100, 200")
+    app.run()
     assert len(calls) == 2
 
 
@@ -684,9 +691,8 @@ def test_failed_candidates_cache_keeps_no_exceptions() -> None:
     _upload(app, "pool.csv", data)
     assert len(_errors(app)) == 1
     for upper in range(201, 207):
-        app.text_area(key="space:text").input(
-            f"width, -5, 5\nheight, 100, {upper}"
-        ).run()
+        set_bounds(app, f"width, -5, 5\nheight, 100, {upper}")
+        app.run()
         assert not app.exception
         assert len(_errors(app)) == 1
     cached = app.session_state["select:candidates:read"]

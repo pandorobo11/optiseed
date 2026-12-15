@@ -27,31 +27,32 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "sidebar.bounds": "Bounds",
     "sidebar.bounds.help": (
-        "Edit the bounds as a table, or as text to paste many dimensions."
+        "One row per dimension. To enter many dimensions, paste tab-separated "
+        "rows (as copied from a spreadsheet) with the five columns name, kind, "
+        "lower, upper, levels, without a header row, starting at the first "
+        "name cell; rows are added as needed. kind accepts only continuous, "
+        "integer, discrete, categorical and boolean, and numbers must use "
+        "ASCII digits; other pasted values are ignored. You can also load or "
+        "download a space JSON file below."
     ),
-    "sidebar.bounds.mode.table": "Table",
-    "sidebar.bounds.mode.text": "Text",
-    "sidebar.bounds.text": "Bounds text",
-    "sidebar.bounds.text.help": (
-        "One dimension per line: 'lower, upper' or 'name, lower, upper'. "
-        "Give a name on every line or on none. Text defines continuous "
-        "dimensions only; use the table for other kinds."
+    "sidebar.bounds.name.help": (
+        "Optional; give a name on every row or on none. Start a paste here."
     ),
-    "sidebar.bounds.text.continuous_only": (
-        "Text input supports continuous dimensions only. "
-        "Change all kinds to continuous to use it."
-    ),
-    "sidebar.bounds.name.help": "Optional; give a name on every row or on none.",
     "sidebar.bounds.kind.help": (
         "continuous and integer use lower and upper; discrete and categorical "
         "use levels; boolean needs only a name. Changing the kind clears the "
-        "values it does not use."
+        "values it does not use. Only these five kinds are accepted; other "
+        "pasted values are ignored."
+    ),
+    "sidebar.bounds.number.help": (
+        "A number in ASCII digits, such as -1.5 or 1e3; other pasted values "
+        "(such as full-width digits or a Unicode minus sign) are ignored."
     ),
     "sidebar.bounds.levels.help": (
         "A JSON array: increasing numbers for discrete, such as [0, 1, 3], "
         'or text labels for categorical, such as ["low", "high"].'
     ),
-    "sidebar.bounds.fill": "Fill or load the table",
+    "sidebar.bounds.fill": "Fill, load or save the table",
     "sidebar.bounds.fill.n_dim": "Dimensions",
     "sidebar.bounds.fill.lower": "Lower",
     "sidebar.bounds.fill.upper": "Upper",
@@ -61,6 +62,18 @@ MESSAGES: Final[dict[str, str]] = {
         'A space file such as {{"bounds": [[0, 1], [-5, 5]], '
         '"names": ["a", "b"]}} (as read by optiseed.load_space), '
         "or a design JSON saved by optiseed."
+    ),
+    "sidebar.bounds.download": "Download space (JSON)",
+    "sidebar.bounds.download.help": (
+        "Save the table as a space file (as written by optiseed.save_space), "
+        "which optiseed.load_space and the uploader above read back. "
+        "Available while the table is valid."
+    ),
+    "sidebar.bounds.invalid": "The table is not a valid space yet: {message}",
+    "sidebar.bounds.misaligned": (
+        "Row(s) {rows}: the name is a number or 'name', so a paste may be "
+        "misaligned. Paste five columns (name, kind, lower, upper, levels) "
+        "without a header row, starting at the first name cell."
     ),
     "sidebar.bounds.loaded": "Loaded {n_dim} dimension(s) from {name}.",
     # Shared hints and errors.

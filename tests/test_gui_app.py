@@ -18,6 +18,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
+from gui_bounds import set_bounds
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
@@ -81,8 +82,7 @@ def _fill(
 ) -> None:
     app.selectbox(key="method").set_value(method).run()
     app.number_input(key="n_samples").set_value(n_samples)
-    _text_mode(app)
-    app.text_area(key="space:text").input(bounds)
+    set_bounds(app, bounds)
     app.text_input(key="seed").input(seed)
     for name, value in (config or {}).items():
         key = f"config:{method}:{name}"
@@ -105,11 +105,6 @@ def _chart_specs(app: AppTest) -> list[dict[str, Any]]:
 def _matrix_rows(app: AppTest) -> list[list[dict[str, Any]]]:
     matrix = _chart_specs(app)[0]
     return [row["hconcat"] for row in matrix["vconcat"]]
-
-
-def _text_mode(app: AppTest) -> None:
-    app.segmented_control(key="space:mode").set_value("text").run()
-    assert not app.exception
 
 
 def _table_key(app: AppTest) -> str:
@@ -227,8 +222,8 @@ def test_unnamed_bounds_use_default_names() -> None:
         (str(2**63), BOUNDS_TEXT, "below 2**63"),
         ("1.5", BOUNDS_TEXT, "decimal integer"),
         ("0", "1, 0", "lower < upper"),
-        ("0", "a, 0, 1\n0, 1", "on every line or on none"),
-        ("0", "", "at least one line"),
+        ("0", "a, 0, 1\n0, 1", "on every row or on none"),
+        ("0", "", "at least one row"),
     ],
 )
 def test_invalid_input_shows_error(seed: str, bounds: str, message: str) -> None:
@@ -252,7 +247,7 @@ def test_failed_generate_hides_previous_design() -> None:
     assert not app.exception
     assert len(app.error) == 1
     assert "design" not in app.session_state
-    assert len(app.get("download_button")) == 0
+    assert len(app.main.get("download_button")) == 0
 
 
 def test_page_shows_report_plot_and_downloads() -> None:
@@ -367,9 +362,8 @@ def test_many_points_show_strata_table_and_scatter_subset(
 # --- bounds input ------------------------------------------------------------
 
 
-def test_table_mode_is_default_and_generates_default_space() -> None:
+def test_default_table_generates_default_space() -> None:
     app = _app()
-    assert app.segmented_control(key="space:mode").value == "table"
     assert _table(app) == _continuous_rows(["x0", "x1"], [0.0, 0.0], [1.0, 1.0])
     assert len(app.sidebar.text_area) == 0
     app.text_input(key="seed").input("7").run()
@@ -421,44 +415,13 @@ def test_table_errors_prevent_generation(edit: dict[str, object], message: str) 
     assert "design" not in app.session_state
 
 
-def test_text_mode_ignores_table_and_table_mode_ignores_text() -> None:
-    app = _app()
-    _fill(app, method="sobol", seed="0", bounds="a, 0, 2", n_samples=4)
-    assert len(app.sidebar.data_editor) == 0
-    design = _generate(app)
-    assert design.space == api.Space(np.array([[0.0, 2.0]]), ("a",))
-
-    app.segmented_control(key="space:mode").set_value("table").run()
-    assert len(app.sidebar.text_area) == 0
-    design = _generate(app)
-    assert design.space.names == ("x0", "x1")
-
-
-def test_switching_modes_keeps_text_and_table_edits() -> None:
-    app = _app()
-    app.session_state[_table_key(app)] = {
-        "edited_rows": {0: {"name": "w"}, 1: {"name": "h", "upper": 9.0}},
-        "added_rows": [],
-        "deleted_rows": [],
-    }
-    app.run()
-    _text_mode(app)
-    app.text_area(key="space:text").input("a, 0, 2").run()
-    app.segmented_control(key="space:mode").set_value("table").run()
-    assert _table(app) == _continuous_rows(["w", "h"], [0.0, 0.0], [1.0, 9.0])
-    _text_mode(app)
-    assert app.text_area(key="space:text").value == "a, 0, 2"
-
-
 def test_quick_fill_resets_table() -> None:
     app = _app()
-    _text_mode(app)
     app.number_input(key="space:fill_n_dim").set_value(3)
     app.number_input(key="space:fill_lower").set_value(-2.5)
     app.number_input(key="space:fill_upper").set_value(4.0)
     app.button(key="space:fill").click().run()
     assert not app.exception
-    assert app.segmented_control(key="space:mode").value == "table"
     assert _table(app) == _continuous_rows(
         ["x0", "x1", "x2"], [-2.5, -2.5, -2.5], [4.0, 4.0, 4.0]
     )
@@ -489,20 +452,20 @@ def test_file_load_replaces_table(tmp_path: Path, kind: str) -> None:
     else:
         api.save_design(api.sample(3, SPACE, "lhs", seed=0), path)
     app = _app()
-    _text_mode(app)
+    set_bounds(app, "0, 1")
+    app.run()
     app.file_uploader(key="space:upload").upload(
         path.name, path.read_bytes(), "application/json"
     ).run()
     assert not app.exception
-    assert app.segmented_control(key="space:mode").value == "table"
     assert _table(app) == _continuous_rows(
         ["width", "height", "angle"], [-5.0, 100.0, 0.0], [5.0, 200.0, 0.001]
     )
     assert [success.value for success in app.success] == [
         f"Loaded 3 dimension(s) from {path.name}."
     ]
-    _fill(app, method="sobol", seed="2", bounds="0, 1")
-    app.segmented_control(key="space:mode").set_value("table").run()
+    app.number_input(key="n_samples").set_value(N_SAMPLES)
+    app.text_input(key="seed").input("2").run()
     design = _generate(app)
     assert design == api.sample(N_SAMPLES, SPACE, "sobol", seed=2)
 
@@ -521,7 +484,7 @@ def test_invalid_file_shows_error_and_keeps_table() -> None:
     assert _table(app) == before
 
 
-def test_deleting_every_row_then_switching_modes_keeps_table_usable() -> None:
+def test_deleting_every_row_then_changing_language_keeps_table_usable() -> None:
     app = _app()
     app.session_state[_table_key(app)] = {
         "edited_rows": {},
@@ -529,8 +492,9 @@ def test_deleting_every_row_then_switching_modes_keeps_table_usable() -> None:
         "deleted_rows": [0, 1],
     }
     app.run()
-    _text_mode(app)
-    app.segmented_control(key="space:mode").set_value("table").run()
+    # A language change folds the edits into the table's base rows.
+    app.radio(key="language").set_value("ja").run()
+    app.radio(key="language").set_value("en").run()
     assert not app.exception
     assert _table(app) == _continuous_rows([""], [None], [None])
     app.button(key="generate").click().run()
@@ -548,26 +512,6 @@ def test_deleting_every_row_then_switching_modes_keeps_table_usable() -> None:
     design = _generate(app)
     space = api.Space(np.array([[-1.0, 1.0]]), ("w",))
     assert design == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=4)
-
-
-def test_table_edit_sent_with_mode_change_is_kept() -> None:
-    app = _app()
-    app.session_state[_table_key(app)] = {
-        "edited_rows": {1: {"name": "h", "upper": 9.0}},
-        "added_rows": [{"name": "z", "lower": 2.0, "upper": 3.0}],
-        "deleted_rows": [0],
-    }
-    app.segmented_control(key="space:mode").set_value("text").run()
-    assert not app.exception
-    assert len(app.sidebar.data_editor) == 0
-    app.segmented_control(key="space:mode").set_value("table").run()
-    assert not app.exception
-    expected = _continuous_rows(["h", "z"], [0.0, 2.0], [9.0, 3.0])
-    assert _table(app) == expected
-    app.text_input(key="seed").input("5").run()
-    design = _generate(app)
-    space = api.Space(np.array([[0.0, 9.0], [2.0, 3.0]]), ("h", "z"))
-    assert design == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=5)
 
 
 def test_uploaded_names_round_trip_to_generated_design(tmp_path: Path) -> None:
@@ -616,15 +560,16 @@ def test_unreadable_upload_shows_error_and_keeps_table(
     _generate(app)
 
 
-def test_fractional_edit_after_integer_edits_and_mode_switch_is_kept() -> None:
+def test_fractional_edit_after_integer_edits_and_language_change_is_kept() -> None:
     app = _app()
     app.session_state[_table_key(app)] = {
         "edited_rows": {0: {"upper": 2}, 1: {"upper": 3}},
         "added_rows": [],
         "deleted_rows": [],
     }
-    app.segmented_control(key="space:mode").set_value("text").run()
-    app.segmented_control(key="space:mode").set_value("table").run()
+    # A language change folds the integer edits into the base rows.
+    app.radio(key="language").set_value("ja").run()
+    app.radio(key="language").set_value("en").run()
     assert not app.exception
     app.session_state[_table_key(app)] = {
         "edited_rows": {0: {"upper": 2.75}},
@@ -635,6 +580,136 @@ def test_fractional_edit_after_integer_edits_and_mode_switch_is_kept() -> None:
     assert not app.exception
     design = _generate(app)
     assert design.space.bounds[:, 1].tolist() == [2.75, 3.0]
+
+
+def _space_download(app: AppTest) -> Any:
+    (button,) = [
+        b for b in app.sidebar.get("download_button") if b.key == "space:download"
+    ]
+    return button
+
+
+def _sidebar_texts(app: AppTest, kind: str) -> list[str]:
+    return [element.value for element in getattr(app.sidebar, kind)]
+
+
+def test_space_download_matches_save_space_and_loads_back(
+    tmp_path: Path, media: list[MemoryMediaFileStorage]
+) -> None:
+    app = _app()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
+    button = _space_download(app)
+    assert not button.proto.disabled
+    assert button.proto.label == "Download space (JSON)"
+    data = _download_bytes(media, button)
+    path = tmp_path / "space.json"
+    api.save_space(SPACE, path)
+    assert data == path.read_bytes()
+    assert api.load_space(path) == SPACE
+
+    # The file loads back into the table through the uploader.
+    app.button(key="space:fill").click().run()
+    assert _table(app) == _continuous_rows(["x0", "x1"], [0.0, 0.0], [1.0, 1.0])
+    app.file_uploader(key="space:upload").upload(
+        "space.json", data, "application/json"
+    ).run()
+    assert not app.exception
+    assert _table(app) == _continuous_rows(
+        ["width", "height", "angle"], [-5.0, 100.0, 0.0], [5.0, 200.0, 0.001]
+    )
+    assert _download_bytes(media, _space_download(app)) == data
+    app.number_input(key="n_samples").set_value(N_SAMPLES)
+    app.text_input(key="seed").input("8").run()
+    assert _generate(app) == api.sample(N_SAMPLES, SPACE, "sobol", seed=8)
+
+
+def test_space_download_is_disabled_while_the_table_is_invalid() -> None:
+    app = _app()
+    assert not _space_download(app).proto.disabled
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {1: {"lower": 2.0}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert not app.exception
+    assert _space_download(app).proto.disabled
+    assert (
+        "The table is not a valid space yet: row 2: expected lower < upper, got "
+        "lower=2.0 >= upper=1.0"
+    ) in _sidebar_texts(app, "caption")
+    # The Generate tab points to the sidebar instead of asking to generate.
+    assert [info.value for info in _generate_tab(app).info] == [
+        "Fix the bounds in the sidebar first."
+    ]
+    # A failed Generate shows only its error.
+    app.button(key="generate").click().run()
+    assert [error.value for error in app.error] == [
+        "row 2: expected lower < upper, got lower=2.0 >= upper=1.0"
+    ]
+    assert [info.value for info in _generate_tab(app).info] == []
+
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {1: {"lower": 0.5}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert not _space_download(app).proto.disabled
+    assert not any(
+        text.startswith("The table is not a valid space")
+        for text in _sidebar_texts(app, "caption")
+    )
+    assert [info.value for info in _generate_tab(app).info] == [
+        "Set the inputs and press Generate."
+    ]
+
+
+@pytest.mark.parametrize(
+    ("added_rows", "rows"),
+    [
+        # Bounds pasted at the name cell: "0", "1" (the 1 lands in kind and
+        # is dropped).
+        ([{"name": "0", "lower": None, "upper": None}], "3"),
+        # A pasted header row, and a two-column paste below it.
+        (
+            [
+                {"name": "name", "lower": None, "upper": None},
+                {"name": "-1.5", "lower": 2.0, "upper": None},
+            ],
+            "3, 4",
+        ),
+    ],
+)
+def test_misaligned_paste_is_warned_about(
+    added_rows: list[dict[str, Any]], rows: str
+) -> None:
+    app = _app()
+    assert _sidebar_texts(app, "warning") == []
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {},
+        "added_rows": added_rows,
+        "deleted_rows": [],
+    }
+    app.run()
+    assert not app.exception
+    assert _sidebar_texts(app, "warning") == [
+        f"Row(s) {rows}: the name is a number or 'name', so a paste may be "
+        "misaligned. Paste five columns (name, kind, lower, upper, levels) "
+        "without a header row, starting at the first name cell."
+    ]
+    # A warning only: the validation error of the table is shown as well.
+    assert _space_download(app).proto.disabled
+
+
+def test_ordinary_names_are_not_warned_about() -> None:
+    app = _app()
+    set_bounds(app, "x1, 0, 1\n1st, 0, 1\nangle 2, 0, 1\ninf, 0, 1")
+    app.run()
+    assert not app.exception
+    assert _sidebar_texts(app, "warning") == []
+    assert not _space_download(app).proto.disabled
 
 
 def test_app_path_points_to_bundled_page() -> None:
@@ -716,8 +791,7 @@ def _fill_comparison(
     n_samples: int = N_SAMPLES,
 ) -> None:
     app.number_input(key="n_samples").set_value(n_samples)
-    _text_mode(app)
-    app.text_area(key="space:text").input(bounds)
+    set_bounds(app, bounds)
     app.text_input(key="seed").input(seed)
     app.multiselect(key="compare:methods").set_value(methods).run()
     for method in methods:
@@ -1018,16 +1092,21 @@ def test_changed_bounds_hide_previous_comparison() -> None:
     assert _compare_outputs(app) == (1, 1, 7)
     assert _stale_message(app) == []
 
-    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
+    set_bounds(app, "a, 0, 1\nb, 0, 1")
+
+    app.run()
     assert not app.exception
     assert _compare_outputs(app) == (0, 0, 0)
     assert len(_stale_message(app)) == 1
 
     # Changing the bounds back shows the stored comparison again.
-    app.text_area(key="space:text").input(BOUNDS_TEXT).run()
+    set_bounds(app, BOUNDS_TEXT)
+    app.run()
     assert _compare_outputs(app) == (1, 1, 7)
 
-    app.text_area(key="space:text").input("a, 0, 1\nb, 0, 1").run()
+    set_bounds(app, "a, 0, 1\nb, 0, 1")
+
+    app.run()
     result = _compare(app)
     assert result.results[0].design.space.n_dim == 2
     assert _compare_outputs(app) == (1, 1, 7)
@@ -1258,7 +1337,8 @@ def test_comparison_caption_names_excluded_and_partial_metrics(
         "evaluate",
         lambda design: dataclasses.replace(evaluate(design), maxpro_criterion=None),
     )
-    app.text_area(key="space:text").input("a, 0, 1").run()
+    set_bounds(app, "a, 0, 1")
+    app.run()
     _compare(app)
     app.selectbox(key="compare:focus").set_value("Projection").run()
     captions = " ".join(caption.value for caption in _compare_tab(app).caption)
@@ -1388,8 +1468,8 @@ def _runtime_warnings(tab: Any) -> list[str]:
 def test_generate_warns_before_a_slow_maxpro_run() -> None:
     app = _app()
     app.selectbox(key="method").set_value("maxpro").run()
-    _text_mode(app)
-    app.text_area(key="space:text").input(SIX_DIMENSIONS).run()
+    set_bounds(app, SIX_DIMENSIONS)
+    app.run()
     tab = app.tabs[0]
     assert _runtime_warnings(tab) == []
 
@@ -1412,8 +1492,8 @@ def test_generate_warns_before_a_slow_maxpro_run() -> None:
 
 def test_compare_warns_when_maxpro_is_selected_and_slow() -> None:
     app = _app()
-    _text_mode(app)
-    app.text_area(key="space:text").input(SIX_DIMENSIONS).run()
+    set_bounds(app, SIX_DIMENSIONS)
+    app.run()
     assert _runtime_warnings(_compare_tab(app)) == []
 
     app.number_input(key="n_samples").set_value(1500).run()
@@ -1430,8 +1510,7 @@ def test_compare_warns_when_maxpro_is_selected_and_slow() -> None:
 
 def test_compare_warning_counts_repeats() -> None:
     app = _app()
-    _text_mode(app)
-    app.text_area(key="space:text").input(SIX_DIMENSIONS)
+    set_bounds(app, SIX_DIMENSIONS)
     app.number_input(key="n_samples").set_value(500).run()
     assert _runtime_warnings(_compare_tab(app)) == []
 

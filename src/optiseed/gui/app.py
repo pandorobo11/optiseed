@@ -114,13 +114,9 @@ COORDINATE_LABELS: Mapping[str, str] = {
     UNIT_CUBE_COORDINATES: "plot.coordinates.unit_cube",
 }
 
-# Message keys of the bounds modes (state.BOUNDS_MODES), of the candidate
-# sources (candidates.SOURCES) and of the comparison focuses
-# (comparison.FOCUS_METRICS); the option values themselves are ids.
-BOUNDS_MODE_LABELS: Mapping[str, str] = {
-    "table": "sidebar.bounds.mode.table",
-    "text": "sidebar.bounds.mode.text",
-}
+# Message keys of the candidate sources (candidates.SOURCES) and of the
+# comparison focuses (comparison.FOCUS_METRICS); the option values themselves
+# are ids.
 SOURCE_LABELS: Mapping[str, str] = {
     candidates.GENERATE: "select.source.generate",
     candidates.UPLOAD: "select.source.upload",
@@ -136,7 +132,6 @@ FOCUS_LABELS: Mapping[str, str] = {
 # translated option labels shows its options through one of them.
 OPTION_LABELS: Mapping[str, Mapping[str, str]] = {
     "plot coordinates": COORDINATE_LABELS,
-    "bounds mode": BOUNDS_MODE_LABELS,
     "candidate source": SOURCE_LABELS,
     "comparison focus": FOCUS_LABELS,
 }
@@ -174,8 +169,9 @@ STRATA_COLUMNS: Mapping[str, str] = {
     "several points": "table.several_points",
 }
 
-# Key prefix of the sidebar space input.
+# Key prefix of the sidebar space input, and the file name of its download.
 SPACE_PREFIX = "space"
+SPACE_FILE_NAME = "space.json"
 
 # Key prefixes of the config widgets of each tab.
 GENERATE_CONFIG_PREFIX = "config"
@@ -325,12 +321,8 @@ def _carry_inputs_over() -> None:
     label of the old language. The bounds table editor is recreated with its
     translated help, so its pending edits are folded into its base rows.
     """
-    import streamlit as st
-
     _sync_option_values(resend=True)
-    keys = _SpaceKeys(SPACE_PREFIX)
-    if st.session_state.get(keys.mode) == "table":
-        _fold_table_edits(keys)
+    _fold_table_edits(_SpaceKeys(SPACE_PREFIX))
 
 
 def _sync_option_values(*, resend: bool = False) -> None:
@@ -494,6 +486,7 @@ def _generate_tab(inputs: SharedInputs) -> None:
         _maxpro_runtime_warning(inputs.n_samples, inputs.bounds, config_values)
     generate = st.button(t("generate.button"), type="primary", key="generate")
 
+    failed = False
     if generate:
         try:
             request = state.build_request(
@@ -510,14 +503,21 @@ def _generate_tab(inputs: SharedInputs) -> None:
             # the error, as if it belonged to the inputs that failed.
             st.session_state.pop(DESIGN_KEY, None)
             _show_error(str(error))
+            failed = True
 
     design = st.session_state.get(DESIGN_KEY)
-    if not isinstance(design, api.Design):
-        st.info(t("generate.empty"))
-    elif state.is_design_current(
-        design, _current_space(inputs), mixed_input=inputs.bounds.declares_mixed()
+    space = _current_space(inputs)
+    if isinstance(design, api.Design) and state.is_design_current(
+        design, space, mixed_input=inputs.bounds.declares_mixed()
     ):
         _show_design(design)
+    elif space is None:
+        # Only the bounds matter until they are fixed; a failed Generate has
+        # already said what is wrong with them.
+        if not failed:
+            st.info(t(INVALID_BOUNDS))
+    elif not isinstance(design, api.Design):
+        st.info(t("generate.empty"))
     else:
         st.info(t("generate.stale"))
 
@@ -1420,7 +1420,7 @@ def _load_design_space(name: str, data: bytes, points: _PointsKeys | None) -> No
             _fail_upload(points, name, str(error))
             st.session_state.pop(points.mismatch, None)
         return
-    _set_table(keys, state.space_rows(space))
+    _store_rows(keys, state.space_rows(space))
     st.session_state[keys.message] = (
         "success",
         t("sidebar.bounds.loaded", n_dim=space.n_dim, name=name),
@@ -1451,13 +1451,15 @@ def _show_points_message(keys: _PointsKeys) -> None:
 
 
 def space_input(prefix: str) -> state.BoundsInput:
-    """Render the bounds input and return its value in the selected mode.
+    """Render the bounds table and return its value.
 
-    The table editor is the default; the text area accepts the format of
-    :func:`optiseed.gui.state.parse_space`. Below them, a quick fill resets
-    the table to equal bounds, and a file uploader loads the space of a space
-    or design JSON file into the table. All session-state keys start with
-    ``prefix``, so several pages can share or separate their spaces.
+    One row per dimension; many dimensions are entered by pasting
+    tab-separated rows into the table. A row whose name looks like a
+    misaligned paste is warned about. Below the table, a quick fill resets
+    it to equal bounds, a file uploader loads the space of a space or design
+    JSON file into it, and a download button saves it as a space JSON file.
+    All session-state keys start with ``prefix``, so several pages can share
+    or separate their spaces.
 
     Parameters
     ----------
@@ -1474,77 +1476,76 @@ def space_input(prefix: str) -> state.BoundsInput:
     keys = _SpaceKeys(prefix)
     st.session_state.setdefault(
         keys.rows,
-        state.editor_rows(
-            state.space_rows(state.parse_space(state.DEFAULT_BOUNDS_TEXT))
-        ),
+        state.editor_rows(state.uniform_rows(state.DEFAULT_N_DIM, 0.0, 1.0)),
     )
     st.session_state.setdefault(keys.version, 0)
-    if st.session_state.get(keys.mode) not in state.BOUNDS_MODES:
-        # A session can hold a mode label of an earlier version.
-        st.session_state[keys.mode] = state.BOUNDS_MODES[0]
-    # Re-assigning keeps a widget value in session state while the widget is
-    # hidden (Streamlit drops the state of widgets that are not rendered).
-    st.session_state[keys.text] = st.session_state.get(
-        keys.text, state.DEFAULT_BOUNDS_TEXT
-    )
 
-    mode = st.segmented_control(
-        t("sidebar.bounds"),
-        state.BOUNDS_MODES,
-        format_func=_labels(BOUNDS_MODE_LABELS, keys.mode),
-        required=True,
-        key=keys.mode,
-        on_change=_on_mode_change,
-        args=(keys,),
-        help=t("sidebar.bounds.help"),
+    st.markdown(t("sidebar.bounds"), help=t("sidebar.bounds.help"))
+    _clear_switched_cells(keys)
+    number_help = t("sidebar.bounds.number.help")
+    value = st.data_editor(
+        st.session_state[keys.rows],
+        key=keys.table(st.session_state[keys.version]),
+        num_rows="dynamic",
+        hide_index=True,
+        column_order=state.BOUNDS_COLUMNS,
+        column_config={
+            "name": st.column_config.TextColumn(
+                "name", help=t("sidebar.bounds.name.help")
+            ),
+            # The kinds are API names, the same in every language.
+            "kind": st.column_config.SelectboxColumn(
+                "kind",
+                options=state.PARAMETER_KINDS,
+                default=state.PARAMETER_KINDS[0],
+                required=True,
+                help=t("sidebar.bounds.kind.help"),
+            ),
+            "lower": st.column_config.NumberColumn(
+                "lower", format="%g", help=number_help
+            ),
+            "upper": st.column_config.NumberColumn(
+                "upper", format="%g", help=number_help
+            ),
+            "levels": st.column_config.TextColumn(
+                "levels", help=t("sidebar.bounds.levels.help")
+            ),
+        },
     )
-    if mode == "text":
-        text = st.text_area(
-            t("sidebar.bounds.text"),
-            help=t("sidebar.bounds.text.help"),
-            key=keys.text,
-            label_visibility="collapsed",
-        )
-        bounds = state.BoundsInput("text", text=text)
-    else:
-        _clear_switched_cells(keys)
-        value = st.data_editor(
-            st.session_state[keys.rows],
-            key=keys.table(st.session_state[keys.version]),
-            num_rows="dynamic",
-            hide_index=True,
-            column_order=state.BOUNDS_COLUMNS,
-            column_config={
-                "name": st.column_config.TextColumn(
-                    "name", help=t("sidebar.bounds.name.help")
-                ),
-                # The kinds are API names, the same in every language.
-                "kind": st.column_config.SelectboxColumn(
-                    "kind",
-                    options=state.PARAMETER_KINDS,
-                    default=state.PARAMETER_KINDS[0],
-                    required=True,
-                    help=t("sidebar.bounds.kind.help"),
-                ),
-                "lower": st.column_config.NumberColumn("lower", format="%g"),
-                "upper": st.column_config.NumberColumn("upper", format="%g"),
-                "levels": st.column_config.TextColumn(
-                    "levels", help=t("sidebar.bounds.levels.help")
-                ),
-            },
-        )
+    space: api.Space | None = None
+    reason: str | None = None
+    try:
+        rows = state.table_rows(value)
+    except ValueError as error:
+        _show_error(str(error))
+        rows = {}
+    bounds = state.BoundsInput(rows)
+    if rows:
         try:
-            rows = state.table_rows(value)
+            space = bounds.to_space()
         except ValueError as error:
-            _show_error(str(error))
-            rows = {}
-        bounds = state.BoundsInput("table", rows=rows)
+            reason = str(error)
+    # A container of its own keeps the expander below in place (and so open)
+    # when these messages come and go.
+    notes = st.container()
+    misaligned = state.misaligned_rows(rows)
+    if misaligned:
+        # Streamlit drops pasted cells that do not fit their column, so a
+        # misaligned paste is recognized by the names it leaves.
+        notes.warning(
+            t(
+                "sidebar.bounds.misaligned",
+                rows=", ".join(str(number) for number in misaligned),
+            )
+        )
+    if reason is not None:
+        notes.caption(t("sidebar.bounds.invalid", message=reason))
 
     with st.expander(t("sidebar.bounds.fill")):
         st.number_input(
             t("sidebar.bounds.fill.n_dim"),
             min_value=1,
-            value=2,
+            value=state.DEFAULT_N_DIM,
             step=1,
             key=keys.fill_n_dim,
         )
@@ -1569,6 +1570,7 @@ def space_input(prefix: str) -> state.BoundsInput:
             on_change=_load_table,
             args=(keys,),
         )
+        _space_download(space, keys)
     message = st.session_state.pop(keys.message, None)
     if isinstance(message, tuple):
         kind, text = message
@@ -1581,12 +1583,32 @@ def space_input(prefix: str) -> state.BoundsInput:
     return bounds
 
 
+def _space_download(space: api.Space | None, keys: _SpaceKeys) -> None:
+    """Offer the space of the bounds table as a space JSON file.
+
+    The file is written by :func:`optiseed.api.save_space`, so
+    :func:`optiseed.api.load_space` and the uploader above read it back.
+    While the table is invalid (``space`` is ``None``), the button is
+    disabled; the caption below the table says why.
+    """
+    import streamlit as st
+
+    st.download_button(
+        t("sidebar.bounds.download"),
+        b"" if space is None else state.space_json(space),
+        file_name=SPACE_FILE_NAME,
+        mime="application/json",
+        on_click="ignore",
+        disabled=space is None,
+        help=t("sidebar.bounds.download.help"),
+        key=keys.download,
+    )
+
+
 class _SpaceKeys:
     """Session-state keys of one :func:`space_input`."""
 
     def __init__(self, prefix: str) -> None:
-        self.mode = f"{prefix}:mode"
-        self.text = f"{prefix}:text"
         self.rows = f"{prefix}:rows"
         self.version = f"{prefix}:version"
         self.fill_n_dim = f"{prefix}:fill_n_dim"
@@ -1594,6 +1616,7 @@ class _SpaceKeys:
         self.fill_upper = f"{prefix}:fill_upper"
         self.fill = f"{prefix}:fill"
         self.upload = f"{prefix}:upload"
+        self.download = f"{prefix}:download"
         self.message = f"{prefix}:message"
         self.seen = f"{prefix}:seen"
         self._prefix = prefix
@@ -1603,44 +1626,12 @@ class _SpaceKeys:
         return f"{self._prefix}:table:{version}"
 
 
-def _set_table(keys: _SpaceKeys, rows: state.BoundsRows) -> None:
-    import streamlit as st
-
-    _store_rows(keys, rows)
-    st.session_state[keys.mode] = "table"
-
-
 def _store_rows(keys: _SpaceKeys, rows: state.BoundsRows) -> None:
     """Make ``rows`` the base rows of a fresh table editor."""
     import streamlit as st
 
     st.session_state[keys.rows] = state.editor_rows(rows)
     st.session_state[keys.version] = st.session_state.get(keys.version, 0) + 1
-
-
-def _on_mode_change(keys: _SpaceKeys) -> None:
-    """Keep the table edits while the table editor is hidden.
-
-    The editor's state holds its edits relative to its base rows, and
-    Streamlit drops it once the editor is not rendered. Leaving the table,
-    the edits (including any sent together with the mode change) are folded
-    into new base rows.
-
-    The text area accepts continuous bounds only, so the switch to it is
-    undone while a row of the table declares another kind, with a caption
-    that says why.
-    """
-    import streamlit as st
-
-    if st.session_state.get(keys.mode) != "table":
-        _fold_table_edits(keys)
-        rows = state.table_rows(st.session_state[keys.rows])
-        if state.BoundsInput("table", rows=rows).declares_mixed():
-            st.session_state[keys.mode] = "table"
-            st.session_state[keys.message] = (
-                "info",
-                t("sidebar.bounds.text.continuous_only"),
-            )
 
 
 def _fold_table_edits(keys: _SpaceKeys) -> None:
@@ -1712,7 +1703,7 @@ def _fill_table(keys: _SpaceKeys) -> None:
     except ValueError as error:
         st.session_state[keys.message] = ("error", str(error))
         return
-    _set_table(keys, rows)
+    _store_rows(keys, rows)
 
 
 def _load_table(keys: _SpaceKeys) -> None:
@@ -1726,7 +1717,7 @@ def _load_table(keys: _SpaceKeys) -> None:
     except ValueError as error:
         st.session_state[keys.message] = ("error", str(error))
         return
-    _set_table(keys, state.space_rows(space))
+    _store_rows(keys, state.space_rows(space))
     st.session_state[keys.message] = (
         "success",
         t("sidebar.bounds.loaded", n_dim=space.n_dim, name=uploaded.name),

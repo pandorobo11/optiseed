@@ -21,6 +21,7 @@ Python package and an optional Streamlit GUI.
    :caption: User guide
 
    getting-started
+   parameter-types
    methods/choosing
    augment
    constraints

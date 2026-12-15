@@ -23,8 +23,8 @@ msgstr "ほとんどの最適化ライブラリの API は、次の 2 つの表�
 msgid "**Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)`` in the original coordinates of ``space``. Use :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model expects coordinates in ``[0, 1]``."
 msgstr "**配列:** ``design.points`` は ``space`` の元の座標系における形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。最適化ライブラリやサロゲートモデルが ``[0, 1]`` の座標を期待する場合は、 :meth:`~optiseed.api.Space.to_unit_cube` を使用してください。"
 
-msgid "**Named records:** :meth:`~optiseed.api.Design.to_records` (and :meth:`~optiseed.api.Selection.to_records` or :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed by ``space.names``. Convert evaluated parameter dictionaries back into a points array with :meth:`~optiseed.api.Space.from_records`."
-msgstr "**名前付きレコード:** :meth:`~optiseed.api.Design.to_records` （および :meth:`~optiseed.api.Selection.to_records` や :meth:`~optiseed.api.Space.to_records` ）は、 ``space.names`` をキーとする辞書のリストを返します。評価済みのパラメータ辞書のリストは、 :meth:`~optiseed.api.Space.from_records` で点の配列へ戻せます。"
+msgid "**Named records:** :meth:`~optiseed.api.Design.to_records` (and :meth:`~optiseed.api.Selection.to_records` or :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed by ``space.names`` with typed Python values (``float``, ``int``, ``str``, ``bool`` for mixed spaces; see :doc:`parameter-types`). Convert evaluated parameter dictionaries back into a points array with :meth:`~optiseed.api.Space.from_records`."
+msgstr "**名前付きレコード:** :meth:`~optiseed.api.Design.to_records` （および :meth:`~optiseed.api.Selection.to_records` 、 :meth:`~optiseed.api.Space.to_records` ）は、 ``space.names`` をキーとし、型付きの Python 値（混合空間では ``float`` 、 ``int`` 、 ``str`` 、 ``bool`` 。 :doc:`parameter-types` を参照）を持つ辞書のリストを返します。評価済みのパラメータ辞書は :meth:`~optiseed.api.Space.from_records` で点集合の配列に戻せます。"
 
 msgid "The third-party optimization libraries shown below (Optuna, BoTorch/GPyTorch, ``cma``, and ``pymoo``) are not dependencies of ``optiseed``; install whichever one you use separately."
 msgstr "以下に示すサードパーティの最適化ライブラリ（Optuna、BoTorch/GPyTorch、 ``cma`` 、 ``pymoo`` ）は ``optiseed`` の依存関係ではありません。使用するライブラリを別途インストールしてください。"
@@ -43,6 +43,9 @@ msgstr "一連のトライアルを実行した後、評価済みのパラメー
 
 msgid "If your study can include pruned or failed trials that did not record every parameter, filter for ``t.state == optuna.trial.TrialState.COMPLETE`` (or keep only records that contain all names in ``space.names``) before calling :meth:`~optiseed.api.Space.from_records`."
 msgstr "すべてのパラメータが記録されていない枝刈り（pruned）や失敗（failed）のトライアルが含まれる可能性がある場合は、 :meth:`~optiseed.api.Space.from_records` を呼ぶ前に ``t.state == optuna.trial.TrialState.COMPLETE`` で絞り込むか、 ``space.names`` のすべての次元名を含むレコードだけを残してください。"
+
+msgid "Mixed spaces work the same way: :meth:`~optiseed.api.Design.to_records` returns ``int``, ``str``, and ``bool`` values directly, so they pass naturally to ``study.enqueue_trial`` alongside ``trial.suggest_int`` and ``trial.suggest_categorical`` (and ``study.trials[i].params`` round-trips back through :meth:`~optiseed.api.Space.from_records`):"
+msgstr "混合空間でも同じ手順で使えます。 :meth:`~optiseed.api.Design.to_records` は ``int`` 、 ``str`` 、 ``bool`` の値をそのまま返すため、 ``trial.suggest_int`` や ``trial.suggest_categorical`` と組み合わせてそのまま ``study.enqueue_trial`` に渡せます（また、 ``study.trials[i].params`` は :meth:`~optiseed.api.Space.from_records` で元の配列へ往復変換できます）。"
 
 msgid "BoTorch and GPyTorch"
 msgstr "BoTorch と GPyTorch"

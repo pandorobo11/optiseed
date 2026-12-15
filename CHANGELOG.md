@@ -27,6 +27,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
   is invalid. The bounds text input stays continuous-only: it cannot be
   opened while the table declares another kind, and loading a mixed space
   opens the table. Continuous GUI results and downloads are unchanged.
+- Manual documentation (English and Japanese) for integer, discrete,
+  categorical, and boolean parameters: a new "Parameter types" page
+  (`docs/parameter-types.rst`) and updates to method selection, quality
+  metrics, constraints, reproducibility, optimizer recipes, and the GUI guide.
 
 ### Changed
 

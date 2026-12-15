@@ -15,8 +15,10 @@ Two representations cover most optimizer APIs:
 - **Named records:** :meth:`~optiseed.api.Design.to_records` (and
   :meth:`~optiseed.api.Selection.to_records` or
   :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed
-  by ``space.names``. Convert evaluated parameter dictionaries back into a
-  points array with :meth:`~optiseed.api.Space.from_records`.
+  by ``space.names`` with typed Python values (``float``, ``int``, ``str``,
+  ``bool`` for mixed spaces; see :doc:`parameter-types`). Convert evaluated
+  parameter dictionaries back into a points array with
+  :meth:`~optiseed.api.Space.from_records`.
 
 .. doctest::
 
@@ -91,6 +93,34 @@ If your study can include pruned or failed trials that did not record every
 parameter, filter for ``t.state == optuna.trial.TrialState.COMPLETE`` (or keep
 only records that contain all names in ``space.names``) before calling
 :meth:`~optiseed.api.Space.from_records`.
+
+Mixed spaces work the same way: :meth:`~optiseed.api.Design.to_records` returns
+``int``, ``str``, and ``bool`` values directly, so they pass naturally to
+``study.enqueue_trial`` alongside ``trial.suggest_int`` and
+``trial.suggest_categorical`` (and ``study.trials[i].params`` round-trips back
+through :meth:`~optiseed.api.Space.from_records`):
+
+.. code-block:: python
+
+   mixed = optiseed.Space.from_parameters((
+       optiseed.Continuous("rate", 0.0, 1.0),
+       optiseed.Integer("depth", 1, 5),
+       optiseed.Categorical("solver", ("a", "b", "c")),
+       optiseed.Boolean("flag"),
+   ))
+   design = optiseed.sample(8, mixed, "maxpro", seed=0)
+
+   def mixed_objective(trial: optuna.Trial) -> float:
+       rate = trial.suggest_float("rate", 0.0, 1.0)
+       depth = trial.suggest_int("depth", 1, 5)
+       solver = trial.suggest_categorical("solver", ["a", "b", "c"])
+       flag = trial.suggest_categorical("flag", [False, True])
+       return (rate - 0.3) ** 2 + depth * (0.5 if flag else 1.0) + (solver == "c")
+
+   study = optuna.create_study(direction="minimize")
+   for record in design.to_records():
+       study.enqueue_trial(record)
+   study.optimize(mixed_objective, n_trials=design.n_samples)
 
 BoTorch and GPyTorch
 --------------------

@@ -60,14 +60,18 @@ msgstr "保存ファイル形式"
 msgid "``optiseed`` supports three plain-text file formats:"
 msgstr "``optiseed`` は 3 種類のプレーンテキスト形式をサポートしています。"
 
-msgid "**Design JSON** (:func:`~optiseed.api.save_design` / :func:`~optiseed.api.load_design`): stores the full design—points, search space, method, config, effective seed, ``n_existing`` (``0`` for :func:`~optiseed.api.sample`, positive for :func:`~optiseed.api.augment`), and package versions."
-msgstr "**計画 JSON** （ :func:`~optiseed.api.save_design` / :func:`~optiseed.api.load_design` ）: 計画全体（点集合、探索空間、手法、設定、実効シード、 ``n_existing`` （ :func:`~optiseed.api.sample` では ``0`` 、 :func:`~optiseed.api.augment` では正の整数）、およびパッケージバージョン）を保存します。"
+#, python-brace-format
+msgid "**Design JSON** (:func:`~optiseed.api.save_design` / :func:`~optiseed.api.load_design`): stores the full design—points, search space, method, config, effective seed, ``n_existing`` (``0`` for :func:`~optiseed.api.sample`, positive for :func:`~optiseed.api.augment`), and package versions. Continuous-only spaces use schema version 1 with ``\"bounds\"``/``\"names\"`` and numeric ``\"points\"``; mixed spaces (:doc:`parameter-types`) use schema version 2 with ``\"space\": {\"parameters\": [...]}`` and typed JSON values in ``\"points\"``."
+msgstr "**計画 JSON** （ :func:`~optiseed.api.save_design` / :func:`~optiseed.api.load_design` ）: 計画全体（点集合、探索空間、手法、設定、実効シード、 ``n_existing`` （ :func:`~optiseed.api.sample` では ``0`` 、 :func:`~optiseed.api.augment` では正の整数）、およびパッケージバージョン）を保存します。連続変数のみの探索空間では ``\"bounds\"`` / ``\"names\"`` と数値の ``\"points\"`` を持つスキーマバージョン 1 を使い、混合空間（ :doc:`parameter-types` ）では ``\"space\": {\"parameters\": [...]}`` と型付き JSON 値の ``\"points\"`` を持つスキーマバージョン 2 を使います。"
 
-msgid "**Points CSV** (:func:`~optiseed.api.save_points` / :func:`~optiseed.api.load_points`): stores coordinates with a header row matching ``space.names`` at full floating-point precision."
-msgstr "**点集合 CSV** （ :func:`~optiseed.api.save_points` / :func:`~optiseed.api.load_points` ）: ``space.names`` に一致するヘッダー行とともに、座標を完全な浮動小数点精度で保存します。"
+msgid "**Points CSV** (:func:`~optiseed.api.save_points` / :func:`~optiseed.api.load_points`): stores coordinates with a header row matching ``space.names``. Continuous and discrete numeric columns are written at full floating-point precision, integer columns as decimal integers, categorical columns as exact string labels, and boolean columns as lowercase ``true`` / ``false``."
+msgstr "**点集合 CSV** （ :func:`~optiseed.api.save_points` / :func:`~optiseed.api.load_points` ）: ``space.names`` と一致するヘッダー行付きで座標を保存します。連続列と離散数値列は完全な浮動小数点精度で、整数列は 10 進整数として、カテゴリ列はラベル文字列そのまま、真偽値列は小文字の ``true`` / ``false`` として書き出されます。"
 
-msgid "**Space JSON** (:func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space`): stores ``\"bounds\"`` and optional ``\"names\"``, reusable across Python and the GUI."
-msgstr "**空間 JSON** （ :func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space` ）: ``\"bounds\"`` と任意の ``\"names\"`` を保存し、Python と GUI のいずれでも再利用できます。"
+msgid "**Space JSON** (:func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space`): stores ``\"bounds\"`` and optional ``\"names\"`` for continuous spaces, or ``\"schema_version\": 2`` with ``\"parameters\"`` for mixed spaces, reusable across Python and the GUI. Schema version 2 files whose parameters are all continuous are accepted on load and written back in the continuous format."
+msgstr "**探索空間 JSON** （ :func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space` ）: 連続空間では ``\"bounds\"`` と任意の ``\"names\"`` を、混合空間では ``\"schema_version\": 2`` と ``\"parameters\"`` を保存し、Python と GUI の間で再利用できます。すべてのパラメータが連続であるスキーマバージョン 2 ファイルも読み込み可能で、再保存時は連続空間の形式で書き出されます。"
+
+msgid "Continuous spaces and files remain completely compatible: a space whose columns are all :class:`~optiseed.api.Continuous` (even when constructed via :meth:`~optiseed.api.Space.from_parameters`) produces identical fixed-seed points and identical schema v1 / unversioned JSON and CSV files."
+msgstr "連続空間と関連ファイルの互換性は完全に維持されます。すべての列が :class:`~optiseed.api.Continuous` の探索空間は、 :meth:`~optiseed.api.Space.from_parameters` で構築した場合であっても、固定シードで同一の点集合と同一のスキーマ v1 / バージョンなし JSON・CSV ファイルを生成します。"
 
 msgid "Working with external CSV files"
 msgstr "外部 CSV ファイルの利用"

@@ -244,3 +244,37 @@ msgstr "すべての品質指標で 1 位になる単一の手法は存在せず
 
 msgid "To reproduce the table on your own machine (exact values depend on NumPy and SciPy versions):"
 msgstr "ご自身の環境でこの表を再現するには以下を実行します（厳密な数値は NumPy と SciPy のバージョンに依存します）。"
+
+msgid "Mixed parameter spaces"
+msgstr "混合パラメータ空間"
+
+msgid "When a :class:`~optiseed.api.Space` contains any non-continuous parameter (:doc:`../parameter-types`), all five sampling methods and all three augmentation methods work directly on the mixed space while preserving the following guarantees:"
+msgstr ":class:`~optiseed.api.Space` に非連続パラメータが 1 つでも含まれる場合（ :doc:`../parameter-types` ）、5 つのサンプリング手法と 3 つの追加配置手法はいずれも混合空間上でそのまま動作し、次の性質を保ちます。"
+
+#, python-brace-format
+msgid "**Equal-probability level mapping.** Non-continuous columns map uniform coordinates in ``[0, 1]`` through equal-width bins, so a uniform coordinate gives every level the same probability :math:`1 / m` (even when numeric levels are unevenly spaced). On binary grids (Sobol' and PCG64), level counts per bin differ by at most one for :math:`m \\le 2^{20}` (relative bias at most :math:`2^{-10}` on the 30-bit Sobol' grid); larger integer ranges (:math:`m > 2^{20}`) draw extra PCG64 digits for exact equal probability on a uniform grid. Note that a short unscrambled Sobol' prefix need not have uniform level counts. This is a property of the coordinate mapping, not of the generated points. When every column is non-continuous, candidate pools and the Sobol' fallback draw uniformly from the combinations not used yet, so level frequencies follow the remaining combinations: in ``Boolean`` × ``Integer(0, 2)`` with existing rows ``(False, 0)`` and ``(False, 1)``, most remaining combinations have ``True``. Criterion-driven methods (``\"gfp\"``, ``\"best-candidate\"``, and ``\"maxpro\"``) then score candidates by their criterion, which can strongly favor certain levels (for example, points farther from existing points)."
+msgstr "**水準の等確率写像。** 非連続列は ``[0, 1]`` の一様座標を等幅ビンで写像するため、一様な座標に対しては各水準の確率が等しく :math:`1 / m` になります（数値水準の間隔が不均等な場合も同様です）。2 進格子（Sobol' と PCG64）上では :math:`m \\le 2^{20}` でビンごとの度数差は高々 1（30 ビット Sobol' 格子での相対偏りは最大 :math:`2^{-10}` ）であり、より大きな整数範囲（ :math:`m > 2^{20}` ）では一様格子上で厳密な等確率を得るため追加の PCG64 乱数桁を引きます。なお、非スクランブル Sobol' 列の短い先頭部分では水準の度数が均一になるとは限りません。これは座標写像の性質であり、生成される点の性質ではありません。すべての列が非連続の場合、候補プールと Sobol' の補充はまだ使われていない組み合わせから一様に抽出するため、水準の度数は残っている組み合わせに従います。たとえば ``Boolean`` × ``Integer(0, 2)`` で既存点が ``(False, 0)`` と ``(False, 1)`` のとき、残りの組み合わせの多くは ``True`` を含みます。さらに、基準に基づく手法（ ``\"gfp\"`` 、 ``\"best-candidate\"`` 、 ``\"maxpro\"`` ）は基準値で候補点を評価するため、特定の水準が強く選ばれやすくなることがあります（たとえば既存点から遠い点）。"
+
+msgid "**Uniqueness of new rows.** In mixed spaces, :func:`~optiseed.api.sample` and :func:`~optiseed.api.augment` always return distinct new rows (and new rows never duplicate existing rows in ``augment``). Continuous-only spaces keep their existing behavior unchanged."
+msgstr "**新しい行の一意性。** 混合空間では、 :func:`~optiseed.api.sample` と :func:`~optiseed.api.augment` は常に互いに異なる新しい行を返します（ ``augment`` では新しい行が既存点と重複することもありません）。連続列のみの空間では従来の動作がそのまま維持されます。"
+
+msgid "**Finite capacity of discrete products.** If every column is non-continuous, the space has :math:`M = \\prod_k m_k` distinct combinations. Requesting :math:`n > M` in ``sample`` (or :math:`n_{\\text{new}} > M - E` in ``augment``, where :math:`E` is the number of distinct existing rows) raises :class:`ValueError` before drawing any random numbers."
+msgstr "**離散直積の有限容量。** すべての列が非連続である場合、探索空間には :math:`M = \\prod_k m_k` 通りの相異なる組み合わせが存在します。 ``sample`` で :math:`n > M` 、または ``augment`` で :math:`n_{\\text{new}} > M - E` （ :math:`E` は相異なる既存点の数）を要求すると、乱数を消費する前に :class:`ValueError` が送出されます。"
+
+msgid "Method behavior in mixed spaces:"
+msgstr "混合空間における各手法の振る舞い:"
+
+msgid "Best choice when **marginal balance across levels** matters. For each non-continuous column with :math:`m` levels and :math:`n = qm + r`, ``\"lhs\"`` assigns :math:`q + 1` points to :math:`r` randomly chosen levels and :math:`q` points to the rest, so level counts differ by at most 1 (and :math:`n < m` has no repeated levels). Continuous columns keep exact one-point-per-stratum coverage in the latent unit-cube coordinates (though extremely narrow floating-point bounds can collapse adjacent strata after scaling). ``random-cd`` runs before discretization; on finite discrete products, duplicate rows are repaired without losing level balance."
+msgstr "**水準間の周辺バランス** を重視する場合に最適です。水準数 :math:`m` の各非連続列に対して :math:`n = qm + r` と表すとき、 ``\"lhs\"`` はランダムに選んだ :math:`r` 水準に :math:`q + 1` 点、残りに :math:`q` 点を割り当てるため、水準ごとの点数差は最大 1 になります（ :math:`n < m` のときは重複水準が生じません）。連続列は潜在的な単位超立方体座標上で厳密な 1 層 1 点被覆を保ちます（ただし浮動小数点の極端に狭い範囲ではスケーリング後に隣接する層が重なる場合があります）。 ``random-cd`` は離散化前に実行され、有限の離散直積で生じた重複行は水準バランスを保ったまま修復されます。"
+
+msgid "Fast and preserves its **prefix**: calling ``sample`` with a larger ``n`` and the same space, config, and seed keeps the leading rows unchanged, even when deduplicating or falling back to unused combinations in a finite discrete product. Low-discrepancy balance is not guaranteed for non-power-of-two level counts or after deduplication/fallback."
+msgstr "高速であり、 **先頭部分（接頭辞）** を保持します。同じ探索空間・設定・シードでより大きな ``n`` を指定して ``sample`` を再実行すると、重複除去や有限の離散直積における未使用組み合わせからの補充が起きた場合でも先頭の行は変わりません。2 のべき乗以外の水準数や、重複除去・補充の後については低乖離性の均衡は保証されません。"
+
+msgid "``\"gfp\"`` and ``\"best-candidate\"``"
+msgstr "``\"gfp\"`` と ``\"best-candidate\"``"
+
+msgid "Score candidates in returned coordinates using the mixed Euclidean distance (normalized numeric gaps and mismatch ``1`` for nominal columns; see :doc:`metrics`). On finite discrete products, candidate pools are drawn without replacement up to the remaining capacity."
+msgstr "返却座標上で混合ユークリッド距離（正規化された数値差と名義列の不一致 ``1`` 。 :doc:`metrics` を参照）を用いて候補点を評価します。有限の離散直積では、残りの容量を上限として候補プールを非復元抽出します。"
+
+msgid "Starts from a balanced mixed LHS (or greedy MaxPro initialization in ``augment``), optimizes the mixed MaxPro criterion of Joseph, Gul, and Ba (2020) (see :doc:`metrics`) by column swaps that reject duplicate rows, and runs Stage 2 L-BFGS-B refinement on continuous columns only (skipped when there are no continuous columns)."
+msgstr "均衡した混合 LHS（ ``augment`` では貪欲な MaxPro 初期化）から開始し、重複行を生む交換を棄却しながら列内スワップで Joseph, Gul, and Ba (2020) の混合 MaxPro 基準（ :doc:`metrics` を参照）を最適化します。第 2 段階の L-BFGS-B 連続最適化は連続列のみを対象に実行され、連続列がない場合は省略されます。"

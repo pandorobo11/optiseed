@@ -171,3 +171,87 @@ SciPy versions):
              np.mean([r.centered_discrepancy for r in reports]),
              np.mean([r.projection_2d_min_distance for r in reports]),
              np.mean([r.maxpro_criterion for r in reports]))
+
+Mixed parameter spaces
+----------------------
+
+When a :class:`~optiseed.api.Space` contains any non-continuous parameter
+(:doc:`../parameter-types`), all five sampling methods and all three
+augmentation methods work directly on the mixed space while preserving the
+following guarantees:
+
+- **Equal-probability level mapping.** Non-continuous columns map uniform
+  coordinates in ``[0, 1]`` through equal-width bins, so a uniform coordinate
+  gives every level the same probability :math:`1 / m` (even when numeric
+  levels are unevenly spaced). On binary grids (Sobol' and PCG64), level
+  counts per bin differ by at most one for :math:`m \le 2^{20}` (relative
+  bias at most :math:`2^{-10}` on the 30-bit Sobol' grid); larger integer
+  ranges (:math:`m > 2^{20}`) draw extra PCG64 digits for exact equal
+  probability on a uniform grid. Note that a short unscrambled Sobol' prefix
+  need not have uniform level counts. This is a property of the coordinate
+  mapping, not of the generated points. When every column is non-continuous,
+  candidate pools and the Sobol' fallback draw uniformly from the
+  combinations not used yet, so level frequencies follow the remaining
+  combinations: in ``Boolean`` × ``Integer(0, 2)`` with existing rows
+  ``(False, 0)`` and ``(False, 1)``, most remaining combinations have
+  ``True``. Criterion-driven methods (``"gfp"``, ``"best-candidate"``, and
+  ``"maxpro"``) then score candidates by their criterion, which can strongly
+  favor certain levels (for example, points farther from existing points).
+- **Uniqueness of new rows.** In mixed spaces, :func:`~optiseed.api.sample` and
+  :func:`~optiseed.api.augment` always return distinct new rows (and new rows
+  never duplicate existing rows in ``augment``). Continuous-only spaces keep
+  their existing behavior unchanged.
+- **Finite capacity of discrete products.** If every column is non-continuous,
+  the space has :math:`M = \prod_k m_k` distinct combinations. Requesting
+  :math:`n > M` in ``sample`` (or :math:`n_{\text{new}} > M - E` in ``augment``,
+  where :math:`E` is the number of distinct existing rows) raises
+  :class:`ValueError` before drawing any random numbers.
+
+Method behavior in mixed spaces:
+
+``"lhs"``
+   Best choice when **marginal balance across levels** matters. For each
+   non-continuous column with :math:`m` levels and :math:`n = qm + r`, ``"lhs"``
+   assigns :math:`q + 1` points to :math:`r` randomly chosen levels and
+   :math:`q` points to the rest, so level counts differ by at most 1 (and
+   :math:`n < m` has no repeated levels). Continuous columns keep exact
+   one-point-per-stratum coverage in the latent unit-cube coordinates (though
+   extremely narrow floating-point bounds can collapse adjacent strata after
+   scaling). ``random-cd`` runs before discretization; on
+   finite discrete products, duplicate rows are repaired without losing level
+   balance.
+``"sobol"``
+   Fast and preserves its **prefix**: calling ``sample`` with a larger ``n`` and
+   the same space, config, and seed keeps the leading rows unchanged, even when
+   deduplicating or falling back to unused combinations in a finite discrete
+   product. Low-discrepancy balance is not guaranteed for non-power-of-two level
+   counts or after deduplication/fallback.
+``"gfp"`` and ``"best-candidate"``
+   Score candidates in returned coordinates using the mixed Euclidean distance
+   (normalized numeric gaps and mismatch ``1`` for nominal columns; see
+   :doc:`metrics`). On finite discrete products, candidate pools are drawn
+   without replacement up to the remaining capacity.
+``"maxpro"``
+   Starts from a balanced mixed LHS (or greedy MaxPro initialization in
+   ``augment``), optimizes the mixed MaxPro criterion of Joseph, Gul, and Ba
+   (2020) (see :doc:`metrics`) by column swaps that reject duplicate rows, and
+   runs Stage 2 L-BFGS-B refinement on continuous columns only (skipped when
+   there are no continuous columns).
+
+.. doctest::
+
+   >>> import optiseed
+   >>> mixed = optiseed.Space.from_parameters((
+   ...     optiseed.Continuous("rate", 0.0, 1.0),
+   ...     optiseed.Integer("depth", 1, 5),
+   ...     optiseed.Categorical("solver", ("a", "b", "c")),
+   ...     optiseed.Boolean("flag"),
+   ... ))
+   >>> lhs_design = optiseed.sample(10, mixed, "lhs", seed=0)
+   >>> counts = [sum(r["solver"] == s for r in lhs_design.to_records()) for s in ("a", "b", "c")]
+   >>> max(counts) - min(counts) <= 1
+   True
+   >>> first = optiseed.sample(4, mixed, "sobol", seed=0)
+   >>> extended = optiseed.sample(8, mixed, "sobol", seed=0)
+   >>> bool((extended.points[:4] == first.points).all())
+   True

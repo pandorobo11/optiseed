@@ -68,6 +68,9 @@ msgstr "主なワークフロー"
 msgid "Once you are comfortable with basic sampling, explore the workflows that match your task:"
 msgstr "基本的なサンプリングに慣れたら、目的に応じて以下のワークフローも参照してください。"
 
+msgid "**Integer, discrete, categorical, and boolean parameters**: :doc:`parameter-types` explains how to build mixed spaces with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and round-trip typed records and files."
+msgstr "**整数・離散数値・カテゴリ・真偽値パラメータ**: :doc:`parameter-types` では、 :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` による混合空間の構築と、型付きレコードおよびファイルの往復変換を解説しています。"
+
 msgid "**Picking a method**: :doc:`methods/choosing` walks through a decision tree and compares all five sampling methods."
 msgstr "**手法を選ぶ**: :doc:`methods/choosing` では、決定木に沿って 5 つのサンプリング手法を比較・選定できます。"
 

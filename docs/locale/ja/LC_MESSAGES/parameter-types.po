@@ -1,0 +1,161 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Parameter types"
+msgstr "パラメータの型"
+
+msgid "Alongside continuous intervals, ``optiseed`` supports integer, discrete numeric, categorical, and boolean parameters. Every workflow—:func:`~optiseed.api.sample`, :func:`~optiseed.api.augment`, :func:`~optiseed.api.select`, :func:`~optiseed.api.evaluate`, constraints, file I/O, and the GUI—handles mixed spaces through the same :class:`~optiseed.api.Space` object."
+msgstr "``optiseed`` は連続区間に加えて、整数・離散数値・カテゴリ・真偽値のパラメータに対応しています。 :func:`~optiseed.api.sample` 、 :func:`~optiseed.api.augment` 、 :func:`~optiseed.api.select` 、 :func:`~optiseed.api.evaluate` 、制約、ファイル入出力、GUI のすべてのワークフローが、同じ :class:`~optiseed.api.Space` オブジェクトを通じて混合空間を扱えます。"
+
+msgid "The five parameter kinds"
+msgstr "5 種類のパラメータ型"
+
+msgid "Build a mixed space with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` using one parameter object per dimension:"
+msgstr "混合空間は、次元ごとに 1 つのパラメータオブジェクトを渡して :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` で構築します。"
+
+msgid "Class"
+msgstr "クラス"
+
+msgid "Definition & validation"
+msgstr "定義と検証"
+
+msgid "Representation in ``Design.points``"
+msgstr "``Design.points`` での表現"
+
+msgid "Typed record / CSV value"
+msgstr "型付きレコード / CSV での値"
+
+msgid ":class:`~optiseed.api.Continuous`"
+msgstr ":class:`~optiseed.api.Continuous`"
+
+msgid "Finite ``lower < upper`` with finite width"
+msgstr "有限な ``lower < upper`` かつ幅が有限"
+
+msgid "Real ``float64`` value"
+msgstr "実数の ``float64`` 値"
+
+msgid "``float``"
+msgstr "``float``"
+
+msgid ":class:`~optiseed.api.Integer`"
+msgstr ":class:`~optiseed.api.Integer`"
+
+msgid "Inclusive integer range ``lower < upper``; ``|endpoint| < 2**53`` and ``2`` to ``2**51`` levels"
+msgstr "両端を含む整数範囲 ``lower < upper`` （端点の絶対値は ``2**53`` 未満、水準数は ``2`` 以上 ``2**51`` 以下）"
+
+msgid "Exact integer stored as ``float64``"
+msgstr "``float64`` として格納された厳密な整数"
+
+msgid "``int`` (decimal integer in CSV)"
+msgstr "``int`` （CSV では 10 進整数）"
+
+msgid ":class:`~optiseed.api.Discrete`"
+msgstr ":class:`~optiseed.api.Discrete`"
+
+msgid "At least two finite numeric ``levels``, strictly increasing in ``float64`` and after linear normalization to ``[0, 1]``"
+msgstr "2 個以上の有限な数値 ``levels`` （ ``float64`` としても ``[0, 1]`` への線形正規化後も狭義単調増加）"
+
+msgid "Exact level value stored as ``float64``"
+msgstr "``float64`` として格納された厳密な水準値"
+
+msgid ":class:`~optiseed.api.Categorical`"
+msgstr ":class:`~optiseed.api.Categorical`"
+
+msgid "At least two distinct non-empty UTF-8 string ``levels`` (subject to the same CSV formula restrictions as dimension names)"
+msgstr "2 個以上の重複しない非空 UTF-8 文字列 ``levels`` （次元名と同じ CSV 数式制限が適用されます）"
+
+msgid "Zero-based index ``0, 1, ..., L - 1`` in declaration order"
+msgstr "宣言順の 0 始まり添字 ``0, 1, ..., L - 1``"
+
+msgid "``str`` (exact label in CSV)"
+msgstr "``str`` （CSV ではラベル文字列そのまま）"
+
+msgid ":class:`~optiseed.api.Boolean`"
+msgstr ":class:`~optiseed.api.Boolean`"
+
+msgid "Only ``name`` (two symmetric levels: ``False`` and ``True``)"
+msgstr "``name`` のみ（対称な 2 水準: ``False`` と ``True`` ）"
+
+msgid "``0.0`` for ``False``, ``1.0`` for ``True``"
+msgstr "``False`` は ``0.0`` 、 ``True`` は ``1.0``"
+
+msgid "``bool`` (lowercase ``true`` / ``false`` in CSV)"
+msgstr "``bool`` （CSV では小文字の ``true`` / ``false`` ）"
+
+msgid "Relationship to ``Space(bounds, names)``"
+msgstr "``Space(bounds, names)`` との関係"
+
+msgid "The original constructor :class:`~optiseed.api.Space` ``Space(bounds, names)`` is equivalent to calling :meth:`~optiseed.api.Space.from_parameters` with one :class:`~optiseed.api.Continuous` parameter per dimension (including automatic naming ``(\"x0\", \"x1\", ...)`` when ``names`` is omitted). Both constructors populate ``space.parameters`` as an immutable tuple in column order, and two spaces compare equal only when their ordered parameters—including kinds and level order—match:"
+msgstr "従来のコンストラクタ :class:`~optiseed.api.Space` ``Space(bounds, names)`` は、各次元に 1 つずつ :class:`~optiseed.api.Continuous` パラメータを渡して :meth:`~optiseed.api.Space.from_parameters` を呼ぶことと等価です（ ``names`` 省略時の自動命名 ``(\"x0\", \"x1\", ...)`` を含みます）。どちらのコンストラクタも列順の不変タプルとして ``space.parameters`` を設定し、2 つの探索空間は型や水準順を含むパラメータ列が完全に一致する場合にのみ等しいと判定されます。"
+
+msgid "Points array vs. typed records"
+msgstr "点集合配列と型付きレコード"
+
+msgid "``Design.points`` (and ``Selection.points``) is always a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)``. Continuous, integer, and discrete columns store their actual numeric values; categorical columns store zero-based indices into ``levels`` in declaration order; boolean columns store ``0.0`` (``False``) and ``1.0`` (``True``)."
+msgstr "``Design.points`` （および ``Selection.points`` ）は、常に形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。連続・整数・離散数値の列は実際の数値を格納し、カテゴリ列は ``levels`` の宣言順の 0 始まり添字を、真偽値列は ``0.0`` （ ``False`` ）と ``1.0`` （ ``True`` ）を格納します。"
+
+msgid "To work with Python ``float``, ``int``, ``str``, and ``bool`` values instead of numeric codes, use :meth:`~optiseed.api.Design.to_records`, :meth:`~optiseed.api.Selection.to_records`, or :meth:`~optiseed.api.Space.to_records`, and convert dictionaries back to a ``float64`` array with :meth:`~optiseed.api.Space.from_records`:"
+msgstr "数値コードではなく Python の ``float`` 、 ``int`` 、 ``str`` 、 ``bool`` 値として扱うには、 :meth:`~optiseed.api.Design.to_records` 、 :meth:`~optiseed.api.Selection.to_records` 、または :meth:`~optiseed.api.Space.to_records` を使用し、辞書から ``float64`` 配列へ戻すには :meth:`~optiseed.api.Space.from_records` を使用します。"
+
+msgid "``Space.from_records`` validates every key and value strictly and never rounds to a nearby level:"
+msgstr "``Space.from_records`` はすべてのキーと値を厳密に検証し、近い水準へ自動的に丸めることはしません。"
+
+msgid "Keys must match ``space.names`` exactly (in any order)."
+msgstr "キーの集合は ``space.names`` と完全に一致する必要があります（順序は問いません）。"
+
+msgid ":class:`~optiseed.api.Integer` requires a Python ``int`` (not ``bool``) within ``[lower, upper]``."
+msgstr ":class:`~optiseed.api.Integer` は ``[lower, upper]`` の範囲内の Python ``int`` （ ``bool`` は不可）を要求します。"
+
+msgid ":class:`~optiseed.api.Categorical` requires an exact ``str`` in ``levels``."
+msgstr ":class:`~optiseed.api.Categorical` は ``levels`` に含まれる完全一致の ``str`` を要求します。"
+
+msgid ":class:`~optiseed.api.Boolean` requires a Python ``bool``."
+msgstr ":class:`~optiseed.api.Boolean` は Python ``bool`` を要求します。"
+
+msgid ":class:`~optiseed.api.Continuous` and :class:`~optiseed.api.Discrete` accept finite ``int`` or ``float`` values (not ``bool``); ``Discrete`` values must belong to ``levels``."
+msgstr ":class:`~optiseed.api.Continuous` と :class:`~optiseed.api.Discrete` は有限の ``int`` または ``float`` （ ``bool`` は不可）を受け付け、 ``Discrete`` の値は ``levels`` に含まれている必要があります。"
+
+msgid "When passing raw numeric arrays to functions such as :func:`~optiseed.api.augment`, :func:`~optiseed.api.select`, or :func:`~optiseed.api.evaluate_points`, ``optiseed`` validates both bounds and integrality / level membership and raises :class:`ValueError` on invalid codes."
+msgstr ":func:`~optiseed.api.augment` 、 :func:`~optiseed.api.select` 、 :func:`~optiseed.api.evaluate_points` などに生の数値配列を渡す場合も、 ``optiseed`` は範囲に加えて整数性や水準への所属を検証し、不正なコードには :class:`ValueError` を送出します。"
+
+msgid "Unit-cube mapping"
+msgstr "単位超立方体との対応付け"
+
+msgid ":meth:`~optiseed.api.Space.from_unit_cube` maps continuous columns linearly and maps each non-continuous column of ``m`` levels by equal-width bins :math:`j = \\min(\\lfloor m u \\rfloor, m - 1)` (with :math:`u = 1` in the last bin), so a uniform :math:`u \\in [0, 1]` selects every level with equal probability :math:`1 / m`—even when numeric levels are unevenly spaced. :meth:`~optiseed.api.Space.to_unit_cube` maps level :math:`j` to its bin center :math:`(j + 0.5) / m`, so levels round-trip exactly while the position within a bin is discarded:"
+msgstr ":meth:`~optiseed.api.Space.from_unit_cube` は連続列を線形変換し、 ``m`` 水準の非連続列は等幅ビン :math:`j = \\min(\\lfloor m u \\rfloor, m - 1)` （ :math:`u = 1` は最後のビン）で水準へ写像します。そのため、一様な :math:`u \\in [0, 1]` は数値水準が不等間隔であっても各水準を等確率 :math:`1 / m` で選びます。 :meth:`~optiseed.api.Space.to_unit_cube` は水準 :math:`j` をビンの中心 :math:`(j + 0.5) / m` へ戻すため、水準は厳密に往復しますがビン内の位置は失われます。"
+
+msgid "Finite capacity and unique rows"
+msgstr "有限容量と一意な行"
+
+msgid "In a mixed space, :func:`~optiseed.api.sample` and :func:`~optiseed.api.augment` always return distinct new rows (and in ``augment``, new rows never duplicate existing rows; existing rows are kept as given, including any duplicates)."
+msgstr "混合空間では、 :func:`~optiseed.api.sample` と :func:`~optiseed.api.augment` は常に互いに異なる新しい行を返します（ ``augment`` では新しい行が既存点と重複することもありません。既存点は重複を含めそのまま保持されます）。"
+
+msgid "When *every* column is non-continuous (a finite discrete product), the space contains :math:`M = \\prod_k m_k` distinct combinations. Requesting more new points than remain (:math:`n > M` for ``sample``, or :math:`n_{\\text{new}} > M - E` for ``augment``, where :math:`E` is the number of distinct existing rows) raises :class:`ValueError` before drawing any random numbers:"
+msgstr "*すべて* の列が非連続である場合（有限の離散直積）、探索空間には :math:`M = \\prod_k m_k` 通りの相異なる組み合わせが存在します。残りの組み合わせ数を超える新しい点（ ``sample`` で :math:`n > M` 、あるいは ``augment`` で相異なる既存点の数を :math:`E` として :math:`n_{\\text{new}} > M - E` ）を要求すると、乱数を消費する前に :class:`ValueError` が送出されます。"
+
+msgid "File formats and compatibility"
+msgstr "ファイル形式と互換性"
+
+#, python-brace-format
+msgid "**Continuous spaces are unchanged.** A space whose columns are all :class:`~optiseed.api.Continuous`—even when built with :meth:`~optiseed.api.Space.from_parameters`—uses the exact same sampling path, fixed-seed points, unversioned space JSON (``{\"bounds\", \"names\"}``), schema version 1 design JSON, and float CSV format as before."
+msgstr "**連続空間は変わりません。** すべての列が :class:`~optiseed.api.Continuous` である探索空間は、 :meth:`~optiseed.api.Space.from_parameters` で構築した場合でも、従来とまったく同じサンプリング経路、固定シードの点集合、バージョンなしの探索空間 JSON（ ``{\"bounds\", \"names\"}`` ）、スキーマバージョン 1 の計画 JSON、浮動小数点 CSV 形式を使います。"
+
+#, python-brace-format
+msgid "**Mixed spaces use schema version 2 JSON.** :func:`~optiseed.api.save_space` writes ``{\"schema_version\": 2, \"parameters\": [...]}`` and :func:`~optiseed.api.save_design` writes ``\"schema_version\": 2`` with ``\"space\": {\"parameters\": [...]}`` and typed JSON values in ``\"points\"`` so the file is human-readable without looking up integer codes. Schema version 2 files containing only continuous parameters are accepted on load and saved back in the continuous format."
+msgstr "**混合空間ではスキーマバージョン 2 の JSON を使います。** :func:`~optiseed.api.save_space` は ``{\"schema_version\": 2, \"parameters\": [...]}`` を書き出し、 :func:`~optiseed.api.save_design` は ``\"schema_version\": 2`` と ``\"space\": {\"parameters\": [...]}`` に加え、整数コードを参照せずに読めるよう ``\"points\"`` を型付き JSON 値で書き出します。連続パラメータのみを含むスキーマバージョン 2 ファイルも読み込み可能で、再保存時は連続空間の形式で書き出されます。"
+
+msgid "**Mixed CSV files are typed.** :func:`~optiseed.api.save_points` writes a header matching ``space.names``, decimal integers for ``Integer``, exact labels for ``Categorical`` (quoted per standard CSV rules when needed, preserving whitespace), lowercase ``true`` / ``false`` for ``Boolean``, and floats for ``Continuous`` and ``Discrete``. :func:`~optiseed.api.load_points` validates each cell against the column's parameter type."
+msgstr "**混合空間の CSV ファイルは型付きです。** :func:`~optiseed.api.save_points` は ``space.names`` と一致するヘッダー行に続き、 ``Integer`` を 10 進整数、 ``Categorical`` をラベル文字列そのまま（必要に応じて標準的な CSV の引用規則を適用し、空白は保持）、 ``Boolean`` を小文字の ``true`` / ``false`` 、 ``Continuous`` と ``Discrete`` を浮動小数点数として書き出します。 :func:`~optiseed.api.load_points` は各セルを列のパラメータ型に照らして検証します。"
+
+msgid "See :doc:`methods/choosing`, :doc:`methods/metrics`, :doc:`constraints`, :doc:`reproducibility`, and :doc:`gui` for how mixed spaces behave across each workflow."
+msgstr "各ワークフローにおける混合空間の振る舞いは、 :doc:`methods/choosing` 、 :doc:`methods/metrics` 、 :doc:`constraints` 、 :doc:`reproducibility` 、および :doc:`gui` を参照してください。"

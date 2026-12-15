@@ -31,6 +31,11 @@ input raises :class:`ValueError`.
    save_space
    load_space
    Space
+   Continuous
+   Integer
+   Discrete
+   Categorical
+   Boolean
    Design
    QualityReport
    Selection
@@ -99,8 +104,30 @@ Files
 Data types
 ----------
 
+.. autoclass:: Continuous
+
+.. autoclass:: Integer
+
+.. autoclass:: Discrete
+
+.. autoclass:: Categorical
+
+.. autoclass:: Boolean
+
 .. autoclass:: Space
-   :members: n_dim, to_unit_cube, from_unit_cube, to_records, from_records
+   :members: from_parameters, n_dim, to_unit_cube, from_unit_cube, to_records, from_records
+
+Record values now have type ``float | int | str | bool``. For a continuous
+column, narrow the type before passing a value to a float-only function.
+
+.. doctest::
+
+   >>> from optiseed import Space, Continuous, Boolean
+   >>> space = Space.from_parameters((Continuous("rate", 0, 1), Boolean("on")))
+   >>> rate = space.to_records([[0.25, 1]])[0]["rate"]
+   >>> assert isinstance(rate, float)
+   >>> rate.hex()
+   '0x1.0000000000000p-2'
 
 .. autoclass:: Design
    :members: n_samples, to_records, to_dict, from_dict

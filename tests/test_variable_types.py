@@ -1,0 +1,391 @@
+"""Typed columns, external representations and continuous compatibility."""
+
+import json
+from dataclasses import FrozenInstanceError, replace
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+import optiseed as api
+from optiseed.api import (
+    Boolean,
+    Categorical,
+    Continuous,
+    Design,
+    Discrete,
+    Integer,
+    Space,
+)
+from optiseed.gui import augmentation, state
+
+LABELS = ('日,"本"', "true", "  普通 ", " \t普通", "a\rb", "a\nb")
+SPACE = Space.from_parameters(
+    (
+        Continuous("rate", 0, 1),
+        Integer("depth", -1, 5),
+        Discrete("step", (0.1, 0.2, 1)),
+        Categorical("solver", LABELS),
+        Boolean("flag"),
+    )
+)
+ROW: dict[str, Any] = dict(rate=0.25, depth=-1, step=0.2, solver=LABELS[0], flag=True)
+
+
+def _design(space: Space = SPACE) -> Design:
+    return Design(
+        space.from_records([ROW]),
+        space,
+        "sobol",
+        api.SobolConfig(),
+        42,
+        {"optiseed": "test", "numpy": "test", "scipy": "test"},
+    )
+
+
+def test_parameters_are_copied_and_compared() -> None:
+    labels: Any = ["a", "b"]
+    levels: Any = [0, 1, 3]
+    params = [Categorical("a", labels), Discrete("b", levels)]
+    space = Space.from_parameters(params)
+    labels.reverse()
+    levels[1] = 2
+    params.clear()
+    assert space.parameters == (Categorical("a", ("a", "b")), Discrete("b", (0, 1, 3)))
+    assert hash(space.parameters) == hash(tuple(space.parameters))
+    assert space != Space.from_parameters(
+        (Categorical("a", labels), space.parameters[1])
+    )
+    assert space != Space.from_parameters((space.parameters[0], Discrete("b", levels)))
+    assert Space.from_parameters([Boolean("a")]) != Space.from_parameters(
+        [Integer("a", 0, 1)]
+    )
+    assert not space.bounds.flags.writeable
+    with pytest.raises(FrozenInstanceError):
+        space.parameters[0].name = "new"  # type: ignore[misc]
+    with pytest.raises(ValueError):
+        Space.from_parameters([Boolean("a"), Boolean("a")])
+    with pytest.raises(ValueError):
+        Space.from_parameters([])
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "",
+        "\ud800",
+        "  =1",
+        "\t普通",
+        "\r普通",
+        "a; +1",
+        "a\t @x",
+        "a\n=1",
+        "a\r@x",
+        'a; " +1',
+        "-2",
+        "ok",
+        1,
+    ],
+)
+def test_invalid_label(label: Any) -> None:
+    with pytest.raises(ValueError, match="solver"):
+        Categorical("solver", ("ok", label))
+
+
+@pytest.mark.parametrize(
+    "levels",
+    [
+        (0,),
+        (1, 0),
+        (0, 0, 1),
+        (0, True, 2),
+        (0, np.inf),
+        (0, 2**53, 2**53 + 1),
+        (-1e16, 0, 1),
+        (-1e308, 1e308),
+        ("0", 1),
+        None,
+    ],
+)
+def test_invalid_levels(levels: Any) -> None:
+    with pytest.raises(ValueError, match="step"):
+        Discrete("step", levels)
+
+
+@pytest.mark.parametrize(
+    ("lo", "hi"),
+    [
+        (True, 2),
+        (1, 2.0),
+        (0, 0),
+        (1, 0),
+        (0, 2**51),
+        (-(2**53), -(2**53) + 1),
+        (2**53 - 1, 2**53),
+    ],
+)
+def test_integer_limits(lo: Any, hi: Any) -> None:
+    with pytest.raises(ValueError, match="depth"):
+        Integer("depth", lo, hi)
+
+
+def test_large_integer_centers() -> None:
+    limit = 2**53 - 1
+    m = 2**51
+    s = Space.from_parameters(
+        (Integer("lo", -limit, -limit + m - 1), Integer("hi", limit - m + 1, limit))
+    )
+    points = np.array(
+        [[-limit + j, limit - m + 1 + j] for j in (0, 1, m // 2, m - 2, m - 1)],
+        dtype=float,
+    )
+    np.testing.assert_array_equal(s.from_unit_cube(s.to_unit_cube(points)), points)
+    np.testing.assert_array_equal(s.from_records(s.to_records(points)), points)
+
+
+def test_bin_boundaries() -> None:
+    s = Space.from_parameters(
+        (
+            Integer("i", -2, 1),
+            Discrete("d", (0, 1, 8, 10)),
+            Categorical("c", ("a", "b", "c", "d")),
+            Boolean("b"),
+        )
+    )
+    u = [0.0, np.nextafter(0.5, 0.0), 0.5, np.nextafter(0.5, 1.0), 1.0]
+    points = s.from_unit_cube(np.repeat(np.array(u)[:, None], 4, axis=1))
+    assert points.tolist() == [
+        [-2, 0, 0, 0],
+        [-1, 1, 1, 0],
+        [0, 8, 2, 1],
+        [0, 8, 2, 1],
+        [1, 10, 3, 1],
+    ]
+    centers = s.to_unit_cube(points)
+    assert centers[1].tolist() == [0.375, 0.375, 0.375, 0.25]
+    np.testing.assert_array_equal(s.from_unit_cube(centers), points)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("depth", True),
+        ("depth", 1.0),
+        ("depth", 6),
+        ("flag", 1),
+        ("flag", "true"),
+        ("solver", "unknown"),
+        ("solver", 0),
+        ("step", True),
+        ("step", 0.3),
+        ("rate", False),
+    ],
+)
+def test_record_types(name: str, value: Any) -> None:
+    with pytest.raises(ValueError, match=name):
+        SPACE.from_records([{**ROW, name: value}])
+
+
+@pytest.mark.parametrize(
+    ("col", "value"),
+    [(1, 1.5), (2, np.nextafter(0.2, 1.0)), (3, 1.5), (4, 0.2), (3, 6), (4, -1)],
+)
+def test_array_validation(col: int, value: float, tmp_path: Path) -> None:
+    d = _design()
+    points = d.points.copy()
+    points[0, col] = value
+    for operation in (SPACE.to_records, SPACE.to_unit_cube):
+        with pytest.raises(ValueError):
+            operation(points)
+    with pytest.raises(ValueError):
+        replace(d, points=points)
+    with pytest.raises(ValueError):
+        api.save_points(points, tmp_path / "invalid", space=SPACE)
+
+
+def test_mixed_round_trip(tmp_path: Path) -> None:
+    rows = [
+        {**ROW, "solver": label, "flag": i % 2 == 0} for i, label in enumerate(LABELS)
+    ]
+    design = replace(_design(), points=SPACE.from_records(rows))
+    assert not design.points.flags.writeable
+    assert design.points.dtype == np.float64
+    assert design.points[0].tolist() == [0.25, -1, 0.2, 0, 1]
+    assert design.to_records() == rows
+    assert list(map(type, design.to_records()[0].values())) == [
+        float,
+        int,
+        float,
+        str,
+        bool,
+    ]
+    path = tmp_path / "file"
+    api.save_space(SPACE, path)
+    data = json.loads(path.read_bytes())
+    assert data == {
+        "schema_version": 2,
+        "parameters": [
+            dict(kind="continuous", name="rate", lower=0.0, upper=1.0),
+            dict(kind="integer", name="depth", lower=-1, upper=5),
+            dict(kind="discrete", name="step", levels=[0.1, 0.2, 1.0]),
+            dict(kind="categorical", name="solver", levels=list(LABELS)),
+            dict(kind="boolean", name="flag"),
+        ],
+    }
+    assert api.load_space(path) == SPACE
+    with pytest.raises(ValueError, match="mixed"):
+        state.space_from_file("space.json", path.read_bytes())
+    api.save_design(design, path)
+    saved = json.loads(path.read_bytes())
+    assert saved["schema_version"] == 2
+    assert saved["space"] == {"parameters": data["parameters"]}
+    assert saved["points"] == [list(r.values()) for r in rows]
+    assert list(map(type, saved["points"][0])) == [float, int, float, str, bool]
+    assert api.load_design(path) == design
+    with pytest.raises(ValueError, match="mixed"):
+        state.space_from_file("design.json", path.read_bytes())
+    with pytest.raises(ValueError, match="mixed"):
+        augmentation.read_points_file(
+            "design.json", path.read_bytes(), Space(np.array([[0, 1]]))
+        )
+    api.save_points(design.points, path, space=SPACE)
+    assert (
+        path.read_bytes()
+        .decode()
+        .startswith(
+            'rate,depth,step,solver,flag\n0.25,-1,0.2,"日,""本""",true\n0.25,-1,0.2,true,false\n'
+        )
+    )
+    assert api.load_points(path, space=SPACE).tobytes() == design.points.tobytes()
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "a,1,1,true,false",
+        "0,1.0,1,true,false",
+        "0,1,1,true,False",
+        "0,1,1,true,0",
+        "0,1,1, true,false",
+        "0,1,0.3,true,false",
+    ],
+)
+def test_bad_csv(tmp_path: Path, row: str) -> None:
+    path = tmp_path / "bad.csv"
+    path.write_text(",".join(SPACE.names) + "\n" + row, encoding="utf8")
+    with pytest.raises(ValueError, match="line 2"):
+        api.load_points(path, space=SPACE)
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"schema_version": 2.0},
+        {"schema_version": True},
+        {"schema_version": 3},
+        {"names": []},
+        {"parameters": {}},
+        {"parameters": [None]},
+        {"parameters": [{"kind": "other"}]},
+        {"parameters": [{"kind": "boolean", "name": "a", "levels": []}]},
+        {"parameters": [{"kind": "integer", "name": "a", "lower": 0}]},
+        {"parameters": [{"kind": "boolean", "name": "a"}] * 2},
+    ],
+)
+def test_bad_space(tmp_path: Path, update: dict[str, Any]) -> None:
+    path = tmp_path / "bad.json"
+    path.write_text(
+        json.dumps({"schema_version": 2, **_design().to_dict()["space"], **update})
+    )
+    with pytest.raises(ValueError):
+        api.load_space(path)
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"schema_version": 2.0},
+        {"space": {"parameters": [], "schema_version": 2}},
+        {"extra": 0},
+        {"points": {}},
+        {"points": [[1]]},
+        {"points": [[1] * 6]},
+        {"points": [[0, True, 1, "true", True]]},
+        {"points": [[0, 1, 1, "true", 1]]},
+    ],
+)
+def test_bad_design(update: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        Design.from_dict({**_design().to_dict(), **update})
+
+
+def test_v2_continuous_reverts_to_legacy(tmp_path: Path) -> None:
+    payload = {
+        "parameters": [{"kind": "continuous", "name": "x", "lower": 0, "upper": 1}]
+    }
+    path = tmp_path / "file"
+    path.write_text(json.dumps({"schema_version": 2, **payload}))
+    space = api.load_space(path)
+    assert state.space_from_file("file", path.read_bytes()) == space
+    api.save_space(space, path)
+    assert "schema_version" not in json.loads(path.read_bytes())
+    d = Design.from_dict({**_design().to_dict(), "space": payload, "points": [[0.5]]})
+    assert d.space == space and d.to_dict()["schema_version"] == 1
+
+
+def test_unsupported_operations() -> None:
+    d = _design()
+    for operation in (
+        lambda: api.sample(1, SPACE, "lhs"),
+        lambda: api.augment(d.points, 1, SPACE, "gfp"),
+        lambda: api.select(d.points, 1, space=SPACE),
+        lambda: api.evaluate(d),
+        lambda: api.evaluate_points(d.points, space=SPACE),
+        lambda: api.parse_constraint("rate > 0", SPACE),
+        lambda: api.feasible_candidates(SPACE, "rate > 0", 1),
+        lambda: state.space_rows(SPACE),
+    ):
+        with pytest.raises(ValueError, match="mixed"):
+            operation()
+
+
+@pytest.mark.parametrize("case", ["normal", "narrow"])
+def test_main_bytes(case: str, tmp_path: Path) -> None:
+    # Captured on 6bca7a2 with NumPy 2.5.5 and SciPy 1.18.1. Avoid
+    # platform-dependent L-BFGS-B rounding in the ordinary 2D case.
+    reference = json.loads(
+        Path(__file__).with_name("continuous_main.json").read_bytes()
+    )[case]
+    bounds = np.array(
+        [[1.0, np.nextafter(1.0, 2.0)]]
+        if case == "narrow"
+        else [[-2.0, 3.0], [0.0, 1.0]]
+    )
+    original = Space(bounds)
+    typed = Space.from_parameters(
+        tuple(Continuous(f"x{i}", lo, hi) for i, (lo, hi) in enumerate(bounds))
+    )
+    assert original == typed
+    for space in (original, typed):
+        for method in api.list_methods():
+            config = (
+                api.MaxProConfig(continuous=False)
+                if case == "normal" and method == "maxpro"
+                else None
+            )
+            design = api.sample(3, space, method, config=config, seed=1)
+            assert design.points.tobytes().hex() == reference[method]
+            if method == "sobol":
+                path = tmp_path / "out"
+                versions = json.loads(reference["design"])["versions"]
+                api.save_design(replace(design, versions=versions), path)
+                assert path.read_bytes() == reference["design"].encode()
+                api.save_space(space, path)
+                assert path.read_bytes() == reference["space"].encode()
+                api.save_points(design.points, path, space=space)
+                assert path.read_bytes() == reference["csv"].encode()
+        pool = api.feasible_candidates(
+            space, lambda x: np.ones(len(x), bool), 3, seed=1
+        )
+        assert pool.points.tobytes().hex() == reference["pool"]

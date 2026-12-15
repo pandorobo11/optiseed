@@ -152,7 +152,7 @@ def _data(**overrides: Any) -> dict[str, Any]:
     [
         (
             _data(schema_version=2),
-            "unsupported schema_version 2; expected one of \\[1\\]",
+            "invalid space keys",
         ),
         (_data(schema_version=3), "unsupported schema_version"),
         (_data(schema_version=0), "unsupported schema_version"),

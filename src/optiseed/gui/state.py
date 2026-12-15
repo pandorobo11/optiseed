@@ -422,6 +422,7 @@ def space_rows(space: api.Space) -> BoundsRows:
     >>> space_rows(api.Space([[0.0, 1.0], [-5.0, 5.0]], ("a", "b")))
     {'name': ['a', 'b'], 'lower': [0.0, -5.0], 'upper': [1.0, 5.0]}
     """
+    _check_gui_space(space)
     return {
         "name": list(space.names),
         "lower": space.bounds[:, 0].tolist(),
@@ -710,6 +711,7 @@ def space_from_file(name: str, data: bytes) -> api.Space:
         except ValueError as error:
             message = str(error).replace(repr(str(path)), repr(name))
             raise ValueError(message) from None
+    _check_gui_space(space)
     blank = [dim for dim, text in enumerate(space.names) if not text.strip()]
     if blank:
         raise ValueError(
@@ -720,13 +722,22 @@ def space_from_file(name: str, data: bytes) -> api.Space:
     return space
 
 
+def _check_gui_space(space: api.Space) -> None:
+    if any(not isinstance(p, api.Continuous) for p in space.parameters):
+        raise ValueError("the GUI expects continuous parameters, got a mixed space")
+
+
 def _is_design_file(data: bytes) -> bool:
     try:
         content = json.loads(data.decode("utf-8"))
     except (ValueError, RecursionError):
         # Unreadable files are reported by the API reader that runs next.
         return False
-    return isinstance(content, dict) and "schema_version" in content
+    return (
+        isinstance(content, dict)
+        and "schema_version" in content
+        and "parameters" not in content
+    )
 
 
 @dataclass(frozen=True)

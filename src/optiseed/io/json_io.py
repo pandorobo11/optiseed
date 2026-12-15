@@ -1,7 +1,7 @@
 """JSON files holding a :class:`~optiseed.core.design.Design` or a space.
 
 A space file holds a :class:`~optiseed.core.space.Space` as a JSON object with
-the keys ``"bounds"`` and ``"names"``.
+the keys ``"bounds"`` and ``"names"`` or version 2 and ``"parameters"``.
 """
 
 from __future__ import annotations
@@ -10,12 +10,18 @@ import json
 from os import PathLike
 from typing import Any, NoReturn
 
-from optiseed.core.design import Design
+from optiseed.core.design import (
+    MIXED_SCHEMA_VERSION,
+    Design,
+    _check_keys,
+    _parameter_data,
+    _read_parameters,
+)
 from optiseed.core.space import Space
 
 
 def write_design(design: Design, path: str | PathLike[str]) -> None:
-    """Write ``design`` to ``path`` as UTF-8 JSON (schema version 1).
+    """Write ``design`` to ``path`` as UTF-8 JSON (schema version 1 or 2).
 
     Parameters
     ----------
@@ -69,7 +75,7 @@ def read_design(path: str | PathLike[str]) -> Design:
     Parameters
     ----------
     path : str or os.PathLike
-        JSON file in the schema version 1 layout.
+        JSON file in the schema version 1 or 2 layout.
 
     Returns
     -------
@@ -116,7 +122,8 @@ def write_space(space: Space, path: str | PathLike[str]) -> None:
 
     Notes
     -----
-    The object has the keys ``"bounds"`` (a list of ``[lower, upper]`` pairs)
+    Mixed spaces use schema version 2 with a parameters list.
+    A continuous space has the keys ``"bounds"`` (a list of ``[lower, upper]`` pairs)
     and ``"names"``, the same layout as the ``"space"`` entry of a design file.
 
     Examples
@@ -131,7 +138,11 @@ def write_space(space: Space, path: str | PathLike[str]) -> None:
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
-    data = {"bounds": space.bounds.tolist(), "names": list(space.names)}
+    data = (
+        {"schema_version": MIXED_SCHEMA_VERSION, "parameters": _parameter_data(space)}
+        if space._mixed
+        else {"bounds": space.bounds.tolist(), "names": list(space.names)}
+    )
     text = json.dumps(data, indent=2, allow_nan=False)
     # newline="\n": the same bytes on every platform.
     with open(path, "w", encoding="utf-8", newline="\n") as stream:
@@ -144,7 +155,7 @@ def read_space(path: str | PathLike[str]) -> Space:
     Parameters
     ----------
     path : str or os.PathLike
-        JSON file holding an object with the key ``"bounds"`` (a list of
+        Version 2 parameters or a JSON object with the key ``"bounds"`` (a list of
         ``[lower, upper]`` pairs) and optionally ``"names"`` (a list of
         strings, one per dimension).
 
@@ -178,6 +189,12 @@ def read_space(path: str | PathLike[str]) -> Space:
             f"expected the space file {str(path)!r} to hold a JSON object, "
             f"got {type(data).__name__}"
         )
+    if "schema_version" in data:
+        version = data["schema_version"]
+        if type(version) is not int or version != MIXED_SCHEMA_VERSION:
+            raise ValueError(f"unsupported space schema_version {version!r}")
+        _check_keys(data, frozenset({"schema_version", "parameters"}), "space")
+        return _read_parameters(data["parameters"])
     unknown = sorted(set(data) - {"bounds", "names"})
     if "bounds" not in data or unknown:
         raise ValueError(

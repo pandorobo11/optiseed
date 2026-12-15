@@ -338,8 +338,10 @@ def read_points_file(
     ...
     optiseed.gui.augmentation.SpaceMismatchError: the space of 'design.json' ...
     """
+    state._check_gui_space(space)
     if name.lower().endswith(".json"):
         design = _read_upload(name, data, api.load_design)
+        state._check_gui_space(design.space)
         if design.space != space:
             raise SpaceMismatchError(
                 f"the space of {name!r} differs from the space in the sidebar: "

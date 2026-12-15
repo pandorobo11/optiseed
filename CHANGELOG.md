@@ -11,6 +11,17 @@ uses Semantic Versioning, including during the pre-1.0 period.
   `Design.to_records` and `Selection.to_records`. Use `Space.from_records` to
   bring evaluated points back into `augment` or `select`.
 
+- Define columns with `Continuous`, `Integer`, `Discrete`, `Categorical` and
+  `Boolean` using `Space.from_parameters`. Mixed spaces support records, unit
+  cube conversion, typed CSV and schema v2 space and design JSON. Sampling,
+  evaluation, constraints and the GUI still require continuous spaces.
+
+### Changed
+
+- Record value annotations widen from `float` to `float | int | str | bool`.
+  Integer, categorical and boolean columns return integers, labels and truth
+  values. Continuous-only outputs and files are unchanged.
+
 ### Removed
 
 - The `optiseed` command line tool. Use the Python API (`optiseed.sample`,

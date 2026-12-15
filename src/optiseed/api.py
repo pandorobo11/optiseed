@@ -43,7 +43,14 @@ from optiseed.core.design import Design, QualityReport
 from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
 from optiseed.core.selection import Selection
-from optiseed.core.space import Space
+from optiseed.core.space import (
+    Boolean,
+    Categorical,
+    Continuous,
+    Discrete,
+    Integer,
+    Space,
+)
 from optiseed.core.validation import validate_positive_int
 from optiseed.io import csv_io, json_io
 from optiseed.metrics.covering import _covering_radius
@@ -57,12 +64,17 @@ from optiseed.strategies.select import select_indices
 
 __all__ = [
     "BestCandidateConfig",
+    "Boolean",
+    "Categorical",
     "Config",
     "ConstraintExpression",
+    "Continuous",
     "Design",
+    "Discrete",
     "FeasibleCandidates",
     "FeasibleConfig",
     "GFPConfig",
+    "Integer",
     "LHSConfig",
     "MaxProConfig",
     "Method",
@@ -147,6 +159,7 @@ def sample(
     count = validate_positive_int(n_samples, "n_samples")
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
+    space._require_continuous()
     resolved = registry.resolve_config(
         spec.name, config, n_free=count, n_dim=space.n_dim
     )
@@ -242,6 +255,7 @@ def augment(
     spec = registry.get_method(method)
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
+    space._require_continuous()
     count = validate_positive_int(n_new, "n_new")
     resolved = registry.resolve_config(
         spec.name, config, n_free=count, n_dim=space.n_dim
@@ -351,6 +365,7 @@ def select(
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
+    space._require_continuous()
     resolved = SelectConfig() if config is None else config
     if not isinstance(resolved, SelectConfig):
         raise ValueError(
@@ -482,6 +497,7 @@ def evaluate_points(points: npt.ArrayLike, *, space: Space) -> QualityReport:
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
+    space._require_continuous()
     unit = space.to_unit_cube(points)
     distance = _min_distance(unit)
     return QualityReport(
@@ -549,7 +565,7 @@ def load_design(path: str | PathLike[str]) -> Design:
     Parameters
     ----------
     path : str or os.PathLike
-        JSON file in the design schema version 1 layout.
+        JSON file in the design schema version 1 or 2 layout.
 
     Returns
     -------
@@ -693,7 +709,7 @@ def load_space(path: str | PathLike[str]) -> Space:
     Parameters
     ----------
     path : str or os.PathLike
-        JSON file holding an object with the key ``"bounds"`` (a list of
+        A version 2 file with ``parameters``, or an object with the key ``"bounds"`` (a list of
         ``[lower, upper]`` pairs, one per dimension) and optionally
         ``"names"`` (a list of strings), for example
         ``{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}``.
@@ -706,8 +722,7 @@ def load_space(path: str | PathLike[str]) -> Space:
     Raises
     ------
     ValueError
-        If the file is not UTF-8 text, is not valid JSON, has keys other than
-        ``"bounds"`` and ``"names"``, or does not describe a valid space.
+        If the file is not UTF-8 text, is not valid JSON, has invalid keys, or does not describe a valid space.
     OSError
         If the file cannot be read.
 

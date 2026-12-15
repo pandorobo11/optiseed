@@ -104,7 +104,7 @@ def _drop_version(data: dict[str, Any]) -> None:
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [
-        (_set("schema_version", 2), "unsupported schema_version 2"),
+        (_set("schema_version", 2), "invalid space keys"),
         (_set("schema_version", 3), "unsupported schema_version 3"),
         (_set("schema_version", "1"), "unsupported schema_version"),
         (_set("extra", 1), "unknown \\['extra'\\]"),

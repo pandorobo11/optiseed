@@ -12,8 +12,9 @@ importing this module works without the ``gui`` extra.
 
 from __future__ import annotations
 
+import copy
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -511,10 +512,21 @@ def _generate_tab(inputs: SharedInputs) -> None:
             _show_error(str(error))
 
     design = st.session_state.get(DESIGN_KEY)
-    if isinstance(design, api.Design):
+    if not isinstance(design, api.Design):
+        st.info(t("generate.empty"))
+    elif state.is_design_current(design, _current_space(inputs)):
         _show_design(design)
     else:
-        st.info(t("generate.empty"))
+        st.info(t("generate.stale"))
+
+
+def _current_space(inputs: SharedInputs) -> api.Space | None:
+    """Return the space of the sidebar inputs, or ``None`` if they are invalid."""
+    try:
+        return inputs.bounds.to_space()
+    except ValueError:
+        # The sidebar shows the bounds error.
+        return None
 
 
 def _compare_tab(inputs: SharedInputs) -> None:
@@ -1190,35 +1202,51 @@ def _fold_point_edits(
     base rows instead. The cells are converted for the columns of the
     parameters ``labels``, by default the parameters the editor was last
     rendered with, and problems are reported with their names.
+
+    The base rows are converted even without edits, so that a changed kind
+    or level order (a new editor column type) applies to them. While the
+    number of columns differs from ``labels``, the cells keep the types of
+    the parameters the editor was last rendered with, so that typed values
+    survive until the number of dimensions matches again.
     """
     import streamlit as st
 
     rows = st.session_state.get(keys.rows)
     version = st.session_state.get(keys.version, 0)
     edits = st.session_state.get(keys.table(version))
-    if not isinstance(rows, dict) or not edits:
+    if not isinstance(rows, dict):
         return
-    try:
-        folded = state.apply_column_edits(rows, edits, list(rows))
-    except ValueError as error:
-        _add_points_message(keys, "error", str(error))
-        return
+    folded: Mapping[str, Sequence[object]] = rows
+    if edits:
+        try:
+            folded = state.apply_column_edits(rows, edits, list(rows))
+        except ValueError as error:
+            _add_points_message(keys, "error", str(error))
+            return
     # The editor's columns keep the types of their parameters (see
     # editor_cells).
-    if labels is None:
-        labels = st.session_state.get(keys.labels)
-    parameters = (
-        labels
-        if isinstance(labels, tuple)
-        and len(labels) == len(rows)
-        and all(isinstance(p, state.Parameter) for p in labels)
-        else None
-    )
+    parameters = _column_parameters(labels, len(rows))
+    if parameters is None:
+        parameters = _column_parameters(st.session_state.get(keys.labels), len(rows))
     names = () if parameters is None else tuple(p.name for p in parameters)
     cells, problems = augmentation.editor_cells(folded, names, parameters=parameters)
     for problem in problems:
         _add_points_message(keys, "error", problem)
-    _store_points(keys, cells)
+    if edits or problems or cells != rows:
+        _store_points(keys, cells)
+
+
+def _column_parameters(
+    labels: object, n_columns: int
+) -> tuple[state.Parameter, ...] | None:
+    """Return ``labels`` if they are the parameters of ``n_columns`` columns."""
+    if (
+        isinstance(labels, tuple)
+        and len(labels) == n_columns
+        and all(isinstance(p, state.Parameter) for p in labels)
+    ):
+        return labels
+    return None
 
 
 def _clear_points(keys: _PointsKeys, n_dim: int) -> None:
@@ -1543,6 +1571,7 @@ class _SpaceKeys:
         self.fill = f"{prefix}:fill"
         self.upload = f"{prefix}:upload"
         self.message = f"{prefix}:message"
+        self.seen = f"{prefix}:seen"
         self._prefix = prefix
 
     def table(self, version: int) -> str:
@@ -1589,14 +1618,26 @@ def _fold_table_edits(keys: _SpaceKeys) -> None:
 
     version = st.session_state.get(keys.version, 0)
     try:
-        rows = state.apply_table_edits(
+        # A kind switch in the edits clears its unused values, as in a rerun.
+        rows = state.fold_table_edits(
             st.session_state[keys.rows],
             st.session_state.get(keys.table(version)),
+            _seen_edits(keys, version),
         )
     except ValueError as error:
         st.session_state[keys.message] = ("error", str(error))
         return
     _store_rows(keys, rows)
+
+
+def _seen_edits(keys: _SpaceKeys, version: int) -> object:
+    """Return the table editor's edits as the last run saw them, if any."""
+    import streamlit as st
+
+    seen = st.session_state.get(keys.seen)
+    if isinstance(seen, tuple) and len(seen) == 2 and seen[0] == version:
+        return seen[1]
+    return None
 
 
 def _clear_switched_cells(keys: _SpaceKeys) -> None:
@@ -1610,10 +1651,13 @@ def _clear_switched_cells(keys: _SpaceKeys) -> None:
     import streamlit as st
 
     version = st.session_state.get(keys.version, 0)
+    edits = st.session_state.get(keys.table(version))
+    # Only a kind changed since the last run is a switch: a value entered in
+    # an unused column later is kept and reported.
+    previous = _seen_edits(keys, version)
+    st.session_state[keys.seen] = (version, copy.deepcopy(edits))
     try:
-        rows = state.clear_switched_cells(
-            st.session_state[keys.rows], st.session_state.get(keys.table(version))
-        )
+        rows = state.clear_switched_cells(st.session_state[keys.rows], edits, previous)
     except ValueError as error:
         st.session_state[keys.message] = ("error", str(error))
         return
@@ -1785,7 +1829,7 @@ def _report(report: api.QualityReport, space: api.Space, *, key: str) -> None:
     """Show a quality report; metrics not defined for the space say why."""
     import streamlit as st
 
-    inapplicable = state.inapplicable_metrics(space)
+    inapplicable = state.inapplicable_metrics(space, report.n_samples)
     st.dataframe(
         _table(
             state.report_table(
@@ -1800,17 +1844,19 @@ def _report(report: api.QualityReport, space: api.Space, *, key: str) -> None:
     _not_applicable_caption(inapplicable)
 
 
-def _not_applicable_caption(inapplicable: tuple[str, ...]) -> None:
+def _not_applicable_caption(inapplicable: Mapping[str, str]) -> None:
     """Explain why the metrics of a mixed space are not applicable."""
     import streamlit as st
 
-    if inapplicable:
-        st.caption(
-            t(
-                "metrics.not_applicable.reason",
-                metrics=", ".join(f"`{metric}`" for metric in inapplicable),
+    for reason in state.NOT_APPLICABLE_REASONS:
+        metrics = [metric for metric, why in inapplicable.items() if why == reason]
+        if metrics:
+            st.caption(
+                t(
+                    f"metrics.not_applicable.{reason}",
+                    metrics=", ".join(f"`{metric}`" for metric in metrics),
+                )
             )
-        )
 
 
 def _design_report(design: api.Design) -> api.QualityReport:
@@ -2081,7 +2127,7 @@ def _show_charts(
         if numeric and not summary.one_bin_per_point:
             st.markdown(t("plot.strata", n_samples=design.n_samples))
             st.dataframe(
-                _strata_table(design, numeric, roles),
+                _strata_table(design, numeric, roles, unit_cube=options.unit_cube),
                 hide_index=True,
                 key=f"{prefix}plot_strata",
             )
@@ -2102,7 +2148,11 @@ def _show_charts(
 
 
 def _strata_table(
-    design: charts.PointSet, dimensions: tuple[int, ...], roles: list[str] | None
+    design: charts.PointSet,
+    dimensions: tuple[int, ...],
+    roles: list[str] | None,
+    *,
+    unit_cube: bool,
 ) -> dict[str, Any]:
     """Return the strata table with its column headers in the page's language."""
     columns = {
@@ -2113,7 +2163,8 @@ def _strata_table(
         },
     }
     return state.rename_columns(
-        charts.strata_table(design, dimensions, roles=roles), columns
+        charts.strata_table(design, dimensions, roles=roles, unit_cube=unit_cube),
+        columns,
     )
 
 
@@ -2180,7 +2231,7 @@ def _show_comparison(result: comparison.Comparison) -> None:
         hide_index=True,
         key="compare_metrics",
     )
-    _not_applicable_caption(state.inapplicable_metrics(first.space))
+    _not_applicable_caption(comparison.inapplicable_metrics(result))
     spread = t("compare.spread", n_repeats=n_repeats) if n_repeats > 1 else ""
     st.caption(t("compare.legend", spread=spread, best=comparison.BEST_MARK))
     partial = [

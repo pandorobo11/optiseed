@@ -1,5 +1,6 @@
 """GUI helpers for mixed spaces: the typed space editor, records and charts."""
 
+import dataclasses
 import json
 import math
 from pathlib import Path
@@ -616,3 +617,161 @@ def test_metrics_table_marks_inapplicable_metrics() -> None:
     csv = comparison.metrics_csv(result).decode().splitlines()
     column = csv[0].split(",").index("centered_discrepancy")
     assert [line.split(",")[column] for line in csv[1:]] == ["", ""]
+
+
+# --- review regressions -------------------------------------------------------------
+
+
+def test_only_a_kind_changed_by_the_current_edit_is_a_switch() -> None:
+    switched: dict[str, Any] = {"edited_rows": {0: {"kind": "integer"}}}
+    later: dict[str, Any] = {"edited_rows": {0: {"kind": "integer", "levels": "[1]"}}}
+    assert state.clear_switched_cells(ROWS, later, switched) is None
+    # Without the earlier edits, the same edits switch the kind.
+    rows = state.clear_switched_cells(ROWS, later)
+    assert rows is not None
+    assert rows["levels"][0] == ""
+    # A row added earlier keeps its kind; a later value is not cleared.
+    added: dict[str, Any] = {"added_rows": [{"name": "z", "kind": "boolean"}]}
+    later = {"added_rows": [{"name": "z", "kind": "boolean", "lower": 1.0}]}
+    assert state.clear_switched_cells(ROWS, later, added) is None
+    # Switching the added row again clears its unused values.
+    again = {"added_rows": [{"name": "z", "kind": "categorical", "lower": 1.0}]}
+    rows = state.clear_switched_cells(ROWS, again, later)
+    assert rows is not None
+    assert rows["lower"][-1] is None
+    # Clearing the kind of a boolean row makes it continuous.
+    boolean = {"added_rows": [{"name": "z", "kind": "boolean"}]}
+    cleared = {"added_rows": [{"name": "z", "kind": None, "levels": "[1]"}]}
+    rows = state.clear_switched_cells(ROWS, cleared, boolean)
+    assert rows is not None
+    assert rows["levels"][-1] is None
+    # Malformed earlier edits are ignored.
+    malformed: list[object] = [
+        {"edited_rows": [0], "added_rows": "x"},
+        [],
+        {"added_rows": [1]},
+    ]
+    for previous in malformed:
+        assert state.clear_switched_cells(ROWS, switched, previous) is None
+
+
+def test_folding_table_edits_clears_switched_values() -> None:
+    edits = {"edited_rows": {0: {"kind": "boolean"}, 1: {"upper": 5.0}}}
+    rows = state.fold_table_edits(ROWS, edits)
+    assert (rows["kind"][0], rows["lower"][0], rows["upper"][0]) == (
+        "boolean",
+        None,
+        None,
+    )
+    assert rows["upper"][1] == 5.0
+    plain = {"edited_rows": {1: {"upper": 5.0}}}
+    assert state.fold_table_edits(ROWS, plain) == state.apply_table_edits(ROWS, plain)
+
+
+def test_design_is_current_only_for_its_space() -> None:
+    continuous = api.sample(4, api.Space(np.array([[0.0, 1.0]])), "sobol", seed=0)
+    # Continuous designs stay shown, as before.
+    assert state.is_design_current(continuous, api.Space(np.array([[0.0, 2.0]])))
+    assert state.is_design_current(continuous, None)
+    assert not state.is_design_current(continuous, SPACE)
+    mixed = _design()
+    assert state.is_design_current(mixed, SPACE)
+    reversed_levels = api.Space.from_parameters(
+        (
+            *SPACE.parameters[:3],
+            api.Categorical("solver", LABELS[::-1]),
+            *SPACE.parameters[4:],
+        )
+    )
+    assert not state.is_design_current(mixed, reversed_levels)
+    assert not state.is_design_current(mixed, None)
+    assert not state.is_design_current(mixed, api.Space(np.array([[0.0, 1.0]])))
+
+
+def test_inapplicable_metrics_follow_kinds_dimensions_and_samples() -> None:
+    flag = api.Space.from_parameters((api.Boolean("flag"),))
+    assert state.inapplicable_metrics(flag, 2) == {
+        "centered_discrepancy": "kinds",
+        "projection_2d_min_distance": "dimensions",
+    }
+    assert state.inapplicable_metrics(flag, 1) == {
+        "centered_discrepancy": "kinds",
+        "min_distance": "samples",
+        "projection_2d_min_distance": "dimensions",
+        "maxpro_criterion": "samples",
+    }
+    assert state.inapplicable_metrics(SPACE, 1) == {
+        "centered_discrepancy": "kinds",
+        "min_distance": "samples",
+        "projection_2d_min_distance": "samples",
+        "maxpro_criterion": "samples",
+    }
+    assert state.inapplicable_metrics(SPACE, 12) == {"centered_discrepancy": "kinds"}
+    # Continuous spaces keep showing their undefined metrics as None.
+    assert state.inapplicable_metrics(api.Space(np.array([[0.0, 1.0]])), 1) == {}
+    design = api.sample(2, flag, "sobol", seed=0)
+    report = api.evaluate(design)
+    table = state.report_table(
+        report, inapplicable=state.inapplicable_metrics(flag, 2), not_applicable="—"
+    )
+    assert "None" not in table["value"]
+
+
+def test_comparison_of_one_boolean_dimension_has_no_undefined_metrics() -> None:
+    flag = api.Space.from_parameters((api.Boolean("flag"),))
+    request = comparison.build_comparison(
+        n_samples=2,
+        space=flag,
+        methods=["sobol", "lhs"],
+        config_values={},
+        seed_text="1",
+    )
+    result = comparison.run_comparison(request, {})
+    assert comparison.inapplicable_metrics(result) == {
+        "centered_discrepancy": "kinds",
+        "projection_2d_min_distance": "dimensions",
+    }
+    for focus in comparison.FOCUS_METRICS:
+        assert comparison.assess(result, focus).excluded == ()
+    table = comparison.metrics_table(result, comparison.assess(result))
+    assert all(
+        "None" not in str(value) for column in table.values() for value in column
+    )
+
+
+def test_frequency_bars_describe_their_level() -> None:
+    design = _design()
+    roles = ["existing"] * 3 + ["new"] * 9
+    options = charts.MatrixOptions((0, 3), unit_cube=False)
+    text = dataclasses.replace(
+        charts.DEFAULT_CHART_TEXT, roles={"existing": "既存", "new": "新規"}
+    )
+    spec = charts.scatter_matrix_spec(design, options, roles=roles, text=text)
+    altair.VConcatChart.from_dict(spec)
+    solver = _cells(spec)[1][1]
+    (description,) = [
+        step["calculate"] for step in solver["transform"] if step["as"] == "description"
+    ]
+    assert "datum.level" in description
+    assert "datum.start" not in description and "datum.end" not in description
+    assert '"solver: "' in description
+    assert "datum.role_label" in description  # the translated role
+    # Numeric histograms keep their range description.
+    rate = _cells(spec)[0][0]
+    (description,) = [
+        step["calculate"] for step in rate["transform"] if step["as"] == "description"
+    ]
+    assert "datum.start" in description
+
+
+def test_strata_table_follows_the_coordinates() -> None:
+    space = api.Space.from_parameters(
+        (api.Discrete("d", (*range(99), 10000)), api.Continuous("x", 0, 1))
+    )
+    design = api.sample(100, space, "lhs", seed=0)
+    unit = charts.strata_table(design, [0, 1], unit_cube=True)
+    assert unit["one point"] == [100, 100]
+    real = charts.strata_table(design, [0, 1])
+    assert real["empty"][0] == 98
+    # Continuous strata are the same in both coordinates.
+    assert real["one point"][1] == 100

@@ -1102,7 +1102,7 @@ def assess(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> Assessment:
             f"expected focus to be one of {', '.join(FOCUS_METRICS)}, got {focus!r}"
         )
     summaries = summarize(comparison)
-    inapplicable = _inapplicable(comparison)
+    inapplicable = inapplicable_metrics(comparison)
     applicable = [m for m in FOCUS_METRICS[focus] if m not in inapplicable]
     metrics = tuple(
         metric
@@ -1126,9 +1126,22 @@ def assess(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> Assessment:
     )
 
 
-def _inapplicable(comparison: Comparison) -> tuple[str, ...]:
-    """Return the metrics not applicable to the space of a comparison."""
-    return state.inapplicable_metrics(comparison.results[0].design.space)
+def inapplicable_metrics(comparison: Comparison) -> dict[str, str]:
+    """Return the metrics not applicable to the designs of a comparison.
+
+    Parameters
+    ----------
+    comparison : Comparison
+        Results of :func:`run_comparison`.
+
+    Returns
+    -------
+    dict of str to str
+        The reason of each metric that is not applicable (see
+        :func:`optiseed.gui.state.inapplicable_metrics`).
+    """
+    design = comparison.results[0].design
+    return state.inapplicable_metrics(design.space, design.points.shape[0])
 
 
 def _defined(value: float | None) -> float:
@@ -1204,7 +1217,7 @@ def metrics_table(
             PARETO_MARK if on_front else "" for on_front in assessment.pareto
         ]
     repeated = comparison.n_repeats > 1
-    inapplicable = _inapplicable(comparison)
+    inapplicable = inapplicable_metrics(comparison)
     for metric in metric_names():
         if metric in inapplicable:
             table[metric_header(metric)] = [not_applicable] * len(summaries)

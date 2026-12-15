@@ -19,10 +19,11 @@ uses Semantic Versioning, including during the pre-1.0 period.
   points and candidate files can be uploaded. Tables, existing-point editors
   and downloads show labels and truth values instead of codes.
   Categorical and boolean dimensions appear as frequency bars and level axes
-  in declaration order. The centered discrepancy of a mixed space is shown as
-  "not applicable". Changing a kind or the order of levels makes results
-  and cached comparisons stale. Continuous GUI results and downloads are
-  unchanged.
+  in declaration order. Metrics that a mixed space cannot have (the centered
+  discrepancy, and distance metrics with too few dimensions or points) are
+  shown as "not applicable" with the reason. Changing a kind or the order of
+  levels makes results, including a generated design, and cached
+  comparisons stale. Continuous GUI results and downloads are unchanged.
 
 ### Changed
 

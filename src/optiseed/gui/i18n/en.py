@@ -121,6 +121,9 @@ MESSAGES: Final[dict[str, str]] = {
     "generate.button": "Generate",
     "generate.spinner": "Generating...",
     "generate.empty": "Set the inputs and press Generate.",
+    "generate.stale": (
+        "The space changed — press Generate to sample the current space."
+    ),
     "generate.subheader": "{n_samples} points ({method})",
     "generate.download_json": "Download design (JSON)",
     "generate.download_csv": "Download points (CSV)",
@@ -189,9 +192,15 @@ MESSAGES: Final[dict[str, str]] = {
     "table.value": "value",
     # Metrics that are not defined for the kinds of a space.
     "metrics.not_applicable": "not applicable",
-    "metrics.not_applicable.reason": (
+    "metrics.not_applicable.kinds": (
         "Not applicable: {metrics} is defined only for spaces whose dimensions "
         "are all continuous."
+    ),
+    "metrics.not_applicable.dimensions": (
+        "Not applicable with fewer than two dimensions: {metrics}."
+    ),
+    "metrics.not_applicable.samples": (
+        "Not applicable with fewer than two points: {metrics}."
     ),
     "table.method": "method",
     "table.mean_rank": "mean rank",

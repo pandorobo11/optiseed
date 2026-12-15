@@ -124,6 +124,9 @@ MESSAGES: Final[dict[str, str]] = {
     "generate.button": "生成",
     "generate.spinner": "生成しています...",
     "generate.empty": "入力を設定して「生成」を押してください。",
+    "generate.stale": (
+        "空間が変更されました。現在の空間で生成するには「生成」を押してください。"
+    ),
     "generate.subheader": "{n_samples} 点（{method}）",
     "generate.download_json": "計画をダウンロード（JSON）",
     "generate.download_csv": "点をダウンロード（CSV）",
@@ -189,9 +192,13 @@ MESSAGES: Final[dict[str, str]] = {
     "table.value": "値",
     # Metrics that are not defined for the kinds of a space.
     "metrics.not_applicable": "対象外",
-    "metrics.not_applicable.reason": (
+    "metrics.not_applicable.kinds": (
         "対象外: {metrics} は、すべての次元が連続の探索空間でのみ定義されます。"
     ),
+    "metrics.not_applicable.dimensions": (
+        "対象外: {metrics} には 2 次元以上が必要です。"
+    ),
+    "metrics.not_applicable.samples": "対象外: {metrics} には 2 点以上が必要です。",
     "table.method": "手法",
     "table.mean_rank": "平均順位",
     "table.pareto": "パレート",

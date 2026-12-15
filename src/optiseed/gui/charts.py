@@ -1109,11 +1109,16 @@ def strata_table(
     dimensions: Sequence[int],
     *,
     roles: Sequence[str] | None = None,
+    unit_cube: bool = False,
 ) -> dict[str, list[str | int]]:
     """Return how the points occupy the ``n_samples`` equal strata of dimensions.
 
     Each dimension is split into ``n_samples`` equal strata over its bounds; a
-    Latin hypercube has exactly one point in every stratum.
+    Latin hypercube has exactly one point in every stratum. The strata are
+    those of the histograms in the same coordinates: integer and discrete
+    dimensions are binned by real value, or by their unit-cube positions
+    (:meth:`~optiseed.api.Space.to_unit_cube`) with ``unit_cube``. A
+    continuous dimension has the same strata in both coordinates.
 
     Parameters
     ----------
@@ -1132,6 +1137,8 @@ def strata_table(
         Columns ``"dimension"`` (names), ``"strata"``, ``"one point"``,
         ``"empty"`` and ``"several points"`` (numbers of strata), then the
         role columns, if any.
+    unit_cube : bool, default False
+        Whether the strata are taken in unit-cube coordinates.
 
     Raises
     ------
@@ -1166,7 +1173,7 @@ def strata_table(
     for role in role_names:
         table[f"with {role}"] = []
     for dimension in dimensions:
-        bins = _bin_indices(design, dimension, n, unit_cube=False)
+        bins = _bin_indices(design, dimension, n, unit_cube=unit_cube)
         counts = np.bincount(bins, minlength=n)
         table["dimension"].append(design.space.names[dimension])
         table["strata"].append(n)
@@ -1811,16 +1818,24 @@ def _bar_color(color: Spec) -> Spec:
     }
 
 
-def _bar_description(text: ChartText, role: str) -> str:
+def _bar_description(text: ChartText, role: str, *, level: str | None = None) -> str:
     """Return a Vega expression describing a histogram bar for screen readers.
 
     It replaces Vega-Lite's default description, which lists every encoded
-    field and so would show the prefixed role of :func:`_bar_color`.
+    field and so would show the prefixed role of :func:`_bar_color`. With
+    ``level`` (the dimension's title), it describes a frequency bar by its
+    level instead of its range.
     """
 
     def title(value: str) -> str:
         return json.dumps(f"{value}: ", ensure_ascii=False)
 
+    if level is not None:
+        return (
+            f"{title(text.role)} + {role} + "
+            f"', ' + {title(level)} + datum.level + "
+            f"', ' + {title(text.points)} + datum.count"
+        )
     return (
         f"{title(text.role)} + {role} + "
         f"', ' + {title(text.start)} + format(datum.start, '.4~g') + "
@@ -2008,6 +2023,13 @@ def _frequency_cell(
         {"field": "level", "type": "nominal", "title": title},
         *encoding["tooltip"][2:],
     ]
+    for step in cell.get("transform", []):
+        if step.get("as") == _DESCRIPTION_FIELD:
+            # Describe the bar by its level: it has no start or end.
+            role = "datum.role"
+            if any(s.get("as") == _ROLE_LABEL_FIELD for s in cell["transform"]):
+                role = f"datum.{_ROLE_LABEL_FIELD}"
+            step["calculate"] = _bar_description(text, role, level=title)
     cell["mark"] = {"type": "bar", "stroke": "white", "strokeWidth": 0.5}
     return cell
 

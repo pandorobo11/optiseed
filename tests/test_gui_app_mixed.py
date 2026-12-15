@@ -563,3 +563,223 @@ def test_language_switch_keeps_kinds_and_translates_not_applicable(
     assert app.session_state["space:rows"]["kind"] == rows_before["kind"]
     report = app.tabs[0].dataframe[-1].value
     assert "not applicable" in list(report.iloc[:, 1])
+
+
+# --- review regressions -------------------------------------------------------------
+
+
+def test_generated_design_is_stale_after_a_level_reorder(tmp_path: Path) -> None:
+    app = _app(tmp_path)
+    _generate(app)
+    tab = app.tabs[0]
+    assert len(tab.get("download_button")) == 2
+    # Names and bounds stay the same; only the order of the categories changes.
+    _edit_table(app, {"edited_rows": {3: {"levels": '["c", "b", "a"]'}}})
+    tab = app.tabs[0]
+    assert len(tab.get("download_button")) == 0
+    assert len(tab.dataframe) == 0
+    assert [info.value for info in tab.info] == [
+        "The space changed — press Generate to sample the current space."
+    ]
+    assert _generate(app) == api.sample(N_SAMPLES, REVERSED, "sobol", seed=3)
+    assert len(app.tabs[0].get("download_button")) == 2
+
+
+def test_generated_design_is_stale_after_a_kind_switch() -> None:
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    _generate(app)
+    # Continuous spaces keep showing the last design, as before.
+    _edit_table(app, {"edited_rows": {1: {"upper": 2.0}}})
+    assert len(app.tabs[0].get("download_button")) == 2
+    _edit_table(app, {"edited_rows": {1: {"upper": 2.0, "kind": "integer"}}})
+    assert len(app.tabs[0].get("download_button")) == 0
+    assert app.tabs[0].info[0].value.startswith("The space changed")
+
+
+def _points_key(app: AppTest, prefix: str = "augment") -> str:
+    return f"{prefix}:table:{app.session_state[f'{prefix}:version']}"
+
+
+def test_point_editor_follows_a_kind_switch_through_an_invalid_space() -> None:
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    app.session_state[_points_key(app)] = {
+        "edited_rows": {0: {"d0": 0.5, "d1": 0.2}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert not app.exception
+    # Categorical without levels: the space is invalid and the editor hidden.
+    _edit_table(app, {"edited_rows": {1: {"kind": "categorical"}}})
+    _edit_table(app, {"edited_rows": {1: {"levels": '["large", "small"]'}}})
+    assert app.session_state["augment:rows"]["d1"] == [None]
+    assert (
+        "row 1: expected one of ('large', 'small') for x1, got 0.2; the cell was "
+        "cleared" in _errors(app)
+    )
+    app.session_state[_points_key(app)] = {
+        "edited_rows": {0: {"d1": "large"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.number_input(key="augment:n_new").set_value(3).run()
+    app.button(key="augment_run").click().run()
+    assert not app.exception
+    assert _errors(app) == []
+    space = api.Space.from_parameters(
+        (api.Continuous("x0", 0, 1), api.Categorical("x1", ("large", "small")))
+    )
+    existing = space.from_records([{"x0": 0.5, "x1": "large"}])
+    result = app.session_state["augment_result"]
+    assert np.array_equal(result.design.points[:1], existing)
+    assert result.design.points.shape == (4, 2)
+
+
+def test_point_editor_keeps_typed_values_while_a_dimension_is_missing(
+    tmp_path: Path,
+) -> None:
+    space = api.Space.from_parameters(
+        (
+            api.Categorical("solver", LABELS),
+            api.Boolean("flag"),
+            api.Continuous("rate", 0, 1),
+        )
+    )
+    app = _app(tmp_path, space)
+    app.session_state[_points_key(app)] = {
+        "edited_rows": {0: {"d0": "b", "d1": True, "d2": 0.2}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.run()
+    assert not app.exception
+    _edit_table(app, {"deleted_rows": [2]})
+    assert any("have 3 column(s)" in w.value for w in app.warning)
+    _edit_table(app, {})  # the next run keeps the typed rows as well
+    assert app.session_state["augment:rows"] == {
+        "d0": ["b"],
+        "d1": [True],
+        "d2": [0.2],
+    }
+    app.file_uploader(key="space:upload").upload(
+        "space.json", _space_json(space, tmp_path), "application/json"
+    ).run()
+    assert not app.exception
+    assert app.session_state["augment:rows"] == {
+        "d0": ["b"],
+        "d1": [True],
+        "d2": [0.2],
+    }
+    assert _errors(app) == []
+
+
+@pytest.mark.parametrize("change", ["language", "mode"])
+def test_kind_switch_folded_by_a_callback_clears_values(change: str) -> None:
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {1: {"kind": "boolean"}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    if change == "language":
+        app.radio(key="language").set_value("ja").run()
+    else:
+        app.segmented_control(key="space:mode").set_value("text").run()
+        app.segmented_control(key="space:mode").set_value("table").run()
+    assert not app.exception
+    rows = app.session_state["space:rows"]
+    assert rows["kind"] == ["continuous", "boolean"]
+    assert (rows["lower"][1], rows["upper"][1]) == (None, None)
+    assert _errors(app) == []
+    space = api.Space.from_parameters((api.Continuous("x0", 0, 1), api.Boolean("x1")))
+    app.text_input(key="seed").input("2").run()
+    assert _generate(app) == api.sample(state.DEFAULT_N_SAMPLES, space, "sobol", seed=2)
+
+
+def test_value_entered_after_a_kind_switch_is_reported() -> None:
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    version = app.session_state["space:version"]
+    _edit_table(app, {"edited_rows": {1: {"kind": "integer"}}})
+    assert app.session_state["space:version"] == version  # nothing to clear
+    _edit_table(app, {"edited_rows": {1: {"kind": "integer", "levels": "[1]"}}})
+    assert app.session_state["space:version"] == version
+    app.button(key="generate").click().run()
+    assert any("row 2" in error and "levels" in error for error in _errors(app))
+
+    # The same for a row added on an earlier run.
+    _edit_table(
+        app,
+        {
+            "edited_rows": {1: {"kind": "integer"}},
+            "added_rows": [{"name": "x2", "kind": "boolean"}],
+        },
+    )
+    _edit_table(
+        app,
+        {
+            "edited_rows": {1: {"kind": "integer"}},
+            "added_rows": [{"name": "x2", "kind": "boolean", "lower": 1.0}],
+        },
+    )
+    assert app.session_state["space:version"] == version
+    app.button(key="generate").click().run()
+    assert any("row 3" in error and "lower" in error for error in _errors(app))
+
+
+@pytest.mark.parametrize(
+    ("n_samples", "reasons"),
+    [
+        (
+            2,
+            [
+                "Not applicable with fewer than two dimensions: "
+                "`projection_2d_min_distance`."
+            ],
+        ),
+        (
+            1,
+            [
+                "Not applicable with fewer than two dimensions: "
+                "`projection_2d_min_distance`.",
+                "Not applicable with fewer than two points: `min_distance`, "
+                "`maxpro_criterion`.",
+            ],
+        ),
+    ],
+)
+def test_metrics_of_a_single_boolean_say_why_they_are_not_applicable(
+    tmp_path: Path, n_samples: int, reasons: list[str]
+) -> None:
+    flag = api.Space.from_parameters((api.Boolean("flag"),))
+    app = _app(tmp_path, flag)
+    app.number_input(key="n_samples").set_value(n_samples).run()
+    _generate(app)
+    report = app.tabs[0].dataframe[-1].value
+    values = dict(zip(report.iloc[:, 0], report.iloc[:, 1], strict=True))
+    assert "None" not in values.values()
+    assert values["projection_2d_min_distance"] == "not applicable"
+    captions = [caption.value for caption in app.tabs[0].caption]
+    for reason in reasons:
+        assert reason in captions
+
+    app.multiselect(key="compare:methods").set_value(["sobol", "lhs"]).run()
+    _compare(app)
+    tab = app.tabs[1]
+    captions = [caption.value for caption in tab.caption]
+    assert not any("undefined for some method" in caption for caption in captions)
+    for reason in reasons:
+        assert reason in captions
+    table = tab.dataframe[0].value
+    assert not any(
+        value is None or value == "None" for value in table.to_numpy().ravel()
+    )
+
+    app.radio(key="language").set_value("ja").run()
+    captions = [caption.value for caption in app.tabs[0].caption]
+    assert (
+        "対象外: `projection_2d_min_distance` には 2 次元以上が必要です。" in captions
+    )

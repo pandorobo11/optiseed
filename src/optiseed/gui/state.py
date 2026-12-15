@@ -33,7 +33,7 @@ import re
 import tempfile
 import types
 import typing
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
@@ -727,6 +727,41 @@ def is_mixed(space: api.Space) -> bool:
     return any(not isinstance(p, api.Continuous) for p in space.parameters)
 
 
+def is_design_current(design: api.Design, space: api.Space | None) -> bool:
+    """Return whether a generated design still matches the current space.
+
+    A design of a continuous-only space stays current while the space
+    stays continuous-only (or invalid), as the Generate tab always did. A
+    design of a mixed space, or a current mixed space, must equal the
+    design's space parameter for parameter: a changed kind or level order
+    makes the design stale.
+
+    Parameters
+    ----------
+    design : Design
+        The last generated design.
+    space : Space or None
+        The space of the current inputs, or ``None`` if they are invalid.
+
+    Returns
+    -------
+    bool
+        ``True`` if the design can be shown for the current inputs.
+
+    Examples
+    --------
+    >>> design = api.sample(2, api.Space([[0.0, 1.0]]), "sobol", seed=0)
+    >>> is_design_current(design, api.Space([[0.0, 2.0]]))
+    True
+    >>> mixed = api.Space.from_parameters((api.Categorical("c", ("a", "b")),))
+    >>> is_design_current(design, mixed)
+    False
+    """
+    if space is not None and space == design.space:
+        return True
+    return not is_mixed(design.space) and (space is None or not is_mixed(space))
+
+
 def is_nominal(parameter: Parameter) -> bool:
     """Return whether a parameter is categorical or boolean.
 
@@ -866,7 +901,9 @@ def _float_cell(cell: object) -> object:
 
 
 def clear_switched_cells(
-    rows: Mapping[str, Sequence[object]], edits: object
+    rows: Mapping[str, Sequence[object]],
+    edits: object,
+    previous: object = None,
 ) -> BoundsRows | None:
     """Apply the table editor's edits when a kind switch leaves stale values.
 
@@ -876,12 +913,21 @@ def clear_switched_cells(
     the edited table as new base rows. Without such values it returns
     ``None`` and the editor keeps its edits.
 
+    A row counts as switched only when its kind differs from its kind before
+    the current edit: the kind in ``previous`` edits if they set it, else
+    the base row's kind (``continuous`` for a row added since). A value
+    entered in an unused column on a later edit is therefore kept, and
+    reported when the table is parsed.
+
     Parameters
     ----------
     rows : Mapping of str to sequence
         Base rows of the editor (see :func:`apply_table_edits`).
     edits : object
         The editor's session-state value, or ``None`` for no edits.
+    previous : object, default None
+        The editor's session-state value as last seen, before the current
+        edit; ``None`` if there was none.
 
     Returns
     -------
@@ -903,6 +949,13 @@ def clear_switched_cells(
      'levels': ['']}
     >>> print(clear_switched_cells(rows, {"edited_rows": {0: {"upper": 2.0}}}))
     None
+
+    A value entered after the switch is not cleared:
+
+    >>> switched = {"edited_rows": {0: {"kind": "integer"}}}
+    >>> later = {"edited_rows": {0: {"kind": "integer", "levels": "[1]"}}}
+    >>> print(clear_switched_cells(rows, later, switched))
+    None
     """
     base = editor_rows(rows)
     if not isinstance(edits, Mapping):
@@ -912,6 +965,7 @@ def clear_switched_cells(
     if not isinstance(edited, Mapping) or isinstance(added, str | bytes):
         # Reported by apply_table_edits when the edits are folded.
         return None
+    previous_edited, previous_added = _previous_kinds(previous)
     cleared = dict(edits)
     new_edited: dict[object, object] = {}
     stale = False
@@ -919,8 +973,12 @@ def clear_switched_cells(
     for position, changes in edited.items():
         if isinstance(changes, Mapping) and "kind" in changes:
             index = _row_position(position, n_rows)
-            changes = dict(changes)
+            before = previous_edited.get(position, base["kind"][index])
             kind = changes["kind"]
+            if _same_kind(kind, before):
+                new_edited[position] = changes
+                continue
+            changes = dict(changes)
             for column in _stale_columns(kind):
                 value = changes.get(column, base[column][index])
                 if not is_empty_cell(value):
@@ -928,8 +986,13 @@ def clear_switched_cells(
                     changes[column] = "" if column == "levels" else None
         new_edited[position] = changes
     new_added: list[object] = []
-    for row in added if isinstance(added, Sequence) else []:
-        if isinstance(row, Mapping):
+    for number, row in enumerate(added if isinstance(added, Sequence) else []):
+        before = (
+            previous_added[number]
+            if number < len(previous_added)
+            else PARAMETER_KINDS[0]
+        )
+        if isinstance(row, Mapping) and not _same_kind(row.get("kind"), before):
             row = dict(row)
             for column in _stale_columns(row.get("kind")):
                 if not is_empty_cell(row.get(column)):
@@ -941,6 +1004,78 @@ def clear_switched_cells(
     cleared["edited_rows"] = new_edited
     cleared["added_rows"] = new_added
     return apply_table_edits(base, cleared)
+
+
+def fold_table_edits(
+    rows: Mapping[str, Sequence[object]],
+    edits: object,
+    previous: object = None,
+) -> BoundsRows:
+    """Return the table editor's edits applied to its base rows.
+
+    As :func:`apply_table_edits`, but the values that a kind switch in the
+    edits left without use are cleared as by :func:`clear_switched_cells`.
+
+    Parameters
+    ----------
+    rows : Mapping of str to sequence
+        Base rows of the editor.
+    edits : object
+        The editor's session-state value, or ``None`` for no edits.
+    previous : object, default None
+        The editor's session-state value as last seen (see
+        :func:`clear_switched_cells`).
+
+    Returns
+    -------
+    dict of str to list
+        The edited table with the columns of :data:`BOUNDS_COLUMNS`.
+
+    Raises
+    ------
+    ValueError
+        If ``edits`` is malformed or refers to a row that does not exist.
+
+    Examples
+    --------
+    >>> rows = {"name": ["a"], "kind": ["continuous"], "lower": [0.0],
+    ...         "upper": [1.0], "levels": [""]}
+    >>> fold_table_edits(rows, {"edited_rows": {0: {"kind": "boolean"}}})
+    ... # doctest: +NORMALIZE_WHITESPACE
+    {'name': ['a'], 'kind': ['boolean'], 'lower': [None], 'upper': [None],
+     'levels': ['']}
+    """
+    cleared = clear_switched_cells(rows, edits, previous)
+    return apply_table_edits(rows, edits) if cleared is None else cleared
+
+
+def _previous_kinds(previous: object) -> tuple[dict[object, object], list[object]]:
+    """Return the kinds that earlier edits set, per edited and per added row."""
+    edited: dict[object, object] = {}
+    added: list[object] = []
+    if not isinstance(previous, Mapping):
+        return edited, added
+    previous_edited = previous.get("edited_rows")
+    if isinstance(previous_edited, Mapping):
+        for position, changes in previous_edited.items():
+            if isinstance(changes, Mapping) and "kind" in changes:
+                edited[position] = changes["kind"]
+    previous_added = previous.get("added_rows")
+    if isinstance(previous_added, Sequence) and not isinstance(
+        previous_added, str | bytes
+    ):
+        for row in previous_added:
+            added.append(row.get("kind") if isinstance(row, Mapping) else None)
+    return edited, added
+
+
+def _same_kind(kind: object, before: object) -> bool:
+    """Return whether two kind cells name the same kind (empty is continuous)."""
+
+    def normal(cell: object) -> object:
+        return PARAMETER_KINDS[0] if is_empty_cell(cell) else cell
+
+    return bool(normal(kind) == normal(before))
 
 
 def _stale_columns(kind: object) -> tuple[str, ...]:
@@ -1655,34 +1790,66 @@ NOT_APPLICABLE: Final[str] = "not applicable"
 """Value shown for a metric that is not defined for the kinds of a space."""
 
 
-def inapplicable_metrics(space: api.Space) -> tuple[str, ...]:
-    """Return the quality metrics that are not defined for a space's kinds.
+NOT_APPLICABLE_REASONS = ("kinds", "dimensions", "samples")
+"""Reasons why a metric is not applicable, as returned by :func:`inapplicable_metrics`.
+
+``"kinds"``: the metric needs all-continuous dimensions; ``"dimensions"``:
+it needs at least two dimensions; ``"samples"``: it needs at least two
+points.
+"""
+
+
+def inapplicable_metrics(space: api.Space, n_samples: int = 2) -> dict[str, str]:
+    """Return the quality metrics of a mixed space that are not applicable.
+
+    A mixed space never has ``centered_discrepancy``. With fewer than two
+    dimensions it has no ``projection_2d_min_distance``, and with fewer
+    than two points no distance-based metric (``min_distance``,
+    ``projection_2d_min_distance``, ``maxpro_criterion``). A continuous
+    space reports none, so that its undefined metrics show as ``None``, as
+    they always did.
 
     Parameters
     ----------
     space : Space
         Space of the evaluated points.
+    n_samples : int, default 2
+        Number of evaluated points.
 
     Returns
     -------
-    tuple of str
-        ``("centered_discrepancy",)`` for a mixed space, whose quality
-        report leaves it ``None``; empty for a continuous space.
+    dict of str to str
+        The reason (one of :data:`NOT_APPLICABLE_REASONS`) of each metric
+        that is not applicable, in the order of the quality report; empty
+        for a continuous space.
 
     Examples
     --------
-    >>> inapplicable_metrics(api.Space([[0.0, 1.0]]))
-    ()
+    >>> inapplicable_metrics(api.Space([[0.0, 1.0]]), 1)
+    {}
     >>> inapplicable_metrics(api.Space.from_parameters((api.Boolean("on"),)))
-    ('centered_discrepancy',)
+    {'centered_discrepancy': 'kinds', 'projection_2d_min_distance': 'dimensions'}
     """
-    return ("centered_discrepancy",) if is_mixed(space) else ()
+    if not is_mixed(space):
+        return {}
+    reasons = {"centered_discrepancy": "kinds"}
+    if space.n_dim < 2:
+        reasons["projection_2d_min_distance"] = "dimensions"
+    if n_samples < 2:
+        for metric in (
+            "min_distance",
+            "projection_2d_min_distance",
+            "maxpro_criterion",
+        ):
+            reasons.setdefault(metric, "samples")
+    order = [field.name for field in dataclasses.fields(api.QualityReport)]
+    return {metric: reasons[metric] for metric in order if metric in reasons}
 
 
 def report_table(
     report: api.QualityReport,
     *,
-    inapplicable: Sequence[str] = (),
+    inapplicable: Collection[str] = (),
     not_applicable: str = NOT_APPLICABLE,
 ) -> dict[str, list[str]]:
     """Return the quality report as two columns of text, for display.
@@ -1691,7 +1858,7 @@ def report_table(
     ----------
     report : QualityReport
         Report from :func:`optiseed.api.evaluate`.
-    inapplicable : sequence of str, default ()
+    inapplicable : collection of str, default ()
         Metrics not defined for the space (see :func:`inapplicable_metrics`).
     not_applicable : str, default NOT_APPLICABLE
         Text shown as the value of those metrics, in the page's language.
@@ -1709,7 +1876,7 @@ def report_table(
     >>> table = report_table(report)
     >>> table["metric"][3], table["value"][3]
     ('min_distance', '1.0')
-    >>> report_table(report, inapplicable=["centered_discrepancy"])["value"][2]
+    >>> report_table(report, inapplicable={"centered_discrepancy": "kinds"})["value"][2]
     'not applicable'
     """
     names = [field.name for field in dataclasses.fields(report)]

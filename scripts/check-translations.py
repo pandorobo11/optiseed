@@ -39,6 +39,7 @@ DEFAULT_LANGUAGE = "ja"
 REQUIRED_PAGES: tuple[str, ...] = (
     "index",
     "getting-started",
+    "parameter-types",
     "gui",
     "reproducibility",
     "augment",

@@ -145,6 +145,10 @@ Common workflows
 Once you are comfortable with basic sampling, explore the workflows that match
 your task:
 
+- **Integer, discrete, categorical, and boolean parameters**:
+  :doc:`parameter-types` explains how to build mixed spaces with
+  :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and round-trip
+  typed records and files.
 - **Picking a method**: :doc:`methods/choosing` walks through a decision tree
   and compares all five sampling methods.
 - **Adding points to existing experiments**: :doc:`augment` places new points

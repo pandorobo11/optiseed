@@ -20,8 +20,8 @@ msgstr ":func:`~optiseed.api.evaluate` および :func:`~optiseed.api.evaluate_p
 msgid "Centered discrepancy (``centered_discrepancy``)"
 msgstr "中心化乖離度（ ``centered_discrepancy`` ）"
 
-msgid "Measures how evenly the points are spread compared to a perfectly uniform distribution across all dimensions and subspaces (Hickernell, 1998). **Lower is better.** Computed with ``scipy.stats.qmc.discrepancy(points, method=\"CD\")``."
-msgstr "全体空間および座標軸の組み合わせからなる各部分空間において、点集合が完全な一様分布と比較してどれだけ均一に広がっているかを測ります（Hickernell, 1998）。 **小さいほど良い指標です。** ``scipy.stats.qmc.discrepancy(points, method=\"CD\")`` によって計算されます。"
+msgid "Measures how evenly the points are spread compared to a perfectly uniform distribution across all dimensions and subspaces (Hickernell, 1998). **Lower is better.** Computed with ``scipy.stats.qmc.discrepancy(points, method=\"CD\")``. Returns ``None`` for mixed spaces (shown as **not applicable** in the GUI), because nominal columns have no ordering and discrete columns are not compared against a continuous uniform distribution."
+msgstr "すべての次元と部分空間にわたって、点集合が完全な一様分布からどれだけ均等に広がっているかを測ります（Hickernell, 1998）。 **小さいほど良い指標です。** ``scipy.stats.qmc.discrepancy(points, method=\"CD\")`` で計算されます。名義列には順序がなく、離散列も連続一様分布を基準としないため、混合空間では ``None`` を返します（GUI では **対象外** と表示されます）。"
 
 msgid "SciPy's ``\"CD\"`` returns the *squared* centered L2 discrepancy, and its scale depends on the number of dimensions. Only compare ``centered_discrepancy`` between designs with the same dimension."
 msgstr "SciPy の ``\"CD\"`` は *二乗された* 中心化 L2 乖離度を返し、そのスケールは次元数に依存します。 ``centered_discrepancy`` は必ず同じ次元数の計画同士で比較してください。"
@@ -66,6 +66,46 @@ msgstr ":doc:`maxpro` で定義される最大射影スコア :math:`\\psi` で�
 msgid "Example"
 msgstr "使用例"
 
+msgid "Mixed parameter spaces"
+msgstr "混合パラメータ空間"
+
+#, python-brace-format
+msgid "When a :class:`~optiseed.api.Space` contains any non-continuous parameter (:doc:`../parameter-types`), metrics are computed directly from mixed per-column gaps :math:`\\delta_{ijk}`:"
+msgstr ":class:`~optiseed.api.Space` に非連続パラメータが 1 つでも含まれる場合（ :doc:`../parameter-types` ）、品質指標は列ごとの混合差 :math:`\\delta_{ijk}` から直接計算されます。"
+
+#, python-brace-format
+msgid "**Numeric columns** (:class:`~optiseed.api.Continuous`, :class:`~optiseed.api.Integer`, :class:`~optiseed.api.Discrete`): the absolute difference linearly normalized by the declared range (``upper - lower``, or ``levels[-1] - levels[0]`` for ``Discrete``), so :math:`\\delta_{ijk} \\in [0, 1]`. For example, in ``Discrete(\"step\", (0.1, 0.2, 1.0))``, the gap between ``0.1`` and ``0.2`` is :math:`1 / 9`."
+msgstr "**数値列** （ :class:`~optiseed.api.Continuous` 、 :class:`~optiseed.api.Integer` 、 :class:`~optiseed.api.Discrete` ）: 宣言された範囲（ ``upper - lower`` 、 ``Discrete`` では ``levels[-1] - levels[0]`` ）で線形正規化した差の絶対値を取り、 :math:`\\delta_{ijk} \\in [0, 1]` とします。たとえば ``Discrete(\"step\", (0.1, 0.2, 1.0))`` では、 ``0.1`` と ``0.2`` の差は :math:`1 / 9` です。"
+
+msgid "**Nominal columns** (:class:`~optiseed.api.Categorical`, :class:`~optiseed.api.Boolean`): ``0`` when two points have the same value and ``1`` when they differ. Because nominal gaps depend only on equality, permuting category labels never changes the metrics."
+msgstr "**名義列** （ :class:`~optiseed.api.Categorical` 、 :class:`~optiseed.api.Boolean` ）: 2 点の値が一致すれば ``0`` 、異なれば ``1`` とします。一致・不一致のみに依存するため、カテゴリラベルの順序を入れ替えても品質指標は変わりません。"
+
+msgid "The mixed distance between points :math:`i` and :math:`j` is :math:`D_{ij} = \\sqrt{\\sum_{k=1}^{p} \\delta_{ijk}^2}`, so every column has the same maximum contribution of ``1``:"
+msgstr "2 点 :math:`i, j` 間の混合距離は :math:`D_{ij} = \\sqrt{\\sum_{k=1}^{p} \\delta_{ijk}^2}` と定義され、すべての列の最大寄与は ``1`` で統一されます。"
+
+msgid "``centered_discrepancy`` is always ``None`` (shown as **not applicable** in the GUI)."
+msgstr "``centered_discrepancy`` は常に ``None`` になります（GUI では **対象外** と表示されます）。"
+
+#, python-brace-format
+msgid "``min_distance`` and ``projection_2d_min_distance`` use :math:`D_{ij}` (over all columns and over every column pair, respectively)."
+msgstr "``min_distance`` と ``projection_2d_min_distance`` は :math:`D_{ij}` を使用します（それぞれ全列およびすべての 2 列の組について計算します）。"
+
+msgid "``covering_radius`` is the maximum nearest-neighbor mixed distance :math:`D` from probe points. When every column is non-continuous and the total product size is at most ``16384``, ``optiseed`` evaluates every combination for an exact covering radius; otherwise it uses 16,384 mapped probe points without corner augmentation (a deterministic lower bound)."
+msgstr "``covering_radius`` はプローブ点から最も近い計画点までの混合距離 :math:`D` の最大値です。すべての列が非連続で組み合わせ総数が ``16384`` 以下の場合は全数評価により厳密な被覆半径を求め、それ以外の場合は角の追加を行わない 16,384 個の写像プローブ点を用います（決定論的な下界）。"
+
+msgid "``maxpro_criterion`` uses equation (9) of Joseph, Gul, and Ba (2020):"
+msgstr "``maxpro_criterion`` は Joseph, Gul, and Ba (2020) の式 (9) を用います。"
+
+msgid ""
+"\\psi(D) = \\left[ \\frac{1}{\\binom{n}{2}} \\sum_{i<j}\n"
+"    \\prod_{k=1}^{p} (\\delta_{ijk} + a_k)^{-2} \\right]^{1/p},"
+msgstr ""
+"\\psi(D) = \\left[ \\frac{1}{\\binom{n}{2}} \\sum_{i<j}\n"
+"    \\prod_{k=1}^{p} (\\delta_{ijk} + a_k)^{-2} \\right]^{1/p},"
+
+msgid "with :math:`a_k = 0` for :class:`~optiseed.api.Continuous`, :math:`a_k = 1 / m_k` for :class:`~optiseed.api.Integer` and :class:`~optiseed.api.Discrete` (:math:`m_k` declared levels), and :math:`a_k = 1 / L_k` for :class:`~optiseed.api.Categorical` (:math:`L_k` declared labels) and :class:`~optiseed.api.Boolean` (:math:`L_k = 2`). Sharing a continuous coordinate still produces ``inf``, whereas sharing a discrete or nominal level incurs a finite penalty based on the declared level count."
+msgstr "ここで、 :class:`~optiseed.api.Continuous` では :math:`a_k = 0` 、 :class:`~optiseed.api.Integer` および :class:`~optiseed.api.Discrete` では :math:`a_k = 1 / m_k` （ :math:`m_k` は宣言された水準数）、 :class:`~optiseed.api.Categorical` （ :math:`L_k` 個の宣言ラベル）および :class:`~optiseed.api.Boolean` （ :math:`L_k = 2` ）では :math:`a_k = 1 / L_k` です。連続座標が一致すると従来どおり ``inf`` になりますが、離散・名義水準の一致には宣言水準数に基づく有限のペナルティが与えられます。"
+
 msgid "References"
 msgstr "参考文献"
 
@@ -83,3 +123,6 @@ msgstr "Pronzato, L., & Müller, W. G. (2012). Design of computer experiments: s
 
 msgid "Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380."
 msgstr "Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for computer experiments. *Biometrika*, 102(2), 371–380."
+
+msgid "Joseph, V. R., Gul, E., & Ba, S. (2020). Designing computer experiments with multiple types of factors: the MaxPro approach. *Journal of Quality Technology*, 52(4), 343–354."
+msgstr "Joseph, V. R., Gul, E., & Ba, S. (2020). Designing computer experiments with multiple types of factors: the MaxPro approach. *Journal of Quality Technology*, 52(4), 343–354."

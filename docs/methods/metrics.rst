@@ -12,7 +12,10 @@ Centered discrepancy (``centered_discrepancy``)
    Measures how evenly the points are spread compared to a perfectly uniform
    distribution across all dimensions and subspaces (Hickernell, 1998).
    **Lower is better.** Computed with
-   ``scipy.stats.qmc.discrepancy(points, method="CD")``.
+   ``scipy.stats.qmc.discrepancy(points, method="CD")``. Returns ``None`` for
+   mixed spaces (shown as **not applicable** in the GUI), because nominal
+   columns have no ordering and discrete columns are not compared against a
+   continuous uniform distribution.
 
    .. note::
 
@@ -93,6 +96,71 @@ Example
    >>> optiseed.evaluate_points([[0.0, 0.0], [5.0, 0.0]], space=space).maxpro_criterion
    inf
 
+Mixed parameter spaces
+----------------------
+
+When a :class:`~optiseed.api.Space` contains any non-continuous parameter
+(:doc:`../parameter-types`), metrics are computed directly from mixed per-column
+gaps :math:`\delta_{ijk}`:
+
+- **Numeric columns** (:class:`~optiseed.api.Continuous`,
+  :class:`~optiseed.api.Integer`, :class:`~optiseed.api.Discrete`): the absolute
+  difference linearly normalized by the declared range
+  (``upper - lower``, or ``levels[-1] - levels[0]`` for ``Discrete``), so
+  :math:`\delta_{ijk} \in [0, 1]`. For example, in
+  ``Discrete("step", (0.1, 0.2, 1.0))``, the gap between ``0.1`` and ``0.2`` is
+  :math:`1 / 9`.
+- **Nominal columns** (:class:`~optiseed.api.Categorical`,
+  :class:`~optiseed.api.Boolean`): ``0`` when two points have the same value
+  and ``1`` when they differ. Because nominal gaps depend only on equality,
+  permuting category labels never changes the metrics.
+
+The mixed distance between points :math:`i` and :math:`j` is
+:math:`D_{ij} = \sqrt{\sum_{k=1}^{p} \delta_{ijk}^2}`, so every column has the
+same maximum contribution of ``1``:
+
+- ``centered_discrepancy`` is always ``None`` (shown as **not applicable** in
+  the GUI).
+- ``min_distance`` and ``projection_2d_min_distance`` use :math:`D_{ij}` (over
+  all columns and over every column pair, respectively).
+- ``covering_radius`` is the maximum nearest-neighbor mixed distance :math:`D`
+  from probe points. When every column is non-continuous and the total product
+  size is at most ``16384``, ``optiseed`` evaluates every combination for an
+  exact covering radius; otherwise it uses 16,384 mapped probe points without
+  corner augmentation (a deterministic lower bound).
+- ``maxpro_criterion`` uses equation (9) of Joseph, Gul, and Ba (2020):
+
+  .. math::
+
+     \psi(D) = \left[ \frac{1}{\binom{n}{2}} \sum_{i<j}
+         \prod_{k=1}^{p} (\delta_{ijk} + a_k)^{-2} \right]^{1/p},
+
+  with :math:`a_k = 0` for :class:`~optiseed.api.Continuous`,
+  :math:`a_k = 1 / m_k` for :class:`~optiseed.api.Integer` and
+  :class:`~optiseed.api.Discrete` (:math:`m_k` declared levels), and
+  :math:`a_k = 1 / L_k` for :class:`~optiseed.api.Categorical` (:math:`L_k`
+  declared labels) and :class:`~optiseed.api.Boolean` (:math:`L_k = 2`).
+  Sharing a continuous coordinate still produces ``inf``, whereas sharing a
+  discrete or nominal level incurs a finite penalty based on the declared level
+  count.
+
+.. doctest::
+
+   >>> mixed = optiseed.Space.from_parameters((
+   ...     optiseed.Continuous("rate", 0.0, 1.0),
+   ...     optiseed.Categorical("solver", ("a", "b", "c")),
+   ...     optiseed.Boolean("flag"),
+   ... ))
+   >>> pts = mixed.from_records([
+   ...     {"rate": 0.0, "solver": "a", "flag": False},
+   ...     {"rate": 1.0, "solver": "b", "flag": True},
+   ... ])
+   >>> mixed_report = optiseed.evaluate_points(pts, space=mixed)
+   >>> mixed_report.centered_discrepancy is None
+   True
+   >>> round(mixed_report.min_distance, 6)
+   1.732051
+
 References
 ----------
 
@@ -111,3 +179,7 @@ filling and beyond. *Statistics and Computing*, 22(3), 681–701.
 
 Joseph, V. R., Gul, E., & Ba, S. (2015). Maximum projection designs for
 computer experiments. *Biometrika*, 102(2), 371–380.
+
+Joseph, V. R., Gul, E., & Ba, S. (2020). Designing computer experiments with
+multiple types of factors: the MaxPro approach. *Journal of Quality
+Technology*, 52(4), 343–354.

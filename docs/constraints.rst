@@ -96,13 +96,17 @@ Expressions follow standard Python operator precedence.
      - ``x1``, :code:`\`temperature [K]\``, ``x[0]``
    * - Numbers and constants
      - ``2``, ``1.5e-3``, ``pi``, ``e``
-   * - Arithmetic and unary signs
+   * - Arithmetic and unary signs (numeric columns only)
      - ``-x1 + 2*x2``, ``(+x1 - x2)**2 / 4``
-   * - Comparisons (including chains)
+   * - Numeric comparisons (including chains)
      - ``0 <= x1 - x2 <= 3``, ``x1 > 0``, ``x2 < 5``, ``x2 >= 1``
+   * - Categorical label equality and inequality
+     - ``solver == "a"``, ``solver != "c"``
+   * - Boolean columns and literals
+     - ``flag``, ``not flag``, ``flag == True``, ``flag != False``
    * - Boolean operators
      - ``x1 < 60 and (x2 > 2 or not x1 > 40)``
-   * - Single-argument math functions
+   * - Single-argument math functions (numeric columns only)
      - ``abs``, ``sqrt``, ``exp``, ``log``, ``sin``, ``cos``, ``tan``
    * - Elementwise minimum and maximum (two or more arguments)
      - ``min(x1, x2)``, ``max(x1, x2, 0)``
@@ -113,15 +117,57 @@ Expressions follow standard Python operator precedence.
   the mathematical constant, while :code:`\`pi\`` refers to a dimension named
   ``pi``. Positional ``x[i]`` always selects dimension ``i`` (using an integer
   literal), while bare ``x`` refers to a dimension named ``x``.
-- **Equality constraints:** Exact equality (``==``) is not supported because
-  continuous samples almost never hit an exact number. Instead, write a
-  meaningful tolerance band such as ``abs(x1 - 10*x2) <= 0.5``.
+- **Equality constraints on numeric columns:** Exact equality (``==``) is not
+  supported on numeric columns (``Continuous``, ``Integer``, ``Discrete``)
+  because continuous samples almost never hit an exact number. Instead, write a
+  meaningful tolerance band such as ``abs(x1 - 10*x2) <= 0.5`` (or use
+  inequalities such as ``depth <= 3``).
+- **Categorical and boolean columns:** Compare a :class:`~optiseed.api.Categorical`
+  column against one of its declared string labels with ``==`` or ``!=``. Use a
+  :class:`~optiseed.api.Boolean` column directly in boolean logic (``flag``,
+  ``not flag``) or compare it with ``True`` / ``False`` using ``==`` or ``!=``.
+  Arithmetic and ordering comparisons on nominal columns (such as
+  ``solver < "b"``, ``flag + 1``, ``flag == 1``), unknown labels, and
+  comparisons between two nominal columns are rejected with :class:`ValueError`.
 - **No short-circuiting and NaN handling:** Every sub-expression is evaluated
   for every candidate point (unlike Python's short-circuiting ``and``/``or``).
   If any intermediate result is ``NaN`` (for example ``sqrt`` or ``log`` of a
   negative number), that point is rejected as infeasible even when another
   branch is true—for instance, ``x0 < 0 or sqrt(x0) > 0`` rejects
   ``x0 = -1``.
+
+Mixed parameter constraints
+---------------------------
+
+Categorical label checks and boolean logic combine freely with numeric
+inequalities:
+
+.. doctest::
+
+   >>> mixed = optiseed.Space.from_parameters((
+   ...     optiseed.Continuous("rate", 0.0, 1.0),
+   ...     optiseed.Integer("depth", 1, 5),
+   ...     optiseed.Categorical("solver", ("a", "b", "c")),
+   ...     optiseed.Boolean("flag"),
+   ... ))
+   >>> rule = '(solver == "a" and flag) or (solver != "c" and depth <= 3)'
+   >>> mixed_pool = optiseed.feasible_candidates(mixed, rule, 20, seed=0)
+   >>> all(
+   ...     (r["solver"] == "a" and r["flag"])
+   ...     or (r["solver"] != "c" and r["depth"] <= 3)
+   ...     for r in mixed.to_records(mixed_pool.points)
+   ... )
+   True
+   >>> optiseed.parse_constraint("flag + 1 > 0", mixed)
+   Traceback (most recent call last):
+   ...
+   ValueError: line 1, column 1: expected numeric column, got nominal column
+
+In mixed spaces, :func:`~optiseed.api.feasible_candidates` skips repeated
+feasible rows. If every column is non-continuous (a finite discrete product),
+it samples distinct combinations without replacement up to
+``min(M, max_candidates)`` and reports whether the finite space or the
+evaluation budget was exhausted when too few feasible points exist.
 
 Pool size and evaluation budget
 -------------------------------

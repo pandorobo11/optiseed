@@ -49,26 +49,39 @@ Bounds
    The search space, entered in either **Table** mode (default) or **Text**
    mode:
 
-   - **Table**: one row per dimension with ``name``, ``lower``, and ``upper``
-     columns. Add or delete rows directly in the editor; blank rows are
-     ignored. Provide names on every row or leave all names blank to use
-     ``x0, x1, ...``.
-   - **Text**: one dimension per line as ``lower, upper`` or
-     ``name, lower, upper``, convenient for pasting many dimensions::
+   - **Table**: one row per dimension with ``name``, ``kind``, ``lower``,
+     ``upper``, and ``levels`` columns. ``kind`` defaults to ``continuous`` and
+     accepts ``continuous``, ``integer``, ``discrete``, ``categorical``, or
+     ``boolean`` (see :doc:`parameter-types`). ``continuous`` and ``integer``
+     use ``lower`` and ``upper``; ``discrete`` and ``categorical`` use
+     ``levels`` as a JSON array (for example ``[0, 1, 3]`` or
+     ``["low", "high"]``); ``boolean`` needs only a name. Changing ``kind``
+     clears values that the new kind does not use, and changing a kind or the
+     order of levels marks existing results and cached comparisons stale. Add
+     or delete rows directly in the editor; blank rows are ignored. Provide
+     names on every row or leave all names blank to use ``x0, x1, ...``.
+   - **Text**: continuous dimensions only—one dimension per line as
+     ``lower, upper`` or ``name, lower, upper``, convenient for pasting many
+     dimensions::
 
         width, -5, 5
         height, 100, 200
 
-   Dimension names must be unique and non-empty. Because names are written to
-   CSV headers, they must not start with a tab or a carriage return, and
-   neither the name nor any part after a ``;``, a tab, or a line break may
-   start with ``=``, ``+``, ``-``, or ``@`` (after optional spaces and double
-   quotes), because spreadsheets could read the CSV header as a formula.
+     **Text** mode cannot be opened while the table declares any non-continuous
+     kind, and loading a mixed space or design JSON switches to **Table** mode.
 
-   Under **Fill or load the table**, **Fill table** populates uniform bounds
-   for a chosen number of dimensions, and **Load space or design JSON** loads
-   bounds from a space file (:func:`~optiseed.api.load_space`) or a saved
-   design JSON (:func:`~optiseed.api.save_design`).
+   Dimension names and categorical labels must be unique and non-empty. Because
+   they are written to CSV files, they must not start with a tab or a carriage
+   return, and neither the string nor any part after a ``;``, a tab, or a line
+   break may start with ``=``, ``+``, ``-``, or ``@`` (after optional spaces
+   and double quotes), because spreadsheets could read the CSV cell as a
+   formula.
+
+   Under **Fill or load the table**, **Fill table** populates uniform
+   continuous bounds for a chosen number of dimensions, and **Load space or
+   design JSON** loads a continuous or mixed space from a space file
+   (:func:`~optiseed.api.load_space`) or a saved design JSON
+   (:func:`~optiseed.api.save_design`).
 Seed
    An integer from ``0`` to ``2**63 - 1``, or leave blank to draw a fresh
    seed automatically.
@@ -91,17 +104,25 @@ producing the exact same points as the Python API for the same inputs.
 3. Press **Generate** to view:
 
    - the effective seed (use it to reproduce the design later; see
-     :doc:`reproducibility`) and a table of generated points;
+     :doc:`reproducibility`) and a table of generated points (showing labels
+     and truth values instead of internal codes for mixed spaces);
    - a scatter-plot matrix (pairwise scatter plots below the diagonal and
      per-dimension histograms with about √n equal-width bins on the diagonal)
-     with **Real** and **Unit cube**
-     coordinate views. For more than six dimensions, pick up to six in
-     **Dimensions**. For very large designs, scatter plots display a
+     with **Real** and **Unit cube** coordinate views. For categorical and
+     boolean dimensions, axes show declared levels in declaration order and
+     diagonal cells show frequency bar charts counting points per level
+     (excluded from the strata coverage table); numeric discrete levels use
+     their actual numeric values. For more than six dimensions, pick up to six
+     in **Dimensions**. For very large designs, scatter plots display a
      representative subset for responsiveness while histograms, the strata
      coverage table, and metrics always use all points;
-   - a histogram of nearest-neighbor distances in the unit cube (for two or
-     more points);
-   - the quality report (:func:`~optiseed.api.evaluate`);
+   - a histogram of nearest-neighbor distances (in the unit cube for continuous
+     spaces, or using normalized mixed distances for mixed spaces; shown for
+     two or more points);
+   - the quality report (:func:`~optiseed.api.evaluate`); metrics that are not
+     defined for the space—such as ``centered_discrepancy`` for mixed spaces,
+     or distance metrics with too few dimensions or points—are shown as **not
+     applicable** with the reason;
    - downloads for the design JSON (:func:`~optiseed.api.save_design`) and
      points CSV (:func:`~optiseed.api.save_points`).
 
@@ -130,7 +151,9 @@ Press **Compare** to see:
   whether lower (↓) or higher (↑) is better, ★ marks the best value per metric
   and best mean rank, and ✓ marks Pareto-optimal methods. With multiple
   repeats, cells show ``mean ± standard deviation`` and the tab lists the
-  derived seeds. Timing is shown for reference only and is excluded from
+  derived seeds. Metrics that are not applicable (such as
+  ``centered_discrepancy`` for mixed spaces) are excluded from rankings and
+  Pareto checks. Timing is shown for reference only and is excluded from
   rankings.
 - **Distribution**: side-by-side scatter plots (or histograms when ``x`` and
   ``y`` are the same dimension or the space is 1D) on shared axes. With
@@ -158,12 +181,14 @@ tab.
 
    Fourteen MaxPro points (red circles) added around six existing points (hollow blue squares) that cluster at low temperature and pressure.
 
-Enter **Existing points** directly in the table or upload them with **Load
-points CSV or design JSON**. If an uploaded design JSON uses a different space
-from the sidebar, the tab offers a button to load that design's space into the
-sidebar (or you can click **Keep the current table** to dismiss the upload).
-Choose an augmentation method (``gfp``, ``best-candidate``, or ``maxpro``),
-adjust its **Config** if needed, and press **Augment**.
+Enter **Existing points** directly in the typed table editor (with integer,
+select, and checkbox cells matching each parameter kind for mixed spaces) or
+upload them with **Load points CSV or design JSON**. If an uploaded design JSON
+uses a different space from the sidebar, the tab offers a button to load that
+design's space into the sidebar (or you can click **Keep the current table** to
+dismiss the upload). Choose an augmentation method (``gfp``,
+``best-candidate``, or ``maxpro``), adjust its **Config** if needed, and press
+**Augment**.
 
 Results show the combined points table (with a ``role`` column), color-coded
 charts (existing points as hollow blue squares, new points as red circles, and stacked
@@ -197,7 +222,8 @@ Optional **Constraints (optional)** filter either source using one condition
 per line (click **Constraint syntax** for the full grammar in
 :doc:`constraints`). Invalid expressions are highlighted immediately and
 disable **Select** until fixed. You can also enter **Existing points
-(optional)** so new selections stay away from points you already have.
+(optional)** in the typed table editor so new selections stay away from points
+you already have.
 
 Set **Number of points to select**, pick a **Criterion** (``maximin`` or
 ``maxpro``), and press **Select**. Results show the selected points and their

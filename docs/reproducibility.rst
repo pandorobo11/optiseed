@@ -77,13 +77,27 @@ Saved file formats
   :func:`~optiseed.api.load_design`): stores the full design—points, search
   space, method, config, effective seed, ``n_existing`` (``0`` for
   :func:`~optiseed.api.sample`, positive for :func:`~optiseed.api.augment`),
-  and package versions.
+  and package versions. Continuous-only spaces use schema version 1 with
+  ``"bounds"``/``"names"`` and numeric ``"points"``; mixed spaces
+  (:doc:`parameter-types`) use schema version 2 with
+  ``"space": {"parameters": [...]}`` and typed JSON values in ``"points"``.
 - **Points CSV** (:func:`~optiseed.api.save_points` /
   :func:`~optiseed.api.load_points`): stores coordinates with a header row
-  matching ``space.names`` at full floating-point precision.
+  matching ``space.names``. Continuous and discrete numeric columns are written
+  at full floating-point precision, integer columns as decimal integers,
+  categorical columns as exact string labels, and boolean columns as lowercase
+  ``true`` / ``false``.
 - **Space JSON** (:func:`~optiseed.api.save_space` /
   :func:`~optiseed.api.load_space`): stores ``"bounds"`` and optional
-  ``"names"``, reusable across Python and the GUI.
+  ``"names"`` for continuous spaces, or ``"schema_version": 2`` with
+  ``"parameters"`` for mixed spaces, reusable across Python and the GUI.
+  Schema version 2 files whose parameters are all continuous are accepted on
+  load and written back in the continuous format.
+
+Continuous spaces and files remain completely compatible: a space whose columns
+are all :class:`~optiseed.api.Continuous` (even when constructed via
+:meth:`~optiseed.api.Space.from_parameters`) produces identical fixed-seed
+points and identical schema v1 / unversioned JSON and CSV files.
 
 Working with external CSV files
 -------------------------------

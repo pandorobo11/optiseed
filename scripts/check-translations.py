@@ -44,6 +44,7 @@ REQUIRED_PAGES: tuple[str, ...] = (
     "augment",
     "constraints",
     "select",
+    "optimizers",
     "methods/index",
     "methods/choosing",
     "methods/sobol",

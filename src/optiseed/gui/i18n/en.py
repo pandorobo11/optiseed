@@ -37,6 +37,10 @@ MESSAGES: Final[dict[str, str]] = {
         "Give a name on every line or on none. Text defines continuous "
         "dimensions only; use the table for other kinds."
     ),
+    "sidebar.bounds.text.continuous_only": (
+        "Text input supports continuous dimensions only. "
+        "Change all kinds to continuous to use it."
+    ),
     "sidebar.bounds.name.help": "Optional; give a name on every row or on none.",
     "sidebar.bounds.kind.help": (
         "continuous and integer use lower and upper; discrete and categorical "

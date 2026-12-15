@@ -1056,7 +1056,6 @@ class _PointsKeys:
         self.rows = f"{prefix}:rows"
         self.version = f"{prefix}:version"
         self.labels = f"{prefix}:labels"
-        self.typed = f"{prefix}:typed"
         self.upload = f"{prefix}:upload"
         self.pending = f"{prefix}:pending"
         self.mismatch = f"{prefix}:mismatch"
@@ -1211,12 +1210,6 @@ def _fold_point_edits(
     number of columns differs from ``labels``, the cells keep the types of
     the parameters the editor was last rendered with, so that typed values
     survive until the number of dimensions matches again.
-
-    Rows converted away from parameters of other kinds than continuous (for
-    example by the continuous-only text mode of the bounds) are kept as
-    they were. If the parameters come back before the table is edited, the
-    kept rows are used again, so that a temporary change does not lose
-    labels and truth values.
     """
     import streamlit as st
 
@@ -1228,22 +1221,12 @@ def _fold_point_edits(
     previous = _column_parameters(st.session_state.get(keys.labels), len(rows))
     target = _column_parameters(labels, len(rows))
     folded: Mapping[str, Sequence[object]] = rows
-    typed = st.session_state.pop(keys.typed, None)
-    unedited = (
-        isinstance(typed, tuple) and typed[2] == version and not _has_edits(edits)
-    )
-    if unedited and target is not None and typed[0] == target:
-        folded = typed[1]
-    else:
-        if unedited:
-            # Still unedited, under other parameters: keep it for later.
-            st.session_state[keys.typed] = typed
-        if edits:
-            try:
-                folded = state.apply_column_edits(rows, edits, list(rows))
-            except ValueError as error:
-                _add_points_message(keys, "error", str(error))
-                return
+    if _has_edits(edits):
+        try:
+            folded = state.apply_column_edits(rows, edits, list(rows))
+        except ValueError as error:
+            _add_points_message(keys, "error", str(error))
+            return
     # The editor's columns keep the types of their parameters (see
     # editor_cells).
     parameters = target if target is not None else previous
@@ -1253,19 +1236,14 @@ def _fold_point_edits(
         _add_points_message(keys, "error", problem)
     # Types too: 1 == 1.0, but Streamlit infers an integer column from int
     # cells and would truncate the fractional levels of a new discrete kind.
-    if edits or problems or _cell_types(cells) != _cell_types(rows) or cells != rows:
+    # An empty edit state is truthy but must not reset the editor.
+    if (
+        _has_edits(edits)
+        or problems
+        or _cell_types(cells) != _cell_types(rows)
+        or cells != rows
+    ):
         _store_points(keys, cells)
-        if (
-            target is not None
-            and previous is not None
-            and target != previous
-            and any(not isinstance(p, api.Continuous) for p in previous)
-        ):
-            st.session_state[keys.typed] = (
-                previous,
-                {column: list(values) for column, values in folded.items()},
-                st.session_state[keys.version],
-            )
 
 
 def _has_edits(edits: object) -> bool:
@@ -1596,6 +1574,8 @@ def space_input(prefix: str) -> state.BoundsInput:
         kind, text = message
         if kind == "error":
             _show_error(text)
+        elif kind == "info":
+            st.caption(text)
         else:
             st.success(text)
     return bounds
@@ -1645,11 +1625,22 @@ def _on_mode_change(keys: _SpaceKeys) -> None:
     Streamlit drops it once the editor is not rendered. Leaving the table,
     the edits (including any sent together with the mode change) are folded
     into new base rows.
+
+    The text area accepts continuous bounds only, so the switch to it is
+    undone while a row of the table declares another kind, with a caption
+    that says why.
     """
     import streamlit as st
 
     if st.session_state.get(keys.mode) != "table":
         _fold_table_edits(keys)
+        rows = state.table_rows(st.session_state[keys.rows])
+        if state.BoundsInput("table", rows=rows).declares_mixed():
+            st.session_state[keys.mode] = "table"
+            st.session_state[keys.message] = (
+                "info",
+                t("sidebar.bounds.text.continuous_only"),
+            )
 
 
 def _fold_table_edits(keys: _SpaceKeys) -> None:

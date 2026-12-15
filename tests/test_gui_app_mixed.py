@@ -688,7 +688,8 @@ def test_kind_switch_folded_by_a_callback_clears_values(change: str) -> None:
         app.radio(key="language").set_value("ja").run()
     else:
         app.segmented_control(key="space:mode").set_value("text").run()
-        app.segmented_control(key="space:mode").set_value("table").run()
+        # The text mode is continuous-only: the switch is undone.
+        assert app.session_state["space:mode"] == "table"
     assert not app.exception
     rows = app.session_state["space:rows"]
     assert rows["kind"] == ["continuous", "boolean"]
@@ -818,33 +819,157 @@ def test_point_editor_converts_integers_to_fractional_levels() -> None:
     assert result.design.points[0].tolist() == [0.25, 0.5]
 
 
-def test_point_editor_keeps_labels_through_the_text_mode(tmp_path: Path) -> None:
+TEXT_ONLY_CONTINUOUS = (
+    "Text input supports continuous dimensions only. "
+    "Change all kinds to continuous to use it."
+)
+
+
+def _upload_existing(app: AppTest, design: api.Design, prefix: str) -> None:
+    """Upload ``design`` as existing points of ``prefix`` and load its space."""
+    app.file_uploader(key=f"{prefix}:upload").upload(
+        "existing.json", state.design_json(design), "application/json"
+    ).run()
+    app.button(key=f"{prefix}:load_space").click().run()
+    assert not app.exception
+
+
+def test_text_mode_cannot_be_entered_with_a_mixed_table(tmp_path: Path) -> None:
     space = api.Space.from_parameters(
         (api.Continuous("rate", 0, 1), api.Categorical("solver", LABELS))
     )
+    app = _app(tmp_path, space)
+    rows = app.session_state["space:rows"]
+    app.segmented_control(key="space:mode").set_value("text").run()
+    assert not app.exception
+    assert app.session_state["space:mode"] == "table"
+    assert app.segmented_control(key="space:mode").value == "table"
+    assert TEXT_ONLY_CONTINUOUS in [caption.value for caption in app.caption]
+    assert app.session_state["space:rows"] == rows
+    assert _errors(app) == []
+    # The kind switched back to continuous in the same edit: the text opens.
+    app.session_state[_table_key(app)] = {
+        "edited_rows": {1: {"kind": "continuous", "lower": 0.0, "upper": 1.0}},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    app.segmented_control(key="space:mode").set_value("text").run()
+    assert not app.exception
+    assert app.session_state["space:mode"] == "text"
+    assert TEXT_ONLY_CONTINUOUS not in [caption.value for caption in app.caption]
+
+
+@pytest.mark.parametrize("prefix", ["augment", "select:existing"])
+def test_loading_a_mixed_space_in_text_mode_opens_the_table(prefix: str) -> None:
+    space = api.Space.from_parameters(
+        (api.Boolean("flag"), api.Categorical("solver", LABELS))
+    )
+    design = api.sample(4, space, "lhs", seed=1)
+    records = space.to_records(design.points)
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
-    design = api.sample(4, space, "lhs", seed=1)
-    app.file_uploader(key="augment:upload").upload(
-        "existing.json", state.design_json(design), "application/json"
-    ).run()
-    app.button(key="augment:load_space").click().run()
-    assert not app.exception
-    labels = [r["solver"] for r in space.to_records(design.points)]
-    assert app.session_state["augment:rows"]["d1"] == labels
-    # The text mode is continuous-only and has as many dimensions.
     app.segmented_control(key="space:mode").set_value("text").run()
-    app.segmented_control(key="space:mode").set_value("table").run()
+    assert app.session_state["space:mode"] == "text"
+    _upload_existing(app, design, prefix)
+    assert app.session_state["space:mode"] == "table"
+    rows = app.session_state[f"{prefix}:rows"]
+    assert rows == {
+        "d0": [r["flag"] for r in records],
+        "d1": [r["solver"] for r in records],
+    }
+    assert _errors(app) == []
+    # Trying the text mode keeps the table and the points.
+    app.segmented_control(key="space:mode").set_value("text").run()
+    assert app.session_state["space:mode"] == "table"
+    assert app.session_state[f"{prefix}:rows"] == rows
+    assert _errors(app) == []
+    app.text_input(key="seed").input("3").run()
+    if prefix == "augment":
+        # Six combinations: two remain.
+        app.number_input(key="augment:n_new").set_value(2).run()
+        app.button(key="augment_run").click().run()
+        assert not app.exception
+        assert _errors(app) == []
+        result = app.session_state["augment_result"]
+        assert result.design == api.augment(design.points, 2, space, "gfp", seed=3)
+    else:
+        # Six combinations: select from all of them.
+        pool = space.from_records(
+            [{"flag": f, "solver": s} for f in (False, True) for s in LABELS]
+        )
+        app.radio(key="select:source").set_value(candidates.UPLOAD).run()
+        app.file_uploader(key="select:candidates:upload").upload(
+            "candidates.csv", state.array_csv(pool, space), "text/csv"
+        ).run()
+        app.number_input(key="select:n").set_value(2).run()
+        app.button(key="select_run").click().run()
+        assert not app.exception
+        assert _errors(app) == []
+        result = app.session_state["select_result"]
+        assert result.combined.n_existing == 4
+        assert np.array_equal(result.combined.points[:4], design.points)
+
+
+def test_mixed_space_upload_in_text_mode_opens_the_table(tmp_path: Path) -> None:
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    app.segmented_control(key="space:mode").set_value("text").run()
+    app.file_uploader(key="space:upload").upload(
+        "space.json", _space_json(SPACE, tmp_path), "application/json"
+    ).run()
     assert not app.exception
+    assert app.session_state["space:mode"] == "table"
+    assert (
+        state.parse_bounds_rows(state.table_rows(app.session_state["space:rows"]))
+        == SPACE
+    )
+
+
+def test_bound_change_keeps_the_labels_of_the_points(tmp_path: Path) -> None:
+    space = api.Space.from_parameters(
+        (api.Continuous("x0", 0, 1), api.Categorical("x1", LABELS))
+    )
+    design = api.sample(4, space, "lhs", seed=1)
+    labels = [r["x1"] for r in space.to_records(design.points)]
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    _upload_existing(app, design, "augment")
+    version = app.session_state["augment:version"]
+    _edit_table(app, {"edited_rows": {0: {"upper": 2.0}}})
     assert app.session_state["augment:rows"]["d1"] == labels
+    assert app.session_state["augment:version"] == version
+    assert _errors(app) == []
     app.text_input(key="seed").input("3").run()
     app.button(key="augment_run").click().run()
     assert not app.exception
     assert _errors(app) == []
+    wider = api.Space.from_parameters(
+        (api.Continuous("x0", 0, 2), api.Categorical("x1", LABELS))
+    )
     result = app.session_state["augment_result"]
     assert result.design == api.augment(
-        design.points, state.DEFAULT_N_SAMPLES, space, "gfp", seed=3
+        design.points, state.DEFAULT_N_SAMPLES, wider, "gfp", seed=3
     )
+
+
+def test_empty_point_edits_do_not_reset_the_editor() -> None:
+    space = api.Space.from_parameters(
+        (api.Continuous("x0", 0, 1), api.Categorical("x1", LABELS))
+    )
+    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
+    app.run()
+    _upload_existing(app, api.sample(4, space, "lhs", seed=1), "augment")
+    rows = app.session_state["augment:rows"]
+    version = app.session_state["augment:version"]
+    app.session_state[_points_key(app)] = {
+        "edited_rows": {},
+        "added_rows": [],
+        "deleted_rows": [],
+    }
+    # A new column label folds the editor state, which holds no edit.
+    _edit_table(app, {"edited_rows": {0: {"name": "rate"}}})
+    assert app.session_state["augment:version"] == version
+    assert app.session_state["augment:rows"] == rows
 
 
 @pytest.mark.parametrize(

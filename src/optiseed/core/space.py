@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import numpy as np
@@ -13,32 +14,26 @@ from optiseed.core.validation import (
     validate_points,
 )
 
-# Spreadsheet applications can interpret CSV headers as formulas.
-_FORBIDDEN_CSV_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-# Separators that spreadsheet imports may use instead of commas.
-_ALTERNATE_CSV_SEPARATORS = (";", "\t")
-
-
-def _starts_formula(text: str) -> bool:
-    # Some imports trim leading spaces before evaluating a cell.
-    stripped = text.lstrip()
-    leading = text[: len(text) - len(stripped)]
-    return stripped.startswith(_FORBIDDEN_CSV_PREFIXES) or any(
-        character in "\t\r" for character in leading
-    )
+# Spreadsheet applications can interpret CSV cells as formulas.
+_FORMULA_PREFIXES = ("=", "+", "-", "@")
+# Characters that can start a new cell or row when a spreadsheet imports a
+# CSV file with another separator than the comma.
+_CELL_BREAKS = re.compile(r"[;\t\r\n]")
+# Whitespace and double quotes that imports may trim or CSV quoting may add.
+_CELL_PADDING = re.compile(r'^[\s"]+')
 
 
 def _could_be_csv_formula(text: str) -> bool:
     """Return whether a spreadsheet could read ``text`` in a CSV as a formula.
 
-    ``text`` is unsafe when it, or any part of it after a semicolon or a tab
-    (separators that imports may use), starts with ``=``, ``+``, ``-``,
-    ``@``, a tab or a carriage return, also after leading whitespace.
+    ``text`` is unsafe when it starts with a tab or a carriage return, or
+    when it, or any part of it after a semicolon, a tab or a line break,
+    starts with ``=``, ``+``, ``-`` or ``@`` after optional whitespace and
+    double quotes (which imports may trim or CSV quoting may double).
     """
-    return _starts_formula(text) or any(
-        _starts_formula(part)
-        for separator in _ALTERNATE_CSV_SEPARATORS
-        for part in text.split(separator)[1:]
+    return text.startswith(("\t", "\r")) or any(
+        _CELL_PADDING.sub("", part).startswith(_FORMULA_PREFIXES)
+        for part in _CELL_BREAKS.split(text)
     )
 
 
@@ -54,10 +49,11 @@ class Space:
         read-only ``float64`` array.
     names : tuple of str, optional
         One unique, non-empty UTF-8 name per dimension. When omitted or empty,
-        defaults to ``("x0", "x1", ...)``. Names appear in CSV headers and must
-        not start with ``=``, ``+``, ``-``, ``@``, a tab or a carriage return,
-        also after leading whitespace or after a ``;`` or a tab inside the
-        name, since spreadsheets may import CSV files with those separators.
+        defaults to ``("x0", "x1", ...)``. Names appear in CSV headers, so they
+        must not start with a tab or a carriage return, and neither the name
+        nor any part of it after a ``;``, a tab or a line break may start
+        with ``=``, ``+``, ``-`` or ``@`` after optional whitespace and double
+        quotes (spreadsheets may import CSV files with other separators).
 
     Raises
     ------
@@ -213,8 +209,9 @@ def _validate_names(names: object, n_dim: int) -> tuple[str, ...]:
         if _could_be_csv_formula(name):
             raise ValueError(
                 "expected names not starting with '=', '+', '-', '@', tab or "
-                "carriage return, also after leading whitespace, ';' or tab, "
-                f"got {name!r}"
+                "carriage return, and no '=', '+', '-' or '@' after leading "
+                "whitespace, quotes, ';', tab or a line break, got "
+                f"{name!r}"
             )
         try:
             name.encode("utf-8")

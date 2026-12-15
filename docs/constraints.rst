@@ -184,9 +184,10 @@ Pool size and evaluation budget
   ``config=optiseed.FeasibleConfig(max_candidates=2**22)``. On finite discrete
   products, distinct combinations are sampled without replacement up to
   ``min(M, max_candidates)``; once the finite space is exhausted, raising
-  ``max_candidates`` does not help. The error message then gives the largest
-  request that can succeed and, when the constraint rejected some
-  combinations, says whether relaxing it helps. In the GUI, the request is
+  ``max_candidates`` does not help. If any feasible combinations were found,
+  the error message gives the largest request that can succeed; when the
+  constraint rejected some combinations, it also says whether relaxing it
+  helps (and if none are feasible, it asks you to relax the constraint). In the GUI, the request is
   **Candidates per selected point** times **Number of points to select**.
   When too few feasible points are found,
   ``ValueError`` is raised: continuous-only spaces report the count and

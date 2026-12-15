@@ -51,12 +51,28 @@ Bounds
    defaults to ``continuous`` and accepts ``continuous``, ``integer``,
    ``discrete``, ``categorical``, or ``boolean`` (see :doc:`parameter-types`).
    ``continuous`` and ``integer`` use ``lower`` and ``upper``; ``discrete`` and
-   ``categorical`` use ``levels`` as a JSON array (for example ``[0, 1, 3]`` or
-   ``["low", "high"]``); ``boolean`` needs only a name. Changing ``kind``
-   clears values that the new kind does not use, and changing a kind or the
-   order of levels marks existing results and cached comparisons stale. Add or
-   delete rows directly in the editor; blank rows are ignored. Provide names on
-   every row or leave all names blank to use ``x0, x1, ...``.
+   ``categorical`` use ``levels`` as comma-separated values (for example
+   ``0, 1, 3`` or ``low, high``); ``boolean`` needs only a name. Changing
+   ``kind`` clears values that the new kind does not use, and changing a kind
+   or the order of levels marks existing results and cached comparisons stale.
+   Add or delete rows directly in the editor; blank rows are ignored. Provide
+   names on every row or leave all names blank to use ``x0, x1, ...``.
+
+   In ``levels``, ``discrete`` values must be ASCII decimal numbers (such as
+   ``0, 1, 3`` or ``-1.5, 1e3``; ``nan``, ``inf``, full-width digits, and the
+   Unicode minus sign are rejected), while ``categorical`` values are always
+   text labels (for example ``low, high``; ``1`` is the label ``"1"``).
+   Unquoted fields are stripped of surrounding whitespace and must not contain
+   ``"``; put double quotes around a label that contains a comma, ``"``, a line
+   break, or leading/trailing spaces, and double each ``"`` inside it (for
+   example ``"a, b", c`` or ``"12"" pipe"``). Empty fields (such as ``a,,b`` or
+   ``""``), unclosed quotes, and text after a closing quote are errors. JSON
+   arrays are not accepted: a cell starting with ``[`` and ending with ``]`` is
+   rejected when it has more than one field or fails to parse (such as
+   ``[0, 1]`` or ``["a"]``), whereas brackets are otherwise ordinary characters
+   (``[a]`` alone, or ``"[low", high]`` with the first label quoted). Spaces
+   loaded from files display levels in this format, and copied ``levels`` cells
+   can be pasted back unchanged.
 
    To enter many dimensions, copy tab-separated rows from a spreadsheet with
    all five columns (``name``, ``kind``, ``lower``, ``upper``, ``levels``),
@@ -65,7 +81,7 @@ Bounds
 
       width⇥continuous⇥-5⇥5⇥
       depth⇥integer⇥1⇥5⇥
-      solver⇥categorical⇥⇥⇥["a", "b"]
+      solver⇥categorical⇥⇥⇥a, b
 
    Only the five kinds above are accepted in ``kind``, and ``lower`` /
    ``upper`` require ASCII numbers (such as ``-1.5`` or ``1e3``; full-width

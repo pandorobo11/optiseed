@@ -92,12 +92,6 @@ msgstr "性能"
 msgid "Both criteria maintain a running score per candidate rather than building a full pairwise distance matrix, so memory usage stays modest even for large candidate pools—for example, selecting from 100,000 candidates in ten dimensions uses only a few tens of megabytes."
 msgstr "いずれの基準も全ペアの距離行列を構築せず候補点ごとのスコアを逐次更新するため、大規模な候補プールでもメモリ消費量は抑えられます。たとえば 10 次元・100,000 点の候補から選択する場合でも、使用メモリは数十 MB 程度です。"
 
-msgid "Command line"
-msgstr "コマンドライン"
-
-msgid "``--out`` writes the selected points as CSV, and ``--indices-out`` writes their 0-based row indices from the input CSV. See :doc:`cli` for all options."
-msgstr "``--out`` は選択された点を CSV として書き出し、 ``--indices-out`` は入力 CSV における 0 始まりの行インデックスを書き出します。すべてのオプションについては :doc:`cli` を参照してください。"
-
 msgid "Graphical interface"
 msgstr "グラフィカルインターフェース"
 

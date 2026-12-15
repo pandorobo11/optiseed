@@ -11,6 +11,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
   `Design.to_records` and `Selection.to_records`. Use `Space.from_records` to
   bring evaluated points back into `augment` or `select`.
 
+### Removed
+
+- The `optiseed` command line tool. Use the Python API (`optiseed.sample`,
+  `augment`, `select`, `evaluate`, `save_*`/`load_*`) or the GUI
+  (`optiseed-gui`) instead.
+
 ### Fixed
 
 - `Space` rejects dimension names that a spreadsheet could read as a formula

@@ -164,20 +164,7 @@ rules remain in [`devdocs/plan.md`](plan.md).
   include all rows of the final batch, even when extra feasible rows in that
   batch were truncated.
 
-## 5. CLI internals (`cli.py`)
-
-- `--space FILE` uses `load_space()`, enforcing UTF-8 JSON without
-  `NaN`/`Infinity` literals or duplicate keys; errors name the file
-  (`invalid JSON in 'FILE'`, `expected UTF-8 text in 'FILE'`,
-  `invalid space in 'FILE'`).
-- `optiseed select` verifies that `--out` and `--indices-out` do not refer to
-  the same file (resolving symlinks and checking `os.path.samefile` for hard
-  links when both exist) before writing anything.
-- Programmatic invocation for tests or scripts is available via
-  `optiseed.cli.main(argv)`, which returns the integer exit code (`0` or `1`;
-  `argparse` usage errors raise `SystemExit(2)`).
-
-## 6. GUI internals (`gui/`)
+## 5. GUI internals (`gui/`)
 
 ### Inputs and state management
 

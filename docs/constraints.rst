@@ -142,14 +142,10 @@ Pool size and evaluation budget
   :func:`~optiseed.api.feasible_candidates` reproduces the same candidate pool
   (see :doc:`reproducibility`).
 
-GUI and command line
---------------------
+Graphical interface
+-------------------
 
-- **Graphical interface:** The **Select** tab in the GUI (:doc:`gui`) lets you
-  enter constraints directly using the syntax above, generate feasible
-  candidates, select initial or augmented points, and inspect the selected
-  points overlaid on the feasible candidates in the plots.
-- **Command line:** Generate and save a feasible pool in Python with
-  :func:`~optiseed.api.feasible_candidates` and
-  :func:`~optiseed.api.save_points`, then run ``optiseed select`` from the
-  terminal (see :doc:`cli`).
+The **Select** tab in the GUI (:doc:`gui`) lets you enter constraints directly
+using the syntax above, generate feasible candidates, select initial or
+augmented points, and inspect the selected points overlaid on the feasible
+candidates in the plots.

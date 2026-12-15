@@ -39,8 +39,8 @@ msgstr ":func:`~optiseed.api.feasible_candidates` : 実効シードを ``pool.se
 msgid ":func:`~optiseed.api.select`: completely deterministic and takes no seed; the same candidates, existing points, space, and config always produce the same selection (see :doc:`select`)."
 msgstr ":func:`~optiseed.api.select` : 完全に決定論的であり、シードは不要です。同じ候補集合、既存点、探索空間、設定からは常に同じ選択結果が得られます（ :doc:`select` を参照）。"
 
-msgid "The command line and the GUI call the exact same Python API functions, so entering the same seed gives identical results across all three interfaces."
-msgstr "コマンドラインと GUI は同一の Python API 関数を呼び出すため、同じシードを入力すれば 3 つのインターフェースすべてで同一の結果が得られます。"
+msgid "The GUI calls the exact same Python API functions, so entering the same seed gives identical results in both interfaces."
+msgstr "GUI は同一の Python API 関数を呼び出すため、同じシードを入力すれば両方のインターフェースで同一の結果が得られます。"
 
 msgid "What is guaranteed"
 msgstr "保証される範囲"
@@ -66,8 +66,8 @@ msgstr "**計画 JSON** （ :func:`~optiseed.api.save_design` / :func:`~optiseed
 msgid "**Points CSV** (:func:`~optiseed.api.save_points` / :func:`~optiseed.api.load_points`): stores coordinates with a header row matching ``space.names`` at full floating-point precision."
 msgstr "**点集合 CSV** （ :func:`~optiseed.api.save_points` / :func:`~optiseed.api.load_points` ）: ``space.names`` に一致するヘッダー行とともに、座標を完全な浮動小数点精度で保存します。"
 
-msgid "**Space JSON** (:func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space`): stores ``\"bounds\"`` and optional ``\"names\"``, reusable across Python, the CLI ``--space`` flag, and the GUI."
-msgstr "**空間 JSON** （ :func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space` ）: ``\"bounds\"`` と任意の ``\"names\"`` を保存し、Python、CLI の ``--space`` オプション、GUI のいずれでも再利用できます。"
+msgid "**Space JSON** (:func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space`): stores ``\"bounds\"`` and optional ``\"names\"``, reusable across Python and the GUI."
+msgstr "**空間 JSON** （ :func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space` ）: ``\"bounds\"`` と任意の ``\"names\"`` を保存し、Python と GUI のいずれでも再利用できます。"
 
 msgid "Working with external CSV files"
 msgstr "外部 CSV ファイルの利用"

@@ -688,7 +688,7 @@ def save_space(space: Space, path: str | PathLike[str]) -> None:
 
 
 def load_space(path: str | PathLike[str]) -> Space:
-    """Load a space from a JSON file, such as the ``--space`` file of the CLI.
+    """Load a space from a JSON file, such as one written by :func:`save_space`.
 
     Parameters
     ----------

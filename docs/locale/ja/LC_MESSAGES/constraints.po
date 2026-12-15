@@ -119,11 +119,8 @@ msgstr "**実行可能領域が狭い場合:** :func:`~optiseed.api.feasible_can
 msgid "**Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates` records the effective seed in ``pool.seed``. Passing that seed back to :func:`~optiseed.api.feasible_candidates` reproduces the same candidate pool (see :doc:`reproducibility`)."
 msgstr "**再現性:** 返される :class:`~optiseed.api.FeasibleCandidates` は実効シードを ``pool.seed`` に記録します。そのシードを :func:`~optiseed.api.feasible_candidates` に再度渡すことで、同じ候補プールを再現できます（ :doc:`reproducibility` を参照）。"
 
-msgid "GUI and command line"
-msgstr "GUI とコマンドライン"
+msgid "Graphical interface"
+msgstr "グラフィカルインターフェース"
 
-msgid "**Graphical interface:** The **Select** tab in the GUI (:doc:`gui`) lets you enter constraints directly using the syntax above, generate feasible candidates, select initial or augmented points, and inspect the selected points overlaid on the feasible candidates in the plots."
-msgstr "**グラフィカルインターフェース:** GUI（ :doc:`gui` ）の **選択** （Select）タブでは、上記の構文で制約を直接入力して実行可能候補点を生成し、初期計画または追加配置の点を選択して、実行可能候補点と重ね合わせたプロットで確認できます。"
-
-msgid "**Command line:** Generate and save a feasible pool in Python with :func:`~optiseed.api.feasible_candidates` and :func:`~optiseed.api.save_points`, then run ``optiseed select`` from the terminal (see :doc:`cli`)."
-msgstr "**コマンドライン:** Python で :func:`~optiseed.api.feasible_candidates` と :func:`~optiseed.api.save_points` を用いて実行可能候補プールを生成・保存し、ターミナルから ``optiseed select`` を実行します（ :doc:`cli` を参照）。"
+msgid "The **Select** tab in the GUI (:doc:`gui`) lets you enter constraints directly using the syntax above, generate feasible candidates, select initial or augmented points, and inspect the selected points overlaid on the feasible candidates in the plots."
+msgstr "GUI（ :doc:`gui` ）の **選択** （Select）タブでは、上記の構文で制約を直接入力して実行可能候補点を生成し、初期計画または追加配置の点を選択して、実行可能候補点と重ね合わせたプロットで確認できます。"

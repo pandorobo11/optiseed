@@ -676,7 +676,7 @@ def space_from_file(name: str, data: bytes) -> api.Space:
         File name shown in error messages.
     data : bytes
         File content: either a space file as read by
-        :func:`optiseed.api.load_space` (also the CLI's ``--space`` file) or a
+        :func:`optiseed.api.load_space` or a
         design file written by :func:`optiseed.api.save_design`, recognized by
         its ``"schema_version"`` key.
 
@@ -1333,7 +1333,7 @@ def _via_file(write: Callable[[Path], None], name: str) -> bytes:
     """Run a path-based ``api`` writer in a temporary directory and return bytes.
 
     The public API writes files by path only; reusing it keeps the downloads
-    byte-identical to the CLI output without adding in-memory variants to
+    byte-identical to the library's files without adding in-memory variants to
     the public API.
     """
     with tempfile.TemporaryDirectory(prefix="optiseed-gui-") as directory:

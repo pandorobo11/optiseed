@@ -10,7 +10,7 @@ English: [README.md](README.md)
 - 候補点からの選択: 制約領域の実行可能点、離散格子、実験候補リストなど、任意の有限候補プールから maximin または MaxPro 基準で空間充填性の高い点を選択できます（既存点の周囲への選択にも対応）。決定論的でシードは不要です。
 - 品質指標: 中心化乖離度、最小ペアワイズ距離、被覆半径（充填距離）、2 次元射影最小距離、MaxPro 基準。
 - 再現性: すべての計画は手法・設定・実効シード・パッケージバージョンを JSON に記録し、点集合は CSV として保存できます。
-- 1 つの API 上に 3 つのインターフェース: Python（`optiseed.api`、`optiseed` から再エクスポート）、CLI（`optiseed`）、およびオプションの Streamlit GUI（`optiseed-gui`）。
+- 1 つの API 上に 2 つのインターフェース: Python（`optiseed.api`、`optiseed` から再エクスポート）およびオプションの Streamlit GUI（`optiseed-gui`）。
 
 ## インストール
 
@@ -69,32 +69,6 @@ print(more.n_existing, more.points.shape)  # 4 (4, 2)
 
 記録された手法・設定・シード・点数から計画を再生成すると、同じ optiseed、NumPy、SciPy のバージョンおよび環境下で同一の点集合が得られます。追加配置された計画を再生成する場合は、保存済み計画に含まれる元の既存点（`design.points[:design.n_existing]`）も渡してください。保存した JSON および CSV ファイルは、どの環境でもビット単位で同一の座標を復元します。
 
-## コマンドライン
-
-探索空間は、`--bounds` でインライン指定する（`[lower, upper]` のペアの JSON リスト。次元名は既定で `x0`、`x1`、...）か、`--space FILE` で範囲と任意の次元名を記述した JSON ファイルを渡します。以下の例では次の `space.json` を使用します。
-
-```json
-{"bounds": [[0, 1], [-5, 5]], "names": ["width", "angle"]}
-```
-
-```console
-$ optiseed methods
-sobol
-lhs
-gfp
-best-candidate
-maxpro
-$ optiseed sample --method lhs --n 20 --bounds '[[0, 1], [-5, 5]]' --seed 42 --out design.json
-wrote 20 points (lhs, n_dim=2, seed=42) to design.json
-$ optiseed sample --method gfp --n 20 --space space.json --config '{"candidate_ratio": 20}' --out points.csv
-$ optiseed evaluate design.json
-$ optiseed evaluate points.csv --space space.json
-$ optiseed augment --existing points.csv --space space.json --method gfp --n 10 --out augmented.json
-$ optiseed select points.csv --space space.json --n 5 --criterion maxpro --out selected.csv --indices-out indices.csv
-```
-
-CSV ファイルは、ヘッダー行が探索空間の次元名と一致している必要があるため、書き出し時と同じ探索空間に対して評価します。既存の CSV 点を保持したまま `--n` 個の新しい点を追加する `augment --existing` や、選択した候補点を `--out`、その 0 始まりの行番号を `--indices-out` に書き出す `select` でも同様です（どちらも CSV ファイルで、異なるパスを指定する必要があります）。`sample` と `augment` では、`--out` の拡張子が `.json` の場合は計画全体を、`.csv` の場合は点集合のみを書き出します。終了ステータスは、成功時が 0、無効な入力値や読み込み不能ファイルの場合が 1、使用方法の誤りが 2 です。
-
 ## GUI
 
 ```console
@@ -143,7 +117,7 @@ optiseed-gui   # needs the gui extra (see Installation)
 
 ## ドキュメント
 
-`docs/` 以下の Sphinx マニュアルでは、使い方、参考文献付きの各手法解説、CLI、GUI、再現性、および API リファレンスを解説しています。英語版と日本語版のマニュアルは次のコマンドでビルドできます。
+`docs/` 以下の Sphinx マニュアルでは、使い方、参考文献付きの各手法解説、GUI、再現性、および API リファレンスを解説しています。英語版と日本語版のマニュアルは次のコマンドでビルドできます。
 
 ```console
 scripts/build-docs.sh

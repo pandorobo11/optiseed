@@ -9,8 +9,8 @@ The optional GUI is a Streamlit app. Install the ``gui`` extra (see
    optiseed-gui
 
 Any extra flags are forwarded to ``streamlit run``, for example
-``optiseed-gui --server.port 8502``. The library and the ``optiseed`` CLI
-work without the ``gui`` extra installed.
+``optiseed-gui --server.port 8502``. The Python library works without the
+``gui`` extra installed.
 
 The page is available in English and Japanese. Switch it at any time with
 **Language / 言語** at the top of the sidebar; your inputs and results are
@@ -71,7 +71,7 @@ Generate
 --------
 
 The **Generate** tab creates a single design with :func:`~optiseed.api.sample`,
-producing the exact same points as the CLI and Python API for the same inputs.
+producing the exact same points as the Python API for the same inputs.
 
 1. Pick a **Method** (see :doc:`methods/index`) and optionally open **Config**
    to adjust method settings. Hover each option's help icon for a short

@@ -383,19 +383,32 @@ def test_table_edits_are_used() -> None:
     assert design == api.sample(N_SAMPLES, space, "sobol", seed=3)
 
 
-def test_table_errors_name_the_row() -> None:
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (
+            {"upper": None},
+            "row 2: expected a finite number for upper, got an empty cell",
+        ),
+        (
+            {"name": "=x"},
+            "expected names not starting with '=', '+', '-', '@', tab or "
+            "carriage return, and no '=', '+', '-' or '@' after leading "
+            "whitespace, quotes, ';', tab or a line break, got '=x'",
+        ),
+    ],
+)
+def test_table_errors_prevent_generation(edit: dict[str, object], message: str) -> None:
     app = _app()
     app.session_state[_table_key(app)] = {
-        "edited_rows": {1: {"upper": None}},
+        "edited_rows": {1: edit},
         "added_rows": [],
         "deleted_rows": [],
     }
     app.run()
     app.button(key="generate").click().run()
     assert not app.exception
-    assert [error.value for error in app.error] == [
-        "row 2: expected a finite number for upper, got an empty cell"
-    ]
+    assert [error.value for error in app.error] == [message]
     assert "design" not in app.session_state
 
 

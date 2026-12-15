@@ -823,6 +823,8 @@ def point_records(
     >>> sorted(r["d0"] for r in point_records(design, [0], unit_cube=True))
     [0.25, 0.75]
     """
+    if any(not isinstance(p, api.Continuous) for p in design.space.parameters):
+        raise ValueError("the GUI expects continuous parameters, got a mixed space")
     _check_dimensions(dimensions, design.space.n_dim)
     all_roles = _roles(design, roles)
     rows = (

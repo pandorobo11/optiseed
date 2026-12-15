@@ -207,7 +207,10 @@ def unit_bounds(n_dim: int) -> npt.NDArray[np.float64]:
 
 
 def validate_points(
-    points: npt.ArrayLike, bounds: npt.NDArray[np.float64]
+    points: npt.ArrayLike,
+    bounds: npt.NDArray[np.float64],
+    *,
+    names: tuple[str, ...] = (),
 ) -> npt.NDArray[np.float64]:
     """Validate a point set against box bounds and return a ``float64`` copy.
 
@@ -217,6 +220,8 @@ def validate_points(
         Point set of shape ``(n_samples, n_dim)`` with ``n_samples >= 1``.
     bounds : numpy.ndarray
         Already validated bounds of shape ``(n_dim, 2)``.
+    names : tuple of str, optional
+        Column names for diagnostics.
 
     Returns
     -------
@@ -241,11 +246,13 @@ def validate_points(
             f"expected points of shape (n_samples, {n_dim}) with n_samples >= 1, "
             f"got {array.shape}"
         )
-    return _check_point_values(array, bounds)
+    return _check_point_values(array, bounds, names)
 
 
 def _check_point_values(
-    array: npt.NDArray[np.float64], bounds: npt.NDArray[np.float64]
+    array: npt.NDArray[np.float64],
+    bounds: npt.NDArray[np.float64],
+    names: tuple[str, ...] = (),
 ) -> npt.NDArray[np.float64]:
     """Check a shape-validated copy in place and return it."""
     finite = np.isfinite(array)
@@ -254,6 +261,7 @@ def _check_point_values(
         raise ValueError(
             f"expected finite points, got {array[row, column]} "
             f"at row {row}, dimension {column}"
+            + (f" ({names[column]!r})" if names else "")
         )
     outside = (array < bounds[:, 0]) | (array > bounds[:, 1])
     if np.any(outside):
@@ -261,7 +269,7 @@ def _check_point_values(
         raise ValueError(
             f"expected points within bounds, got {array[row, column]!r} at row {row}, "
             f"dimension {column} outside [{bounds[column, 0]!r}, "
-            f"{bounds[column, 1]!r}]"
+            f"{bounds[column, 1]!r}]" + (f" ({names[column]!r})" if names else "")
         )
     return array
 

@@ -71,6 +71,7 @@ def feasible_candidates(
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected Space, got {type(space).__name__}")
+    space._require_continuous()
     target = validate_positive_int(n_feasible, "n_feasible")
     if config is None:
         config = FeasibleConfig()

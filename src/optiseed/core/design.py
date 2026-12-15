@@ -21,19 +21,24 @@ from optiseed.core.config import (
     validate_method,
 )
 from optiseed.core.rng import RNG_NAME
-from optiseed.core.space import Space
+from optiseed.core.space import (
+    Boolean,
+    Categorical,
+    Continuous,
+    Discrete,
+    Integer,
+    Parameter,
+    RecordValue,
+    Space,
+)
 from optiseed.core.validation import (
     as_float_array,
     validate_non_negative_int,
-    validate_points,
     validate_seed,
 )
 
 SCHEMA_VERSION: Final[int] = 1
-"""Version of the dictionary layout produced by :meth:`Design.to_dict`.
-
-:meth:`Design.from_dict` accepts only this version.
-"""
+MIXED_SCHEMA_VERSION: Final[int] = 2
 
 REQUIRED_VERSION_KEYS: Final[tuple[str, ...]] = ("optiseed", "numpy", "scipy")
 """Package names that :attr:`Design.versions` must contain."""
@@ -127,7 +132,7 @@ class Design:
         config = validate_config(method, self.config)
         object.__setattr__(self, "seed", validate_seed(self.seed))
         object.__setattr__(self, "versions", _validate_versions(self.versions))
-        points = validate_points(self.points, self.space.bounds)
+        points = self.space._validate_points(self.points)
         points.setflags(write=False)
         object.__setattr__(self, "points", points)
         n_existing = validate_non_negative_int(self.n_existing, "n_existing")
@@ -176,7 +181,7 @@ class Design:
         """
         return int(self.points.shape[0])
 
-    def to_records(self) -> list[dict[str, float]]:
+    def to_records(self) -> list[dict[str, RecordValue]]:
         """Return all design points as named parameters.
 
         Returns
@@ -195,7 +200,7 @@ class Design:
         return self.space.to_records(self.points)
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-compatible dictionary (schema version 1).
+        """Return a JSON-compatible dictionary (schema version 1 or 2).
 
         Returns
         -------
@@ -223,17 +228,23 @@ class Design:
         ({'bounds': [[0.0, 1.0], [0.0, 4.0]], 'names': ['a', 'b']}, [[0.5, 2.0]])
         """
         return {
-            "schema_version": SCHEMA_VERSION,
+            "schema_version": MIXED_SCHEMA_VERSION
+            if self.space._mixed
+            else SCHEMA_VERSION,
             "versions": dict(self.versions),
             "method": self.method,
             "config": config_to_dict(self.config),
             "seed": self.seed,
             "rng": RNG_NAME,
-            "space": {
+            "space": {"parameters": _parameter_data(self.space)}
+            if self.space._mixed
+            else {
                 "bounds": self.space.bounds.tolist(),
                 "names": list(self.space.names),
             },
-            "points": self.points.tolist(),
+            "points": [list(row.values()) for row in self.to_records()]
+            if self.space._mixed
+            else self.points.tolist(),
             "n_existing": self.n_existing,
         }
 
@@ -244,7 +255,7 @@ class Design:
         Parameters
         ----------
         data : Mapping
-            Dictionary in the schema version 1 layout. Unknown and missing
+            Dictionary in the schema version 1 or 2 layout. Unknown and missing
             keys are rejected.
 
         Returns
@@ -289,11 +300,11 @@ class Design:
         if (
             isinstance(schema_version, bool)
             or not isinstance(schema_version, int)
-            or schema_version != SCHEMA_VERSION
+            or schema_version not in (SCHEMA_VERSION, MIXED_SCHEMA_VERSION)
         ):
             raise ValueError(
                 f"unsupported schema_version {schema_version!r}; "
-                f"expected one of {[SCHEMA_VERSION]}"
+                f"expected one of {[SCHEMA_VERSION, MIXED_SCHEMA_VERSION]}"
             )
         _check_keys(data, _DESIGN_KEYS, "design")
         if data["rng"] != RNG_NAME:
@@ -303,16 +314,22 @@ class Design:
             raise ValueError(
                 f"expected space to be a mapping, got {type(space_data).__name__}"
             )
-        _check_keys(space_data, _SPACE_KEYS, "space")
-        names = space_data["names"]
-        if not isinstance(names, list | tuple):
-            raise ValueError(
-                f"expected space names to be a list, got {type(names).__name__}"
-            )
-        space = Space(as_float_array(space_data["bounds"], "bounds"), tuple(names))
+        if schema_version == MIXED_SCHEMA_VERSION:
+            _check_keys(space_data, frozenset({"parameters"}), "space")
+            space = _read_parameters(space_data["parameters"])
+            points = _read_typed_points(space, data["points"])
+        else:
+            _check_keys(space_data, _SPACE_KEYS, "space")
+            names = space_data["names"]
+            if not isinstance(names, list | tuple):
+                raise ValueError(
+                    f"expected space names to be a list, got {type(names).__name__}"
+                )
+            space = Space(as_float_array(space_data["bounds"], "bounds"), tuple(names))
+            points = as_float_array(data["points"], "points")
         method = validate_method(data["method"])
         return cls(
-            points=as_float_array(data["points"], "points"),
+            points=points,
             space=space,
             method=method,
             config=config_from_dict(method, data["config"]),
@@ -380,6 +397,54 @@ class QualityReport:
     covering_radius: float
     projection_2d_min_distance: float | None
     maxpro_criterion: float | None
+
+
+def _parameter_data(space: Space) -> list[dict[str, Any]]:
+    result = []
+    for p in space.parameters:
+        item: dict[str, Any] = {"kind": type(p).__name__.lower(), "name": p.name}
+        if isinstance(p, Continuous | Integer):
+            item.update(lower=p.lower, upper=p.upper)
+        elif isinstance(p, Discrete | Categorical):
+            item["levels"] = list(p.levels)
+        result.append(item)
+    return result
+
+
+def _read_parameter(item: object) -> Parameter:
+    if not isinstance(item, Mapping):
+        raise ValueError(f"expected a parameter object, got {item!r}")
+    kind = item.get("kind")
+    if kind in ("continuous", "integer"):
+        _check_keys(item, frozenset({"kind", "name", "lower", "upper"}), "parameter")
+        constructor = Continuous if kind == "continuous" else Integer
+        return constructor(item["name"], item["lower"], item["upper"])
+    if kind in ("discrete", "categorical"):
+        _check_keys(item, frozenset({"kind", "name", "levels"}), "parameter")
+        if kind == "discrete":
+            return Discrete(item["name"], item["levels"])
+        return Categorical(item["name"], item["levels"])
+    if kind == "boolean":
+        _check_keys(item, frozenset({"kind", "name"}), "parameter")
+        return Boolean(item["name"])
+    raise ValueError(f"expected a known parameter kind, got {kind!r}")
+
+
+def _read_parameters(items: object) -> Space:
+    if not isinstance(items, list):
+        raise ValueError(f"expected a list of parameters, got {items!r}")
+    return Space.from_parameters(tuple(_read_parameter(item) for item in items))
+
+
+def _read_typed_points(space: Space, points: object) -> npt.NDArray[np.float64]:
+    if not isinstance(points, list):
+        raise ValueError(f"expected a list of points, got {points!r}")
+    records = []
+    for row in points:
+        if not isinstance(row, list) or len(row) != space.n_dim:
+            raise ValueError(f"expected {space.n_dim} columns, got {row!r}")
+        records.append(dict(zip(space.names, row, strict=True)))
+    return space.from_records(records)
 
 
 def _check_keys(data: Mapping[Any, Any], expected: frozenset[str], what: str) -> None:

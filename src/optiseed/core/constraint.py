@@ -246,6 +246,7 @@ class ConstraintExpression:
     def __post_init__(self) -> None:
         if not isinstance(self.space, Space):
             raise ValueError(f"expected Space, got {type(self.space).__name__}")
+        self.space._require_continuous()
         if not isinstance(self.text, str) or len(self.text) > _MAX_LENGTH:
             raise ValueError(
                 f"line 1, column 1: expected text of at most {_MAX_LENGTH} characters"

@@ -338,8 +338,10 @@ def read_points_file(
     ...
     optiseed.gui.augmentation.SpaceMismatchError: the space of 'design.json' ...
     """
+    state._check_gui_space(space)
     if name.lower().endswith(".json"):
         design = _read_upload(name, data, api.load_design)
+        state._check_gui_space(design.space)
         if design.space != space:
             raise SpaceMismatchError(
                 f"the space of {name!r} differs from the space in the sidebar: "
@@ -529,6 +531,7 @@ def build_augment_request(
     """  # noqa: E501
     if not isinstance(space, api.Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
+    state._check_gui_space(space)
     points = np.asarray(existing, dtype=np.float64)
     if points.ndim != 2 or points.shape[1] != space.n_dim:
         raise ValueError(

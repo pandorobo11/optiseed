@@ -360,6 +360,7 @@ def build_select_request(
     """  # noqa: E501
     if not isinstance(space, api.Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
+    state._check_gui_space(space)
     points: npt.NDArray[np.float64] | None = None
     filtered: candidate_sources.FilteredCandidates | None = None
     if pool is not None:
@@ -544,6 +545,7 @@ def selected_points_table(selection: api.Selection) -> dict[str, list[int | floa
     >>> selected_points_table(selection)
     {'index_': [1, 0], 'index': [0.5, 0.0]}
     """
+    state._check_gui_space(selection.space)
     index_column = "index"
     while index_column in selection.space.names:
         index_column += "_"

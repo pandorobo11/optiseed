@@ -1,0 +1,29 @@
+{
+  "normal": {
+    "sobol": "000000d98236e2bf000000d03bd1c43f00000091d815ed3f0000007bcd03ee3f000060e44284014000000000cfadd43f",
+    "design": "{\n  \"schema_version\": 1,\n  \"versions\": {\n    \"optiseed\": \"0.2.0\",\n    \"numpy\": \"2.5.5\",\n    \"scipy\": \"1.18.1\"\n  },\n  \"method\": \"sobol\",\n  \"config\": {\n    \"scramble\": true\n  },\n  \"seed\": 1,\n  \"rng\": \"PCG64\",\n  \"space\": {\n    \"bounds\": [\n      [\n        -2.0,\n        3.0\n      ],\n      [\n        0.0,\n        1.0\n      ]\n    ],\n    \"names\": [\n      \"x0\",\n      \"x1\"\n    ]\n  },\n  \"points\": [\n    [\n      -0.5691541898995638,\n      0.16263530403375626\n    ],\n    [\n      0.9089167434722185,\n      0.937964191660285\n    ],\n    [\n      2.1895807115361094,\n      0.323108434677124\n    ]\n  ],\n  \"n_existing\": 0\n}\n",
+    "space": "{\n  \"bounds\": [\n    [\n      -2.0,\n      3.0\n    ],\n    [\n      0.0,\n      1.0\n    ]\n  ],\n  \"names\": [\n    \"x0\",\n    \"x1\"\n  ]\n}\n",
+    "csv": "x0,x1\n-0.5691541898995638,0.16263530403375626\n0.9089167434722185,0.937964191660285\n2.1895807115361094,0.323108434677124\n",
+    "lhs": "42bed5bf68f9f7bfbbfa0c5b94fcaf3f74de927561b50640452a3aa4f7eae13fd85ee7ee4b85d03f7d2937a3f223ee3f",
+    "gfp": "a2d07d4c23d5fcbf2dfed60734eae03fd0f63da25e77064084f282ac7a31e73f3c03a7815befe73f00cc57c874389c3f",
+    "best-candidate": "ccb52bb836e4e13f552a78d7326aee3f3c03a7815befe73f00cc57c874389c3fa2d07d4c23d5fcbf2dfed60734eae03f",
+    "maxpro": "74de927561b50640452a3aa4f7eae13f42bed5bf68f9f7bf7d2937a3f223ee3fd85ee7ee4b85d03fbbfa0c5b94fcaf3f",
+    "pool": "000000d98236e2bf000000d03bd1c43f00000091d815ed3f0000007bcd03ee3f000060e44284014000000000cfadd43f",
+    "augment-gfp": "0000000000000000000000000000000015eed5cbd825f3bf8a522a05a109ef3fd0f63da25e77064084f282ac7a31e73ff8d86177d346f5bf2c8858699accd93f",
+    "augment-best-candidate": "0000000000000000000000000000000038361d739c77f4bf8d55da15565bee3fd0f63da25e77064084f282ac7a31e73f2e52865c7cd8074068df8930af21cf3f",
+    "augment-maxpro": "00000000000000000000000000000000f49551ef7707fc3fd7bc5214a6c1ef3f4e56be4084a9febf66530c2bad96df3ff2d914d80ea4064024f8439337f2d13f",
+    "select-maximin": "000000000000f03f000000000000e03f000000000000000000000000000000000000000000000000000000000000f03f",
+    "select-maxpro": "000000000000f03f000000000000e03f000000000000000000000000000000000000000000000040000000000000f03f"
+  },
+  "narrow": {
+    "sobol": "000000000000f03f010000000000f03f010000000000f03f",
+    "design": "{\n  \"schema_version\": 1,\n  \"versions\": {\n    \"optiseed\": \"0.2.0\",\n    \"numpy\": \"2.5.5\",\n    \"scipy\": \"1.18.1\"\n  },\n  \"method\": \"sobol\",\n  \"config\": {\n    \"scramble\": true\n  },\n  \"seed\": 1,\n  \"rng\": \"PCG64\",\n  \"space\": {\n    \"bounds\": [\n      [\n        1.0,\n        1.0000000000000002\n      ]\n    ],\n    \"names\": [\n      \"x0\"\n    ]\n  },\n  \"points\": [\n    [\n      1.0\n    ],\n    [\n      1.0000000000000002\n    ],\n    [\n      1.0000000000000002\n    ]\n  ],\n  \"n_existing\": 0\n}\n",
+    "space": "{\n  \"bounds\": [\n    [\n      1.0,\n      1.0000000000000002\n    ]\n  ],\n  \"names\": [\n    \"x0\"\n  ]\n}\n",
+    "csv": "x0\n1.0\n1.0000000000000002\n1.0000000000000002\n",
+    "lhs": "000000000000f03f010000000000f03f000000000000f03f",
+    "gfp": "000000000000f03f010000000000f03f000000000000f03f",
+    "best-candidate": "010000000000f03f000000000000f03f010000000000f03f",
+    "maxpro": "010000000000f03f010000000000f03f000000000000f03f",
+    "pool": "000000000000f03f010000000000f03f010000000000f03f"
+  }
+}

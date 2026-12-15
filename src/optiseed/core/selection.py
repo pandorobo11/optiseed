@@ -8,8 +8,8 @@ import numpy as np
 import numpy.typing as npt
 
 from optiseed.core.config import SelectConfig
-from optiseed.core.space import Space
-from optiseed.core.validation import validate_non_negative_int, validate_points
+from optiseed.core.space import RecordValue, Space
+from optiseed.core.validation import validate_non_negative_int
 
 
 @dataclass(frozen=True, eq=False)
@@ -77,7 +77,7 @@ class Selection:
                 f"got {type(self.config).__name__}"
             )
         indices = _validate_indices(self.indices)
-        points = validate_points(self.points, self.space.bounds)
+        points = self.space._validate_points(self.points)
         if points.shape[0] != indices.shape[0]:
             raise ValueError(
                 f"expected one point per index ({indices.shape[0]}), "
@@ -109,7 +109,7 @@ class Selection:
         """
         return int(self.indices.shape[0])
 
-    def to_records(self) -> list[dict[str, float]]:
+    def to_records(self) -> list[dict[str, RecordValue]]:
         """Return the selected points as named parameters.
 
         Returns

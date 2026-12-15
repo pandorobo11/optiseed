@@ -5,6 +5,19 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Added
+
+- Define columns with `Continuous`, `Integer`, `Discrete`, `Categorical` and
+  `Boolean` using `Space.from_parameters`. Mixed spaces support records, unit
+  cube conversion, typed CSV and schema v2 space and design JSON. Sampling,
+  evaluation, constraints and the GUI still require continuous spaces.
+
+### Changed
+
+- Record value annotations widen from `float` to `float | int | str | bool`.
+  Integer, categorical and boolean columns return integers, labels and truth
+  values. Continuous-only outputs and files are unchanged.
+
 ## [0.2.0] - 2026-12-15
 
 The command line tool is removed in favor of the Python API and the GUI, and

@@ -10,12 +10,20 @@ from __future__ import annotations
 
 import csv
 import math
+import re
 from os import PathLike
 
 import numpy as np
 import numpy.typing as npt
 
-from optiseed.core.space import Space
+from optiseed.core.space import (
+    Boolean,
+    Categorical,
+    Integer,
+    Parameter,
+    RecordValue,
+    Space,
+)
 from optiseed.core.validation import validate_points
 
 
@@ -56,7 +64,10 @@ def write_points(
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
-    array = validate_points(points, space.bounds)
+    if space._mixed:
+        records = space.to_records(points)
+    else:
+        array = validate_points(points, space.bounds)
     with open(path, "w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
         # The reader strips a leading UTF-8 BOM (utf-8-sig); quote the header
@@ -67,6 +78,20 @@ def write_points(
             )
         else:
             writer.writerow(space.names)
+        if space._mixed:
+            for record in records:
+                cells = [
+                    str(v).lower() if isinstance(v, bool) else str(v)
+                    for v in record.values()
+                ]
+                # A lone CR is a reader line break even with an LF writer.
+                if any("\r" in cell for cell in cells):
+                    csv.writer(
+                        stream, lineterminator="\n", quoting=csv.QUOTE_ALL
+                    ).writerow(cells)
+                else:
+                    writer.writerow(cells)
+            return
         for row in array:
             writer.writerow([repr(float(value)) for value in row])
 
@@ -137,6 +162,15 @@ def _parse_row(record: list[str], line: int, space: Space) -> list[float]:
         raise ValueError(
             f"line {line}: expected {space.n_dim} columns, got {len(record)}"
         )
+    if space._mixed:
+        try:
+            row = {
+                p.name: _parse_cell(p, text)
+                for p, text in zip(space.parameters, record, strict=True)
+            }
+            return list(space.from_records([row])[0])
+        except ValueError as error:
+            raise ValueError(f"line {line}: {error}") from error
     values: list[float] = []
     for column, text in enumerate(record):
         name = space.names[column]
@@ -158,3 +192,22 @@ def _parse_row(record: list[str], line: int, space: Space) -> list[float]:
             )
         values.append(value)
     return values
+
+
+def _parse_cell(parameter: Parameter, text: str) -> RecordValue:
+    if isinstance(parameter, Categorical):
+        return text
+    if isinstance(parameter, Boolean):
+        if text in ("true", "false"):
+            return text == "true"
+        expected = "true or false"
+    elif isinstance(parameter, Integer):
+        if re.fullmatch(r"[+-]?[0-9]+", text):
+            return int(text)
+        expected = "a decimal integer"
+    else:
+        try:
+            return float(text)
+        except ValueError:
+            expected = "a number"
+    raise ValueError(f"expected {expected} for {parameter.name!r}, got {text!r}")

@@ -592,6 +592,7 @@ def cache_key(
     >>> key == cache_key(4, space, "sobol", api.SobolConfig(), 2)
     False
     """
+    state._check_gui_space(space)
     bounds = tuple(tuple(float(value) for value in row) for row in space.bounds)
     return (n_samples, bounds, space.names, method, config, seed)
 

@@ -142,6 +142,7 @@ def constraint_placeholder(
     `a b` <= 0.5
     # one condition per line; every line must hold
     """
+    state._check_gui_space(space)
     centers = space.bounds.mean(axis=1)
     if space.n_dim == 1:
         condition = f"{quote_name(space.names[0], 0)} <= {_rounded(centers[0])}"
@@ -214,6 +215,7 @@ def parse_constraint(text: str, space: api.Space) -> api.ConstraintExpression | 
     ...
     ValueError: line 1, column 5: unknown name 'c', expected one of ('a', 'b')
     """
+    state._check_gui_space(space)
     if is_blank(text):
         return None
     return api.parse_constraint(text, space)

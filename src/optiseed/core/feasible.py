@@ -9,7 +9,6 @@ import numpy.typing as npt
 
 from optiseed.core.space import Space
 from optiseed.core.validation import (
-    validate_points,
     validate_positive_int,
     validate_seed,
 )
@@ -79,7 +78,7 @@ class FeasibleCandidates:
     def __post_init__(self) -> None:
         if not isinstance(self.space, Space):
             raise ValueError(f"expected Space, got {type(self.space).__name__}")
-        points = validate_points(self.points, self.space.bounds)
+        points = self.space._validate_points(self.points)
         evaluated = validate_positive_int(self.n_evaluated, "n_evaluated")
         accepted = validate_positive_int(self.n_accepted, "n_accepted")
         if not len(points) <= accepted <= evaluated:

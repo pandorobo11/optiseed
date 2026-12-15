@@ -29,6 +29,9 @@ msgstr "**名前付きレコード:** :meth:`~optiseed.api.Design.to_records` �
 msgid "The third-party optimization libraries shown below (Optuna, BoTorch/GPyTorch, ``cma``, and ``pymoo``) are not dependencies of ``optiseed``; install whichever one you use separately."
 msgstr "以下に示すサードパーティの最適化ライブラリ（Optuna、BoTorch/GPyTorch、 ``cma`` 、 ``pymoo`` ）は ``optiseed`` の依存関係ではありません。使用するライブラリを別途インストールしてください。"
 
+msgid "The recipes share this space and an example objective, a function of one point given as a one-dimensional array in the original coordinates. Replace it with your own:"
+msgstr "以下のレシピでは、この探索空間と目的関数の例を共通に使います。目的関数は、元の座標の 1 点を 1 次元配列として受け取る関数です。実際には自分の目的関数に置き換えてください。"
+
 msgid "Optuna"
 msgstr "Optuna"
 
@@ -56,17 +59,20 @@ msgstr "CMA-ES（ ``cma`` ）"
 msgid "CMA-ES samples its own Gaussian population around a starting mean ``x0`` with initial step-size ``sigma0``; ``cma.fmin2`` and ``cma.CMAEvolutionStrategy`` do not take an arbitrary pre-sampled population directly as the first generation. ``optiseed`` designs are useful for evaluating an initial batch to choose ``x0`` or for supplying well-spaced starting points across restarts:"
 msgstr "CMA-ES は初期平均 ``x0`` と初期ステップサイズ ``sigma0`` の周囲から独自のガウス分布で個体群をサンプリングするため、 ``cma.fmin2`` や ``cma.CMAEvolutionStrategy`` は事前に生成した任意の点集合をそのまま第 1 世代として受け取りません。 ``optiseed`` の計画は、初期点群を評価して開始点 ``x0`` を選ぶ用途や、リスタート用のよく分散した開始点を用意する用途に適しています。"
 
-msgid "When dimensions have very different scales, map points with :meth:`~optiseed.api.Space.to_unit_cube` and wrap the objective with :meth:`~optiseed.api.Space.from_unit_cube` so that a single scalar ``sigma0`` applies uniformly across all dimensions. For multi-start or restarted CMA-ES, iterate over ``design.points`` and pass each row as ``x0``."
-msgstr "次元ごとにスケールが大きく異なる場合は、 :meth:`~optiseed.api.Space.to_unit_cube` で点を単位超立方体へ写像し、目的関数を :meth:`~optiseed.api.Space.from_unit_cube` でラップすると、単一のスカラー値 ``sigma0`` をすべての次元に一様に適用できます。マルチスタートやリスタートを行う場合は、 ``design.points`` の各行を順に ``x0`` として渡してください。"
+msgid "When dimensions have very different scales, run CMA-ES in the unit cube so that a single scalar ``sigma0`` applies uniformly across all dimensions. ``cma`` passes one point as a one-dimensional vector, while :meth:`~optiseed.api.Space.from_unit_cube` takes a two-dimensional array, so add and remove the row axis:"
+msgstr "次元ごとにスケールが大きく異なる場合は、CMA-ES を単位超立方体の中で実行すると、単一のスカラー値 ``sigma0`` をすべての次元に一様に適用できます。 ``cma`` は 1 点を 1 次元ベクトルとして渡しますが、 :meth:`~optiseed.api.Space.from_unit_cube` は 2 次元配列を受け取るため、行の軸を追加・削除します。"
+
+msgid "For multi-start or restarted CMA-ES, iterate over ``design.points`` and pass each row as ``x0``."
+msgstr "マルチスタートやリスタートを行う場合は、 ``design.points`` の各行を順に ``x0`` として渡してください。"
 
 msgid "pymoo"
 msgstr "pymoo"
 
-msgid "Wrap ``design.points`` in a ``Population`` with ``Population.new(\"X\", ...)`` and pass it as ``sampling=`` to population-based algorithms such as ``GA`` or ``NSGA2``:"
-msgstr "``Population.new(\"X\", ...)`` で ``design.points`` を ``Population`` にラップし、 ``GA`` や ``NSGA2`` などの集団ベースアルゴリズムの ``sampling=`` 引数に渡します。"
+msgid "Wrap ``design.points`` in a ``Population`` with ``Population.new(\"X\", ...)`` and pass it as ``sampling=`` to population-based algorithms such as ``GA`` or ``NSGA2``. pymoo evaluates a user-defined ``Problem`` whose lower and upper bounds (``xl`` and ``xu``) must match ``space.bounds``:"
+msgstr "``Population.new(\"X\", ...)`` で ``design.points`` を ``Population`` にラップし、 ``GA`` や ``NSGA2`` などの集団ベースアルゴリズムの ``sampling=`` 引数に渡します。pymoo は利用者が定義した ``Problem`` を評価します。その下限・上限（ ``xl`` と ``xu`` ）は ``space.bounds`` と一致させてください。"
 
-msgid "Make sure ``space.bounds`` matches the problem's lower and upper bounds (``xl`` and ``xu``). For single-objective optimization, pass ``sampling=pop`` the same way to ``pymoo.algorithms.soo.nonconvex.ga.GA``."
-msgstr "``space.bounds`` が問題の下限・上限（ ``xl`` と ``xu`` ）と一致していることを確認してください。単目的最適化では、同様に ``pymoo.algorithms.soo.nonconvex.ga.GA`` へ ``sampling=pop`` を渡します。"
+msgid "For multi-objective problems, pass ``sampling=pop`` the same way to ``pymoo.algorithms.moo.nsga2.NSGA2``."
+msgstr "多目的問題では、同様に ``pymoo.algorithms.moo.nsga2.NSGA2`` へ ``sampling=pop`` を渡します。"
 
 msgid "SciPy (``scipy.optimize``)"
 msgstr "SciPy（ ``scipy.optimize`` ）"

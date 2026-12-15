@@ -34,6 +34,19 @@ The third-party optimization libraries shown below (Optuna, BoTorch/GPyTorch,
 ``cma``, and ``pymoo``) are not dependencies of ``optiseed``; install whichever
 one you use separately.
 
+The recipes share this space and an example objective, a function of one point
+given as a one-dimensional array in the original coordinates. Replace it with
+your own:
+
+.. code-block:: python
+
+   import optiseed
+
+   space = optiseed.Space([[0.0, 10.0], [-5.0, 5.0]], ("width", "angle"))
+
+   def objective(x):
+       return (x[0] - 3.0) ** 2 + (x[1] + 1.0) ** 2
+
 Optuna
 ------
 
@@ -50,21 +63,19 @@ enqueue only the new points:
 .. code-block:: python
 
    import optuna
-   import optiseed
 
-   space = optiseed.Space([[0.0, 10.0], [-5.0, 5.0]], ("width", "angle"))
    design = optiseed.sample(8, space, "maxpro", seed=0)
 
-   def objective(trial: optuna.Trial) -> float:
+   def trial_objective(trial: optuna.Trial) -> float:
        width = trial.suggest_float("width", 0.0, 10.0)
        angle = trial.suggest_float("angle", -5.0, 5.0)
-       return (width - 3.0) ** 2 + (angle + 1.0) ** 2
+       return objective([width, angle])
 
    study = optuna.create_study(direction="minimize")
    for record in design.to_records():
        study.enqueue_trial(record)
 
-   study.optimize(objective, n_trials=len(design.points))
+   study.optimize(trial_objective, n_trials=len(design.points))
 
    # Bring finished trials back and add 4 more space-filling points around them.
    finished = [t.params for t in study.trials if t.state.is_finished()]
@@ -74,7 +85,7 @@ enqueue only the new points:
    for record in augmented.to_records()[augmented.n_existing:]:
        study.enqueue_trial(record)
 
-   study.optimize(objective, n_trials=4)
+   study.optimize(trial_objective, n_trials=4)
 
 If your study can include pruned or failed trials that did not record every
 parameter, filter for ``t.state == optuna.trial.TrialState.COMPLETE`` (or keep
@@ -96,9 +107,7 @@ unless an ``input_transform`` (such as ``Normalize``) is attached; use
    from botorch.fit import fit_gpytorch_mll
    from botorch.models import SingleTaskGP
    from gpytorch.mlls import ExactMarginalLogLikelihood
-   import optiseed
 
-   space = optiseed.Space([[0.0, 10.0], [-5.0, 5.0]], ("width", "angle"))
    design = optiseed.sample(16, space, "sobol", seed=0)
 
    # Evaluate your objective in original coordinates.
@@ -129,9 +138,7 @@ not take an arbitrary pre-sampled population directly as the first generation.
 .. code-block:: python
 
    import cma
-   import optiseed
 
-   space = optiseed.Space([[0.0, 10.0], [-5.0, 5.0]], ("width", "angle"))
    design = optiseed.sample(16, space, "lhs", seed=0)
 
    # Evaluate the initial design and start CMA-ES from the best point.
@@ -142,36 +149,62 @@ not take an arbitrary pre-sampled population directly as the first generation.
    bounds = [space.bounds[:, 0].tolist(), space.bounds[:, 1].tolist()]
    xopt, es = cma.fmin2(objective, x0, sigma0=1.0, options={"bounds": bounds})
 
-When dimensions have very different scales, map points with
-:meth:`~optiseed.api.Space.to_unit_cube` and wrap the objective with
-:meth:`~optiseed.api.Space.from_unit_cube` so that a single scalar ``sigma0``
-applies uniformly across all dimensions. For multi-start or restarted CMA-ES,
-iterate over ``design.points`` and pass each row as ``x0``.
+When dimensions have very different scales, run CMA-ES in the unit cube so
+that a single scalar ``sigma0`` applies uniformly across all dimensions.
+``cma`` passes one point as a one-dimensional vector, while
+:meth:`~optiseed.api.Space.from_unit_cube` takes a two-dimensional array, so
+add and remove the row axis:
+
+.. code-block:: python
+
+   u0 = space.to_unit_cube(design.points)[best_index]
+
+   def unit_objective(u):
+       return objective(space.from_unit_cube(u[None, :])[0])
+
+   uopt, es = cma.fmin2(
+       unit_objective, u0, sigma0=0.1, options={"bounds": [0, 1]}
+   )
+   xopt = space.from_unit_cube(uopt[None, :])[0]
+
+For multi-start or restarted CMA-ES, iterate over ``design.points`` and pass
+each row as ``x0``.
 
 pymoo
 -----
 
 Wrap ``design.points`` in a ``Population`` with ``Population.new("X", ...)``
 and pass it as ``sampling=`` to population-based algorithms such as ``GA`` or
-``NSGA2``:
+``NSGA2``. pymoo evaluates a user-defined ``Problem`` whose lower and upper
+bounds (``xl`` and ``xu``) must match ``space.bounds``:
 
 .. code-block:: python
 
-   from pymoo.algorithms.moo.nsga2 import NSGA2
+   from pymoo.algorithms.soo.nonconvex.ga import GA
    from pymoo.core.population import Population
+   from pymoo.core.problem import ElementwiseProblem
    from pymoo.optimize import minimize
-   import optiseed
 
-   space = optiseed.Space([[0.0, 10.0], [-5.0, 5.0]], ("width", "angle"))
+   class SeedProblem(ElementwiseProblem):
+       def __init__(self):
+           super().__init__(
+               n_var=space.n_dim,
+               n_obj=1,
+               xl=space.bounds[:, 0],
+               xu=space.bounds[:, 1],
+           )
+
+       def _evaluate(self, x, out, *args, **kwargs):
+           out["F"] = objective(x)
+
    design = optiseed.sample(40, space, "maxpro", seed=0)
 
    pop = Population.new("X", design.points)
-   algorithm = NSGA2(pop_size=design.n_samples, sampling=pop)
-   result = minimize(problem, algorithm, ("n_gen", 20), seed=0)
+   algorithm = GA(pop_size=design.n_samples, sampling=pop)
+   result = minimize(SeedProblem(), algorithm, ("n_gen", 20), seed=0)
 
-Make sure ``space.bounds`` matches the problem's lower and upper bounds
-(``xl`` and ``xu``). For single-objective optimization, pass ``sampling=pop``
-the same way to ``pymoo.algorithms.soo.nonconvex.ga.GA``.
+For multi-objective problems, pass ``sampling=pop`` the same way to
+``pymoo.algorithms.moo.nsga2.NSGA2``.
 
 SciPy (``scipy.optimize``)
 --------------------------
@@ -186,9 +219,7 @@ each point in ``design.points``:
 .. code-block:: python
 
    from scipy.optimize import minimize
-   import optiseed
 
-   space = optiseed.Space([[0.0, 10.0], [-5.0, 5.0]], ("width", "angle"))
    design = optiseed.sample(8, space, "maxpro", seed=0)
 
    results = [
@@ -205,9 +236,7 @@ population of at least 5 members:
 .. code-block:: python
 
    from scipy.optimize import differential_evolution
-   import optiseed
 
-   space = optiseed.Space([[0.0, 10.0], [-5.0, 5.0]], ("width", "angle"))
    design = optiseed.sample(16, space, "lhs", seed=0)
 
    result = differential_evolution(

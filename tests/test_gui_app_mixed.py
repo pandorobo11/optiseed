@@ -140,9 +140,11 @@ def test_loaded_mixed_space_fills_the_typed_table(tmp_path: Path) -> None:
     assert _generate(app) == api.sample(N_SAMPLES, SPACE, "sobol", seed=3)
 
 
-def test_table_editors_show_empty_cells_blank(tmp_path: Path) -> None:
+def test_table_editors_mark_empty_cells(tmp_path: Path) -> None:
     # The bounds cells that a kind does not use, and the empty cells of the
     # typed point editors, are missing values; Streamlit would show "None".
+    # Unused bounds cells show a dash; empty point cells need a value and
+    # stay blank.
     app = _app(tmp_path)
     rows = app.session_state["space:rows"]
     assert rows["lower"][3:] == [None, None]
@@ -150,8 +152,8 @@ def test_table_editors_show_empty_cells_blank(tmp_path: Path) -> None:
     (bounds,) = app.sidebar.data_editor
     editors = [bounds, *app.tabs[2].data_editor, *app.tabs[3].data_editor]
     assert len(editors) == 3
-    assert [editor.proto.placeholder for editor in editors] == [gui_app.EMPTY_CELL] * 3
-    assert gui_app.EMPTY_CELL == ""
+    assert [editor.proto.placeholder for editor in editors] == ["-", "", ""]
+    assert (gui_app.UNUSED_BOUNDS_CELL, gui_app.EMPTY_CELL) == ("-", "")
 
 
 def test_kind_switch_clears_values_and_builds_the_space() -> None:

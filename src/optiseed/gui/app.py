@@ -170,10 +170,19 @@ STRATA_COLUMNS: Mapping[str, str] = {
 }
 
 EMPTY_CELL = ""
-"""Text the table editors show for an empty cell.
+"""Text the existing-point editors show for an empty cell.
 
 Streamlit shows a missing value as a grey "None" by default, which reads like
-a value, for example in the bounds cells that a parameter kind does not use.
+a value. An empty point cell needs a value, so it stays blank.
+"""
+
+UNUSED_BOUNDS_CELL = "-"
+"""Text the bounds table shows for an empty cell.
+
+Most empty bounds cells are cells that the row's kind does not use, such as
+``lower`` and ``upper`` on categorical and boolean rows. A dash says so, where
+a blank cell would look like one to fill in. A required cell left empty is
+still reported below the table with its row and column.
 """
 
 # Key prefix of the sidebar space input, and the file name of its download.
@@ -1496,7 +1505,7 @@ def space_input(prefix: str) -> state.BoundsInput:
         key=keys.table(st.session_state[keys.version]),
         num_rows="dynamic",
         hide_index=True,
-        placeholder=EMPTY_CELL,
+        placeholder=UNUSED_BOUNDS_CELL,
         column_order=state.BOUNDS_COLUMNS,
         column_config={
             "name": st.column_config.TextColumn(

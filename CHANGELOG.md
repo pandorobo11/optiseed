@@ -66,10 +66,11 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Fixed
 
-- The GUI's bounds table and existing-point editors show empty cells as
-  blank instead of a grey "None", which read like a value: for example
-  `lower` and `upper` on categorical and boolean rows, or `levels` on boolean
-  rows. Validation, pasting and generated points are unchanged.
+- The GUI's tables no longer show a grey "None", which read like a value, in
+  empty cells. The bounds table shows `-` in the cells that a kind does not
+  use, for example `lower` and `upper` on categorical and boolean rows, or
+  `levels` on boolean rows. The existing-point editors leave empty cells
+  blank. Validation, pasting and generated points are unchanged.
 
 ## [0.2.0] - 2026-12-15
 

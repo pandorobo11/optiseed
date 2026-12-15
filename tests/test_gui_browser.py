@@ -293,7 +293,9 @@ def test_pasted_rows_fill_the_table_and_download_as_space_json(
         page,
         "rate\tcontinuous\t0\t1\t\n"
         "depth\tinteger\t1\t4\t\n"
-        'solver\tcategorical\t\t\t["a", "b"]\n'
+        "step\tdiscrete\t\t\t0, 0.5, 2\n"
+        # A spreadsheet copies the cell '"a, b", 低, c' with TSV quoting.
+        'solver\tcategorical\t\t\t"""a, b"", 低, c"\n'
         "flag\tboolean\t\t\t",
     )
     assert _warnings(page) == []
@@ -301,7 +303,8 @@ def test_pasted_rows_fill_the_table_and_download_as_space_json(
         (
             api.Continuous("rate", 0, 1),
             api.Integer("depth", 1, 4),
-            api.Categorical("solver", ("a", "b")),
+            api.Discrete("step", (0, 0.5, 2)),
+            api.Categorical("solver", ("a, b", "低", "c")),
             api.Boolean("flag"),
         )
     )

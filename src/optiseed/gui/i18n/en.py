@@ -49,8 +49,11 @@ MESSAGES: Final[dict[str, str]] = {
         "(such as full-width digits or a Unicode minus sign) are ignored."
     ),
     "sidebar.bounds.levels.help": (
-        "A JSON array: increasing numbers for discrete, such as [0, 1, 3], "
-        'or text labels for categorical, such as ["low", "high"].'
+        "Comma-separated values: increasing numbers for discrete, such as "
+        "0, 1, 3, or text labels for categorical, such as low, high. Put "
+        'double quotes around a label that contains a comma or a ", or that '
+        'starts or ends with a space, and double each " inside it, such as '
+        '"a, b", c or "12"" pipe". JSON arrays are not accepted.'
     ),
     "sidebar.bounds.fill": "Fill, load or save the table",
     "sidebar.bounds.fill.n_dim": "Dimensions",

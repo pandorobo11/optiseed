@@ -74,14 +74,15 @@ KIND_COLUMNS: Final[Mapping[ParameterKind, tuple[str, ...]]] = {
 """Value columns of the bounds table that each kind uses.
 
 Interval kinds use ``lower`` and ``upper``. Enumerated kinds use ``levels``,
-a JSON array. A boolean parameter needs only its name.
+comma-separated values such as ``0, 1, 3`` or ``"a, b", c`` (see
+:func:`cell_levels`). A boolean parameter needs only its name.
 """
 
 _VALUE_COLUMNS: Final[tuple[str, ...]] = ("lower", "upper", "levels")
 
 _LEVEL_EXAMPLES: Final[Mapping[str, str]] = {
-    "discrete": "[0, 0.5, 2]",
-    "categorical": '["a", "b"]',
+    "discrete": "0, 0.5, 2",
+    "categorical": "a, b, c",
 }
 
 Parameter = api.Continuous | api.Integer | api.Discrete | api.Categorical | api.Boolean
@@ -101,9 +102,10 @@ FieldKind = Literal["bool", "int", "optional_int", "choice"]
 
 _DIGITS = re.compile(r"[0-9]+")
 
-# A name made of an ASCII decimal number only, such as "0", "-1.5" or "1e3".
-# Names such as "x1", "1st", "inf" or full-width digits do not match.
-_NUMERIC_NAME = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+# An ASCII decimal number, such as "0", "-1.5" or "1e3": the syntax of a
+# discrete level, and of a name that looks like a misaligned number. Text
+# such as "x1", "1st", "inf", "nan" or full-width digits does not match.
+_ASCII_NUMBER = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
 def parse_seed(text: str) -> int | None:
@@ -213,8 +215,9 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
         skipped unless their kind is another than ``"continuous"``. An
         empty ``kind`` means ``"continuous"``. Continuous and
         integer rows use ``lower`` and ``upper`` (integral values for
-        integer rows); discrete and categorical rows use ``levels``, a JSON
-        array of numbers or of text labels; boolean rows use only the name.
+        integer rows); discrete and categorical rows use ``levels``,
+        comma-separated numbers or text labels (see :func:`cell_levels`);
+        boolean rows use only the name.
         Either every remaining row has a name or none has; without names,
         ``x0, x1, ...`` are used. Names are kept exactly as given, including
         leading or trailing whitespace; only a whitespace-only name counts
@@ -254,7 +257,7 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
     ...                            "kind": ["integer", "categorical", "boolean"],
     ...                            "lower": [1, None, None],
     ...                            "upper": [4, None, None],
-    ...                            "levels": [None, '["a", "b"]', None]})
+    ...                            "levels": [None, "a, b", None]})
     >>> space.parameters  # doctest: +NORMALIZE_WHITESPACE
     (Integer(name='n', lower=1, upper=4),
      Categorical(name='solver', levels=('a', 'b')), Boolean(name='on'))
@@ -413,11 +416,34 @@ def cell_levels(
 ) -> tuple[float, ...] | tuple[str, ...]:
     """Return the levels of a discrete or categorical bounds-table row.
 
+    The cell holds comma-separated fields, and the row's kind decides their
+    type: discrete fields are ASCII decimal numbers such as ``0``, ``-1.5``
+    or ``1e3`` (not ``nan`` or ``inf``); categorical fields are text labels,
+    so ``1`` is the label ``"1"``.
+
+    The fields follow CSV-style quoting:
+
+    - An unquoted field is stripped of leading and trailing whitespace and
+      must not contain ``"``.
+    - A quoted field (``"..."``) is kept verbatim, including commas and
+      leading or trailing whitespace; ``""`` inside it is a literal ``"``.
+      Whitespace around the quotes is ignored, and any other text after the
+      closing quote is an error, as in ``"a"b``.
+    - Every field must be non-empty, so ``a,,b``, a leading or trailing
+      comma and the quoted label ``""`` are errors.
+    - A cell that starts with ``[`` and ends with ``]`` is rejected as a
+      JSON-style array when it holds more than one field or is not valid,
+      such as ``[0, 1]`` or ``["a"]``. A single unquoted label such as
+      ``[a]`` is accepted, and a quoted first label such as ``"[a", b]``
+      keeps its bracket.
+
+    :func:`levels_text` writes levels in this format.
+
     Parameters
     ----------
     cell : object
-        Cell of the ``levels`` column: a JSON array of numbers (discrete)
-        or of strings (categorical).
+        Cell of the ``levels`` column, such as ``"0, 1, 3"`` (discrete) or
+        ``'"a, b", c'`` (categorical).
     row : int
         Row number shown in error messages, counting from 1.
     kind : {"discrete", "categorical"}
@@ -427,57 +453,173 @@ def cell_levels(
     -------
     tuple
         The levels in the order given; numbers as ``float``. Their order
-        and distinctness are checked by the parameter.
+        and distinctness, and the rules for labels, are checked by the
+        parameter.
 
     Raises
     ------
     ValueError
-        If the cell is empty, not a JSON array, or holds values of another
-        type.
+        If the cell is empty or not text, has an empty field, a ``"`` in an
+        unquoted field, an unclosed quote or text after a closing quote, is
+        a JSON-style array such as ``[0, 1]`` or ``["a", "b"]``, or (for a
+        discrete row) holds a field that is not a number.
 
     Examples
     --------
-    >>> cell_levels("[0, 1, 3]", 1, "discrete")
+    >>> cell_levels("0, 1, 3", 1, "discrete")
     (0.0, 1.0, 3.0)
-    >>> cell_levels('["低", "高"]', 2, "categorical")
-    ('低', '高')
-    >>> cell_levels("a, b", 3, "categorical")
+    >>> cell_levels('低, 高, "a, b", "12"" pipe"', 2, "categorical")
+    ('低', '高', 'a, b', '12" pipe')
+    >>> cell_levels('["a", "b"]', 3, "categorical")
     Traceback (most recent call last):
     ...
-    ValueError: row 3: expected levels as a JSON array such as ["a", "b"], \
-got 'a, b'
+    ValueError: row 3: expected levels as comma-separated values such as \
+a, b, c, not a JSON array, got '["a", "b"]'
+    >>> cell_levels("0, , 2", 4, "discrete")
+    Traceback (most recent call last):
+    ...
+    ValueError: row 4: expected levels as comma-separated values such as \
+0, 0.5, 2, got '0, , 2' (field 2 is empty)
     """
     example = _LEVEL_EXAMPLES[kind]
-    shown = "an empty cell" if is_empty_cell(cell) else repr(cell)
-    content: object = None
-    if isinstance(cell, str) and not is_empty_cell(cell):
-        try:
-            content = json.loads(cell, parse_constant=_reject_constant)
-        except (ValueError, RecursionError):
-            content = None
-    if not isinstance(content, list):
-        raise ValueError(
-            f"row {row}: expected levels as a JSON array such as {example}, got {shown}"
-        )
+    expected = f"row {row}: expected levels as comma-separated values such as {example}"
+    if is_empty_cell(cell):
+        raise ValueError(f"{expected}, got an empty cell")
+    if not isinstance(cell, str):
+        raise ValueError(f"{expected}, got {cell!r}")
+    text = cell.strip()
+    fields: list[str] | None = None
+    problem = ""
+    try:
+        fields = _level_fields(cell)
+    except ValueError as error:
+        problem = str(error)
+    if (
+        text.startswith("[")
+        and text.endswith("]")
+        and (fields is None or len(fields) > 1)
+    ):
+        raise ValueError(f"{expected}, not a JSON array, got {cell!r}")
+    if fields is None:
+        raise ValueError(f"{expected}, got {cell!r} ({problem})")
     if kind == "categorical":
-        labels: list[str] = []
-        for item in content:
-            if not isinstance(item, str):
-                raise ValueError(
-                    f"row {row}: expected text labels in levels, got {item!r}"
-                )
-            labels.append(item)
-        return tuple(labels)
+        return tuple(fields)
     values: list[float] = []
-    for item in content:
-        if isinstance(item, bool) or not isinstance(item, int | float):
-            raise ValueError(f"row {row}: expected numbers in levels, got {item!r}")
-        values.append(float(item))
+    for number, field in enumerate(fields, start=1):
+        if _ASCII_NUMBER.fullmatch(field) is None:
+            raise ValueError(
+                f"{expected}, got {cell!r} (field {number}, {field!r}, is not a number)"
+            )
+        values.append(float(field))
     return tuple(values)
 
 
-def _reject_constant(name: str) -> typing.NoReturn:
-    raise ValueError(f"non-finite number {name} is not allowed")
+def _level_fields(text: str) -> list[str]:
+    """Split a levels cell into its fields, as described in :func:`cell_levels`."""
+    fields: list[str] = []
+    position = 0
+    end = len(text)
+    while True:
+        number = len(fields) + 1
+        while position < end and text[position].isspace():
+            position += 1
+        if position < end and text[position] == '"':
+            parts: list[str] = []
+            position += 1
+            while True:
+                close = text.find('"', position)
+                if close < 0:
+                    raise ValueError(f'field {number} has no closing "')
+                parts.append(text[position:close])
+                position = close + 1
+                if text.startswith('"', position):
+                    parts.append('"')
+                    position += 1
+                    continue
+                break
+            field = "".join(parts)
+            while position < end and text[position].isspace():
+                position += 1
+            if position < end and text[position] != ",":
+                raise ValueError(f'field {number} has text after its closing "')
+        else:
+            comma = text.find(",", position)
+            stop = end if comma < 0 else comma
+            field = text[position:stop].strip()
+            if '"' in field:
+                raise ValueError(
+                    f'field {number} has a " but is not quoted; write a quoted '
+                    'field such as "12"" pipe"'
+                )
+            position = stop
+        if not field:
+            raise ValueError(f"field {number} is empty")
+        fields.append(field)
+        if position >= end:
+            return fields
+        position += 1  # the comma
+
+
+def levels_text(levels: Sequence[float] | Sequence[str]) -> str:
+    """Return the ``levels`` cell that shows ``levels`` in the bounds table.
+
+    The inverse of :func:`cell_levels`: parsing the text gives back the
+    same levels. Numbers use the shortest text that parses back to the
+    same ``float``, without a trailing ``.0``. A label is quoted only when
+    it contains ``,``, ``"`` or a line break, has leading or trailing
+    whitespace, or would otherwise be empty or read as a JSON-style array;
+    a ``"`` inside quotes is doubled. Other text, Japanese included, is
+    written as is.
+
+    Parameters
+    ----------
+    levels : sequence of float or sequence of str
+        Levels of a discrete or a categorical parameter.
+
+    Returns
+    -------
+    str
+        The levels separated by ``", "``.
+
+    Examples
+    --------
+    >>> levels_text((0.0, 0.5, 1e-07, 3.0))
+    '0, 0.5, 1e-07, 3'
+    >>> levels_text(("低", "a, b", '12" pipe', " x"))
+    '低, "a, b", "12"" pipe", " x"'
+    """
+    fields: list[str] = []
+    for level in levels:
+        if isinstance(level, str):
+            fields.append(_label_field(level))
+        else:
+            text = repr(float(level))
+            fields.append(text.removesuffix(".0"))
+    text = ", ".join(fields)
+    if (
+        len(fields) > 1
+        and text.startswith("[")
+        and text.endswith("]")
+        and isinstance(levels[0], str)
+    ):
+        # Quote the first label so that the cell is not read as a JSON array.
+        fields[0] = _quoted(str(levels[0]))
+        text = ", ".join(fields)
+    return text
+
+
+def _label_field(label: str) -> str:
+    if (
+        not label
+        or label != label.strip()
+        or any(character in label for character in ',"\r\n')
+    ):
+        return _quoted(label)
+    return label
+
+
+def _quoted(label: str) -> str:
+    return '"' + label.replace('"', '""') + '"'
 
 
 def _check_unique_names(names: Sequence[str], numbers: Sequence[int]) -> None:
@@ -584,7 +726,7 @@ def space_rows(space: api.Space) -> BoundsRows:
         The columns of :data:`BOUNDS_COLUMNS`, one row per dimension;
         :func:`parse_bounds_rows` turns it back into ``space``. Cells that a
         row's kind does not use are ``None`` (``""`` for ``levels``), and
-        levels are JSON arrays.
+        levels are written by :func:`levels_text`.
 
     Examples
     --------
@@ -597,7 +739,7 @@ def space_rows(space: api.Space) -> BoundsRows:
     ... # doctest: +NORMALIZE_WHITESPACE
     {'name': ['d', 'on'], 'kind': ['discrete', 'boolean'],
      'lower': [None, None], 'upper': [None, None],
-     'levels': ['[0.0, 1.0, 3.0]', '']}
+     'levels': ['0, 1, 3', '']}
     """
     rows: BoundsRows = {column: [] for column in BOUNDS_COLUMNS}
     for parameter in space.parameters:
@@ -607,7 +749,7 @@ def space_rows(space: api.Space) -> BoundsRows:
         if isinstance(parameter, api.Continuous | api.Integer):
             lower, upper = parameter.lower, parameter.upper
         elif isinstance(parameter, api.Discrete | api.Categorical):
-            levels = json.dumps(list(parameter.levels), ensure_ascii=False)
+            levels = levels_text(parameter.levels)
         rows["name"].append(parameter.name)
         rows["kind"].append(parameter_kind(parameter))
         rows["lower"].append(lower)
@@ -910,7 +1052,7 @@ def clear_switched_cells(
     A value entered after the switch is not cleared:
 
     >>> switched = {"edited_rows": {0: {"kind": "integer"}}}
-    >>> later = {"edited_rows": {0: {"kind": "integer", "levels": "[1]"}}}
+    >>> later = {"edited_rows": {0: {"kind": "integer", "levels": "1"}}}
     >>> print(clear_switched_cells(rows, later, switched))
     None
     """
@@ -1346,7 +1488,7 @@ def misaligned_rows(rows: Mapping[str, Sequence[object]]) -> list[int]:
         for number, name in enumerate(rows.get("name", ()), 1)
         if isinstance(name, str)
         and (
-            _NUMERIC_NAME.fullmatch(name.strip()) is not None
+            _ASCII_NUMBER.fullmatch(name.strip()) is not None
             or name.strip().casefold() == "name"
         )
     ]

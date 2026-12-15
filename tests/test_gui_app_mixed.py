@@ -1,6 +1,6 @@
 """End-to-end tests of the GUI with mixed spaces, driven by ``AppTest``.
 
-A mixed space is typed into the sidebar table (kind, bounds and JSON
+A mixed space is typed into the sidebar table (kind, bounds and comma-separated
 levels) or loaded from a file. The designs, comparisons, augmentations and
 selections made through the widgets must equal the library results, and
 the tables show labels rather than codes.
@@ -151,13 +151,14 @@ def test_kind_switch_clears_values_and_builds_the_space() -> None:
     assert (rows["lower"], rows["upper"]) == ([0.0, None], [1.0, None])
     app.button(key="generate").click().run()
     assert _errors(app) == [
-        'row 2: expected levels as a JSON array such as ["a", "b"], got an empty cell'
+        "row 2: expected levels as comma-separated values such as a, b, c, got an "
+        "empty cell"
     ]
 
     _edit_table(
         app,
         {
-            "edited_rows": {1: {"levels": '["lo", "hi"]'}},
+            "edited_rows": {1: {"levels": "lo, hi"}},
             "added_rows": [{"name": "x2", "kind": "boolean"}],
         },
     )
@@ -177,7 +178,7 @@ def test_kind_switch_clears_values_and_builds_the_space() -> None:
     _edit_table(
         app,
         {
-            "edited_rows": {1: {"levels": '["lo", "hi"]', "kind": "continuous"}},
+            "edited_rows": {1: {"levels": "lo, hi", "kind": "continuous"}},
             "added_rows": [{"name": "x2", "kind": "boolean"}],
         },
     )
@@ -197,15 +198,16 @@ def test_kind_switch_clears_values_and_builds_the_space() -> None:
             {1: {"lower": 1.0}},
         ),
         (
-            {2: {"levels": "0, 1, 3"}},
-            "row 3: expected levels as a JSON array such as [0, 0.5, 2], got '0, 1, 3'",
             {2: {"levels": "[0, 1, 3]"}},
+            "row 3: expected levels as comma-separated values such as 0, 0.5, 2, "
+            "not a JSON array, got '[0, 1, 3]'",
+            {2: {"levels": "0, 1, 3"}},
         ),
         (
-            {3: {"levels": '["a", "a"]'}},
+            {3: {"levels": "a, a"}},
             "row 4: invalid labels for 'solver': expected unique names, got "
             "duplicates ['a']",
-            {3: {"levels": '["a", "b", "c"]'}},
+            {3: {"levels": "a, b, c"}},
         ),
         (
             {4: {"lower": 0.0}},
@@ -308,8 +310,8 @@ def _compare(app: AppTest) -> comparison.Comparison:
 @pytest.mark.parametrize(
     ("edit", "changed"),
     [
-        ({3: {"levels": '["c", "b", "a"]'}}, REVERSED),
-        ({2: {"levels": "[0, 2, 3]"}}, MIDDLE_LEVEL),
+        ({3: {"levels": "c, b, a"}}, REVERSED),
+        ({2: {"levels": "0, 2, 3"}}, MIDDLE_LEVEL),
     ],
 )
 def test_comparison_is_not_reused_after_a_level_change(
@@ -403,7 +405,7 @@ def test_augment_takes_labels_in_the_points_table(tmp_path: Path) -> None:
     assert flag["encoding"]["color"]["field"] == "bar"  # stacked by role
 
     # Reversing the categories keeps the labels of the table, not the codes.
-    _edit_table(app, {"edited_rows": {3: {"levels": '["c", "b", "a"]'}}})
+    _edit_table(app, {"edited_rows": {3: {"levels": "c, b, a"}}})
     assert any(
         info.value.startswith("Inputs changed") for info in _augment_tab(app).info
     )
@@ -455,7 +457,7 @@ def test_uploaded_design_of_other_levels_offers_its_space(tmp_path: Path) -> Non
     assert "differs from the space in the sidebar: the design has parameters" in error
     app.button(key="augment:load_space").click().run()
     assert not app.exception
-    assert app.session_state["space:rows"]["levels"][3] == '["c", "b", "a"]'
+    assert app.session_state["space:rows"]["levels"][3] == "c, b, a"
     assert app.session_state["augment:rows"]["d3"] == [
         r["solver"] for r in REVERSED.to_records(design.points)
     ]
@@ -496,7 +498,7 @@ def test_select_from_a_constrained_pool_updates_after_level_changes(
     solver = matrix["vconcat"][3]["hconcat"][3]
     assert solver["encoding"]["x"]["scale"] == {"domain": list(LABELS)}
 
-    _edit_table(app, {"edited_rows": {3: {"levels": '["c", "b", "a"]'}}})
+    _edit_table(app, {"edited_rows": {3: {"levels": "c, b, a"}}})
     assert any(info.value.startswith("Inputs changed") for info in app.tabs[3].info)
     again = _select(app)
     assert again.pool is not None
@@ -528,7 +530,7 @@ def test_select_from_uploaded_mixed_candidates(tmp_path: Path) -> None:
 
     # The candidates are read again with the reversed levels: the labels
     # stay, so the codes change.
-    _edit_table(app, {"edited_rows": {3: {"levels": '["c", "b", "a"]'}}})
+    _edit_table(app, {"edited_rows": {3: {"levels": "c, b, a"}}})
     stored = app.session_state["select:candidates:read"]
     assert stored[2] == REVERSED
     assert REVERSED.to_records(stored[3][0]) == SPACE.to_records(pool.points)
@@ -574,7 +576,7 @@ def test_generated_design_is_stale_after_a_level_reorder(tmp_path: Path) -> None
     tab = app.tabs[0]
     assert len(tab.get("download_button")) == 2
     # Names and bounds stay the same; only the order of the categories changes.
-    _edit_table(app, {"edited_rows": {3: {"levels": '["c", "b", "a"]'}}})
+    _edit_table(app, {"edited_rows": {3: {"levels": "c, b, a"}}})
     tab = app.tabs[0]
     assert len(tab.get("download_button")) == 0
     assert len(tab.dataframe) == 0
@@ -613,7 +615,7 @@ def test_point_editor_follows_a_kind_switch_through_an_invalid_space() -> None:
     assert not app.exception
     # Categorical without levels: the space is invalid and the editor hidden.
     _edit_table(app, {"edited_rows": {1: {"kind": "categorical"}}})
-    _edit_table(app, {"edited_rows": {1: {"levels": '["large", "small"]'}}})
+    _edit_table(app, {"edited_rows": {1: {"levels": "large, small"}}})
     assert app.session_state["augment:rows"]["d1"] == [None]
     assert (
         "row 1: expected one of ('large', 'small') for x1, got 0.2; the cell was "
@@ -701,7 +703,7 @@ def test_value_entered_after_a_kind_switch_is_reported() -> None:
     version = app.session_state["space:version"]
     _edit_table(app, {"edited_rows": {1: {"kind": "integer"}}})
     assert app.session_state["space:version"] == version  # nothing to clear
-    _edit_table(app, {"edited_rows": {1: {"kind": "integer", "levels": "[1]"}}})
+    _edit_table(app, {"edited_rows": {1: {"kind": "integer", "levels": "1"}}})
     assert app.session_state["space:version"] == version
     app.button(key="generate").click().run()
     assert any("row 2" in error and "levels" in error for error in _errors(app))
@@ -797,9 +799,7 @@ def test_point_editor_converts_integers_to_fractional_levels() -> None:
     assert app.session_state["augment:rows"]["d1"] == [1]
     # 1 == 1.0: the discrete column must still get float cells, so that a
     # fractional level is not truncated by an integer editor column.
-    _edit_table(
-        app, {"edited_rows": {1: {"kind": "discrete", "levels": "[0, 0.5, 1]"}}}
-    )
+    _edit_table(app, {"edited_rows": {1: {"kind": "discrete", "levels": "0, 0.5, 1"}}})
     assert [type(cell) for cell in app.session_state["augment:rows"]["d1"]] == [float]
     app.session_state[_points_key(app)] = {
         "edited_rows": {0: {"d0": 0.25, "d1": 0.5}},
@@ -877,6 +877,42 @@ def test_mixed_space_upload_fills_the_table(tmp_path: Path) -> None:
         state.parse_bounds_rows(state.table_rows(app.session_state["space:rows"]))
         == SPACE
     )
+
+
+def test_loaded_levels_show_as_comma_text_and_can_be_edited(tmp_path: Path) -> None:
+    space = api.Space.from_parameters(
+        (
+            api.Discrete("step", (0, 0.5, 2)),
+            api.Categorical("tool", ("低", "a, b", '12" pipe', " x ")),
+        )
+    )
+    app = _app(tmp_path, space)
+    rows = app.session_state["space:rows"]
+    assert rows["levels"] == ["0, 0.5, 2", '低, "a, b", "12"" pipe", " x "']
+    # Pasting the cells back unchanged keeps the space and its version.
+    version = app.session_state["space:version"]
+    _edit_table(app, {"edited_rows": {0: {"levels": rows["levels"][0]}}})
+    _edit_table(app, {"edited_rows": {1: {"levels": rows["levels"][1]}}})
+    assert app.session_state["space:version"] == version
+    assert _generate(app) == api.sample(N_SAMPLES, space, "sobol", seed=3)
+    # An edited cell builds the edited space.
+    _edit_table(
+        app, {"edited_rows": {0: {"levels": "0, 1, 3"}, 1: {"levels": '"a, b", 高, c'}}}
+    )
+    edited = api.Space.from_parameters(
+        (
+            api.Discrete("step", (0, 1, 3)),
+            api.Categorical("tool", ("a, b", "高", "c")),
+        )
+    )
+    assert _generate(app) == api.sample(N_SAMPLES, edited, "sobol", seed=3)
+    # JSON is no longer accepted.
+    _edit_table(app, {"edited_rows": {1: {"levels": '["a", "b"]'}}})
+    app.button(key="generate").click().run()
+    assert _errors(app) == [
+        "row 2: expected levels as comma-separated values such as a, b, c, not a "
+        """JSON array, got '["a", "b"]'"""
+    ]
 
 
 def test_mixed_space_download_matches_save_space_and_loads_back(

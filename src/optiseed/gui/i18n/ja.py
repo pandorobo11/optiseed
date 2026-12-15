@@ -50,8 +50,10 @@ MESSAGES: Final[dict[str, str]] = {
         "を貼り付けても無視されます。"
     ),
     "sidebar.bounds.levels.help": (
-        "JSON 配列です。discrete は [0, 1, 3] のような昇順の数値、categorical は "
-        '["low", "high"] のようなテキストのラベルを並べます。'
+        "カンマ区切りの値です。discrete は 0, 1, 3 のような昇順の数値、"
+        "categorical は low, high のようなテキストのラベルを並べます。カンマや "
+        '" を含むラベル、前後に空白があるラベルは "a, b", c のように半角の " で'
+        '囲み、中の " は "12"" pipe" のように 2 つ重ねます。JSON 配列は使えません。'
     ),
     "sidebar.bounds.fill": "表の一括入力・読み込み・保存",
     "sidebar.bounds.fill.n_dim": "次元数",

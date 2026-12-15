@@ -1,7 +1,7 @@
 """Candidate sources and constraints of the GUI's **Select** tab.
 
 The Select tab takes its candidates either from a pool generated in the
-sidebar space with :func:`optiseed.api.feasible_candidates` or from an
+search space with :func:`optiseed.api.feasible_candidates` or from an
 uploaded file, and an optional constraint text restricts both. This module
 holds the Streamlit-free part of that: parsing the constraint text with
 :func:`optiseed.api.parse_constraint`, the generated pool's request and its
@@ -40,7 +40,7 @@ from optiseed import api
 from optiseed.gui import state
 
 GENERATE: Final[str] = "generate"
-"""Source option id: generate a candidate pool in the sidebar space.
+"""Source option id: generate a candidate pool in the search space.
 
 Option ids are language independent; the page shows a translated label.
 """
@@ -62,9 +62,10 @@ MAX_MAX_CANDIDATES: Final[int] = 2**30
 
 SYNTAX_HELP: Final[str] = (
     "Enter one condition per line; all conditions must hold. Reference "
-    "dimensions by their sidebar names (wrap names with spaces or punctuation "
-    "in backticks, such as `` `temperature [K]` ``) or by 0-based index "
-    "(`x[0]`, `x[1]`, ...). Supported operators: `+`, `-`, `*`, `/`, `**`, "
+    "dimensions by their names in the search space (wrap names with spaces or "
+    "punctuation in backticks, such as `` `temperature [K]` ``) or by "
+    "0-based index (`x[0]`, `x[1]`, ...). Supported operators: `+`, `-`, "
+    "`*`, `/`, `**`, "
     "comparisons `<`, `<=`, `>`, `>=` (including chains like `0 <= a - b <= 3`), "
     "`and`, `or`, `not`, and parentheses. Functions: `abs`, `sqrt`, `exp`, "
     "`log`, `sin`, `cos`, `tan`, `min(...)`, and `max(...)`; constants: `pi` "
@@ -123,7 +124,7 @@ def constraint_placeholder(
     Parameters
     ----------
     space : Space
-        Search space of the sidebar.
+        Search search space.
     comment : str, default PLACEHOLDER_COMMENT
         Text of the comment line, in the page's language.
 
@@ -221,7 +222,7 @@ def parse_constraint(text: str, space: api.Space) -> api.ConstraintExpression | 
     text : str
         Content of the constraints text area.
     space : Space
-        Search space of the sidebar.
+        Search search space.
 
     Returns
     -------
@@ -370,7 +371,7 @@ def build_pool_request(
     Parameters
     ----------
     space : Space
-        Search space of the sidebar.
+        Search search space.
     constraint_text : str
         Content of the constraints text area; blank means the whole space.
     n_select : int

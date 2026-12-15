@@ -18,7 +18,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
-from gui_bounds import set_bounds
+from gui_bounds import set_bounds, space_section, tab_downloads
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
@@ -126,7 +126,7 @@ def _continuous_rows(
 
 def _table(app: AppTest) -> dict[str, list[Any]]:
     """Return the base rows of the visible bounds table editor."""
-    assert len(app.sidebar.data_editor) == 1
+    assert len(space_section(app).data_editor) == 1
     rows = app.session_state["space:rows"]
     assert isinstance(rows, dict)
     return rows
@@ -247,7 +247,7 @@ def test_failed_generate_hides_previous_design() -> None:
     assert not app.exception
     assert len(app.error) == 1
     assert "design" not in app.session_state
-    assert len(app.main.get("download_button")) == 0
+    assert len(tab_downloads(app)) == 0
 
 
 def test_page_shows_report_plot_and_downloads() -> None:
@@ -584,13 +584,15 @@ def test_fractional_edit_after_integer_edits_and_language_change_is_kept() -> No
 
 def _space_download(app: AppTest) -> Any:
     (button,) = [
-        b for b in app.sidebar.get("download_button") if b.key == "space:download"
+        b
+        for b in space_section(app).get("download_button")
+        if b.key == "space:download"
     ]
     return button
 
 
-def _sidebar_texts(app: AppTest, kind: str) -> list[str]:
-    return [element.value for element in getattr(app.sidebar, kind)]
+def _space_texts(app: AppTest, kind: str) -> list[str]:
+    return [element.value for element in getattr(space_section(app), kind)]
 
 
 def test_space_download_matches_save_space_and_loads_back(
@@ -638,10 +640,10 @@ def test_space_download_is_disabled_while_the_table_is_invalid() -> None:
     assert (
         "The table is not a valid space yet: row 2: expected lower < upper, got "
         "lower=2.0 >= upper=1.0"
-    ) in _sidebar_texts(app, "caption")
-    # The Generate tab points to the sidebar instead of asking to generate.
+    ) in _space_texts(app, "caption")
+    # The Generate tab points to the space section instead of asking to generate.
     assert [info.value for info in _generate_tab(app).info] == [
-        "Fix the bounds in the sidebar first."
+        "Fix the bounds in the search space first."
     ]
     # A failed Generate shows only its error.
     app.button(key="generate").click().run()
@@ -659,11 +661,60 @@ def test_space_download_is_disabled_while_the_table_is_invalid() -> None:
     assert not _space_download(app).proto.disabled
     assert not any(
         text.startswith("The table is not a valid space")
-        for text in _sidebar_texts(app, "caption")
+        for text in _space_texts(app, "caption")
     )
     assert [info.value for info in _generate_tab(app).info] == [
         "Set the inputs and press Generate."
     ]
+
+
+def test_space_section_is_above_the_tabs_and_open() -> None:
+    app = _app()
+    section = space_section(app)
+    # Title, caption, then the section: before the tabs, out of the sidebar.
+    assert app.main.children[2] is section
+    assert section.proto.expanded
+    assert len(app.sidebar.data_editor) == 0
+    assert [element.key for element in app.sidebar.get("number_input")] == ["n_samples"]
+    assert [element.key for element in app.sidebar.text_input] == ["seed"]
+
+
+@pytest.mark.parametrize(
+    ("bounds", "label"),
+    [
+        ("a, 0, 1\nb, 0, 1", "Search space (2 dimensions: a, b)"),
+        ("a, 0, 1", "Search space (1 dimension: a)"),
+        ("0, 1\n0, 1\n0, 1", "Search space (3 dimensions: x0, x1, x2)"),
+        (
+            "\n".join(f"d{dim}, 0, 1" for dim in range(8)),
+            "Search space (8 dimensions: d0, d1, d2, d3, d4, d5, …)",
+        ),
+        # Markdown in names is shown as it is.
+        ("*a*, 0, 1\nb_c_, 0, 1", "Search space (2 dimensions: \\*a\\*, b\\_c\\_)"),
+    ],
+)
+def test_space_section_label_summarizes_the_space(bounds: str, label: str) -> None:
+    app = _app()
+    assert space_section(app).label == "Search space (2 dimensions: x0, x1)"
+    assert not space_section(app).proto.icon
+    set_bounds(app, bounds)
+    app.run()
+    assert not app.exception
+    assert space_section(app).label == label
+
+
+def test_space_section_label_says_when_the_table_is_invalid() -> None:
+    app = _app()
+    set_bounds(app, "a, 1, 0")
+    app.run()
+    assert not app.exception
+    section = space_section(app)
+    assert section.label == "Search space (not a valid space yet)"
+    assert section.proto.icon == ":material/error:"
+    # Malformed edits make the label invalid too; the table reports them.
+    app.session_state[_table_key(app)] = {"edited_rows": {"9": {"name": "x"}}}
+    app.run()
+    assert space_section(app).label == "Search space (not a valid space yet)"
 
 
 @pytest.mark.parametrize(
@@ -686,7 +737,7 @@ def test_misaligned_paste_is_warned_about(
     added_rows: list[dict[str, Any]], rows: str
 ) -> None:
     app = _app()
-    assert _sidebar_texts(app, "warning") == []
+    assert _space_texts(app, "warning") == []
     app.session_state[_table_key(app)] = {
         "edited_rows": {},
         "added_rows": added_rows,
@@ -694,7 +745,7 @@ def test_misaligned_paste_is_warned_about(
     }
     app.run()
     assert not app.exception
-    assert _sidebar_texts(app, "warning") == [
+    assert _space_texts(app, "warning") == [
         f"Row(s) {rows}: the name is a number or 'name', so a paste may be "
         "misaligned. Paste five columns (name, kind, lower, upper, levels) "
         "without a header row, starting at the first name cell."
@@ -708,7 +759,7 @@ def test_misaligned_paste_warning_does_not_block_a_valid_table() -> None:
     set_bounds(app, "x1, 0, 1\n1e3, 0, 2")
     app.run()
     assert not app.exception
-    assert _sidebar_texts(app, "warning") == [
+    assert _space_texts(app, "warning") == [
         "Row(s) 2: the name is a number or 'name', so a paste may be "
         "misaligned. Paste five columns (name, kind, lower, upper, levels) "
         "without a header row, starting at the first name cell."
@@ -724,7 +775,7 @@ def test_ordinary_names_are_not_warned_about() -> None:
     set_bounds(app, "x1, 0, 1\n1st, 0, 1\nangle 2, 0, 1\ninf, 0, 1")
     app.run()
     assert not app.exception
-    assert _sidebar_texts(app, "warning") == []
+    assert _space_texts(app, "warning") == []
     assert not _space_download(app).proto.disabled
 
 

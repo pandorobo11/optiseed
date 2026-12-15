@@ -18,6 +18,12 @@ MESSAGES: Final[dict[str, str]] = {
     "tab.compare": "Compare methods",
     "tab.augment": "Augment",
     "tab.select": "Select",
+    # Search-space section of the main area.
+    "space.section": "Search space ({summary})",
+    "space.section.dimension": "1 dimension",
+    "space.section.dimensions": "{n_dim} dimensions",
+    "space.section.names": "{dimensions}: {names}",
+    "space.section.invalid": "not a valid space yet",
     # Sidebar.
     "sidebar.header": "Settings",
     "sidebar.n_samples": "Number of points",
@@ -82,7 +88,7 @@ MESSAGES: Final[dict[str, str]] = {
         "Need constraints? Use the Select tab to generate points inside a "
         "constrained region."
     ),
-    "common.invalid_bounds": "Fix the bounds in the sidebar first.",
+    "common.invalid_bounds": "Fix the bounds in the search space first.",
     "common.no_candidates": "Upload a candidates file (CSV or design JSON) first.",
     "common.method": "Method",
     "common.config": "Config",
@@ -252,26 +258,26 @@ MESSAGES: Final[dict[str, str]] = {
     "common.scatter_shapes": (
         "In the scatter plots, existing points are hollow squares."
     ),
-    "common.load_space": "Load the space of {name} into the sidebar",
+    "common.load_space": "Load the space of {name} into the bounds table",
     # Existing-points input (Augment and Select tabs).
     "points.upload": "Load points CSV or design JSON",
     "points.upload.help": (
         "A points CSV whose header row equals the dimension names of the "
-        "sidebar space (as written by optiseed), or a design JSON saved by "
-        "optiseed with the same space as the sidebar. Loading replaces the "
+        "search space (as written by optiseed), or a design JSON saved by "
+        "optiseed with the same search space. Loading replaces the "
         "table below."
     ),
     "points.fix_bounds.pending": (
-        "Fix the bounds in the sidebar to read {name} and enter existing points."
+        "Fix the bounds in the search space to read {name} and enter existing points."
     ),
-    "points.fix_bounds": "Fix the bounds in the sidebar to enter existing points.",
+    "points.fix_bounds": "Fix the bounds in the search space to enter existing points.",
     "points.mismatch.hint": (
-        "The existing points must belong to the space in the sidebar; load the "
-        "design's space into the sidebar or edit the bounds there."
+        "The existing points must belong to the search space; load the "
+        "design's space into the bounds table or edit the bounds."
     ),
     "points.column_mismatch": (
-        "The existing points have {n_columns} column(s), but the space in the "
-        "sidebar has {n_dim} dimension(s). Restore the space, or clear the points."
+        "The existing points have {n_columns} column(s), but the search space "
+        "has {n_dim} dimension(s). Restore the space, or clear the points."
     ),
     "points.clear_all": "Clear existing points",
     "points.clear": "Clear",
@@ -288,8 +294,8 @@ MESSAGES: Final[dict[str, str]] = {
     "points.loaded": "Loaded {n} point(s) from {name}.",
     # Compare methods tab.
     "compare.caption": (
-        "Sample every selected method with the number of points, space and "
-        "seed of the sidebar, and compare their quality metrics."
+        "Sample every selected method in the search space with the number of "
+        "points and seed of the sidebar, and compare their quality metrics."
     ),
     "compare.methods": "Methods",
     "compare.config": "Config: {method}",
@@ -365,7 +371,7 @@ MESSAGES: Final[dict[str, str]] = {
     # Augment tab.
     "augment.caption": (
         "Add new space-filling points around points you already have, keeping "
-        "existing points unchanged. Uses the sidebar bounds and seed."
+        "existing points unchanged. Uses the search space and the sidebar seed."
     ),
     "augment.existing": "**Existing points**",
     "augment.n_new": "Number of new points",
@@ -392,7 +398,7 @@ MESSAGES: Final[dict[str, str]] = {
     "augment.download.new": "Download new points (CSV)",
     # Select tab.
     "select.caption": (
-        "Choose space-filling points from a pool generated in the sidebar "
+        "Choose space-filling points from a pool generated in the search "
         "space (with optional constraints) or from an uploaded file. Selection "
         "is deterministic and uses its own point count below."
     ),
@@ -400,7 +406,7 @@ MESSAGES: Final[dict[str, str]] = {
     "select.source": "Candidates",
     "select.source.help": (
         "Generate: sample feasible points from a scrambled Sobol' sequence "
-        "in the sidebar space. Upload: load candidates from a points CSV "
+        "in the search space. Upload: load candidates from a points CSV "
         "or design JSON (switching to Generate clears the uploaded file)."
     ),
     "select.source.generate": "Generate in the space",
@@ -408,7 +414,7 @@ MESSAGES: Final[dict[str, str]] = {
     "select.constraints": "Constraints (optional)",
     "select.constraints.help": (
         "Enter one condition per line; all conditions must hold. Reference "
-        "dimensions by their sidebar names (wrap names with spaces or "
+        "dimensions by their names in the search space (wrap names with spaces or "
         "punctuation in backticks, such as `` `temperature [K]` ``) or by "
         "0-based index (`x[0]`, `x[1]`, ...). Supported operators: `+`, `-`, "
         "`*`, `/`, `**`, comparisons `<`, `<=`, `>`, `>=` (including chains "
@@ -428,17 +434,17 @@ MESSAGES: Final[dict[str, str]] = {
     "select.candidates.upload": "Load candidates CSV or design JSON",
     "select.candidates.upload.help": (
         "A points CSV whose header row equals the dimension names of the "
-        "sidebar space (as written by optiseed), or a design JSON saved by "
-        "optiseed with the same space as the sidebar. Every row is a "
+        "search space (as written by optiseed), or a design JSON saved by "
+        "optiseed with the same search space. Every row is a "
         "candidate, numbered from 0 in file order."
     ),
     "select.candidates.fix_bounds": (
-        "Fix the bounds in the sidebar to read the candidates of {name}."
+        "Fix the bounds in the search space to read the candidates of {name}."
     ),
     "select.candidates.count": "{n} candidate(s) from {name}.",
     "select.candidates.mismatch.hint": (
-        "The candidates must belong to the space in the sidebar; load the design's "
-        "space into the sidebar or edit the bounds there."
+        "The candidates must belong to the search space; load the design's "
+        "space into the bounds table or edit the bounds."
     ),
     "select.existing": "**Existing points** (optional)",
     "select.existing.caption": (

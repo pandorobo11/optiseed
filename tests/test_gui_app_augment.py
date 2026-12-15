@@ -176,12 +176,10 @@ def test_design_upload_with_other_space_offers_to_load_it() -> None:
     _upload(app, "old.json", state.design_json(previous))
     errors = _errors(app)
     assert len(errors) == 1
-    assert (
-        "the space of 'old.json' differs from the space in the sidebar" in (errors[0])
-    )
+    assert "the space of 'old.json' differs from the search space" in (errors[0])
     assert errors[0].endswith(
-        "]]. The existing points must belong to the space in the sidebar; load the "
-        "design's space into the sidebar or edit the bounds there."
+        "]]. The existing points must belong to the search space; load the "
+        "design's space into the bounds table or edit the bounds."
     )
     assert app.session_state["augment:rows"] == {"d0": [None], "d1": [None]}
     # The error stays across reruns until it is resolved.
@@ -486,10 +484,10 @@ def test_invalid_bounds_disable_the_points_input() -> None:
     set_bounds(app, "width, 5, -5")
     app.run()
     assert not app.exception
-    assert "Fix the bounds in the sidebar" in " ".join(_infos(app))
+    assert "Fix the bounds in the search space" in " ".join(_infos(app))
     assert len(_tab(app).data_editor) == 0
     app.button(key="augment_run").click().run()
-    assert "Fix the bounds in the sidebar first." in _errors(app)[0]
+    assert "Fix the bounds in the search space first." in _errors(app)[0]
     # The points are kept for when the bounds are valid again.
     set_bounds(app, BOUNDS_TEXT)
     app.run()
@@ -503,7 +501,7 @@ def test_upload_with_invalid_bounds_is_read_once_they_are_valid() -> None:
     set_bounds(app, "width, 5, -5")
     app.run()
     _upload(app, "new.csv", b"width,height\n1.5,120.5\n")
-    assert "Fix the bounds in the sidebar to read new.csv" in " ".join(_infos(app))
+    assert "Fix the bounds in the search space to read new.csv" in " ".join(_infos(app))
     assert app.session_state["augment:rows"] == {
         "d0": EXISTING[:, 0].tolist(),
         "d1": EXISTING[:, 1].tolist(),

@@ -1,6 +1,6 @@
 """Selecting points from a candidate set, for the GUI's **Select** tab.
 
-The tab generates a candidate pool in the space of the sidebar (optionally
+The tab generates a candidate pool in the search space (optionally
 inside a constrained region, see :mod:`optiseed.gui.candidates`) or reads
 candidates from an uploaded points CSV or design JSON (optionally filtered by
 the constraint), takes optional existing points (the input of the
@@ -313,7 +313,7 @@ def build_select_request(
     n_samples : int
         Value of the number-to-select widget.
     space : Space
-        Search space of the sidebar.
+        Search search space.
     criterion : str
         Selected criterion; one of :data:`CRITERIA`.
     existing : array_like or None, default None
@@ -369,7 +369,7 @@ def build_select_request(
             )
         if pool.space != space:
             raise ValueError(
-                "expected a pool request for the space of the sidebar, got another"
+                "expected a pool request for the search space, got another"
             )
     else:
         if candidates is None:
@@ -390,7 +390,7 @@ def build_select_request(
         if constraint is not None:
             if constraint.space != space:
                 raise ValueError(
-                    "expected a constraint for the space of the sidebar, got another"
+                    "expected a constraint for the search space, got another"
                 )
             filtered = candidate_sources.filter_candidates(points, constraint)
             if filtered.points.shape[0] == 0:

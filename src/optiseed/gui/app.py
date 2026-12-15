@@ -101,7 +101,7 @@ OPTION_VALUES_KEY = "i18n:option_values"
 # Message keys of the caption of the Generate and Augment tabs pointing to the
 # Select tab for constrained regions, of the error of Select without
 # candidates (not shown until Select is pressed), and of the error when a tab
-# requires valid sidebar bounds.
+# requires valid bounds.
 CONSTRAINED_HINT = "common.constrained_hint"
 NO_CANDIDATES = "common.no_candidates"
 INVALID_BOUNDS = "common.invalid_bounds"
@@ -169,9 +169,13 @@ STRATA_COLUMNS: Mapping[str, str] = {
     "several points": "table.several_points",
 }
 
-# Key prefix of the sidebar space input, and the file name of its download.
+# Key prefix of the space input, and the file name of its download.
 SPACE_PREFIX = "space"
 SPACE_FILE_NAME = "space.json"
+# Number of dimension names shown in the label of the space section, and the
+# characters escaped in them so that Markdown shows them as they are.
+SECTION_NAMES = 6
+MARKDOWN_SPECIAL = frozenset("\\`*_[]()<>#~$|:")
 
 # Key prefixes of the config widgets of each tab.
 GENERATE_CONFIG_PREFIX = "config"
@@ -189,7 +193,7 @@ SCATTER_SHAPES_CAPTION = "common.scatter_shapes"
 
 @dataclass(frozen=True)
 class SharedInputs:
-    """Sidebar inputs shared by every tab."""
+    """Inputs shared by every tab: the sidebar's and the search space."""
 
     n_samples: int
     bounds: state.BoundsInput
@@ -197,7 +201,11 @@ class SharedInputs:
 
 
 def render() -> None:
-    """Render the page: shared inputs in the sidebar and one tab per workflow.
+    """Render the page: shared inputs, then one tab per workflow.
+
+    The number of points and the seed are in the sidebar; the search space
+    is in a collapsible section of the main area, above the tabs, where the
+    bounds table shows all its columns.
 
     The page is shown in the language chosen by :func:`_resolve_language`;
     the sidebar's language selector switches it without changing any other
@@ -229,13 +237,15 @@ def render() -> None:
             step=1,
             key="n_samples",
         )
-        bounds = space_input(SPACE_PREFIX)
         seed_text = st.text_input(
             t("sidebar.seed"),
             value="",
             help=t("sidebar.seed.help"),
             key="seed",
         )
+    # The space input sits in the main area, where the bounds table has room
+    # for all its columns, above the tabs that all use it.
+    bounds = space_input(SPACE_PREFIX)
     inputs = SharedInputs(int(n_samples), bounds, seed_text)
 
     # The tabs do not track their state: a tracked tab change would rerun
@@ -523,11 +533,11 @@ def _generate_tab(inputs: SharedInputs) -> None:
 
 
 def _current_space(inputs: SharedInputs) -> api.Space | None:
-    """Return the space of the sidebar inputs, or ``None`` if they are invalid."""
+    """Return the search space inputs, or ``None`` if they are invalid."""
     try:
         return inputs.bounds.to_space()
     except ValueError:
-        # The sidebar shows the bounds error.
+        # The space section shows the bounds error.
         return None
 
 
@@ -647,7 +657,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
     try:
         space = inputs.bounds.to_space()
     except ValueError:
-        # The sidebar shows the bounds error.
+        # The space section shows the bounds error.
         pass
 
     st.markdown(t("augment.existing"))
@@ -735,7 +745,7 @@ def _select_tab(inputs: SharedInputs) -> None:
     try:
         space = inputs.bounds.to_space()
     except ValueError:
-        # The sidebar shows the bounds error.
+        # The space section shows the bounds error.
         pass
 
     source = st.radio(
@@ -944,7 +954,7 @@ def _candidates_input(
     """Render the candidates uploader and return the candidates or an error.
 
     The uploaded file is kept (name and content) and read with the current
-    sidebar space on every run, so a changed space is checked at once.
+    search space on every run, so a changed space is checked at once.
     Removing it from the uploader drops it.
     """
     import streamlit as st
@@ -1046,7 +1056,7 @@ class _PointsKeys:
     The keys hold the base rows of the points table and its version (a new
     version discards the editor's edits), the column labels the editor was
     last rendered with, the uploader, an upload waiting to be read with the
-    current space, an uploaded design whose space differs from the sidebar
+    current space, an uploaded design whose space differs from the search
     space, an upload that could not be read (while it stays selected), the
     messages to show next, and the buttons. All start with ``prefix``, so
     each tab keeps its own points.
@@ -1079,7 +1089,7 @@ def _existing_points_input(
 
     Returns the parsed points (an array, possibly without rows) and an empty
     string, or ``None`` and the error that prevents reading them. An upload
-    that could not be read, or a design whose space differs from the sidebar
+    that could not be read, or a design whose space differs from the search
     space, is such an error for as long as it stays selected in the uploader,
     so the table it was meant to replace is not used by mistake; **Keep the
     current table** dismisses it.
@@ -1367,10 +1377,10 @@ def _load_points(
 
 
 def _resolve_space_mismatch(keys: _PointsKeys, space: api.Space) -> str:
-    """Show an uploaded design whose space differs from the sidebar space.
+    """Show an uploaded design whose space differs from the search space.
 
     Returns the mismatch error, or an empty string when there is none. Once
-    the sidebar space equals the design's space (by the button below or by
+    the search space equals the design's space (by the button below or by
     editing the bounds), the design's points are loaded. Until then the
     error blocks the input, unless **Keep the current table** dismisses it.
     """
@@ -1403,10 +1413,10 @@ def _resolve_space_mismatch(keys: _PointsKeys, space: api.Space) -> str:
 
 
 def _load_design_space(name: str, data: bytes, points: _PointsKeys | None) -> None:
-    """Load the space of an uploaded design into the sidebar bounds table.
+    """Load the space of an uploaded design into the bounds table.
 
     An error is shown with the existing-points input of ``points`` (dropping
-    its mismatched design), or with the sidebar bounds when it is ``None``.
+    its mismatched design), or with the bounds of the table when it is ``None``.
     """
     import streamlit as st
 
@@ -1480,107 +1490,164 @@ def space_input(prefix: str) -> state.BoundsInput:
     )
     st.session_state.setdefault(keys.version, 0)
 
-    st.markdown(t("sidebar.bounds"), help=t("sidebar.bounds.help"))
     _clear_switched_cells(keys)
-    number_help = t("sidebar.bounds.number.help")
-    value = st.data_editor(
-        st.session_state[keys.rows],
-        key=keys.table(st.session_state[keys.version]),
-        num_rows="dynamic",
-        hide_index=True,
-        column_order=state.BOUNDS_COLUMNS,
-        column_config={
-            "name": st.column_config.TextColumn(
-                "name", help=t("sidebar.bounds.name.help")
-            ),
-            # The kinds are API names, the same in every language.
-            "kind": st.column_config.SelectboxColumn(
-                "kind",
-                options=state.PARAMETER_KINDS,
-                default=state.PARAMETER_KINDS[0],
-                required=True,
-                help=t("sidebar.bounds.kind.help"),
-            ),
-            "lower": st.column_config.NumberColumn(
-                "lower", format="%g", help=number_help
-            ),
-            "upper": st.column_config.NumberColumn(
-                "upper", format="%g", help=number_help
-            ),
-            "levels": st.column_config.TextColumn(
-                "levels", help=t("sidebar.bounds.levels.help")
-            ),
-        },
-    )
-    space: api.Space | None = None
-    reason: str | None = None
-    try:
-        rows = state.table_rows(value)
-    except ValueError as error:
-        _show_error(str(error))
-        rows = {}
-    bounds = state.BoundsInput(rows)
-    if rows:
+    label, invalid = _space_section_label(keys)
+    # Open at first, so the space is seen before a tab is used. The section
+    # does not track its state: a tracked one would rerun the script when
+    # opened or closed, stopping a computation in progress, and would skip
+    # its content (and so drop the table's edits) while closed. The browser
+    # keeps it open or closed across reruns; the key keeps it the same
+    # element when its label changes.
+    with st.expander(
+        label,
+        expanded=True,
+        key=keys.section,
+        icon=":material/error:" if invalid else None,
+    ):
+        st.markdown(t("sidebar.bounds"), help=t("sidebar.bounds.help"))
+        number_help = t("sidebar.bounds.number.help")
+        value = st.data_editor(
+            st.session_state[keys.rows],
+            key=keys.table(st.session_state[keys.version]),
+            num_rows="dynamic",
+            hide_index=True,
+            column_order=state.BOUNDS_COLUMNS,
+            column_config={
+                "name": st.column_config.TextColumn(
+                    "name", help=t("sidebar.bounds.name.help"), width=130
+                ),
+                # The kinds are API names, the same in every language.
+                "kind": st.column_config.SelectboxColumn(
+                    "kind",
+                    options=state.PARAMETER_KINDS,
+                    default=state.PARAMETER_KINDS[0],
+                    required=True,
+                    help=t("sidebar.bounds.kind.help"),
+                    width=105,
+                ),
+                "lower": st.column_config.NumberColumn(
+                    "lower", format="%g", help=number_help, width=75
+                ),
+                "upper": st.column_config.NumberColumn(
+                    "upper", format="%g", help=number_help, width=75
+                ),
+                # Fixed widths fit the first four columns into a narrow main
+                # area; the levels hold JSON arrays, the longest cells.
+                "levels": st.column_config.TextColumn(
+                    "levels", help=t("sidebar.bounds.levels.help"), width="large"
+                ),
+            },
+        )
+        space: api.Space | None = None
+        reason: str | None = None
         try:
-            space = bounds.to_space()
+            rows = state.table_rows(value)
         except ValueError as error:
-            reason = str(error)
-    # A container of its own keeps the expander below in place (and so open)
-    # when these messages come and go.
-    notes = st.container()
-    misaligned = state.misaligned_rows(rows)
-    if misaligned:
-        # Streamlit drops pasted cells that do not fit their column, so a
-        # misaligned paste is recognized by the names it leaves.
-        notes.warning(
-            t(
-                "sidebar.bounds.misaligned",
-                rows=", ".join(str(number) for number in misaligned),
+            _show_error(str(error))
+            rows = {}
+        bounds = state.BoundsInput(rows)
+        if rows:
+            try:
+                space = bounds.to_space()
+            except ValueError as error:
+                reason = str(error)
+        # A container of its own keeps the expander below in place (and so open)
+        # when these messages come and go.
+        notes = st.container()
+        misaligned = state.misaligned_rows(rows)
+        if misaligned:
+            # Streamlit drops pasted cells that do not fit their column, so a
+            # misaligned paste is recognized by the names it leaves.
+            notes.warning(
+                t(
+                    "sidebar.bounds.misaligned",
+                    rows=", ".join(str(number) for number in misaligned),
+                )
             )
-        )
-    if reason is not None:
-        notes.caption(t("sidebar.bounds.invalid", message=reason))
+        if reason is not None:
+            notes.caption(t("sidebar.bounds.invalid", message=reason))
 
-    with st.expander(t("sidebar.bounds.fill")):
-        st.number_input(
-            t("sidebar.bounds.fill.n_dim"),
-            min_value=1,
-            value=state.DEFAULT_N_DIM,
-            step=1,
-            key=keys.fill_n_dim,
-        )
-        columns = st.columns(2)
-        columns[0].number_input(
-            t("sidebar.bounds.fill.lower"), value=0.0, format="%g", key=keys.fill_lower
-        )
-        columns[1].number_input(
-            t("sidebar.bounds.fill.upper"), value=1.0, format="%g", key=keys.fill_upper
-        )
-        st.button(
-            t("sidebar.bounds.fill.button"),
-            on_click=_fill_table,
-            args=(keys,),
-            key=keys.fill,
-        )
-        st.file_uploader(
-            t("sidebar.bounds.upload"),
-            type=["json"],
-            help=t("sidebar.bounds.upload.help"),
-            key=keys.upload,
-            on_change=_load_table,
-            args=(keys,),
-        )
-        _space_download(space, keys)
-    message = st.session_state.pop(keys.message, None)
-    if isinstance(message, tuple):
-        kind, text = message
-        if kind == "error":
-            _show_error(text)
-        elif kind == "info":
-            st.caption(text)
-        else:
-            st.success(text)
+        with st.expander(t("sidebar.bounds.fill")):
+            st.number_input(
+                t("sidebar.bounds.fill.n_dim"),
+                min_value=1,
+                value=state.DEFAULT_N_DIM,
+                step=1,
+                key=keys.fill_n_dim,
+            )
+            columns = st.columns(2)
+            columns[0].number_input(
+                t("sidebar.bounds.fill.lower"),
+                value=0.0,
+                format="%g",
+                key=keys.fill_lower,
+            )
+            columns[1].number_input(
+                t("sidebar.bounds.fill.upper"),
+                value=1.0,
+                format="%g",
+                key=keys.fill_upper,
+            )
+            st.button(
+                t("sidebar.bounds.fill.button"),
+                on_click=_fill_table,
+                args=(keys,),
+                key=keys.fill,
+            )
+            st.file_uploader(
+                t("sidebar.bounds.upload"),
+                type=["json"],
+                help=t("sidebar.bounds.upload.help"),
+                key=keys.upload,
+                on_change=_load_table,
+                args=(keys,),
+            )
+            _space_download(space, keys)
+        message = st.session_state.pop(keys.message, None)
+        if isinstance(message, tuple):
+            kind, text = message
+            if kind == "error":
+                _show_error(text)
+            elif kind == "info":
+                st.caption(text)
+            else:
+                st.success(text)
     return bounds
+
+
+def _space_section_label(keys: _SpaceKeys) -> tuple[str, bool]:
+    """Return the label of the space section, and whether the table is invalid.
+
+    The label is needed before the table editor is created, so it is read
+    from the editor's base rows and its pending edits, as the editor will
+    show them. It gives the number of dimensions and their first names
+    (unnamed rows are named ``x0, x1, ...``), or says that the table is not
+    a valid space.
+    """
+    import streamlit as st
+
+    version = st.session_state.get(keys.version, 0)
+    try:
+        rows = state.apply_table_edits(
+            st.session_state[keys.rows], st.session_state.get(keys.table(version))
+        )
+        space = state.BoundsInput(rows).to_space()
+    except ValueError:
+        return t("space.section", summary=t("space.section.invalid")), True
+    if space.n_dim == 1:
+        dimensions = t("space.section.dimension")
+    else:
+        dimensions = t("space.section.dimensions", n_dim=space.n_dim)
+    names = ", ".join(_escape_markdown(name) for name in space.names[:SECTION_NAMES])
+    if space.n_dim > SECTION_NAMES:
+        names += ", …"
+    summary = t("space.section.names", dimensions=dimensions, names=names)
+    return t("space.section", summary=summary), False
+
+
+def _escape_markdown(text: str) -> str:
+    """Escape the characters that Streamlit's Markdown labels would format."""
+    return "".join(f"\\{char}" if char in MARKDOWN_SPECIAL else char for char in text)
 
 
 def _space_download(space: api.Space | None, keys: _SpaceKeys) -> None:
@@ -1619,6 +1686,7 @@ class _SpaceKeys:
         self.download = f"{prefix}:download"
         self.message = f"{prefix}:message"
         self.seen = f"{prefix}:seen"
+        self.section = f"{prefix}:section"
         self._prefix = prefix
 
     def table(self, version: int) -> str:
@@ -1738,7 +1806,7 @@ def _maxpro_runtime_warning(
     try:
         n_dim = bounds.to_space().n_dim
     except ValueError:
-        # The sidebar shows the bounds error.
+        # The space section shows the bounds error.
         return
     estimate = runtime.maxpro_slow_estimate(
         n_new, n_dim, config_values, n_existing=n_existing, repeats=repeats

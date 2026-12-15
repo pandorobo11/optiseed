@@ -50,7 +50,7 @@ PointRows = dict[str, list[object]]
 
 
 class SpaceMismatchError(ValueError):
-    """An uploaded design whose space differs from the sidebar space.
+    """An uploaded design whose space differs from the search space.
 
     Parameters
     ----------
@@ -438,7 +438,7 @@ def read_points_file(
     data : bytes
         File content.
     space : Space
-        Space of the sidebar. A CSV header must equal its names and its
+        Search space of the space section. A CSV header must equal its names and its
         values must lie within its bounds; a design must have this space.
 
     Returns
@@ -472,17 +472,16 @@ def read_points_file(
                 # Names and bounds cannot tell kinds or level orders apart.
                 detail = (
                     f"the design has parameters {design.space.parameters}, the "
-                    f"sidebar has parameters {space.parameters}."
+                    f"search space has parameters {space.parameters}."
                 )
             else:
                 detail = (
                     f"the design has names {list(design.space.names)} and bounds "
-                    f"{design.space.bounds.tolist()}, the sidebar has names "
+                    f"{design.space.bounds.tolist()}, the search space has names "
                     f"{list(space.names)} and bounds {space.bounds.tolist()}."
                 )
             raise SpaceMismatchError(
-                f"the space of {name!r} differs from the space in the sidebar: "
-                + detail,
+                f"the space of {name!r} differs from the search space: " + detail,
                 design.space,
             )
         return np.array(design.points, dtype=np.float64)
@@ -633,7 +632,7 @@ def build_augment_request(
     n_new : int
         Value of the number-of-new-points widget.
     space : Space
-        Search space of the sidebar.
+        Search search space.
     method : str
         Selected method; one of :func:`optiseed.api.list_augment_methods`.
     config_values : Mapping of str to object

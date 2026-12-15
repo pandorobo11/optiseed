@@ -73,3 +73,23 @@ def text_space(text: str) -> api.Space:
             for column in ("name", "kind", "lower", "upper")
         }
     )
+
+
+def space_section(app: AppTest) -> Any:
+    """Return the collapsible search-space section above the tabs.
+
+    It holds the bounds table, its messages and the fill, load and save
+    expander; it is the first expander of the main area.
+    """
+    section = app.main.expander[0]
+    assert section.label.startswith(("Search space", "探索空間"))
+    return section
+
+
+def tab_downloads(app: AppTest) -> list[Any]:
+    """Return the download buttons of the main area other than the space's."""
+    return [
+        button
+        for button in app.main.get("download_button")
+        if button.key != f"{SPACE_PREFIX}:download"
+    ]

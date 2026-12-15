@@ -14,7 +14,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
-from gui_bounds import set_bounds, table_space, text_space
+from gui_bounds import set_bounds, tab_downloads, table_space, text_space
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
@@ -319,11 +319,11 @@ def test_augment_upload_problems_in_japanese() -> None:
     # The library message stays in English; the guidance is translated.
     assert error.startswith("エラー: the space of 'old.json'")
     assert error.endswith(
-        "]]. 既存点はサイドバーの探索空間に属している必要があります。計画の探索空間を"
-        "サイドバーに読み込むか、サイドバーで範囲を編集してください。"
+        "]]. 既存点は探索空間に属している必要があります。計画の探索空間を"
+        "範囲の表に読み込むか、範囲を編集してください。"
     )
     assert app.button(key="augment:load_space").label == (
-        "old.json の探索空間をサイドバーに読み込む"
+        "old.json の探索空間を範囲の表に読み込む"
     )
     assert app.button(key="augment:keep").label == "現在の表を維持"
     assert any(
@@ -342,14 +342,14 @@ def test_augment_upload_problems_in_japanese() -> None:
     set_bounds(app, "a, 0, 1")
     app.run()
     assert _texts(app.tabs[2], "warning") == [
-        "既存点は 2 列ですが、サイドバーの探索空間は 1 次元です。探索空間を元に"
+        "既存点は 2 列ですが、探索空間は 1 次元です。探索空間を元に"
         "戻すか、既存点をクリアしてください。"
     ]
     assert app.button(key="augment:clear").label == "既存点をクリア"
     # Invalid bounds.
     set_bounds(app, "a, 1, 0")
     app.run()
-    assert "既存点を入力するには、サイドバーの範囲を修正してください。" in _texts(
+    assert "既存点を入力するには、探索空間の範囲を修正してください。" in _texts(
         app.tabs[2], "info"
     )
 
@@ -371,11 +371,7 @@ def _select_generated(app: AppTest) -> selection.SelectResult:
 def test_select_tab_generated_in_japanese() -> None:
     app = _app()
     assert app.tabs[3].label == "選択"
-    assert (
-        app.tabs[3]
-        .caption[0]
-        .value.startswith("サイドバーの探索空間で生成した候補プール")
-    )
+    assert app.tabs[3].caption[0].value.startswith("探索空間で生成した候補プール")
     source = app.radio(key="select:source")
     assert source.label == "候補点"
     assert source.options == ["探索空間内に生成", "CSV または JSON をアップロード"]
@@ -491,21 +487,21 @@ def test_select_tab_uploaded_in_japanese() -> None:
     error = _texts(app.tabs[3], "error")[0]
     assert error.startswith("エラー: the space of 'old.json'")
     assert error.endswith(
-        "]]. 候補点はサイドバーの探索空間に属している必要があります。計画の探索空間を"
-        "サイドバーに読み込むか、サイドバーで範囲を編集してください。"
+        "]]. 候補点は探索空間に属している必要があります。計画の探索空間を"
+        "範囲の表に読み込むか、範囲を編集してください。"
     )
     _switch(app, "en")
     assert _texts(app.tabs[3], "error")[0].endswith(
-        "]]. The candidates must belong to the space in the sidebar; load the "
-        "design's space into the sidebar or edit the bounds there."
+        "]]. The candidates must belong to the search space; load the "
+        "design's space into the bounds table or edit the bounds."
     )
     _switch(app, "ja")
     assert app.button(key="select:candidates:load_space").label == (
-        "old.json の探索空間をサイドバーに読み込む"
+        "old.json の探索空間を範囲の表に読み込む"
     )
     set_bounds(app, "a, 1, 0")
     app.run()
-    assert "old.json の候補点を読み込むには、サイドバーの範囲を修正してください。" in (
+    assert "old.json の候補点を読み込むには、探索空間の範囲を修正してください。" in (
         _texts(app.tabs[3], "info")
     )
 
@@ -621,7 +617,7 @@ def _assert_kept(app: AppTest, results: dict[str, Any]) -> None:
     for tab in app.tabs:
         assert not any("入力が変更されました" in text for text in _texts(tab, "info"))
         assert not any("Inputs changed" in text for text in _texts(tab, "info"))
-    assert len(app.main.get("download_button")) == 2 + (3 + 2 * 3) + 3 + 4
+    assert len(tab_downloads(app)) == 2 + (3 + 2 * 3) + 3 + 4
 
 
 def test_round_trips_keep_inputs_and_results_on_every_tab() -> None:

@@ -1,6 +1,6 @@
 """End-to-end tests of the GUI with mixed spaces, driven by ``AppTest``.
 
-A mixed space is typed into the sidebar table (kind, bounds and JSON
+A mixed space is typed into the bounds table (kind, bounds and JSON
 levels) or loaded from a file. The designs, comparisons, augmentations and
 selections made through the widgets must equal the library results, and
 the tables show labels rather than codes.
@@ -15,6 +15,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
+from gui_bounds import space_section
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
@@ -78,7 +79,7 @@ def _space_json(space: api.Space, tmp_path: Path) -> bytes:
 
 
 def _app(tmp_path: Path, space: api.Space = SPACE) -> AppTest:
-    """Return the page with ``space`` loaded into the sidebar table."""
+    """Return the page with ``space`` loaded into the bounds table."""
     app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
     app.run()
     app.file_uploader(key="space:upload").upload(
@@ -452,7 +453,7 @@ def test_uploaded_design_of_other_levels_offers_its_space(tmp_path: Path) -> Non
         "existing.json", state.design_json(design), "application/json"
     ).run()
     (error,) = _errors(app)
-    assert "differs from the space in the sidebar: the design has parameters" in error
+    assert "differs from the search space: the design has parameters" in error
     app.button(key="augment:load_space").click().run()
     assert not app.exception
     assert app.session_state["space:rows"]["levels"][3] == '["c", "b", "a"]'
@@ -884,7 +885,9 @@ def test_mixed_space_download_matches_save_space_and_loads_back(
 ) -> None:
     app = _app(tmp_path)
     (button,) = [
-        b for b in app.sidebar.get("download_button") if b.key == "space:download"
+        b
+        for b in space_section(app).get("download_button")
+        if b.key == "space:download"
     ]
     assert not button.proto.disabled
     data = _download_bytes(media, button)
@@ -980,7 +983,7 @@ def test_generated_design_stays_stale_while_a_mixed_space_is_invalid(
     assert len(app.tabs[0].dataframe) == 0
     # Pressing Generate would not help: the bounds are what to fix.
     assert [info.value for info in app.tabs[0].info] == [
-        "Fix the bounds in the sidebar first."
+        "Fix the bounds in the search space first."
     ]
 
 

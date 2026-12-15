@@ -295,12 +295,10 @@ def test_mismatched_design_offers_its_space() -> None:
     _upload(app, "pool.json", state.design_json(design))
     errors = _errors(app)
     assert len(errors) == 1
-    assert (
-        "the space of 'pool.json' differs from the space in the sidebar" in (errors[0])
-    )
+    assert "the space of 'pool.json' differs from the search space" in (errors[0])
     assert errors[0].endswith(
-        "]]. The candidates must belong to the space in the sidebar; load the "
-        "design's space into the sidebar or edit the bounds there."
+        "]]. The candidates must belong to the search space; load the "
+        "design's space into the bounds table or edit the bounds."
     )
     app.button(key="select_run").click().run()
     assert _errors(app) == errors  # not repeated
@@ -365,7 +363,7 @@ def test_select_without_candidates_or_with_invalid_bounds() -> None:
     app.run()
     assert any("to read the candidates of candidates.csv" in i for i in _infos(app))
     app.button(key="select_run").click().run()
-    assert "Fix the bounds in the sidebar first." in _errors(app)[0]
+    assert "Fix the bounds in the search space first." in _errors(app)[0]
     set_bounds(app, BOUNDS_TEXT)
     app.run()
     assert _select(app).selection == api.select(CANDIDATES, N_SELECT, space=SPACE)

@@ -12,7 +12,7 @@ import pytest
 
 pytest.importorskip("streamlit")
 
-from gui_bounds import set_bounds, table_space, text_space
+from gui_bounds import set_bounds, space_section, table_space, text_space
 from streamlit.proto.WidgetStates_pb2 import WidgetState
 from streamlit.runtime.context import ContextProxy
 from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
@@ -130,7 +130,7 @@ def test_selector_switches_language_and_keeps_inputs_and_results() -> None:
     assert app.session_state["design"] is design
     assert app.subheader[0].value == "9 点（lhs）"
     assert app.radio(key="plot_coordinates").options == ["実座標", "単位超立方体"]
-    assert "範囲" in [markdown.value for markdown in app.sidebar.markdown]
+    assert "範囲" in [markdown.value for markdown in space_section(app).markdown]
 
     app.radio(key="language").set_value("en").run()
     _assert_language(app, "en")
@@ -239,10 +239,12 @@ def test_bounds_file_message_in_japanese() -> None:
 def test_bounds_table_messages_in_japanese() -> None:
     app = _app({"lang": "ja"})
     (button,) = [
-        b for b in app.sidebar.get("download_button") if b.key == "space:download"
+        b
+        for b in space_section(app).get("download_button")
+        if b.key == "space:download"
     ]
     assert button.proto.label == "探索空間をダウンロード（JSON）"
-    assert app.sidebar.expander[0].label == "表の一括入力・読み込み・保存"
+    assert space_section(app).expander[0].label == "表の一括入力・読み込み・保存"
     app.session_state[_table_key(app)] = {
         "edited_rows": {1: {"name": "2", "upper": None}},
         "added_rows": [],
@@ -250,7 +252,7 @@ def test_bounds_table_messages_in_japanese() -> None:
     }
     app.run()
     assert not app.exception
-    assert [element.value for element in app.sidebar.warning] == [
+    assert [element.value for element in space_section(app).warning] == [
         "2 行目: 名前が数値か 'name' なので、貼り付けがずれている可能性が"
         "あります。5 列（name, kind, lower, upper, levels）を見出し行なしで、"
         "最初の name のセルから貼り付けてください。"
@@ -258,8 +260,8 @@ def test_bounds_table_messages_in_japanese() -> None:
     assert (
         "表はまだ有効な探索空間ではありません: row 2: expected a finite number for "
         "upper, got an empty cell"
-    ) in [element.value for element in app.sidebar.caption]
-    assert app.tabs[0].info[0].value == "先にサイドバーの範囲を修正してください。"
+    ) in [element.value for element in space_section(app).caption]
+    assert app.tabs[0].info[0].value == "先に探索空間の範囲を修正してください。"
 
 
 def _switch(app: AppTest, language: i18n.Language) -> None:
@@ -332,7 +334,7 @@ def test_language_change_reports_malformed_table_edits() -> None:
     version = app.session_state["space:version"]
     app.radio(key="language").set_value("ja").run()
     assert app.session_state["space:version"] == version
-    assert app.sidebar.error[0].value.startswith("エラー: ")
+    assert space_section(app).error[0].value.startswith("エラー: ")
 
 
 def _resent(app: AppTest, element: Any) -> str:

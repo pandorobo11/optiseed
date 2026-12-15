@@ -169,11 +169,12 @@ def _paste_bounds(page: Any, tsv: str) -> None:
 
 
 def _downloaded_space(page: Any, tmp_path: Path) -> api.Space:
-    """Download the sidebar's space JSON and return the space it holds."""
-    sidebar = page.get_by_test_id("stSidebar")
-    button = sidebar.get_by_test_id("stDownloadButton").locator("button").first
+    """Download the space JSON of the space section and return its space."""
+    section = page.locator(_key("space:section"))
+    button = section.get_by_test_id("stDownloadButton").locator("button").first
     if not button.is_visible():
-        sidebar.get_by_test_id("stExpander").locator("summary").first.click()
+        # The fill, load and save expander nested in the section.
+        section.get_by_test_id("stExpander").locator("summary").nth(1).click()
         _settle(page)
     assert button.is_enabled()
     with page.expect_download() as download:
@@ -276,10 +277,10 @@ EXISTING_CSV = "width,height\n-4,110\n0,150\n3.5,190\n"
 
 
 def _warnings(page: Any) -> list[str]:
-    sidebar = page.get_by_test_id("stSidebar")
+    section = page.locator(_key("space:section"))
     return [
         str(text)
-        for text in sidebar.get_by_test_id("stAlertContentWarning").all_inner_texts()
+        for text in section.get_by_test_id("stAlertContentWarning").all_inner_texts()
     ]
 
 
@@ -315,6 +316,38 @@ def test_pasted_rows_fill_the_table_and_download_as_space_json(
     _paste_bounds(page, "0\t1\n2\t3")
     assert len(_warnings(page)) == 1
     assert _warnings(page)[0].startswith("Row(s) 1, 2: the name is a number")
+
+
+def test_space_section_keeps_its_open_state_across_reruns(page: Any, url: str) -> None:
+    page.goto(f"{url}/?lang=en")
+    _settle(page)
+    section = page.locator(
+        f"details{_key('space:section')}, {_key('space:section')} details"
+    ).first
+    summary = section.locator("summary").first
+    assert section.get_attribute("open") is not None
+    assert "Search space (2 dimensions: x0, x1)" in summary.inner_text()
+    summary.click()
+    _settle(page)
+    assert section.get_attribute("open") is None
+    # A rerun from another input, and one that changes the section's label.
+    _fill(page, "n_samples", "12")
+    assert section.get_attribute("open") is None
+    _click(page, "language", "日本語")
+    _settle(page)
+    assert "探索空間（2 次元: x0, x1）" in summary.inner_text()
+    assert section.get_attribute("open") is None
+    summary.click()
+    _settle(page)
+    assert section.get_attribute("open") is not None
+    # Fill the table with three dimensions: the label changes while open.
+    section.locator("summary").nth(1).click()
+    _settle(page)
+    _fill(page, "space:fill_n_dim", "3")
+    page.get_by_role("button", name="表に入力").click()
+    _settle(page)
+    assert "探索空間（3 次元: x0, x1, x2）" in summary.inner_text()
+    assert section.get_attribute("open") is not None
 
 
 def _panel_text(page: Any) -> str:

@@ -278,9 +278,9 @@ def test_request_rejects_mismatched_sources() -> None:
     with pytest.raises(ValueError, match="got none"):
         _request(candidates=None)
     other = api.Space(SPACE.bounds, ("u", "v"))
-    with pytest.raises(ValueError, match="pool request for the space"):
+    with pytest.raises(ValueError, match="pool request for the search space"):
         _request(candidates=None, pool=pool, space=other)
-    with pytest.raises(ValueError, match="constraint for the space"):
+    with pytest.raises(ValueError, match="constraint for the search space"):
         _request(constraint=CONSTRAINT, space=other)
 
 

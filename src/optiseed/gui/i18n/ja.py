@@ -19,6 +19,12 @@ MESSAGES: Final[dict[str, str]] = {
     "tab.compare": "手法の比較",
     "tab.augment": "追加配置",
     "tab.select": "選択",
+    # Search-space section of the main area.
+    "space.section": "探索空間（{summary}）",
+    "space.section.dimension": "1 次元",
+    "space.section.dimensions": "{n_dim} 次元",
+    "space.section.names": "{dimensions}: {names}",
+    "space.section.invalid": "まだ有効な空間ではありません",
     # Sidebar.
     "sidebar.header": "設定",
     "sidebar.n_samples": "点の数",
@@ -82,7 +88,7 @@ MESSAGES: Final[dict[str, str]] = {
     "common.constrained_hint": (
         "制約が必要な場合は、「選択」タブで制約領域の中に点を生成できます。"
     ),
-    "common.invalid_bounds": "先にサイドバーの範囲を修正してください。",
+    "common.invalid_bounds": "先に探索空間の範囲を修正してください。",
     "common.no_candidates": (
         "先に候補点のファイル（CSV または計画の JSON）をアップロードしてください。"
     ),
@@ -245,24 +251,24 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.topic.api": "Python API（英語）",
     # Shared result captions.
     "common.scatter_shapes": "散布図では既存点を白抜きの四角で表示します。",
-    "common.load_space": "{name} の探索空間をサイドバーに読み込む",
+    "common.load_space": "{name} の探索空間を範囲の表に読み込む",
     # Existing-points input (Augment and Select tabs).
     "points.upload": "点の CSV または計画の JSON を読み込む",
     "points.upload.help": (
-        "ヘッダー行がサイドバーの探索空間の次元名と一致する点の CSV（optiseed "
-        "が書き出す形式）、またはサイドバーと同じ探索空間で optiseed が保存した"
+        "ヘッダー行が探索空間の次元名と一致する点の CSV（optiseed "
+        "が書き出す形式）、または同じ探索空間で optiseed が保存した"
         "計画の JSON です。読み込むと下の表を置き換えます。"
     ),
     "points.fix_bounds.pending": (
-        "{name} を読み込んで既存点を入力するには、サイドバーの範囲を修正してください。"
+        "{name} を読み込んで既存点を入力するには、探索空間の範囲を修正してください。"
     ),
-    "points.fix_bounds": "既存点を入力するには、サイドバーの範囲を修正してください。",
+    "points.fix_bounds": "既存点を入力するには、探索空間の範囲を修正してください。",
     "points.mismatch.hint": (
-        "既存点はサイドバーの探索空間に属している必要があります。計画の探索空間を"
-        "サイドバーに読み込むか、サイドバーで範囲を編集してください。"
+        "既存点は探索空間に属している必要があります。計画の探索空間を"
+        "範囲の表に読み込むか、範囲を編集してください。"
     ),
     "points.column_mismatch": (
-        "既存点は {n_columns} 列ですが、サイドバーの探索空間は {n_dim} 次元です。"
+        "既存点は {n_columns} 列ですが、探索空間は {n_dim} 次元です。"
         "探索空間を元に戻すか、既存点をクリアしてください。"
     ),
     "points.clear_all": "既存点をクリア",
@@ -280,7 +286,7 @@ MESSAGES: Final[dict[str, str]] = {
     "points.loaded": "{name} から {n} 点を読み込みました。",
     # Compare methods tab.
     "compare.caption": (
-        "選択したすべての手法で、サイドバーの点の数・探索空間・シードを使って"
+        "選択したすべての手法で、探索空間とサイドバーの点の数・シードを使って"
         "サンプリングし、品質指標を比較します。"
     ),
     "compare.methods": "手法",
@@ -356,7 +362,7 @@ MESSAGES: Final[dict[str, str]] = {
     # Augment tab.
     "augment.caption": (
         "既存点を変えずに、その周りに空間充填性の高い新しい点を追加配置します。"
-        "サイドバーの範囲とシードを使います。"
+        "探索空間とサイドバーのシードを使います。"
     ),
     "augment.existing": "**既存点**",
     "augment.n_new": "新しい点の数",
@@ -384,14 +390,14 @@ MESSAGES: Final[dict[str, str]] = {
     "augment.download.new": "新しい点をダウンロード（CSV）",
     # Select tab.
     "select.caption": (
-        "サイドバーの探索空間で生成した候補プール（制約は任意）またはアップロード"
+        "探索空間で生成した候補プール（制約は任意）またはアップロード"
         "したファイルから、空間充填性の高い点を選択します。選択は決定的で、"
         "下の専用の点の数を使います。"
     ),
     "select.docs": "選択について",
     "select.source": "候補点",
     "select.source.help": (
-        "探索空間内に生成: サイドバーの探索空間でスクランブルした Sobol' 列から"
+        "探索空間内に生成: 探索空間でスクランブルした Sobol' 列から"
         "実行可能な点をサンプリングします。アップロード: 点の CSV または計画の"
         " JSON から候補点を読み込みます（生成に切り替えるとアップロードした"
         "ファイルは消去されます）。"
@@ -401,7 +407,7 @@ MESSAGES: Final[dict[str, str]] = {
     "select.constraints": "制約（任意）",
     "select.constraints.help": (
         "1 行に 1 つの条件を入力します。すべての条件を満たす必要があります。"
-        "次元はサイドバーの名前（空白や記号を含む名前は "
+        "次元は探索空間の名前（空白や記号を含む名前は "
         "`` `temperature [K]` `` のようにバッククォートで囲みます）か、0 始まりの"
         "番号（`x[0]`、`x[1]`、...）で参照します。使える演算子: `+`、`-`、"
         "`*`、`/`、`**`、比較 `<`、`<=`、`>`、`>=`（`0 <= a - b <= 3` のような"
@@ -419,17 +425,17 @@ MESSAGES: Final[dict[str, str]] = {
     "select.constraints.docs": "制約の文法",
     "select.candidates.upload": "候補点の CSV または計画の JSON を読み込む",
     "select.candidates.upload.help": (
-        "ヘッダー行がサイドバーの探索空間の次元名と一致する点の CSV（optiseed "
-        "が書き出す形式）、またはサイドバーと同じ探索空間で optiseed が保存した"
+        "ヘッダー行が探索空間の次元名と一致する点の CSV（optiseed "
+        "が書き出す形式）、または同じ探索空間で optiseed が保存した"
         "計画の JSON です。各行が候補点で、ファイルの順に 0 から番号が付きます。"
     ),
     "select.candidates.fix_bounds": (
-        "{name} の候補点を読み込むには、サイドバーの範囲を修正してください。"
+        "{name} の候補点を読み込むには、探索空間の範囲を修正してください。"
     ),
     "select.candidates.count": "{name} から候補点 {n} 個。",
     "select.candidates.mismatch.hint": (
-        "候補点はサイドバーの探索空間に属している必要があります。計画の探索空間を"
-        "サイドバーに読み込むか、サイドバーで範囲を編集してください。"
+        "候補点は探索空間に属している必要があります。計画の探索空間を"
+        "範囲の表に読み込むか、範囲を編集してください。"
     ),
     "select.existing": "**既存点**（任意）",
     "select.existing.caption": (

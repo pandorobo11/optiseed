@@ -8,7 +8,13 @@ import numpy as np
 import numpy.typing as npt
 from scipy.stats import qmc
 
-from optiseed.core._mixed import capacity, decode_ids, draw_ids, from_grid
+from optiseed.core._mixed import (
+    capacity,
+    capacity_description,
+    decode_ids,
+    draw_ids,
+    from_grid,
+)
 from optiseed.core.constraint import ConstraintExpression, parse_constraint
 from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
@@ -160,14 +166,18 @@ def feasible_candidates(
                     np.concatenate(chunks), space, effective, evaluated, accepted, text
                 )
     if space._mixed:
-        reason = (
-            "exhausted finite space"
-            if evaluated == size_limit
-            else "evaluation budget exhausted"
-        )
+        if size_limit is not None and evaluated == size_limit:
+            noun = "point" if target == 1 else "points"
+            raise ValueError(
+                f"expected {target} feasible {noun}, got {collected} "
+                f"(evaluated {evaluated}, accepted {accepted}, unique {collected}). "
+                "The finite space is exhausted. "
+                f"{capacity_description(space, size_limit)} "
+                "Request fewer candidates or relax the constraint."
+            )
         raise ValueError(
             f"expected {target} feasible points, evaluated {evaluated}, "
-            f"accepted {accepted}, unique {collected}: {reason}"
+            f"accepted {accepted}, unique {collected}: evaluation budget exhausted"
         )
     raise ValueError(
         f"expected {target} feasible points, got {accepted} from {evaluated} "

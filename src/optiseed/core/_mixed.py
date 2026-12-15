@@ -22,12 +22,33 @@ def capacity(space: Space) -> int | None:
     )
 
 
+def capacity_description(space: Space, size: int, used: int = 0) -> str:
+    """Explain a finite product, omitting long lists of factors."""
+    total = str(size)
+    if 2 <= space.n_dim <= 6:
+        factors = " \u00d7 ".join(
+            str(_count(p)) for p in space.parameters if not isinstance(p, Continuous)
+        )
+        total = f"{factors} = {size}"
+    description = f"The space has {total} distinct combinations."
+    if used:
+        description += f" Existing points use {used}, leaving {size - used} available."
+    return description
+
+
 def check_capacity(space: Space, n: int, existing: Points | None = None) -> None:
     size = capacity(space)
     if size is not None:
-        remaining = size - (0 if existing is None else len(set(map(tuple, existing))))
+        used = 0 if existing is None else len(set(map(tuple, existing)))
+        remaining = size - used
         if n > remaining:
-            raise ValueError(f"expected at most {remaining} remaining rows, got {n}")
+            noun = "point" if remaining == 1 else "points"
+            if used:
+                noun = f"new {noun}"
+            raise ValueError(
+                f"expected at most {remaining} {noun}, got {n}. "
+                f"{capacity_description(space, size, used)}"
+            )
 
 
 def grid_index(b: int, m: int, g: int, t: int = 0) -> int:

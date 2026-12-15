@@ -25,6 +25,7 @@ from __future__ import annotations
 import numpy as np
 import numpy.typing as npt
 
+from optiseed.core._mixed import capacity, capacity_description
 from optiseed.core.config import SelectConfig
 from optiseed.core.space import Space
 from optiseed.core.validation import validate_positive_int
@@ -100,6 +101,14 @@ def select_indices(
             raise ValueError(f"invalid existing points: {error}") from error
     pool = selectable_rows(points, fixed)
     if count > pool.size:
+        size = capacity(space)
+        if size is not None:
+            used = 0 if fixed is None else len(set(map(tuple, fixed)))
+            raise ValueError(
+                f"expected n_samples <= {pool.size}, got {count}. "
+                f"{capacity_description(space, size, used)} "
+                f"The candidate pool covers {pool.size} of the available combinations."
+            )
         raise ValueError(
             f"expected n_samples <= {pool.size}, the number of distinct "
             f"candidates that differ from every existing point, got {count}"

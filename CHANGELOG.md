@@ -5,11 +5,19 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+The command line tool is removed in favor of the Python API and the GUI, and
+designs are easier to pass to optimization libraries.
+
 ### Added
 
 - Convert points to named parameter dictionaries with `Space.to_records`,
   `Design.to_records` and `Selection.to_records`. Use `Space.from_records` to
   bring evaluated points back into `augment` or `select`.
+- Manual page "Using designs with optimizers" (`docs/optimizers.rst`, English
+  and Japanese) with recipes for Optuna, BoTorch/GPyTorch, CMA-ES (`cma`),
+  pymoo, and `scipy.optimize`.
 
 - Define columns with `Continuous`, `Integer`, `Discrete`, `Categorical` and
   `Boolean` using `Space.from_parameters`. Mixed spaces support records, unit

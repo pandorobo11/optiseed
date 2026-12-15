@@ -32,8 +32,8 @@ optiseed is distributed through GitHub Releases, not PyPI. Install the wheel
 attached to a [release](../../releases):
 
 ```console
-pip install optiseed-0.1.0-py3-none-any.whl
-pip install "optiseed-0.1.0-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
+pip install optiseed-0.2.0-py3-none-any.whl
+pip install "optiseed-0.2.0-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
 ```
 
 ## Python quick start
@@ -143,9 +143,9 @@ All metrics are computed on the points mapped to the unit cube.
 
 ## Documentation
 
-The Sphinx manual in `docs/` covers usage, every method with references, the
-GUI, reproducibility, and the API reference. Build the English and Japanese
-manuals with:
+The Sphinx manual in `docs/` covers usage, optimizer recipes, every method with
+references, the GUI, reproducibility, and the API reference. Build the English
+and Japanese manuals with:
 
 ```console
 scripts/build-docs.sh

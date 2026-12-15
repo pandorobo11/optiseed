@@ -19,8 +19,8 @@ Python 3.12 以降が必要です。実行時の依存関係は `numpy` と `sci
 optiseed は PyPI ではなく GitHub Releases で配布しています。[リリース](../../releases)に添付された wheel をインストールしてください。
 
 ```console
-pip install optiseed-0.1.0-py3-none-any.whl
-pip install "optiseed-0.1.0-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
+pip install optiseed-0.2.0-py3-none-any.whl
+pip install "optiseed-0.2.0-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
 ```
 
 ## Python クイックスタート
@@ -117,7 +117,7 @@ optiseed-gui   # needs the gui extra (see Installation)
 
 ## ドキュメント
 
-`docs/` 以下の Sphinx マニュアルでは、使い方、参考文献付きの各手法解説、GUI、再現性、および API リファレンスを解説しています。英語版と日本語版のマニュアルは次のコマンドでビルドできます。
+`docs/` 以下の Sphinx マニュアルでは、使い方、最適化ライブラリとの連携レシピ、参考文献付きの各手法解説、GUI、再現性、および API リファレンスを解説しています。英語版と日本語版のマニュアルは次のコマンドでビルドできます。
 
 ```console
 scripts/build-docs.sh

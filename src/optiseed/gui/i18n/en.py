@@ -29,10 +29,11 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "sidebar.bounds": "Parameters",
     "sidebar.bounds.help": (
-        "One row per parameter. To paste from a spreadsheet, copy 5 columns "
-        "(name, kind, lower, upper, levels) without a header into the first "
-        "name cell. Only the five kinds and ASCII numbers are accepted. You "
-        "can also load or save a space JSON file below."
+        "One row per parameter. To paste from a spreadsheet, copy tab-separated "
+        "rows with 5 columns (name, kind, lower, upper, levels) and no header "
+        "row, and paste them into the first name cell; rows are added as "
+        "needed. kind accepts only the five kinds, and lower and upper only "
+        "ASCII numbers. You can also load or save a space JSON file below."
     ),
     "sidebar.bounds.name.help": (
         "Optional; give a name on every row or on none. Start a paste here."
@@ -49,8 +50,8 @@ MESSAGES: Final[dict[str, str]] = {
     "sidebar.bounds.levels.help": (
         "Comma-separated values: increasing numbers for discrete (0, 1, 3) or "
         "labels for categorical (low, high). Quote labels containing commas, "
-        'quotes, or edge spaces ("a, b", "12"" pipe"). JSON arrays are not '
-        "accepted."
+        'quotes, or edge spaces, and double each " inside them ("a, b", '
+        '"12"" pipe"). JSON arrays are not accepted.'
     ),
     "sidebar.bounds.fill": "Fill, load or save the table",
     "sidebar.bounds.fill.n_dim": "Dimensions",
@@ -237,7 +238,7 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.topic.home": "Home",
     "docs.topic.getting_started": "Getting started",
     "docs.topic.gui": "Graphical interface",
-    "docs.topic.methods": "Methods and metrics",
+    "docs.topic.methods": "Sampling methods",
     "docs.topic.choosing": "Choosing a method",
     "docs.topic.method": "Method: {method}",
     "docs.topic.metrics": "Quality metrics",

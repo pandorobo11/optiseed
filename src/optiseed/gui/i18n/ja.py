@@ -29,8 +29,9 @@ MESSAGES: Final[dict[str, str]] = {
     "sidebar.bounds": "パラメータ",
     "sidebar.bounds.help": (
         "1 行が 1 パラメータです。表計算ソフトから貼り付けるときは、5 列"
-        "（name, kind, lower, upper, levels）を見出し行なしで最初の name "
-        "セルに貼り付けます。5 種類の kind と半角数字だけを受け付けます。"
+        "（name, kind, lower, upper, levels）のタブ区切りの行を見出し行なしで"
+        "コピーし、最初の name セルに貼り付けます。行は必要に応じて追加されます。"
+        "kind は 5 種類だけ、lower と upper は半角数字だけを受け付けます。"
         "下のメニューから探索空間（JSON）の読み込み・保存もできます。"
     ),
     "sidebar.bounds.name.help": (
@@ -49,8 +50,8 @@ MESSAGES: Final[dict[str, str]] = {
     "sidebar.bounds.levels.help": (
         "カンマ区切りで入力します（discrete は 0, 1, 3 のような昇順の数値、"
         'categorical は low, high のようなラベル）。カンマ・"・前後の空白を'
-        '含むラベルは " で囲みます（例: "a, b", "12"" pipe"）。JSON 配列は'
-        "使えません。"
+        '含むラベルは " で囲み、ラベル内の " は "" と書きます（例: "a, b", '
+        '"12"" pipe"）。JSON 配列は使えません。'
     ),
     "sidebar.bounds.fill": "表の一括入力・読み込み・保存",
     "sidebar.bounds.fill.n_dim": "次元数",
@@ -232,7 +233,7 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.topic.home": "ホーム",
     "docs.topic.getting_started": "はじめに",
     "docs.topic.gui": "グラフィカルインターフェース（GUI）",
-    "docs.topic.methods": "手法と品質指標",
+    "docs.topic.methods": "サンプリング手法",
     "docs.topic.choosing": "手法の選び方",
     "docs.topic.method": "手法: {method}",
     "docs.topic.metrics": "品質指標",

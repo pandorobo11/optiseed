@@ -14,13 +14,19 @@ def _run(version: str, changelog: Path) -> subprocess.CompletedProcess[str]:
         [sys.executable, ROOT / "scripts/release-notes.py", version, changelog],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
 
 
 @pytest.mark.parametrize(
     ("version", "date"),
-    [("0.3.0", "2026-12-16"), ("0.2.0", "2026-12-15"), ("0.1.0", "2026-12-14")],
+    [
+        ("0.4.0", "2026-12-16"),
+        ("0.3.0", "2026-12-16"),
+        ("0.2.0", "2026-12-15"),
+        ("0.1.0", "2026-12-14"),
+    ],
 )
 def test_published_notes(version: str, date: str) -> None:
     changelog = ROOT / "CHANGELOG.md"

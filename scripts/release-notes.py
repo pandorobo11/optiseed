@@ -3,6 +3,7 @@
 
 import argparse
 import re
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -42,7 +43,8 @@ def _main() -> None:
         body.pop()
     if not body:
         parser.error(f"empty changelog section for {args.version}")
-    print("\n".join(body))
+    # Write UTF-8 regardless of the console encoding (cp1252 on Windows).
+    sys.stdout.buffer.write(("\n".join(body) + "\n").encode("utf-8"))
 
 
 if __name__ == "__main__":

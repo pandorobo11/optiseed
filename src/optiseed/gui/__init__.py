@@ -60,7 +60,7 @@ def main() -> None:
     except ValueError as error:
         raise SystemExit(f"optiseed-gui: error: {error}") from None
     if launcher.wants_help(arguments):
-        print(launcher.HELP_TEXT)
+        print(launcher.help_text(launcher.help_language(language, os.environ)))
         arguments = launcher.normalize_help(arguments)
     directory = launcher.find_documentation_directory()
     server = (

@@ -2303,10 +2303,18 @@ def _show_comparison(result: comparison.Comparison) -> None:
     else:
         indices = list(range(space.n_dim))
         x_dim = controls[1].selectbox(
-            "x", indices, index=0, format_func=lambda i: names[i], key="compare:x"
+            t("compare.x_axis"),
+            indices,
+            index=0,
+            format_func=lambda i: names[i],
+            key="compare:x",
         )
         y_dim = controls[2].selectbox(
-            "y", indices, index=1, format_func=lambda i: names[i], key="compare:y"
+            t("compare.y_axis"),
+            indices,
+            index=1,
+            format_func=lambda i: names[i],
+            key="compare:y",
         )
         dimensions = (x_dim,) if x_dim == y_dim else (x_dim, y_dim)
     if n_repeats > 1:

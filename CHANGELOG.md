@@ -5,6 +5,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Changed
+
+- `optiseed-gui --help` describes its options in Japanese when `--lang ja`,
+  `OPTISEED_GUI_LANGUAGE=ja`, or a Japanese terminal locale (`LC_ALL`,
+  `LC_MESSAGES`, or `LANG` starting with `ja`) chooses it. The help of
+  `streamlit run` that follows stays in English.
+- The GUI's **Compare methods** tab labels its plot axis selectors "x axis" and
+  "y axis" (x 軸 / y 軸 in Japanese), and the manual link to the GUI page is
+  named "GUI" in both languages.
+
 ## [0.4.0] - 2026-12-16
 
 The GUI and the manual use plainer wording for readers who are not

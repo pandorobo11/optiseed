@@ -186,9 +186,25 @@ def test_main_rejects_invalid_language(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_main_help_describes_language_option(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], option: str
 ) -> None:
+    for name in ("LC_ALL", "LC_MESSAGES", "LANG", i18n.LANGUAGE_ENV):
+        monkeypatch.delenv(name, raising=False)
     seen = _fake_streamlit(monkeypatch, [option])
     with pytest.raises(SystemExit):
         main()
-    assert "--lang {en,ja}" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert out.startswith("usage: optiseed-gui")
+    assert "--lang {en,ja}" in out
     # Streamlit's own help follows; `streamlit run` only knows --help.
     assert seen == [(["streamlit", "run", str(APP_PATH), "--help"], None)]
+
+
+def test_main_help_follows_the_language(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    monkeypatch.delenv("LC_ALL", raising=False)
+    monkeypatch.delenv("LC_MESSAGES", raising=False)
+    _fake_streamlit(monkeypatch, ["--lang", "ja", "--help"])
+    with pytest.raises(SystemExit):
+        main()
+    assert capsys.readouterr().out.startswith("使い方: optiseed-gui")

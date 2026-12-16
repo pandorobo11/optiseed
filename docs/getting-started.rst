@@ -18,12 +18,36 @@ To use the optional Streamlit GUI, install the ``gui`` extra:
 
    pip install "optiseed-0.3.0-py3-none-any.whl[gui]"
 
-Generating a design
--------------------
+Quick start with the GUI
+------------------------
 
-A design lives in a box-shaped search space defined by a
-:class:`~optiseed.api.Space`. Pass one ``(lower, upper)`` pair per dimension
-and optional dimension names:
+If you installed the ``gui`` extra, you can generate and inspect points in your
+browser without writing code. Start the app from a terminal:
+
+.. code-block:: console
+
+   optiseed-gui
+
+1. In the **Settings** sidebar, set **Number of points** and enter one row per
+   parameter in the **Bounds** table (``name``, ``kind``, ``lower``, ``upper``,
+   and ``levels``). You can also enter a **Seed**—the starting value of the
+   random number generator—or leave it blank to pick one automatically.
+2. On the **Generate** tab, choose a **Method** and press **Generate**.
+3. Check the generated points table, the **Distribution** plots, and the
+   **Quality** report.
+4. Save your results with **Download design (JSON)** or **Download points
+   (CSV)**.
+
+See :doc:`gui` for all tabs and options, including comparing methods side by
+side, adding points to existing results, and working with constraints.
+
+Generating points in Python
+---------------------------
+
+First, define your search space with :class:`~optiseed.api.Space`. Give one
+``(lower, upper)`` pair per parameter and optional parameter names, then call
+:func:`~optiseed.api.sample` to generate space-filling points (points spread
+evenly over the whole search space):
 
 .. doctest::
 
@@ -36,9 +60,9 @@ and optional dimension names:
    ...       (design.points <= space.bounds[:, 1])).all())
    True
 
-:func:`~optiseed.api.sample` returns a :class:`~optiseed.api.Design` holding
-the generated points together with the method, configuration, effective seed,
-and package versions:
+:func:`~optiseed.api.sample` returns a :class:`~optiseed.api.Design`—a
+generated set of points together with its method, settings, seed used, and
+package versions:
 
 .. doctest::
 
@@ -47,9 +71,8 @@ and package versions:
    >>> sorted(design.versions)
    ['numpy', 'optiseed', 'scipy']
 
-If you omit ``seed``, ``optiseed`` draws a fresh seed from operating-system
-entropy and saves it on ``design.seed`` so you can regenerate the same design
-later:
+If you omit ``seed``, ``optiseed`` picks a fresh random seed and stores it in
+``design.seed``. Passing that seed back later reproduces the same points:
 
 .. doctest::
 
@@ -61,11 +84,10 @@ later:
 Choosing and configuring a method
 ---------------------------------
 
-Call :func:`~optiseed.api.list_methods` to see all available sampling methods,
-or read :doc:`methods/choosing` for guidance on picking the right one for your
-problem. Each method has its own configuration dataclass, and leaving
-``config=None`` uses sensible defaults. To override specific fields by name,
-use :func:`~optiseed.api.make_config`:
+Call :func:`~optiseed.api.list_methods` to see all available methods, or read
+:doc:`methods/choosing` for help picking one. Leaving ``config=None`` uses
+sensible defaults for every method. To change individual options by name, use
+:func:`~optiseed.api.make_config`:
 
 .. doctest::
 
@@ -77,23 +99,14 @@ use :func:`~optiseed.api.make_config`:
    >>> optiseed.sample(5, space, "maxpro", config=config, seed=1).n_samples
    5
 
-Passing a config of the wrong type, an unknown method name, or an invalid value
-raises :class:`ValueError`:
-
-.. doctest::
-
-   >>> optiseed.sample(5, space, "gfp", config=optiseed.SobolConfig(), seed=1)
-   Traceback (most recent call last):
-   ...
-   ValueError: expected config of type GFPConfig for method 'gfp', got SobolConfig
-
 Evaluating quality
 ------------------
 
 :func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport`
 with five space-filling metrics (see :doc:`methods/metrics`). Before computing
-metrics, ``optiseed`` scales every dimension from its bounds to ``[0, 1]``
-(the unit cube) so that dimensions with very different ranges count equally:
+metrics, ``optiseed`` scales every parameter from its bounds to ``[0, 1]``
+(0–1 normalized coordinates) so parameters with very different ranges count
+equally:
 
 .. doctest::
 
@@ -103,7 +116,7 @@ metrics, ``optiseed`` scales every dimension from its bounds to ``[0, 1]``
    >>> report.min_distance > 0 and report.maxpro_criterion > 0
    True
 
-To evaluate points from another source—such as an existing CSV file—use
+To score points from another source—such as an existing CSV file—use
 :func:`~optiseed.api.evaluate_points`:
 
 .. doctest::
@@ -114,8 +127,8 @@ To evaluate points from another source—such as an existing CSV file—use
 Saving and loading
 ------------------
 
-``optiseed`` provides helpers to save and reload full designs (JSON), raw
-points (CSV with a header of dimension names), and search spaces (JSON):
+You can save and reload full designs (design JSON), raw points (points CSV with
+parameter names in the header), and search spaces (space JSON):
 
 .. doctest::
 
@@ -134,37 +147,40 @@ points (CSV with a header of dimension names), and search spaces (JSON):
    >>> header
    'length,angle'
 
-Design JSON files store the exact coordinates alongside the space, method,
-config, seed, and package versions so you can reload or inspect them later.
-See :doc:`reproducibility` for details on file formats and reproducibility
-guarantees.
+Design JSON files store the exact coordinates alongside the search space,
+method, settings, seed used, and package versions so you can reload or inspect
+them later. See :doc:`reproducibility` for file format details and
+reproducibility guarantees.
 
 Common workflows
 ----------------
 
-Once you are comfortable with basic sampling, explore the workflows that match
-your task:
+Once you are comfortable with generating and saving points, explore the
+workflows that match your task:
 
+- **Picking a method**: :doc:`methods/choosing` walks through a decision guide
+  and compares all five methods.
 - **Integer, discrete, categorical, and boolean parameters**:
-  :doc:`parameter-types` explains how to build mixed spaces with
-  :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and round-trip
-  typed records and files.
-- **Picking a method**: :doc:`methods/choosing` walks through a decision tree
-  and compares all five sampling methods.
-- **Adding points to existing experiments**: :doc:`augment` places new points
+  :doc:`parameter-types` explains how to build mixed spaces (search spaces with
+  at least one non-continuous parameter) with
+  :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and work
+  with typed records and files.
+- **Adding points to existing results**: :doc:`augment` places new points
   around results you already have.
-- **Sampling inside a constrained region**: :doc:`constraints` generates
-  feasible candidates and picks a well-spaced subset.
 - **Choosing from a grid or candidate pool**: :doc:`select` picks space-filling
   points from any finite list of allowed points.
-- **GUI**: explore designs interactively in the browser with :doc:`gui`.
+- **Generating points under constraints**: :doc:`constraints` generates
+  feasible candidates and picks a well-spaced subset.
+- **Connecting to an optimizer**: :doc:`optimizers` shows how to hand points to
+  Optuna, BoTorch, CMA-ES, pymoo, and SciPy.
+- **GUI**: explore points interactively in your browser with :doc:`gui`.
 
 Errors
 ------
 
-Invalid inputs—such as bad shapes, reversed bounds, unknown method names,
-out-of-range seeds, or malformed files—raise :class:`ValueError` with a
-message stating what was expected and what was received. Missing optional
-environment pieces, such as launching the GUI without the ``gui`` extra, raise
-:class:`RuntimeError` with installation instructions. File-system errors
-propagate as :class:`OSError`.
+Invalid inputs—such as bad shapes, reversed bounds, unknown method names, a
+config of the wrong type, out-of-range seeds, or malformed files—raise
+:class:`ValueError` with a message stating what was expected and what was
+received. Missing optional environment pieces, such as launching the GUI
+without the ``gui`` extra, raise :class:`RuntimeError` with installation
+instructions. File-system errors propagate as :class:`OSError`.

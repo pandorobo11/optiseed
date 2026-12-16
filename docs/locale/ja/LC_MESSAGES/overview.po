@@ -1,0 +1,138 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Overview"
+msgstr "概要"
+
+msgid "What is an initial design?"
+msgstr "初期点とは"
+
+msgid "Before an optimization algorithm can decide where to search next—or before you fit a surrogate model to a simulation—it needs a starting set of parameter combinations to evaluate. In ``optiseed``, a **design** is a generated set of points together with its settings and **seed** (the starting value of the random number generator)."
+msgstr "最適化アルゴリズムが次にどこを探索するか決める前や、シミュレーション結果から代理モデルを作る前には、最初に評価するパラメータの組み合わせ（初期点）が必要です。 ``optiseed`` では、生成した点と、その設定および **シード** （乱数の初期値）をまとめて 1 つの結果（ ``Design`` ）として扱います。"
+
+msgid "If those starting points are chosen at random or by hand, they often bunch up in some parts of the search space and leave large gaps in others. Near-duplicate points waste experiment or simulation budget, while empty gaps can hide good solutions. A **space-filling** initial design—points spread evenly over the whole search space—gives your optimizer a balanced view of the problem right from the start."
+msgstr "最初の点を手作業や単純な乱数で選ぶと、探索空間の一部に点が固まり、別の場所に大きな空白ができがちです。よく似た点ばかり試すと実験やシミュレーションの予算を無駄にしてしまい、大きな空白には良い解が隠れたままになります。 **空間充填** （探索空間全体にむらなく広がること）な初期点を使うと、最適化の最初から空間全体の様子をバランスよく把握できます。"
+
+msgid "Basic concepts"
+msgstr "基本の用語"
+
+msgid "Search space"
+msgstr "探索空間"
+
+msgid "The set of input parameters and the values each one is allowed to take. A search space with at least one parameter that is not continuous is called a **mixed space**."
+msgstr "入力パラメータのまとまりと、それぞれが取れる値の範囲や選択肢のことです。連続値以外のパラメータを 1 つ以上含む探索空間を **混合空間** と呼びます。"
+
+msgid "Parameter kinds"
+msgstr "パラメータの種類"
+
+msgid "Each parameter in a search space has one of five kinds (see :doc:`parameter-types`):"
+msgstr "探索空間の各パラメータは、次の 5 種類のいずれかです（ :doc:`parameter-types` を参照）。"
+
+msgid "**Continuous**: any real number between a lower and upper limit."
+msgstr "**連続値**: 下限と上限の間の任意の実数です。"
+
+msgid "**Integer**: whole numbers between a lower and upper limit."
+msgstr "**整数**: 下限と上限の間の整数です。"
+
+msgid "**Discrete**: a fixed list of increasing numbers."
+msgstr "**離散値**: 昇順に並べた特定の数値のリストです。"
+
+msgid "**Categorical**: named text choices with no numeric order."
+msgstr "**カテゴリ**: 数値の大小を持たない文字列の選択肢です。"
+
+msgid "**Boolean**: ``False`` or ``True``."
+msgstr "**真偽値**: ``False`` または ``True`` です。"
+
+msgid "For non-continuous parameters, the values a parameter can take are called its **levels**."
+msgstr "連続値以外のパラメータが取れる値を **水準** と呼びます。"
+
+msgid "Points"
+msgstr "点"
+
+msgid "The individual parameter combinations to evaluate—one row per experiment or simulation."
+msgstr "評価対象となるパラメータの組み合わせ 1 つ 1 つです。1 行が 1 回の実験やシミュレーションに対応します。"
+
+msgid "Design"
+msgstr "生成結果（Design）"
+
+msgid "A generated set of points together with the search space, method, settings, and seed used to create them."
+msgstr "生成した点に、作成時に使った探索空間・手法・設定・使用したシードをまとめたものです。"
+
+msgid "Seed"
+msgstr "シード"
+
+msgid "The starting value of the random number generator. Reusing the same seed with the same inputs reproduces the same points (see :doc:`reproducibility`)."
+msgstr "乱数の初期値です。同じ入力と同じシードを使えば、同じ点を再現できます（ :doc:`reproducibility` を参照）。"
+
+msgid "Quality metrics"
+msgstr "品質指標"
+
+msgid "Numbers that summarize how well a set of points covers the search space—such as how far apart the closest two points are, how big the largest empty gap is, and how well points stay spread out when you look at two parameters at a time (see :doc:`methods/metrics`)."
+msgstr "点群が探索空間をどれだけうまくカバーしているかを表す数値です。いちばん近い 2 点の距離、いちばん大きな空白の大きさ、2 つのパラメータだけを取り出して見たときの広がり具合などを測ります（ :doc:`methods/metrics` を参照）。"
+
+msgid "Typical workflow"
+msgstr "一般的なワークフロー"
+
+msgid "**Define the search space** with your parameter names, kinds, and limits or levels (:doc:`parameter-types`)."
+msgstr "**探索空間を定義する**: パラメータの名前、種類、範囲や水準を決めます（ :doc:`parameter-types` ）。"
+
+msgid "**Generate initial points** with a method that matches your goal (:doc:`methods/choosing`)."
+msgstr "**初期点を生成する**: 目的に合う手法を選んで点を作ります（ :doc:`methods/choosing` ）。"
+
+msgid "**Run your experiments or simulations** at those points."
+msgstr "**実験やシミュレーションを実行する**: 生成した各点で評価を行います。"
+
+msgid "**Hand the points and results to an optimizer** such as Optuna, BoTorch, CMA-ES, pymoo, or SciPy (:doc:`optimizers`)."
+msgstr "**最適化ライブラリに渡す**: 点と評価結果を Optuna、BoTorch、CMA-ES、pymoo、SciPy などの最適化ライブラリへ渡します（ :doc:`optimizers` ）。"
+
+msgid "**Handle extra needs when they come up:**"
+msgstr "**必要に応じて追加のワークフローを使う:**"
+
+msgid "Already have evaluated points? Add new points in the open gaps around them (:doc:`augment`)."
+msgstr "すでに評価済みの点がある場合は、その周りの空いた場所に新しい点を追加します（ :doc:`augment` ）。"
+
+msgid "Only specific points are allowed? Pick well-spaced points from a candidate list (:doc:`select`) or generate points inside a constrained region (:doc:`constraints`)."
+msgstr "選べる点が限られている場合は、候補点のリストから選択するか（ :doc:`select` ）、制約を満たす範囲に点を生成します（ :doc:`constraints` ）。"
+
+msgid "Python library or GUI?"
+msgstr "Python ライブラリと GUI の使い分け"
+
+msgid "``optiseed`` provides two interfaces over the same library:"
+msgstr "``optiseed`` は、同じライブラリの上に 2 つのインターフェースを備えています。"
+
+msgid "**Python library** (:doc:`getting-started`): best for scripts, notebooks, and connecting directly to a simulation or optimization loop. It depends only on NumPy and SciPy."
+msgstr "**Python ライブラリ** （ :doc:`getting-started` ）: スクリプトやノートブックから使いたい場合や、シミュレーションや最適化のループに直接組み込みたい場合に適しています。依存関係は NumPy と SciPy のみです。"
+
+msgid "**Graphical interface** (:doc:`gui`): an optional browser-based Streamlit app (``optiseed-gui``) where you can enter parameters, compare methods side by side, inspect plots and quality metrics, and download CSV or JSON files without writing code."
+msgstr "**グラフィカルインターフェース** （ :doc:`gui` ）: コードを書かずに使えるオプションのブラウザベース Streamlit アプリ（ ``optiseed-gui`` ）です。パラメータの入力、手法の比較、グラフや品質指標の確認、CSV や JSON ファイルのダウンロードができます。"
+
+msgid "Both interfaces run the same underlying functions and produce identical points for the same inputs and seed."
+msgstr "どちらのインターフェースも同じ関数を呼び出すため、同じ入力と同じシードを与えればまったく同じ点が生成されます。"
+
+msgid "How many points?"
+msgstr "点の数はいくつにするか"
+
+msgid "A widely used starting point for continuous problems is about **10 points per dimension** (:math:`10 \\times` the number of dimensions), recommended by Loeppky, Sacks, and Welch (2009)."
+msgstr "連続値の問題で広く使われている目安は **1 次元あたり約 10 点** （ :math:`10 \\times` 次元数）で、Loeppky, Sacks, and Welch (2009) で提案されています。"
+
+msgid "Treat this as a starting point rather than a strict rule: if each experiment is expensive, you can start with fewer points and add more later with :doc:`augment`; if simulations are cheap or the response changes quickly, more points can help."
+msgstr "これは厳密な規則ではなく、最初の目安として使ってください。1 回の実験コストが大きい場合は少ない点数から始めて後から :doc:`augment` で追加できますし、シミュレーションが軽い場合や応答の変化が激しい場合は点数を増やすと役立ちます。"
+
+msgid "If you use **Sobol'**, keep in mind that it is best balanced when the number of points is a power of two (such as 8, 16, 32, or 64; see :doc:`methods/sobol`)."
+msgstr "**Sobol'** を使う場合は、点の数が 2 のべき乗（8、16、32、64 など）のときに最もバランスが良くなります（ :doc:`methods/sobol` を参照）。"
+
+msgid "Reference"
+msgstr "参考文献"
+
+msgid "Loeppky, J. L., Sacks, J., & Welch, W. J. (2009). Choosing the sample size of a computer experiment: A practical guide. *Technometrics*, 51(4), 366–376."
+msgstr "Loeppky, J. L., Sacks, J., & Welch, W. J. (2009). Choosing the sample size of a computer experiment: A practical guide. *Technometrics*, 51(4), 366–376."

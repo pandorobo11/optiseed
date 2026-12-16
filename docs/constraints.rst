@@ -1,23 +1,24 @@
 .. _select-constraints:
 .. _constraints:
 
-Constrained designs
-===================
+Generating points under constraints
+===================================
 
-When parts of your search box are not allowed—for example, due to safety
-limits, physical rules, or budget trade-offs like ``x1 + 10*x2 <= 100``—use a
-two-step workflow:
+When parts of your search space are not allowed—for example, due to safety
+limits, physical rules, or budget trade-offs like ``x1 + 10*x2 <= 100``—combine
+:func:`~optiseed.api.feasible_candidates` with :func:`~optiseed.api.select`
+(:doc:`select`):
 
-1. Generate a pool of feasible candidates in original units with
-   :func:`~optiseed.api.feasible_candidates`.
-2. Pick a well-spaced subset from that pool with :func:`~optiseed.api.select`
-   (see :doc:`select`).
+1. Generate a pool of feasible candidates in the original values of your space
+   with :func:`~optiseed.api.feasible_candidates`.
+2. Pick a well-spaced subset from that pool with :func:`~optiseed.api.select`.
 
-Generating an initial constrained design
-----------------------------------------
+Generating constrained points
+-----------------------------
 
-Write constraints in the real units of your :class:`~optiseed.api.Space` and
-pass them directly to :func:`~optiseed.api.feasible_candidates`:
+Write constraints using the parameter names and original values of your
+:class:`~optiseed.api.Space` and pass them to
+:func:`~optiseed.api.feasible_candidates`:
 
 .. doctest::
 
@@ -33,8 +34,8 @@ pass them directly to :func:`~optiseed.api.feasible_candidates`:
 
 To add new points around completed experiments inside the constrained region,
 pass those points as ``existing`` to :func:`~optiseed.api.select`. Only the
-newly selected points are returned; ``existing`` points guide placement and
-are not filtered by the constraint:
+newly selected points are returned; ``existing`` points guide placement and are
+not filtered by the constraint:
 
 .. doctest::
 
@@ -42,14 +43,68 @@ are not filtered by the constraint:
    >>> extra.points.shape
    (4, 2)
 
+Pool size and search limit
+--------------------------
+
+- **Pool size:** Start with about ``10 * n`` feasible candidates when selecting
+  ``n`` points. Much larger pools can push ``"maximin"`` selections toward the
+  boundary of the feasible region and reduce uniformity.
+- **Too few feasible points:** By default,
+  :func:`~optiseed.api.feasible_candidates` tests up to ``2**20`` candidates
+  before raising :class:`ValueError`. If only a small part of the search space
+  satisfies your constraints, raise ``max_candidates`` (for example,
+  ``config=optiseed.FeasibleConfig(max_candidates=2**22)``), lower the pool
+  size, or relax the constraint.
+- **All non-continuous parameters:** When every parameter is non-continuous, the
+  space has a finite number of combinations. Once all combinations have been
+  tried, raising ``max_candidates`` does not help—lower the requested count or
+  relax the constraint instead.
+- **Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates`
+  records the **seed** (the starting value of the random number generator) used
+  in ``pool.seed``. Passing that seed back with the same inputs reproduces the
+  same candidate pool (see :doc:`reproducibility`).
+
+Mixed parameter constraints
+---------------------------
+
+In a **mixed space** (a search space with at least one parameter that is not
+continuous; see :doc:`parameter-types`), categorical label checks and boolean
+logic combine freely with numeric inequalities:
+
+.. doctest::
+
+   >>> mixed = optiseed.Space.from_parameters((
+   ...     optiseed.Continuous("rate", 0.0, 1.0),
+   ...     optiseed.Integer("depth", 1, 5),
+   ...     optiseed.Categorical("solver", ("a", "b", "c")),
+   ...     optiseed.Boolean("flag"),
+   ... ))
+   >>> rule = '(solver == "a" and flag) or (solver != "c" and depth <= 3)'
+   >>> mixed_pool = optiseed.feasible_candidates(mixed, rule, 20, seed=0)
+   >>> all(
+   ...     (r["solver"] == "a" and r["flag"])
+   ...     or (r["solver"] != "c" and r["depth"] <= 3)
+   ...     for r in mixed.to_records(mixed_pool.points)
+   ... )
+   True
+   >>> optiseed.parse_constraint("flag + 1 > 0", mixed)
+   Traceback (most recent call last):
+   ...
+   ValueError: line 1, column 1: expected numeric column, got nominal column
+
+In mixed spaces, :func:`~optiseed.api.feasible_candidates` skips repeated
+feasible rows so every candidate in the pool is distinct.
+
 Using a custom Python function
 ------------------------------
 
 For rules that are easier to write in Python than as text expressions—such as
 calling a simulation helper or checking complex geometry—pass a vectorized
 callable to :func:`~optiseed.api.feasible_candidates`. The callable receives a
-read-only NumPy array of shape ``(m, n_dim)`` in original units and must
-return a 1-D boolean NumPy array of shape ``(m,)``:
+read-only NumPy array of shape ``(m, n_dim)`` in original values (with numeric
+codes for categorical and boolean columns, as in ``design.points``; see
+:doc:`parameter-types`) and must return a 1-D boolean NumPy array of shape
+``(m,)``:
 
 .. doctest::
 
@@ -64,7 +119,7 @@ return a 1-D boolean NumPy array of shape ``(m,)``:
 Filtering your own candidates
 -----------------------------
 
-If you already have a candidate set (for example, a discrete grid or a CSV of
+If you already have a candidate set (for example, a fixed grid or a CSV of
 available experiments), compile a text constraint with
 :func:`~optiseed.api.parse_constraint` and call it on your array to get a
 boolean mask:
@@ -78,14 +133,22 @@ boolean mask:
    [[20.0, 1.0], [60.0, 3.0]]
    >>> chosen = optiseed.select(allowed, 1, space=space)
 
+Graphical interface
+-------------------
+
+The **Select** tab in the GUI (:doc:`gui`) lets you enter constraints directly
+using the syntax below, generate feasible candidates, select points with or
+without existing points, and inspect the selected points overlaid on the
+candidate pool in the plots.
+
 .. _constraint-syntax:
 
 Expression syntax
 -----------------
 
-Write one condition per line—every condition must be satisfied for a point to
-be feasible. Blank lines and comments starting with ``#`` are ignored.
-Expressions follow standard Python operator precedence.
+Write one condition per line—every condition must be satisfied for a point to be
+feasible. Blank lines and comments starting with ``#`` are ignored. Expressions
+follow standard Python operator precedence.
 
 .. list-table::
    :header-rows: 1
@@ -112,97 +175,27 @@ Expressions follow standard Python operator precedence.
      - ``min(x1, x2)``, ``max(x1, x2, 0)``
 
 - **Naming dimensions:** Use Python-style dimension names directly. Wrap names
-  that contain spaces, punctuation, or clash with keywords/constants/functions
-  in backticks (double any literal backtick inside). For example, ``pi`` is
-  the mathematical constant, while :code:`\`pi\`` refers to a dimension named
-  ``pi``. Positional ``x[i]`` always selects dimension ``i`` (using an integer
-  literal), while bare ``x`` refers to a dimension named ``x``.
+  that contain spaces, punctuation, or clash with keywords, constants, or
+  functions in backticks (double any literal backtick inside). For example,
+  ``pi`` is the mathematical constant, while :code:`\`pi\`` refers to a
+  dimension named ``pi``. Positional ``x[i]`` always selects dimension ``i``
+  (using an integer literal), while bare ``x`` refers to a dimension named
+  ``x``.
 - **Equality constraints on numeric columns:** Exact equality (``==``) is not
   supported on numeric columns (``Continuous``, ``Integer``, ``Discrete``)
-  because continuous samples almost never hit an exact number. Instead, write a
-  meaningful tolerance band such as ``abs(x1 - 10*x2) <= 0.5`` (or use
-  inequalities such as ``depth <= 3``).
-- **Categorical and boolean columns:** Compare a :class:`~optiseed.api.Categorical`
-  column against one of its declared string labels with ``==`` or ``!=``. Use a
-  :class:`~optiseed.api.Boolean` column directly in boolean logic (``flag``,
-  ``not flag``) or compare it with ``True`` / ``False`` using ``==`` or ``!=``.
-  Arithmetic and ordering comparisons on nominal columns (such as
-  ``solver < "b"``, ``flag + 1``, ``flag == 1``), unknown labels, and
-  comparisons between two nominal columns are rejected with :class:`ValueError`.
+  because continuous points almost never hit an exact number. Instead, write a
+  tolerance band such as ``abs(x1 - 10*x2) <= 0.5`` (or use inequalities such as
+  ``depth <= 3``).
+- **Categorical and boolean columns:** Compare a
+  :class:`~optiseed.api.Categorical` column against one of its declared string
+  labels with ``==`` or ``!=``. Use a :class:`~optiseed.api.Boolean` column
+  directly in boolean logic (``flag``, ``not flag``) or compare it with ``True``
+  / ``False`` using ``==`` or ``!=``. Arithmetic and ordering comparisons on
+  categorical or boolean columns (such as ``solver < "b"``, ``flag + 1``,
+  ``flag == 1``), unknown labels, and comparisons between two categorical or
+  boolean columns raise :class:`ValueError`.
 - **No short-circuiting and NaN handling:** Every sub-expression is evaluated
-  for every candidate point (unlike Python's short-circuiting ``and``/``or``).
+  for every candidate point (unlike Python's short-circuiting ``and`` / ``or``).
   If any intermediate result is ``NaN`` (for example ``sqrt`` or ``log`` of a
   negative number), that point is rejected as infeasible even when another
-  branch is true—for instance, ``x0 < 0 or sqrt(x0) > 0`` rejects
-  ``x0 = -1``.
-
-Mixed parameter constraints
----------------------------
-
-Categorical label checks and boolean logic combine freely with numeric
-inequalities:
-
-.. doctest::
-
-   >>> mixed = optiseed.Space.from_parameters((
-   ...     optiseed.Continuous("rate", 0.0, 1.0),
-   ...     optiseed.Integer("depth", 1, 5),
-   ...     optiseed.Categorical("solver", ("a", "b", "c")),
-   ...     optiseed.Boolean("flag"),
-   ... ))
-   >>> rule = '(solver == "a" and flag) or (solver != "c" and depth <= 3)'
-   >>> mixed_pool = optiseed.feasible_candidates(mixed, rule, 20, seed=0)
-   >>> all(
-   ...     (r["solver"] == "a" and r["flag"])
-   ...     or (r["solver"] != "c" and r["depth"] <= 3)
-   ...     for r in mixed.to_records(mixed_pool.points)
-   ... )
-   True
-   >>> optiseed.parse_constraint("flag + 1 > 0", mixed)
-   Traceback (most recent call last):
-   ...
-   ValueError: line 1, column 1: expected numeric column, got nominal column
-
-In mixed spaces, :func:`~optiseed.api.feasible_candidates` skips repeated
-feasible rows. If every column is non-continuous (a finite discrete product),
-it samples distinct combinations without replacement up to
-``min(M, max_candidates)`` and reports whether the finite space or the
-evaluation budget was exhausted when too few feasible points exist.
-
-Pool size and evaluation budget
--------------------------------
-
-- **Pool size:** Start with about ``10 * n`` feasible candidates for selecting
-  ``n`` points (matching ``gfp``'s default ``candidate_ratio=10``). Much
-  larger pools can push ``"maximin"`` selections toward the boundary of the
-  region and reduce uniformity.
-- **Small feasible regions and finite spaces:** When the space has any
-  continuous dimension, :func:`~optiseed.api.feasible_candidates` filters
-  points from a scrambled Sobol' sequence up to a default budget of ``2**20``
-  evaluated points; if your feasible region occupies a tiny fraction of the
-  box, raise the budget with
-  ``config=optiseed.FeasibleConfig(max_candidates=2**22)``. On finite discrete
-  products, distinct combinations are sampled without replacement up to
-  ``min(M, max_candidates)``; once the finite space is exhausted, raising
-  ``max_candidates`` does not help. If any feasible combinations were found,
-  the error message gives the largest request that can succeed; when the
-  constraint rejected some combinations, it also says whether relaxing it
-  helps (and if none are feasible, it asks you to relax the constraint). In the GUI, the request is
-  **Candidates per selected point** times **Number of points to select**.
-  When too few feasible points are found,
-  ``ValueError`` is raised: continuous-only spaces report the count and
-  observed feasible fraction, whereas mixed spaces report counts
-  (``evaluated``, ``accepted``, and ``unique``) and whether the finite space or
-  the evaluation budget was exhausted.
-- **Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates`
-  records the effective seed in ``pool.seed``. Passing that seed back to
-  :func:`~optiseed.api.feasible_candidates` reproduces the same candidate pool
-  (see :doc:`reproducibility`).
-
-Graphical interface
--------------------
-
-The **Select** tab in the GUI (:doc:`gui`) lets you enter constraints directly
-using the syntax above, generate feasible candidates, select initial or
-augmented points, and inspect the selected points overlaid on the feasible
-candidates in the plots.
+  branch is true—for instance, ``x0 < 0 or sqrt(x0) > 0`` rejects ``x0 = -1``.

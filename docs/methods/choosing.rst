@@ -19,25 +19,19 @@ that matches what matters most to you.
 
 In plain words:
 
-#. **Is part of the box not allowed?** If you have constraints (such as
-   ``x0 + x1 <= 1``), generate feasible points with
+#. **Do you have constraints or a fixed list of allowed points?** If you have
+   constraints (such as ``x0 + x1 <= 1``), generate feasible points with
    :func:`~optiseed.api.feasible_candidates` and pick a subset with
-   :func:`~optiseed.api.select` (see :doc:`../constraints`). If you can only
-   run points from a fixed list (such as available materials or precomputed
+   :func:`~optiseed.api.select` (see :doc:`../constraints`). If only points from
+   a fixed list are allowed (such as available materials or precomputed
    simulations), call :func:`~optiseed.api.select` directly (see
-   :doc:`../select`). Pass any completed experiments as ``existing``; use
-   ``select`` whether you have them or not. Choose ``"maximin"`` (the default)
-   for spacing or ``"maxpro"`` for projections. Check this first: ``sample``
-   and ``augment`` place points anywhere in the box and ignore constraints.
+   :doc:`../select`). Pass any completed experiments as ``existing``, and choose
+   ``"maximin"`` (default) for spacing or ``"maxpro"`` for projections.
 
-   You do not need ``select`` just for integer, discrete, categorical, or
-   boolean parameters. Declare them in the :class:`~optiseed.api.Space` (see
-   :doc:`../parameter-types`), and ``sample`` and ``augment`` will handle them
-   directly. Without constraints or a fixed candidate list, prefer ``sample``
-   or ``augment``: after initialization, their ``"maxpro"`` method keeps
-   improving the new points together with column swaps and, for continuous
-   columns, a continuous refinement (``augment`` keeps existing points fixed).
-   ``select`` only picks one point at a time greedily.
+   Otherwise, use :func:`~optiseed.api.sample` or :func:`~optiseed.api.augment`
+   directly—they already handle integer, discrete, categorical, and boolean
+   parameters (:doc:`../parameter-types`) and can place points anywhere in the
+   search space.
 #. **Do you already have points?** If so, use :func:`~optiseed.api.augment`
    (:doc:`../augment`) to keep them and fill the space around them. It supports
    ``"maxpro"``, ``"best-candidate"``, and ``"gfp"``. Otherwise use
@@ -189,79 +183,37 @@ Mixed parameter spaces
 ----------------------
 
 When a :class:`~optiseed.api.Space` contains any non-continuous parameter
-(:doc:`../parameter-types`), all five sampling methods and all three
-augmentation methods work directly on the mixed space while preserving the
-following guarantees:
+(:doc:`../parameter-types`)—a **mixed space**—all five sampling methods and all
+three augmentation methods work directly, with these guarantees:
 
-- **Equal-probability level mapping.** Non-continuous columns map uniform
-  coordinates in ``[0, 1]`` through equal-width bins, so a uniform coordinate
-  gives every level the same probability :math:`1 / m` (even when numeric
-  levels are unevenly spaced). On binary grids (Sobol' and PCG64), level
-  counts per bin differ by at most one for :math:`m \le 2^{20}` (relative
-  bias at most :math:`2^{-10}` on the 30-bit Sobol' grid); larger integer
-  ranges (:math:`m > 2^{20}`) draw extra PCG64 digits for exact equal
-  probability on a uniform grid. Note that a short unscrambled Sobol' prefix
-  need not have uniform level counts. This is a property of the coordinate
-  mapping, not of the generated points. When every column is non-continuous,
-  candidate pools and the Sobol' fallback draw uniformly from the
-  combinations not used yet, so level frequencies follow the remaining
-  combinations: in ``Boolean`` × ``Integer(0, 2)`` with existing rows
-  ``(False, 0)`` and ``(False, 1)``, most remaining combinations have
-  ``True``. Criterion-driven methods (``"gfp"``, ``"best-candidate"``, and
-  ``"maxpro"``) then score candidates by their criterion, which can strongly
-  favor certain levels (for example, points farther from existing points).
-- **Uniqueness of new rows.** In mixed spaces, :func:`~optiseed.api.sample` and
+- **Distinct new rows:** :func:`~optiseed.api.sample` and
   :func:`~optiseed.api.augment` always return distinct new rows (and new rows
-  never duplicate existing rows in ``augment``). Continuous-only spaces keep
-  their existing behavior unchanged.
-- **Finite capacity of discrete products.** If every column is non-continuous,
-  the space has :math:`M = \prod_k m_k` distinct combinations. Requesting
-  :math:`n > M` in ``sample`` (or :math:`n_{\text{new}} > M - E` in ``augment``,
-  where :math:`E` is the number of distinct existing rows) raises
-  :class:`ValueError` before drawing any random numbers.
+  never repeat existing rows in ``augment``).
+- **Capacity limit:** When every parameter is non-continuous, the space holds a
+  finite number of distinct combinations—the product of the number of **levels**
+  (allowed values) across all parameters. Asking for more new points than remain
+  available raises :class:`ValueError`.
 
-Method behavior in mixed spaces:
+How each method behaves in a mixed space:
 
 ``"lhs"``
-   Best choice when **marginal balance across levels** matters. For each
-   non-continuous column with :math:`m` levels and :math:`n = qm + r`, ``"lhs"``
-   assigns :math:`q + 1` points to :math:`r` randomly chosen levels and
-   :math:`q` points to the rest, so level counts differ by at most 1 (and
-   :math:`n < m` has no repeated levels). Continuous columns keep exact
-   one-point-per-stratum coverage in the latent unit-cube coordinates (though
-   extremely narrow floating-point bounds can collapse adjacent strata after
-   scaling). ``random-cd`` runs before discretization; on
-   finite discrete products, duplicate rows are repaired without losing level
-   balance.
+   Keeps level counts balanced in every non-continuous parameter: the counts of
+   any two levels differ by at most 1 (and when ``n`` is smaller than the number
+   of levels, no level is repeated).
 ``"sobol"``
-   Fast and preserves its **prefix**: calling ``sample`` with a larger ``n`` and
-   the same space, config, and seed keeps the leading rows unchanged, even when
-   deduplicating or falling back to unused combinations in a finite discrete
-   product. Low-discrepancy balance is not guaranteed for non-power-of-two level
-   counts or after deduplication/fallback.
+   Fast and keeps its prefix: calling :func:`~optiseed.api.sample` again with a
+   larger ``n`` and the same space, config, and seed leaves the leading rows
+   unchanged.
 ``"gfp"`` and ``"best-candidate"``
-   Score candidates in returned coordinates using the mixed Euclidean distance
-   :math:`D` (normalized numeric gaps and mismatch ``1`` for nominal columns;
-   see :doc:`metrics`). When the space has both numeric and nominal columns,
-   :math:`D` alone would let points with different levels repeat the same
-   numeric values. Each candidate is therefore scored by the smaller of its
-   nearest :math:`D` and :math:`\kappa N`, where :math:`N` is its nearest
-   distance over the numeric columns only and
-   :math:`\kappa = 1.5 \min(T, n)^{1/p}`, with :math:`T` nominal-level
-   combinations, :math:`p` numeric columns, and :math:`n` points in the final
-   design (including existing points). Ties go to the larger :math:`D`. This
-   keeps the numeric projection of the whole design space-filling, as in
-   optimal sliced Latin hypercube designs (Ba, Myers, and Brenneman 2015), at
-   the cost of a slightly smaller ``min_distance`` and a slightly larger
-   ``covering_radius``, since both metrics measure :math:`D`. ``select`` with
-   ``"maximin"`` uses the same scoring rule. On finite discrete products,
-   candidate pools are drawn without replacement up to the remaining capacity.
+   Space points apart using both numeric differences and category or boolean
+   mismatches (see :doc:`metrics`). When a space mixes numeric parameters with
+   categorical or boolean parameters, they—and :func:`~optiseed.api.select` with
+   ``"maximin"``—also keep the numeric parameters well spread instead of letting
+   points with different labels reuse the same numeric values.
 ``"maxpro"``
-   Starts from a balanced mixed LHS (or greedy MaxPro initialization in
-   ``augment``), optimizes the mixed MaxPro criterion of Joseph, Gul, and Ba
-   (2020) (see :doc:`metrics`) by column swaps that reject duplicate rows, and
-   runs Stage 2 L-BFGS-B refinement on continuous columns only (skipped when
-   there are no continuous columns).
+   Optimizes the mixed MaxPro criterion across all parameters and runs
+   continuous refinement on the continuous parameters only (skipped when there
+   are no continuous parameters).
 
 .. doctest::
 

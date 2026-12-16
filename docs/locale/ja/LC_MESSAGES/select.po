@@ -12,94 +12,79 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 msgid "Selecting from candidates"
-msgstr "候補集合からの選択"
+msgstr "候補点からの選択"
 
-msgid ":func:`~optiseed.api.select` picks ``n_samples`` space-filling points from a finite list of candidates that you provide. Use it whenever only specific points are allowed or available:"
-msgstr ":func:`~optiseed.api.select` は、ユーザーから与えられた有限個の候補点リストから ``n_samples`` 個の空間充填点を選択します。特定の点のみが許容または利用可能な場合に使用します。"
+msgid ":func:`~optiseed.api.select` picks ``n_samples`` **space-filling** points (points spread evenly over the whole search space) from a finite list of candidates that you provide. Use it whenever only specific points are allowed or available:"
+msgstr ":func:`~optiseed.api.select` は、用意した有限個の候補点のリストから **空間充填** （探索空間全体にむらなく広がること）な点を ``n_samples`` 点選択します。選べる点が限られている場面で使います。"
 
-msgid "**Constrained regions:** Generate feasible points inside a constraint with :func:`~optiseed.api.feasible_candidates` and pick a well-spaced subset (see :doc:`constraints`)."
-msgstr "**制約領域:** :func:`~optiseed.api.feasible_candidates` で制約を満たす実行可能候補点を生成し、間隔の整った部分集合を選択します（ :doc:`constraints` を参照）。"
+msgid "**A fixed list of allowed points:** such as the settings on a test rig or the configurations a supplier offers."
+msgstr "**決まった候補のリスト:** 試験装置で設定できる条件一覧や、メーカーから提供される構成の一覧など。"
 
-msgid "**Fixed grids:** Choose from a fixed set of allowed combinations, such as the cells of a test rig or the configurations a supplier offers."
-msgstr "**固定の格子:** 試験装置のセルやサプライヤーが提供する構成など、決まった設定の組み合わせの中から選択します。"
+msgid "**Candidates from a constrained region:** generate feasible points inside a constraint with :func:`~optiseed.api.feasible_candidates` and pick a well-spaced subset (see :doc:`constraints`)."
+msgstr "**制約を満たす範囲の候補点:** :func:`~optiseed.api.feasible_candidates` で制約を満たす候補点を生成し、その中から広がりの良い点を選びます（ :doc:`constraints` を参照）。"
 
-msgid "**Candidate pools:** Pick which precomputed simulations, stored materials, or available test setups to evaluate first."
-msgstr "**候補プール:** 事前計算済みのシミュレーション、保管済みの材料、利用可能な試験条件などの中から、最初に評価する対象を選択します。"
+msgid "**Available experiments:** decide which precomputed simulations, stored materials, or available setups to evaluate first."
+msgstr "**手元にある実験候補:** 計算済みのシミュレーション、保管中の材料、利用可能な実験条件のうち、どれから試すか決めます。"
 
-msgid "If you already have completed experiments, pass them as ``existing``. They steer new picks away from already-covered areas and are not included in the returned selection."
-msgstr "すでに完了した実験がある場合は、それらを ``existing`` として渡してください。既存点はすでに被覆された領域を避けて新しい点を選ぶための指標となり、返される選択結果には含まれません。"
+msgid "When every point in the search space is allowed—including spaces with integer, discrete, categorical, or boolean parameters (:doc:`parameter-types`)—use :func:`~optiseed.api.sample` (or :func:`~optiseed.api.augment` if you already have points) instead. Those functions can place points anywhere in the space and usually give better points than picking from a fixed pool."
+msgstr "探索空間内のすべての点が使える場合は、整数・離散値・カテゴリ・真偽値のパラメータを含む場合（ :doc:`parameter-types` ）でも、代わりに :func:`~optiseed.api.sample` （既存の点がある場合は :func:`~optiseed.api.augment` ）を使ってください。これらの関数は探索空間内のどこにでも点を配置できるため、固定の候補プールから選ぶよりも質の高い点が得られやすくなります。"
 
-msgid "You do not need ``select`` when every point in the box is allowed. Declare integer, discrete, categorical, and boolean parameters in the :class:`~optiseed.api.Space` (see :doc:`parameter-types`), and :func:`~optiseed.api.sample` and :func:`~optiseed.api.augment` will handle them directly. Without constraints or a fixed candidate list, those functions can place points anywhere in the box rather than only from a finite pool. Their ``\"maxpro\"`` method also keeps improving the new points together (column swaps, plus a continuous refinement of continuous columns) instead of only picking one point at a time greedily (see :doc:`methods/choosing`)."
-msgstr "直方体内のすべての点が許容される場合、 ``select`` は不要です。整数・離散数値・カテゴリ・真偽値のパラメータは :class:`~optiseed.api.Space` で宣言すれば（ :doc:`parameter-types` を参照）、 :func:`~optiseed.api.sample` と :func:`~optiseed.api.augment` でそのまま扱えます。制約や固定の候補リストがなければ、これらの関数は有限の候補プールに縛られず直方体内のどこにでも点を配置できます。また、これらの ``\"maxpro\"`` 手法では、列のスワップと、連続値の列に対する連続最適化によって、新しい点をまとめて改善します（ :doc:`methods/choosing` を参照）。"
-
-msgid "Both ``candidates`` and ``existing`` must be finite 2-D arrays inside the bounds of ``space`` (``existing`` points do not need to appear in ``candidates``). You can load candidates from a CSV file with :func:`~optiseed.api.load_points`."
-msgstr "``candidates`` と ``existing`` はいずれも ``space`` の範囲内に収まる有限値の 2 次元配列である必要があります（ ``existing`` の点が ``candidates`` に含まれている必要はありません）。候補点は :func:`~optiseed.api.load_points` で CSV ファイルから読み込むこともできます。"
-
-msgid "The returned :class:`~optiseed.api.Selection` stores:"
-msgstr "返される :class:`~optiseed.api.Selection` には以下が格納されます。"
+msgid "Both ``candidates`` and ``existing`` must be finite 2-D arrays inside ``space`` (you can load candidates from a CSV file with :func:`~optiseed.api.load_points`). The returned :class:`~optiseed.api.Selection` stores:"
+msgstr "``candidates`` と ``existing`` は、どちらも ``space`` 内に収まる有限値の 2 次元配列で渡します（候補点は :func:`~optiseed.api.load_points` で CSV ファイルから読み込むこともできます）。返される :class:`~optiseed.api.Selection` には次の内容が入っています。"
 
 msgid "``indices``: the 0-based row indices into ``candidates`` in selection order,"
-msgstr "``indices`` : 選択順に並んだ ``candidates`` の 0 始まり行インデックス"
+msgstr "``indices`` : 選択順に並んだ ``candidates`` の 0 始まりの行番号"
 
 msgid "``points``: the selected coordinates (``candidates[indices]``),"
-msgstr "``points`` : 選択された点の座標（ ``candidates[indices]`` ）"
+msgstr "``points`` : 選択した点の座標（ ``candidates[indices]`` ）"
 
 msgid "``space``, ``config``, and ``n_existing``."
 msgstr "``space`` 、 ``config`` 、および ``n_existing``"
 
-msgid "To evaluate the quality of existing and selected points together, stack them and call :func:`~optiseed.api.evaluate_points`:"
-msgstr "既存点と選択点を合わせた品質を評価するには、両者を結合して :func:`~optiseed.api.evaluate_points` を呼び出します。"
+msgid "Accounting for existing points"
+msgstr "既存の点を考慮する"
+
+msgid "If you already have completed experiments, pass them as ``existing``. They steer new picks away from already-covered areas and are not included in the returned selection (``existing`` points do not need to appear in ``candidates``). To score existing and selected points together, stack them and call :func:`~optiseed.api.evaluate_points`:"
+msgstr "すでに完了した実験がある場合は、それらの点を ``existing`` に渡します。すでにカバーされた場所を避けて新しい点が選ばれ、既存の点自体は選択結果には含まれません（ ``existing`` の点は ``candidates`` に含まれていなくても構いません）。既存の点と選択した点を合わせた全体の品質を評価するには、配列を縦に結合して :func:`~optiseed.api.evaluate_points` を呼び出します。"
 
 msgid "Selection criteria"
 msgstr "選択基準"
 
-msgid "Choose the criterion with :class:`~optiseed.api.SelectConfig`. Both criteria scale all dimensions to the unit cube first so parameters with different ranges count equally."
-msgstr "基準は :class:`~optiseed.api.SelectConfig` で指定します。いずれの基準も、範囲の異なるパラメータが均等に扱われるよう、まずすべての次元を単位超立方体へスケーリングします。"
+msgid "Choose the criterion with :class:`~optiseed.api.SelectConfig`. Both criteria scale parameters to ``[0, 1]`` (0–1 normalized coordinates) first so parameters with different ranges count equally."
+msgstr "選択基準は :class:`~optiseed.api.SelectConfig` で指定します。どちらの基準でも、範囲の異なるパラメータを対等に扱うため、最初に各パラメータを ``[0, 1]`` （0〜1 に正規化した座標）へ変換します。"
 
 msgid "``\"maximin\"`` (default)"
 msgstr "``\"maximin\"`` （デフォルト）"
 
-msgid "At each step, picks the candidate farthest (in Euclidean distance) from its nearest existing or already-selected point. This greedily maximizes the minimum spacing between points—the same rule as :doc:`methods/gfp` applied to your candidate set. In a space with both numeric and nominal columns, the score also keeps points with different levels apart in the numeric columns (see :ref:`choosing-mixed-spaces`)."
-msgstr "各ステップで、既存点および選択済みの点のうち最も近い点からのユークリッド距離が最大となる候補点を選びます。これは点間の最小間隔を貪欲に最大化するルールであり、 :doc:`methods/gfp` と同じ考え方を任意の候補集合に適用したものです。数値列と名義列が混在する空間では、水準の異なる点どうしも数値列で離れるようにスコアを計算します（ :ref:`choosing-mixed-spaces` を参照）。"
+msgid "Spaces the points far apart by picking, at each step, the candidate farthest from its nearest existing or already-selected point. In a space with both numeric and categorical or boolean parameters, it also keeps the numeric parameters well spread (see :ref:`choosing-mixed-spaces`)."
+msgstr "各ステップで、既存の点および選択済みの点から最も離れた候補点を選び、点どうしの間隔を広く保ちます。数値パラメータとカテゴリ・真偽値パラメータが混在する探索空間では、数値パラメータの広がりも保たれます（ :ref:`choosing-mixed-spaces` を参照）。"
 
 msgid "``\"maxpro\"``"
 msgstr "``\"maxpro\"``"
 
-msgid "At each step, picks the candidate that adds the least to the MaxPro criterion of the existing and selected points. This keeps points well separated across every subset of dimensions, not only in the full space (see :doc:`methods/maxpro`). Unlike the ``\"maxpro\"`` method in ``sample`` and ``augment``, it uses only these greedy picks, with no column swaps or continuous refinement."
-msgstr "各ステップで、既存点および選択済みの点からなる MaxPro 基準の増加量が最小となる候補点を選びます。これにより、全体空間だけでなくあらゆる座標軸の組み合わせからなる部分空間への射影でも点同士が十分に離れます（ :doc:`methods/maxpro` を参照）。 ``sample`` や ``augment`` の ``\"maxpro\"`` 手法とは異なり、列のスワップや連続最適化は行わず、この貪欲な選択のみを行います。"
-
-msgid "MaxPro on grids"
-msgstr "格子上での MaxPro"
-
-msgid "Standard MaxPro becomes infinite whenever two points share an exact coordinate, which happens constantly on discrete grids. To handle grids cleanly, ``select`` automatically detects dimensions that have repeated coordinate values among the distinct rows of your candidates and any existing points, and applies the discrete-factor MaxPro extension of Joseph, Gul, and Ba (2020). Sharing a level is still penalized—pushing selections to spread across levels—without scoring as infinite or forcing every level to be distinct. Dimensions without repeated values use the standard continuous MaxPro formula."
-msgstr "標準の MaxPro 基準は、2 点が同じ座標値を共有すると無限大になりますが、離散格子ではこれが常に発生します。格子を適切に扱うため、 ``select`` は重複を除いた候補点および既存点の中で座標値が繰り返される次元を自動的に検出し、Joseph, Gul, and Ba (2020) による離散因子向け MaxPro 拡張を適用します。同じ水準を共有することには依然としてペナルティが課され水準全体への分散が促されますが、スコアが無限大になったり全点の水準を異ならせることを強制したりはしません。重複する値がない次元には標準の連続 MaxPro 式が用いられます。"
+msgid "Keeps points spread out when you look at any subset of parameters, picking at each step the candidate that best improves the **MaxPro criterion** (a measure of projection spread where lower is better; see :doc:`methods/maxpro`). Grids and candidate lists with repeated coordinate values are handled automatically."
+msgstr "どのパラメータの組み合わせで見ても点が広がるように、各ステップで **MaxPro 基準** （どのパラメータの組み合わせで見ても点が重ならず広がっているかを測る指標。小さいほど良い。 :doc:`methods/maxpro` を参照）を最も良くする候補点を選びます。同じ座標値が繰り返される格子や候補リストも自動で扱われます。"
 
 msgid "Determinism and duplicates"
-msgstr "決定論性と重複の扱い"
+msgstr "決定性と重複の扱い"
 
-msgid "Selection is completely deterministic and uses no random numbers or seed: the same inputs always produce the same result (under the same NumPy and SciPy versions)."
-msgstr "選択処理は完全に決定論的であり、乱数もシードも使用しません。同一の入力からは（同じ NumPy・SciPy バージョン下で）常に同じ結果が得られます。"
+msgid ":func:`~optiseed.api.select` is completely deterministic and uses no **seed** (the starting value of a random number generator): the same inputs always give the same result (under the same NumPy and SciPy versions)."
+msgstr ":func:`~optiseed.api.select` は完全に決定的であり、 **シード** （乱数の初期値）を使いません。同じ NumPy・SciPy の環境で同じ入力を与えれば、常に同じ結果になります。"
 
-msgid "When no ``existing`` points are provided, the first selected point is the candidate closest to the center of the unit cube."
-msgstr "``existing`` が指定されていない場合、最初に選ばれる点は単位超立方体の中心に最も近い候補点です。"
-
-msgid "Ties go to the candidate with the earlier row index. With ``\"maximin\"`` in a space with both numeric and nominal columns, tied scores are broken first in favor of the larger mixed distance (see :ref:`choosing-mixed-spaces`)."
-msgstr "同点の場合は、行インデックスが小さい候補点が選ばれます。数値列と名義列が混在する空間で ``\"maximin\"`` を用いる場合、スコアが同点であればまず混合距離の大きい候補点が選ばれます（ :ref:`choosing-mixed-spaces` を参照）。"
-
-msgid "Duplicate candidates and candidates equal to an ``existing`` point are skipped automatically (for duplicate candidates, only the first occurrence can be chosen). If fewer than ``n_samples`` distinct selectable candidates remain, :class:`ValueError` is raised."
-msgstr "重複する候補点および ``existing`` と一致する候補点は自動的にスキップされます（重複する候補点については最初に出現した行のみが選択対象となります）。選択可能な相異なる候補点が ``n_samples`` 未満しか残らない場合は :class:`ValueError` が送出されます。"
+msgid "Duplicate candidates and candidates equal to an ``existing`` point are skipped automatically. If fewer than ``n_samples`` distinct selectable candidates remain, :class:`ValueError` is raised."
+msgstr "重複する候補点や ``existing`` と同じ候補点は自動でスキップされます。選択できる異なる候補点が ``n_samples`` 個未満しかない場合は :class:`ValueError` が送出されます。"
 
 msgid "Performance"
 msgstr "性能"
 
-msgid "Both criteria maintain a running score per candidate rather than building a full pairwise distance matrix, so memory usage stays modest even for large candidate pools—for example, selecting from 100,000 candidates in ten dimensions uses only a few tens of megabytes."
-msgstr "いずれの基準も全ペアの距離行列を構築せず候補点ごとのスコアを逐次更新するため、大規模な候補プールでもメモリ消費量は抑えられます。たとえば 10 次元・100,000 点の候補から選択する場合でも、使用メモリは数十 MB 程度です。"
+msgid "Both criteria keep one running score per candidate rather than building a full pairwise distance matrix, so memory usage stays modest even for large candidate pools—selecting from 100,000 candidates in ten dimensions uses only a few tens of megabytes."
+msgstr "どちらの基準も、すべてのペアの距離行列を作る代わりに候補点ごとにスコアを 1 つずつ更新するため、候補プールが大きくてもメモリ使用量を抑えられます。たとえば 10 次元・100,000 個の候補点から選択する場合でも数十 MB 程度で済みます。"
 
 msgid "Graphical interface"
 msgstr "グラフィカルインターフェース"
 
-msgid "The **Select** tab of the GUI (:doc:`gui`) lets you either generate candidates in the space (with optional constraints from :doc:`constraints`) or upload a CSV or design JSON, pass optional existing points, inspect plots and quality metrics, and download the selected points, indices, and candidate pool."
-msgstr "GUI（ :doc:`gui` ）の **選択** （Select）タブでは、探索空間内で候補点を生成する（ :doc:`constraints` の制約を任意に指定可能）か、CSV または計画 JSON をアップロードし、任意の既存点を指定してプロットや品質指標を確認し、選択された点・インデックス・候補プールをダウンロードできます。"
+msgid "The **Select** tab of the GUI (:doc:`gui`) lets you either generate candidates in the space (with optional constraints from :doc:`constraints`) or upload a CSV or design JSON file, pass optional existing points, inspect plots and quality metrics, and download the selected points, indices, and candidate pool."
+msgstr "GUI の **選択** タブ（ :doc:`gui` ）では、探索空間内で候補点を生成する（ :doc:`constraints` の制約も指定可能）か、CSV または結果（JSON）ファイルをアップロードし、必要に応じて既存の点を指定して、グラフや品質指標の確認および選択した点・行番号・候補プールのダウンロードができます。"
 
 msgid "References"
 msgstr "参考文献"

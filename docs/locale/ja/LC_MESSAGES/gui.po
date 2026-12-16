@@ -48,7 +48,7 @@ msgid "The main area has four tabs—pick the one that matches your task:"
 msgstr "メイン画面には 4 つのタブがあります。目的に合わせて選んでください。"
 
 msgid "**Generate**: create one set of **space-filling** points (points spread evenly over the whole search space)."
-msgstr "**生成**: **空間充填** （探索空間全体にむらなく広がること）性の高い初期点を 1 組生成します。"
+msgstr "**生成**: **空間充填性** の高い初期点（探索空間全体にむらなく広がる点）を 1 組生成します。"
 
 msgid "**Compare methods**: run several methods side by side on the same search space and compare their quality metrics and plots."
 msgstr "**手法の比較**: 同じ探索空間で複数の手法を並べて実行し、品質指標やグラフを比較します。"
@@ -110,8 +110,8 @@ msgstr "**表計算ソフトからの貼り付け:** 多数のパラメータを
 msgid "If pasted values shift columns or disappear, see :ref:`gui-details-and-rules` below and :doc:`faq`."
 msgstr "貼り付けた値がずれたり消えたりした場合は、ページ後半の :ref:`gui-details-and-rules` と :doc:`faq` を参照してください。"
 
-msgid "**Validation:** while the table does not yet define a valid search space, a caption below it explains why (``The table is not a valid space yet: ...``), **Download space (JSON)** is disabled, and the tabs prompt you to fix the parameters in the sidebar first."
-msgstr "**入力チェック:** 表がまだ有効な探索空間になっていない間は、表の下に理由を示す注記（ ``表はまだ有効な探索空間ではありません: ...`` ）が表示され、 **探索空間（JSON）をダウンロード** が無効になり、各タブでもサイドバーのパラメータを先に修正するよう案内が表示されます。"
+msgid "**Validation:** while the table does not yet define a valid search space, a caption below it explains why (``The table is not a valid space yet: ...``), **Download space (JSON)** is disabled, and the tabs prompt you to fix the parameters in the sidebar first. One exception: on **Generate**, points generated from a table of only continuous parameters stay visible while you edit it (see :ref:`gui-details-and-rules`)."
+msgstr "**入力チェック:** 表がまだ有効な探索空間になっていない間は、表の下に理由を示す注記（ ``表はまだ有効な探索空間ではありません: ...`` ）が表示され、 **探索空間（JSON）をダウンロード** が無効になり、各タブでもサイドバーのパラメータを先に修正するよう案内が表示されます。ただし **生成** タブでは、連続値のパラメータだけの表から生成した点は、表を編集している間も表示されたままになります（ :ref:`gui-details-and-rules` を参照）。"
 
 msgid "Generate"
 msgstr "生成"
@@ -143,8 +143,8 @@ msgstr "**使用したシード** （後からまったく同じ点を再現す�
 msgid "**Distribution**: a scatter-plot matrix (pairwise scatter plots below the diagonal, and per-dimension histograms—or bar charts per level for categorical and boolean parameters—on the diagonal) that you can switch between **Original** and **0–1 normalized** coordinates, plus a histogram of nearest-neighbor distances (shown for two or more points). When there are more than six dimensions, pick up to six in **Dimensions**. For very large point sets, scatter plots show a representative subset for responsiveness, while histograms, any interval coverage table, and quality metrics always use all points."
 msgstr "**分布**: 散布図行列（下三角に次元ペアごとの散布図、対角に各次元のヒストグラム、またはカテゴリ・真偽値パラメータの水準ごとの棒グラフ）と、最も近い点までの距離のヒストグラム（2 点以上で表示）が表示されます。座標は **元の値** と **0〜1 に正規化** で切り替えられます。7 次元以上のときは **次元** から最大 6 次元を選んで表示します。点数が多い場合は、応答性のため散布図には代表的な一部の点を表示しますが、ヒストグラム、区間の埋まり具合の表、品質指標は常にすべての点を使います。"
 
-msgid "**Quality**: the quality report (:func:`~optiseed.api.evaluate`). Metrics that are not defined for the space—such as ``centered_discrepancy`` in a mixed space, or distance metrics with fewer than two dimensions or points—appear as **not applicable** with the reason."
-msgstr "**品質**: 品質レポート（ :func:`~optiseed.api.evaluate` ）です。混合空間での ``centered_discrepancy`` や、2 次元未満・2 点未満での距離指標など、その探索空間で定義されない指標は理由とともに **対象外** と表示されます。"
+msgid "**Quality**: the quality report (:func:`~optiseed.api.evaluate`). With a single point, ``min_distance``, ``projection_2d_min_distance``, and ``maxpro_criterion`` are undefined, and with a single dimension ``projection_2d_min_distance`` is undefined. In a mixed space, undefined metrics (always including ``centered_discrepancy``) appear as **not applicable** with the reason; in a space of only continuous parameters they appear as ``None``."
+msgstr "**品質**: 品質レポート（ :func:`~optiseed.api.evaluate` ）です。点が 1 つだけのときは ``min_distance`` 、 ``projection_2d_min_distance`` 、 ``maxpro_criterion`` が、次元が 1 つだけのときは ``projection_2d_min_distance`` が定義されません。混合空間では、定義されない指標（ ``centered_discrepancy`` は常に含まれます）は理由とともに **対象外** と表示され、連続値のパラメータだけの探索空間では ``None`` と表示されます。"
 
 msgid "**Downloads:** **Download result (JSON)** (design JSON, :func:`~optiseed.api.save_design`) and **Download points (CSV)** (:func:`~optiseed.api.save_points`)."
 msgstr "**ダウンロード:** **結果（JSON）をダウンロード** （ :func:`~optiseed.api.save_design` ）および **点データ（CSV）をダウンロード** （ :func:`~optiseed.api.save_points` ）。"
@@ -251,11 +251,11 @@ msgstr "必要に応じて **既存の点** （任意）を入力またはアッ
 msgid "Set **Number of points to select**, pick a **Criterion** (``maximin`` or ``maxpro``), and press **Select**."
 msgstr "**選択する点の数** を設定し、 **基準** （ ``maximin`` または ``maxpro`` ）を選んで **選択** を押します。"
 
-msgid "A summary line (including the pool seed and feasible fraction when candidates were generated) and the table of selected points in selection order with each point's 0-based ``index``."
-msgstr "結果の概要（候補点を生成した場合は候補プールのシードと制約を満たした割合を含みます）と、選択した順に並び 0 始まりの ``index`` が付いた選択した点の表。"
+msgid "A summary line (including the pool seed when candidates were generated, and the feasible fraction when constraints were also given) and the table of selected points in selection order with each point's 0-based ``index``."
+msgstr "結果の概要（候補点を生成した場合は候補プールのシード、さらに制約を指定した場合は制約を満たした割合を含みます）と、選択した順に並び 0 始まりの ``index`` が付いた選択した点の表。"
 
-msgid "**Distribution**: scatter plots with selected points as red circles (and existing points as hollow blue squares, if any) over unselected candidates as faint gray dots, plus nearest-neighbor distances."
-msgstr "**分布**: 未選択の候補点を薄い灰色の点として背景に置き、選択した点を赤い丸（既存の点がある場合は白抜きの青い四角）で重ねた散布図と、最も近い点までの距離のヒストグラム。"
+msgid "**Distribution**: scatter plots with selected points as red circles (and existing points as hollow blue squares, if any) over unselected candidates as faint gray dots, plus nearest-neighbor distances when there are at least two existing and selected points in total."
+msgstr "**分布**: 未選択の候補点を薄い灰色の点として背景に置き、選択した点を赤い丸（既存の点がある場合は白抜きの青い四角）で重ねた散布図と、既存の点と選択した点が合わせて 2 点以上ある場合は最も近い点までの距離のヒストグラム。"
 
 msgid "**Quality**: the quality report (including existing points when provided)."
 msgstr "**品質**: 品質レポート（既存の点がある場合はそれも含めます）。"
@@ -353,8 +353,8 @@ msgstr "入力を変更したときに結果が非表示になる条件"
 msgid "On **Compare methods**, **Add points**, and **Constraints & Select**, changing any input that affects the calculation (such as parameters, point count, method, method options, seed, existing points, candidates, or constraints) hides the previous results until you press the tab's button again (or restore the previous inputs). Changing display-only controls such as **Focus**, **Coordinates**, or **Dimensions** updates the view immediately."
 msgstr "**手法の比較** 、 **点の追加** 、 **制約・候補から選択** の各タブでは、計算に影響する入力（パラメータ、点の数、手法、手法の設定、シード、既存の点、候補点、制約など）を変更すると、もう一度そのタブのボタンを押す（または入力を元に戻す）まで前回の結果が非表示になります。 **重視する指標** 、 **座標** 、 **次元** といった表示だけの項目を変更した場合は、すぐに画面に反映されます。"
 
-msgid "On **Generate**, editing a mixed space (including changing a parameter's kind or level order) or switching a continuous-only space to a non-continuous kind hides the previous result until you press **Generate** again."
-msgstr "**生成** タブでは、混合空間を編集したとき（パラメータの種類や水準の順序を変更した場合を含む）や、連続値のみの空間を連続値以外の種類に変えたときに、もう一度 **生成** を押すまで前回の結果が非表示になります。"
+msgid "On **Generate**, points generated from a table of only continuous parameters stay visible, with their downloads, while you edit the continuous bounds, even while the table is temporarily invalid. They still belong to the bounds they were generated with, so press **Generate** again to use the edited table. Editing a mixed space (including changing a parameter's kind or level order), or adding a non-continuous kind, hides the previous result; restoring the previous table shows it again without pressing **Generate**."
+msgstr "**生成** タブでは、連続値のパラメータだけの表から生成した点は、連続値の範囲を編集している間も（表が一時的に無効な間も）ダウンロードとともに表示されたままです。表示されている点は生成したときの範囲のものなので、編集後の表を使うにはもう一度 **生成** を押してください。混合空間を編集したとき（パラメータの種類や水準の順序の変更を含む）や、連続値以外の種類を加えたときは前回の結果が非表示になり、前の表に戻すと **生成** を押さなくても再び表示されます。"
 
 msgid "Pressing any tab's action button when inputs are invalid or execution fails clears the previous result and shows the error message instead."
 msgstr "入力が無効なまま、または実行が失敗する状態でいずれかのタブの実行ボタンを押すと、前回の結果は消去され、代わりにエラーメッセージが表示されます。"

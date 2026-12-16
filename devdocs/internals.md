@@ -261,8 +261,10 @@ rules remain in [`devdocs/plan.md`](plan.md).
 - Bin count (`charts.histogram_bin_count`) targets about $\sqrt{n}$ bins,
   at least `min(n_samples, 5)` and at most `cell_size // 4` (every bin at
   least `MIN_BIN_WIDTH` = 4 pixels wide), then snaps to the divisor of
-  `n_samples` closest to it within a factor of `BIN_SNAP_FACTOR` = 1.5, so
-  every bin covers a whole number of the `n_samples` equal strata. The exact
+  `n_samples` closest to it within a factor of `BIN_SNAP_FACTOR` = 1.5 if
+  such a divisor exists (otherwise the target is rounded to the nearest
+  integer, e.g. 5 bins for 23 points), so that when it snaps every bin
+  covers a whole number of the `n_samples` equal strata. The exact
   interval coverage table below the charts counts the strata themselves.
 - In mixed spaces:
   - Categorical and boolean dimensions display their declared levels in

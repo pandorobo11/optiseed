@@ -120,7 +120,9 @@ below and :doc:`faq`.
 **Validation:** while the table does not yet define a valid search space, a
 caption below it explains why (``The table is not a valid space yet: ...``),
 **Download space (JSON)** is disabled, and the tabs prompt you to fix the
-parameters in the sidebar first.
+parameters in the sidebar first. One exception: on **Generate**, points
+generated from a table of only continuous parameters stay visible while you
+edit it (see :ref:`gui-details-and-rules`).
 
 Generate
 --------
@@ -160,10 +162,13 @@ produces the exact same points as the Python API for the same inputs.
   point sets, scatter plots show a representative subset for responsiveness,
   while histograms, any interval coverage table, and quality metrics always use
   all points.
-- **Quality**: the quality report (:func:`~optiseed.api.evaluate`). Metrics
-  that are not defined for the space—such as ``centered_discrepancy`` in a
-  mixed space, or distance metrics with fewer than two dimensions or
-  points—appear as **not applicable** with the reason.
+- **Quality**: the quality report (:func:`~optiseed.api.evaluate`). With a
+  single point, ``min_distance``, ``projection_2d_min_distance``, and
+  ``maxpro_criterion`` are undefined, and with a single dimension
+  ``projection_2d_min_distance`` is undefined. In a mixed space, undefined
+  metrics (always including ``centered_discrepancy``) appear as **not
+  applicable** with the reason; in a space of only continuous parameters they
+  appear as ``None``.
 
 **Downloads:** **Download result (JSON)** (design JSON,
 :func:`~optiseed.api.save_design`) and **Download points (CSV)**
@@ -297,12 +302,13 @@ point-count input.
 
 **What you see in the results:**
 
-- A summary line (including the pool seed and feasible fraction when candidates
-  were generated) and the table of selected points in selection order with each
-  point's 0-based ``index``.
+- A summary line (including the pool seed when candidates were generated, and
+  the feasible fraction when constraints were also given) and the table of
+  selected points in selection order with each point's 0-based ``index``.
 - **Distribution**: scatter plots with selected points as red circles (and
   existing points as hollow blue squares, if any) over unselected candidates as
-  faint gray dots, plus nearest-neighbor distances.
+  faint gray dots, plus nearest-neighbor distances when there are at least two
+  existing and selected points in total.
 - **Quality**: the quality report (including existing points when provided).
 
 **Downloads:** **Download selected points (CSV)**, **Download selected indices
@@ -427,9 +433,13 @@ When results are hidden after inputs change
   again (or restore the previous inputs). Changing display-only controls such
   as **Focus**, **Coordinates**, or **Dimensions** updates the view
   immediately.
-- On **Generate**, editing a mixed space (including changing a parameter's kind
-  or level order) or switching a continuous-only space to a non-continuous kind
-  hides the previous result until you press **Generate** again.
+- On **Generate**, points generated from a table of only continuous parameters
+  stay visible, with their downloads, while you edit the continuous bounds,
+  even while the table is temporarily invalid. They still belong to the bounds
+  they were generated with, so press **Generate** again to use the edited
+  table. Editing a mixed space (including changing a parameter's kind or level
+  order), or adding a non-continuous kind, hides the previous result; restoring
+  the previous table shows it again without pressing **Generate**.
 - Pressing any tab's action button when inputs are invalid or execution fails
   clears the previous result and shows the error message instead.
 

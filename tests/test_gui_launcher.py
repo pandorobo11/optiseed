@@ -287,6 +287,7 @@ def test_help_text_describes_language_option() -> None:
         # LC_ALL, then LC_MESSAGES, override LANG; empty values are unset.
         (None, {"LC_ALL": "C", "LANG": "ja_JP.UTF-8"}, "en"),
         (None, {"LC_MESSAGES": "ja_JP.UTF-8", "LANG": "C"}, "ja"),
+        (None, {"LC_ALL": "C", "LC_MESSAGES": "ja_JP.UTF-8"}, "en"),
         (None, {"LC_ALL": "", "LANG": "ja_JP.UTF-8"}, "ja"),
         # The page's language variable, then --lang, override the locale.
         (None, {"OPTISEED_GUI_LANGUAGE": "en", "LANG": "ja_JP.UTF-8"}, "en"),

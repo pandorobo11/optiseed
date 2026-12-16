@@ -66,10 +66,8 @@ their parameters—including kinds and level order—match.
 Points array and typed records
 ------------------------------
 
-In a generated **design** (a set of points together with its settings and
-**seed**, the starting value of the random number generator), ``design.points``
-(and ``selection.points``) is always a read-only ``float64`` NumPy array of
-shape ``(n_samples, n_dim)``:
+In a generated design, ``design.points`` (and ``selection.points``) is always a
+read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)``:
 
 - **Continuous, integer, and discrete** parameters hold their real numeric
   values.

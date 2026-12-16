@@ -44,8 +44,8 @@ msgstr "オプションとトレードオフ"
 msgid "``candidate_ratio`` (default ``10``)"
 msgstr "``candidate_ratio`` （デフォルト ``10`` ）"
 
-msgid "Number of random candidates generated per requested point. The default of ``10`` gives a practical balance between spacing and uniformity. Increasing ``candidate_ratio`` takes linearly more time and can increase the **minimum distance** (the smallest distance between any two points), though larger candidate pools also push more points toward the boundaries of the space and raise the **centered discrepancy** (how far the points are from perfectly uniform)."
-msgstr "生成する点 1 つあたりに用意するランダムな候補点の数です。デフォルトの ``10`` は、点の間隔と一様性の実用的なバランスを取ります。 ``candidate_ratio`` を増やすと計算時間は線形に増え、 **最小距離** （いちばん近い 2 点の間の距離）が大きくなることがあります。一方で、候補プールが大きすぎると点が探索空間の境界付近に偏りやすくなり、 **中心化乖離度** （一様からのずれの大きさ）が上がります。"
+msgid "Number of random candidates generated per requested point. The default of ``10`` gives a practical balance between spacing and uniformity. Increasing ``candidate_ratio`` takes linearly more time and can increase the **minimum distance**, though larger candidate pools also push more points toward the boundaries of the space and raise the **centered discrepancy** (see :doc:`metrics`)."
+msgstr "生成する点 1 つあたりに用意するランダムな候補点の数です。デフォルトの ``10`` は、点の間隔と一様性の実用的なバランスを取ります。 ``candidate_ratio`` を増やすと計算時間は線形に増え、 **最小距離** が大きくなることがあります。一方で、候補プールが大きすぎると点が探索空間の境界付近に偏りやすくなり、 **中心化乖離度** が上がります（ :doc:`metrics` を参照）。"
 
 msgid "Example"
 msgstr "使用例"

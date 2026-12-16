@@ -23,8 +23,8 @@ msgstr "手法名: ``\"lhs\"`` 、設定: :class:`~optiseed.api.LHSConfig` 。"
 msgid "How it works"
 msgstr "仕組み"
 
-msgid "Latin hypercube sampling divides each dimension into ``n`` equal intervals and places exactly one point in each interval along every dimension, pairing the intervals at random across dimensions. This guarantees that every individual parameter is covered evenly for any number of points ``n``. ``optiseed`` generates the points with :class:`scipy.stats.qmc.LatinHypercube` with the seed (the starting value of the random number generator)."
-msgstr "Latin hypercube（LHS）は、各次元を ``n`` 個の等幅な区間に分割し、どの次元でも各区間にちょうど 1 点が入るようにして、次元ごとの区間の組み合わせをランダムに決めます。これにより、任意の点の数 ``n`` で個々のパラメータを偏りなくカバーできます。 ``optiseed`` はシード（乱数の初期値）を使い、 :class:`scipy.stats.qmc.LatinHypercube` で点を生成します。"
+msgid "Latin hypercube sampling divides each dimension into ``n`` equal intervals and places exactly one point in each interval along every dimension, pairing the intervals at random across dimensions. This guarantees that every individual parameter is covered evenly for any number of points ``n``. ``optiseed`` generates the points with :class:`scipy.stats.qmc.LatinHypercube` using the given seed."
+msgstr "Latin hypercube（LHS）は、各次元を ``n`` 個の等幅な区間に分割し、どの次元でも各区間にちょうど 1 点が入るようにして、次元ごとの区間の組み合わせをランダムに決めます。これにより、任意の点の数 ``n`` で個々のパラメータを偏りなくカバーできます。 ``optiseed`` は指定されたシードを使い、 :class:`scipy.stats.qmc.LatinHypercube` で点を生成します。"
 
 msgid "Options and trade-offs"
 msgstr "オプションとトレードオフ"
@@ -32,8 +32,8 @@ msgstr "オプションとトレードオフ"
 msgid "``optimization`` (default ``\"random-cd\"``)"
 msgstr "``optimization`` （デフォルト ``\"random-cd\"`` ）"
 
-msgid "Improves the initial Latin hypercube by swapping values within columns and keeping swaps that lower the **centered discrepancy**—how far the points are from perfectly uniform (see :doc:`metrics`)—while keeping one point per interval. Set ``optimization=None`` for a faster, unoptimized Latin hypercube."
-msgstr "各区間に 1 点という性質を保ったまま列内の値をスワップし、 **中心化乖離度** （一様からのずれの大きさ。 :doc:`metrics` を参照）を下げるスワップを採用して初期の Latin hypercube を改善します。最適化を行わず高速に生成したい場合は ``optimization=None`` を指定してください。"
+msgid "Improves the initial Latin hypercube by swapping values within columns and keeping swaps that lower the **centered discrepancy** (see :doc:`metrics`) while keeping one point per interval. Set ``optimization=None`` for a faster, unoptimized Latin hypercube."
+msgstr "各区間に 1 点という性質を保ったまま列内の値をスワップし、 **中心化乖離度** （ :doc:`metrics` を参照）を下げるスワップを採用して初期の Latin hypercube を改善します。最適化を行わず高速に生成したい場合は ``optimization=None`` を指定してください。"
 
 msgid "``scramble`` (default ``True``)"
 msgstr "``scramble`` （デフォルト ``True`` ）"

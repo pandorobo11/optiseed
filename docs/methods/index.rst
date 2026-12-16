@@ -2,12 +2,11 @@ Sampling methods
 ================
 
 For continuous-only spaces, every method generates points in 0–1 normalized
-coordinates (:math:`[0, 1]^d`) and scales them to your search space with
-:meth:`Space.from_unit_cube <optiseed.api.Space.from_unit_cube>`. For **mixed
-spaces** (search spaces with at least one non-continuous parameter), see
-:ref:`choosing-mixed-spaces`. All randomness in a call comes from one NumPy
-PCG64 generator initialized with the **seed used** (the starting value of the
-random number generator; see :doc:`../reproducibility`).
+coordinates and scales them to your search space with
+:meth:`Space.from_unit_cube <optiseed.api.Space.from_unit_cube>`. For mixed
+spaces, see :ref:`choosing-mixed-spaces`. All randomness in a call comes from
+one NumPy PCG64 generator initialized with the seed used (see
+:doc:`../reproducibility`).
 
 Not sure which method to use? Start with :doc:`choosing` for a flowchart and a
 side-by-side comparison, or read :doc:`metrics` to see how generated points are

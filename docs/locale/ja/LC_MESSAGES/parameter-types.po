@@ -86,8 +86,8 @@ msgstr "``Space(bounds, names)`` は、すべての次元を :class:`~optiseed.a
 msgid "Points array and typed records"
 msgstr "点の配列と型付きレコード"
 
-msgid "In a generated **design** (a set of points together with its settings and **seed**, the starting value of the random number generator), ``design.points`` (and ``selection.points``) is always a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)``:"
-msgstr "生成した結果（点と設定・ **シード** ［乱数の初期値］をまとめた ``Design`` ）の ``design.points`` や、選択結果の ``selection.points`` は、常に形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。"
+msgid "In a generated design, ``design.points`` (and ``selection.points``) is always a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)``:"
+msgstr "生成した結果の ``design.points`` や、選択結果の ``selection.points`` は、常に形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。"
 
 msgid "**Continuous, integer, and discrete** parameters hold their real numeric values."
 msgstr "**連続値・整数・離散値** のパラメータには、実際の数値がそのまま入ります。"

@@ -2,15 +2,13 @@ Quality metrics
 ===============
 
 :func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points`
-return a :class:`~optiseed.api.QualityReport` with five **space-filling**
-metrics—numbers that summarize how evenly points spread over the whole search
-space. For continuous-only spaces, before computing any metric ``optiseed``
-scales each dimension from its bounds to **0–1 normalized coordinates**
-(``[0, 1]``, called the unit cube in
-:meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`), so the results
-do not depend on the units or scales of your parameters. **Mixed spaces**
-(search spaces with at least one non-continuous parameter) use per-column
-normalized differences instead (see :ref:`metrics-mixed-spaces` below).
+return a :class:`~optiseed.api.QualityReport` with five space-filling metrics.
+For continuous-only spaces, before computing any metric ``optiseed`` scales
+each dimension from its bounds to 0–1 normalized coordinates (called the unit
+cube in :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`), so the
+results do not depend on the units or scales of your parameters. Mixed spaces
+use per-column normalized differences instead (see
+:ref:`metrics-mixed-spaces` below).
 
 Centered discrepancy (``centered_discrepancy``)
    Measures how far the points are from perfectly uniform across all dimensions
@@ -115,8 +113,7 @@ normalized differences :math:`\delta_{ijk}`:
 - **Numeric columns** (:class:`~optiseed.api.Continuous`,
   :class:`~optiseed.api.Integer`, :class:`~optiseed.api.Discrete`): the
   absolute difference divided by the declared range (``upper - lower``, or
-  ``levels[-1] - levels[0]`` for ``Discrete``, where **levels** are the values
-  a non-continuous parameter can take), so :math:`\delta_{ijk} \in [0, 1]`. For
+  ``levels[-1] - levels[0]`` for ``Discrete``), so :math:`\delta_{ijk} \in [0, 1]`. For
   example, in ``Discrete("step", (0.1, 0.2, 1.0))``, the gap between ``0.1``
   and ``0.2`` is :math:`1 / 9`.
 - **Categorical and boolean columns** (:class:`~optiseed.api.Categorical`,

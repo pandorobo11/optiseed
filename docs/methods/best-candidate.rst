@@ -2,10 +2,9 @@ Best candidate
 ==============
 
 Best Candidate places points as far apart as possible. In the benchmark on
-:doc:`choosing`, it gave the largest **minimum distance** (the smallest
-distance between any two points) and the smallest empty gaps of the five
-methods. Use it when maximizing spacing between points is your top priority and
-you need up to about 1,000 points.
+:doc:`choosing`, it gave the largest **minimum distance** and the smallest
+empty gaps of the five methods. Use it when maximizing spacing between points
+is your top priority and you need up to about 1,000 points.
 
 Method name: ``"best-candidate"``, config:
 :class:`~optiseed.api.BestCandidateConfig`.
@@ -34,8 +33,7 @@ Options and trade-offs
    each step. Start with the default ``10``. For small point sets where
    maximizing the minimum distance matters most, try ``20`` to ``30``—keeping
    in mind that larger pools tend to push points toward the boundary and raise
-   the **centered discrepancy** (how far the points are from perfectly
-   uniform).
+   the **centered discrepancy** (see :doc:`metrics`).
 
 **Runtime.** Because the candidate batch grows with every added point, Best
 Candidate gets noticeably slower as the number of points increases—especially

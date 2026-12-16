@@ -30,9 +30,8 @@ browser without writing code. Start the app from a terminal:
 
 1. In the **Shared settings** sidebar, set **Number of points** and enter one
    row per parameter in the **Parameters** table (``name``, ``kind``,
-   ``lower``, ``upper``, and ``levels``). You can also enter a **Seed**—the
-   starting value of the random number generator—or leave it blank to pick one
-   automatically.
+   ``lower``, ``upper``, and ``levels``). You can also enter a **Seed** or
+   leave it blank to pick one automatically.
 2. On the **Generate** tab, choose a **Method** and press **Generate**.
 3. Check the generated points table, the **Distribution** plots, and the
    **Quality** report.
@@ -47,8 +46,7 @@ Generating points in Python
 
 First, define your search space with :class:`~optiseed.api.Space`. Give one
 ``(lower, upper)`` pair per parameter and optional parameter names, then call
-:func:`~optiseed.api.sample` to generate space-filling points (points spread
-evenly over the whole search space):
+:func:`~optiseed.api.sample` to generate space-filling points:
 
 .. doctest::
 
@@ -61,9 +59,8 @@ evenly over the whole search space):
    ...       (design.points <= space.bounds[:, 1])).all())
    True
 
-:func:`~optiseed.api.sample` returns a :class:`~optiseed.api.Design`—a
-generated set of points together with its method, settings, seed used, and
-package versions:
+:func:`~optiseed.api.sample` returns a :class:`~optiseed.api.Design` holding
+the points, method, settings, seed used, and package versions:
 
 .. doctest::
 
@@ -105,10 +102,10 @@ Evaluating quality
 
 :func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport`
 with five space-filling metrics (see :doc:`methods/metrics`). When every parameter
-is continuous, ``optiseed`` first scales each one from its bounds to ``[0, 1]``
-(0–1 normalized coordinates) so parameters with very different ranges count
-equally. Search spaces with other parameter kinds are measured a little
-differently (see :ref:`metrics-mixed-spaces`):
+is continuous, ``optiseed`` first scales each one from its bounds to 0–1
+normalized coordinates so parameters with very different ranges count equally.
+Search spaces with other parameter kinds are measured a little differently (see
+:ref:`metrics-mixed-spaces`):
 
 .. doctest::
 
@@ -163,8 +160,7 @@ workflows that match your task:
 - **Picking a method**: :doc:`methods/choosing` walks through a decision guide
   and compares all five methods.
 - **Integer, discrete, categorical, and boolean parameters**:
-  :doc:`parameter-types` explains how to build mixed spaces (search spaces with
-  at least one non-continuous parameter) with
+  :doc:`parameter-types` explains how to build mixed spaces with
   :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and work
   with typed records and files.
 - **Adding points to existing results**: :doc:`augment` places new points
@@ -173,9 +169,9 @@ workflows that match your task:
   points from any finite list of allowed points.
 - **Generating points under constraints**: :doc:`constraints` generates
   feasible candidates and picks a well-spaced subset.
+- **GUI**: explore points interactively in your browser with :doc:`gui`.
 - **Connecting to an optimizer**: :doc:`optimizers` shows how to hand points to
   Optuna, BoTorch, CMA-ES, pymoo, and SciPy.
-- **GUI**: explore points interactively in your browser with :doc:`gui`.
 
 Errors
 ------

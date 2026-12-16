@@ -6,14 +6,12 @@ Why do I get an ``expected at most N points`` error?
 
 When every parameter in your search space is non-continuous (integer, discrete,
 categorical, or boolean), the space only contains a finite number of distinct
-combinations—the product of the number of **levels** (allowed values) across
-all parameters.
+combinations—the product of the number of levels across all parameters.
 
-In a **mixed space** (a search space with at least one non-continuous
-parameter), ``optiseed`` always returns distinct new points and never repeats
-existing points when adding points. Asking for more points than the space can
-hold—or more new points than remain unused—raises :class:`ValueError` with a
-message such as ``expected at most 6 points, got 7``.
+In a mixed space, ``optiseed`` always returns distinct new points and never
+repeats existing points when adding points. Asking for more points than the
+space can hold—or more new points than remain unused—raises :class:`ValueError`
+with a message such as ``expected at most 6 points, got 7``.
 
 Request fewer points, or widen the parameter ranges or level lists. See
 :doc:`parameter-types` for details.
@@ -46,11 +44,10 @@ constraint instead. See :doc:`constraints`.
 MaxPro is slow on a large design—how can I speed it up?
 -------------------------------------------------------
 
-``maxpro`` optimizes a **design** (a generated set of points together with its
-settings and seed) in two stages, and the second stage (continuous refinement,
-enabled by default when there are continuous parameters) can take a long time
-for large point counts. The GUI shows a warning before running when the
-estimated time is more than a few seconds.
+``maxpro`` optimizes a design in two stages, and the second stage (continuous
+refinement, enabled by default when there are continuous parameters) can take a
+long time for large point counts. The GUI shows a warning before running when
+the estimated time is more than a few seconds.
 
 To speed it up:
 
@@ -90,11 +87,10 @@ For many parameters, you can also prepare a space JSON file and load it under
 How do I reproduce the exact same points later?
 -----------------------------------------------
 
-Every randomized call records the **seed** (the starting value of the random
-number generator) that was used: ``design.seed`` or ``pool.seed`` in Python.
-In the GUI, the **Generate**, **Compare methods**, and **Add points** tabs show
-it as **Seed used**, and the **Constraints & Select** tab shows the seed of a
-generated candidate pool in the line that describes the pool.
+Every randomized call records the seed used: ``design.seed`` or ``pool.seed``
+in Python. In the GUI, the **Generate**, **Compare methods**, and **Add points**
+tabs show it as **Seed used**, and the **Constraints & Select** tab shows the
+seed of a generated candidate pool in the line that describes the pool.
 
 Pass that same seed back with the same search space, number of points, method,
 and settings (plus the same existing points when adding points, or the same

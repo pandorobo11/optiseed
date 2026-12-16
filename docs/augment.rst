@@ -1,12 +1,10 @@
 Adding points to an existing set
 ================================
 
-:func:`~optiseed.api.augment` adds ``n_new`` **space-filling** points (points
-spread evenly over the whole search space) around points you already have—such
-as completed experiments, hand-picked settings, results from another tool, or an
-earlier ``optiseed`` **design** (a generated set of points together with its
-settings and seed). Your existing points stay unchanged, and the new points fill
-the open gaps around them.
+:func:`~optiseed.api.augment` adds ``n_new`` space-filling points around points
+you already have—such as completed experiments, hand-picked settings, results
+from another tool, or an earlier ``optiseed`` design. Your existing points stay
+unchanged, and the new points fill the open gaps around them.
 
 .. doctest::
 
@@ -35,8 +33,7 @@ Supported methods
 :func:`~optiseed.api.augment` supports ``"gfp"``, ``"best-candidate"``, and
 ``"maxpro"`` (:func:`~optiseed.api.list_augment_methods`), using the same config
 types and defaults as :func:`~optiseed.api.sample`. All three scale existing
-points to ``[0, 1]`` (0–1 normalized coordinates) first so every dimension
-counts equally.
+points to 0–1 normalized coordinates first so every dimension counts equally.
 
 ``"gfp"``
    Draws a random pool of ``candidate_ratio * n_new`` candidates (fewer when a
@@ -74,10 +71,9 @@ Extending a Sobol' design from optiseed
 
 If your existing points came from :func:`~optiseed.api.sample` with ``"sobol"``,
 you do not need ``augment``. Call :func:`~optiseed.api.sample` again with
-``n + m`` points using the exact same space, config, and **seed** (the starting
-value of the random number generator). Because the sequence prefix does not
-change, the first ``n`` points remain identical (whether ``scramble`` is
-``True`` or ``False``):
+``n + m`` points using the exact same space, config, and seed. Because the
+sequence prefix does not change, the first ``n`` points remain identical
+(whether ``scramble`` is ``True`` or ``False``):
 
 .. doctest::
 

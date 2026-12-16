@@ -5,8 +5,7 @@ Sobol' is a very fast method that spreads points uniformly across the whole
 search space. Use it when you want uniform coverage—especially when the number
 of points ``n`` is a power of two (such as 8, 16, 32, or 64) or when you plan
 to add more points later by calling :func:`~optiseed.api.sample` again with the
-same **seed** (the starting value of the random number generator) and a larger
-``n`` (see :doc:`../augment`).
+same seed and a larger ``n`` (see :doc:`../augment`).
 
 Method name: ``"sobol"``, config: :class:`~optiseed.api.SobolConfig`.
 

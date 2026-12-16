@@ -32,10 +32,9 @@ Options and trade-offs
    Number of random candidates generated per requested point. The default of
    ``10`` gives a practical balance between spacing and uniformity. Increasing
    ``candidate_ratio`` takes linearly more time and can increase the
-   **minimum distance** (the smallest distance between any two points), though
-   larger candidate pools also push more points toward the boundaries of the
-   space and raise the **centered discrepancy** (how far the points are from
-   perfectly uniform).
+   **minimum distance**, though larger candidate pools also push more points
+   toward the boundaries of the space and raise the **centered discrepancy**
+   (see :doc:`metrics`).
 
 Example
 -------

@@ -2,10 +2,9 @@ Maximum projection designs
 ==========================
 
 MaxPro keeps points well spread out not only across all parameters together,
-but also in every **projection** (when you look at only two parameters, or any
-smaller group of parameters, at a time). Use it when you have several
-parameters and suspect that only a few of them strongly affect your objective,
-so every 1-D, 2-D, and higher projection matters.
+but also in every projection. Use it when you have several parameters and
+suspect that only a few of them strongly affect your objective, so every 1-D,
+2-D, and higher projection matters.
 
 Method name: ``"maxpro"``, config: :class:`~optiseed.api.MaxProConfig`.
 
@@ -13,8 +12,7 @@ What it optimizes
 -----------------
 
 For :math:`n` points :math:`x_1, \dots, x_n` in :math:`p` dimensions, the
-**MaxPro criterion** of Joseph, Gul, and Ba (2015)—a measure of how well points
-stay spread out across every combination of parameters (lower is better)—is
+**MaxPro criterion** of Joseph, Gul, and Ba (2015) is
 
 .. math::
 

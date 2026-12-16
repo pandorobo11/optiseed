@@ -98,7 +98,8 @@ and never rounds a value to a nearby level:
 - Keys must match ``space.names`` exactly (in any order).
 - :class:`~optiseed.api.Integer` values must be Python ``int`` (not ``bool``)
   within ``[lower, upper]``, and :class:`~optiseed.api.Discrete` values must
-  match one of ``levels`` exactly.
+  be a Python ``int`` or ``float`` (not ``bool``) that matches one of
+  ``levels`` exactly.
 - :class:`~optiseed.api.Categorical` values must be an exact label ``str`` in
   ``levels``, and :class:`~optiseed.api.Boolean` values must be Python ``bool``.
 - :class:`~optiseed.api.Continuous` accepts any finite ``int`` or ``float``

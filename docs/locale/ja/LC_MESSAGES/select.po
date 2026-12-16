@@ -15,7 +15,7 @@ msgid "Selecting from candidates"
 msgstr "候補点からの選択"
 
 msgid ":func:`~optiseed.api.select` picks ``n_samples`` **space-filling** points (points spread evenly over the whole search space) from a finite list of candidates that you provide. Use it whenever only specific points are allowed or available:"
-msgstr ":func:`~optiseed.api.select` は、用意した有限個の候補点のリストから **空間充填** （探索空間全体にむらなく広がること）な点を ``n_samples`` 点選択します。選べる点が限られている場面で使います。"
+msgstr ":func:`~optiseed.api.select` は、用意した有限個の候補点のリストから、探索空間全体にむらなく広がるように（ **空間充填** ） ``n_samples`` 点を選択します。選べる点が限られている場面で使います。"
 
 msgid "**A fixed list of allowed points:** such as the settings on a test rig or the configurations a supplier offers."
 msgstr "**決まった候補のリスト:** 試験装置で設定できる条件一覧や、メーカーから提供される構成の一覧など。"
@@ -56,8 +56,8 @@ msgstr "選択基準は :class:`~optiseed.api.SelectConfig` で指定します�
 msgid "``\"maximin\"`` (default)"
 msgstr "``\"maximin\"`` （デフォルト）"
 
-msgid "Spaces the points far apart by picking, at each step, the candidate farthest from its nearest existing or already-selected point. In a space with both numeric and categorical or boolean parameters, it also keeps the numeric parameters well spread (see :ref:`choosing-mixed-spaces`)."
-msgstr "各ステップで、既存の点および選択済みの点から最も離れた候補点を選び、点どうしの間隔を広く保ちます。数値パラメータとカテゴリ・真偽値パラメータが混在する探索空間では、数値パラメータの広がりも保たれます（ :ref:`choosing-mixed-spaces` を参照）。"
+msgid "Spaces the points far apart: at each step, it picks the candidate farthest from its nearest existing or already-selected point. When numeric parameters are mixed with categorical or boolean ones, \"farthest\" also takes the distance in the numeric parameters alone into account, so new points do not just repeat the same numeric values with a different label (see :ref:`choosing-mixed-spaces`)."
+msgstr "点どうしの間隔を広く保ちます。各ステップで、既存の点および選択済みの点のうち最も近い点から最も離れた候補点を選びます。数値パラメータとカテゴリ・真偽値パラメータが混在する探索空間では、数値パラメータだけで測った距離も考慮して「最も離れた」点を判断するため、ラベルだけが違って数値が同じ点ばかりが選ばれることはありません（ :ref:`choosing-mixed-spaces` を参照）。"
 
 msgid "``\"maxpro\"``"
 msgstr "``\"maxpro\"``"

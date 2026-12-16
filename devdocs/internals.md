@@ -140,10 +140,15 @@ rules remain in [`devdocs/plan.md`](plan.md).
   numeric factor extension of Joseph, Gul & Ba (2020), eq. (9): a discrete
   dimension $k$ contributes $(|x_{ik} - x_{jk}| + 1 / m_k)^2$ instead of
   $(x_{ik} - x_{jk})^2$, where $m_k$ is its number of distinct levels.
-- A dimension is inferred as discrete when its unit-cube values repeat among
+- In continuous-only spaces, a dimension is inferred as discrete when its
+  unit-cube values repeat among
   the distinct rows of `candidates` and `existing` combined; `m_k` counts the
   distinct values there (so off-grid `existing` points add levels). Dimensions
   without repeated values use the standard continuous MaxPro formula.
+- In mixed spaces, `select` uses the mixed greedy of Section 6 instead: the
+  discrete factors and their level counts come from the declared parameter
+  kinds, and when every candidate's MaxPro score is infinite the step falls
+  back to the maximin score.
 - This heuristic is discontinuous: a single incidental repeated value switches
   the entire dimension from continuous to discrete. An explicit per-dimension
   override may be added in the future.
@@ -156,7 +161,9 @@ rules remain in [`devdocs/plan.md`](plan.md).
 ### Tie-breaking tolerances and complexity
 
 - When no `existing` points are provided, the first selected point is the
-  candidate closest to the center of the unit cube.
+  candidate closest to the center of the unit cube. In mixed spaces the
+  distance to the center uses the numeric columns only; with no numeric
+  columns, the first distinct candidate is chosen.
 - Duplicate candidates and candidates equal to an `existing` point are skipped
   before selection (for duplicate candidates, only the first occurrence is
   kept).

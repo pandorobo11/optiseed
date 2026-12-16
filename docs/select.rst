@@ -69,10 +69,12 @@ scale parameters to ``[0, 1]`` (0–1 normalized coordinates) first so parameter
 with different ranges count equally.
 
 ``"maximin"`` (default)
-   Spaces the points far apart by picking, at each step, the candidate farthest
-   from its nearest existing or already-selected point. In a space with both
-   numeric and categorical or boolean parameters, it also keeps the numeric
-   parameters well spread (see :ref:`choosing-mixed-spaces`).
+   Spaces the points far apart: at each step, it picks the candidate farthest
+   from its nearest existing or already-selected point. When numeric
+   parameters are mixed with categorical or boolean ones, "farthest" also
+   takes the distance in the numeric parameters alone into account, so new
+   points do not just repeat the same numeric values with a different label
+   (see :ref:`choosing-mixed-spaces`).
 ``"maxpro"``
    Keeps points spread out when you look at any subset of parameters, picking at
    each step the candidate that best improves the **MaxPro criterion** (a

@@ -266,8 +266,8 @@ msgstr "混合空間における各手法の振る舞い:"
 msgid "Keeps level counts balanced in every non-continuous parameter: the counts of any two levels differ by at most 1 (and when ``n`` is smaller than the number of levels, no level is repeated)."
 msgstr "連続値以外のすべてのパラメータで水準ごとの点数のバランスを保ちます。どの 2 つの水準を比べても点数の差は最大 1 です（ ``n`` が水準数より小さい場合は、同じ水準は繰り返されません）。"
 
-msgid "Fast and keeps its prefix: calling :func:`~optiseed.api.sample` again with a larger ``n`` and the same space, config, and seed leaves the leading rows unchanged."
-msgstr "高速で、先頭部分を保ちます。同じ探索空間・設定・シードで ``n`` を増やして :func:`~optiseed.api.sample` を再び呼び出しても、先頭の行は変わりません。"
+msgid "Fast and keeps its prefix: calling :func:`~optiseed.api.sample` again with a larger ``n`` and the same space, config, and seed leaves the leading rows unchanged. Level counts are not guaranteed to be balanced, especially after repeated rows are removed; use ``\"lhs\"`` when balanced level counts matter."
+msgstr "高速で、先頭部分を保ちます。同じ探索空間・設定・シードで ``n`` を増やして :func:`~optiseed.api.sample` を再び呼び出しても、先頭の行は変わりません。ただし、水準ごとの点の数がそろうとは限りません（特に重複した行を取り除いた後）。水準ごとの点の数をそろえたい場合は ``\"lhs\"`` を使ってください。"
 
 msgid "``\"gfp\"`` and ``\"best-candidate\"``"
 msgstr "``\"gfp\"`` と ``\"best-candidate\"``"

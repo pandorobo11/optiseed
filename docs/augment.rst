@@ -39,12 +39,16 @@ points to ``[0, 1]`` (0–1 normalized coordinates) first so every dimension
 counts equally.
 
 ``"gfp"``
-   Draws a random pool of ``candidate_ratio * n_new`` candidates and repeatedly
-   picks the one farthest from its nearest existing or already added point.
+   Draws a random pool of ``candidate_ratio * n_new`` candidates (fewer when a
+   finite space has fewer unused combinations left) and repeatedly picks the
+   one farthest from its nearest existing or already added point.
 ``"best-candidate"``
    Places each new point by drawing fresh random candidates (more as the number
    of placed points grows) and keeping the one farthest from its nearest
-   existing or added point.
+   existing or added point. For both ``"gfp"`` and ``"best-candidate"``,
+   "farthest" in a space that mixes numeric and categorical or boolean
+   parameters also takes the numeric parameters alone into account (see
+   :ref:`choosing-mixed-spaces`).
 ``"maxpro"``
    Places the new points and keeps improving them together while existing points
    stay fixed, keeping points spread out across every combination of parameters

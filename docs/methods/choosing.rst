@@ -203,7 +203,8 @@ How each method behaves in a mixed space:
 ``"sobol"``
    Fast and keeps its prefix: calling :func:`~optiseed.api.sample` again with a
    larger ``n`` and the same space, config, and seed leaves the leading rows
-   unchanged.
+   unchanged. Level counts are not guaranteed to be balanced, especially after
+   repeated rows are removed; use ``"lhs"`` when balanced level counts matter.
 ``"gfp"`` and ``"best-candidate"``
    Space points apart using both numeric differences and category or boolean
    mismatches (see :doc:`metrics`). When a space mixes numeric parameters with

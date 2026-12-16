@@ -15,7 +15,7 @@ msgid "Adding points to an existing set"
 msgstr "既存の点への点の追加"
 
 msgid ":func:`~optiseed.api.augment` adds ``n_new`` **space-filling** points (points spread evenly over the whole search space) around points you already have—such as completed experiments, hand-picked settings, results from another tool, or an earlier ``optiseed`` **design** (a generated set of points together with its settings and seed). Your existing points stay unchanged, and the new points fill the open gaps around them."
-msgstr ":func:`~optiseed.api.augment` は、完了済みの実験、手作業で選んだ条件、ほかのツールの結果、あるいは以前 ``optiseed`` で生成した点など、すでに手元にある点の周りに **空間充填** （探索空間全体にむらなく広がること）な新しい点を ``n_new`` 点追加します。既存の点は変更されず、その周りの空いた場所を新しい点が埋めます。"
+msgstr ":func:`~optiseed.api.augment` は、完了済みの実験、手作業で選んだ条件、ほかのツールの結果、あるいは以前 ``optiseed`` で生成した点など、すでに手元にある点の周りに、探索空間全体にむらなく広がるように（ **空間充填** ）新しい点を ``n_new`` 点追加します。既存の点は変更されず、その周りの空いた場所を新しい点が埋めます。"
 
 msgid "Pass at least one finite existing point inside the bounds of ``space``, with shape ``(n_existing, n_dim)``; duplicate existing points are allowed. You can load existing points from a CSV file with :func:`~optiseed.api.load_points` (its header must match the dimension names of ``space``)."
 msgstr "``space`` の範囲内に収まる有限値の既存の点を少なくとも 1 点、形状 ``(n_existing, n_dim)`` で渡してください（重複する既存の点も許容されます）。既存の点は :func:`~optiseed.api.load_points` で CSV ファイルから読み込むこともできます（ヘッダーは ``space`` の次元名と一致している必要があります）。"
@@ -32,14 +32,14 @@ msgstr ":func:`~optiseed.api.augment` は ``\"gfp\"`` 、 ``\"best-candidate\"``
 msgid "``\"gfp\"``"
 msgstr "``\"gfp\"``"
 
-msgid "Draws a random pool of ``candidate_ratio * n_new`` candidates and repeatedly picks the one farthest from its nearest existing or already added point."
-msgstr "``candidate_ratio * n_new`` 個のランダムな候補プールを作り、既存の点および追加済みの点から最も離れた候補点を繰り返し選びます。"
+msgid "Draws a random pool of ``candidate_ratio * n_new`` candidates (fewer when a finite space has fewer unused combinations left) and repeatedly picks the one farthest from its nearest existing or already added point."
+msgstr "``candidate_ratio * n_new`` 個の候補点をランダムに生成して候補プールを作り（有限の探索空間で未使用の組み合わせがそれより少ない場合は、その数までになります）、既存の点および追加済みの点から最も離れた候補点を繰り返し選びます。"
 
 msgid "``\"best-candidate\"``"
 msgstr "``\"best-candidate\"``"
 
-msgid "Places each new point by drawing fresh random candidates (more as the number of placed points grows) and keeping the one farthest from its nearest existing or added point."
-msgstr "新しい点を 1 つ置くたびにランダムな候補点を新しく引き（配置済みの点が増えるほど候補数も増えます）、既存の点および追加済みの点から最も離れた候補点を採用します。"
+msgid "Places each new point by drawing fresh random candidates (more as the number of placed points grows) and keeping the one farthest from its nearest existing or added point. For both ``\"gfp\"`` and ``\"best-candidate\"``, \"farthest\" in a space that mixes numeric and categorical or boolean parameters also takes the numeric parameters alone into account (see :ref:`choosing-mixed-spaces`)."
+msgstr "新しい点を 1 つ置くたびにランダムな候補点を新しく引き（配置済みの点が増えるほど候補数も増えます）、既存の点および追加済みの点から最も離れた候補点を採用します。 ``\"gfp\"`` と ``\"best-candidate\"`` のどちらも、数値パラメータとカテゴリ・真偽値パラメータが混在する探索空間では、数値パラメータだけで測った距離も考慮して「最も離れた」点を判断します（ :ref:`choosing-mixed-spaces` を参照）。"
 
 msgid "``\"maxpro\"``"
 msgstr "``\"maxpro\"``"

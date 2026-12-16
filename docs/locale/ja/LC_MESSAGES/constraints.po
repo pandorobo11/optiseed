@@ -54,7 +54,7 @@ msgid "In a **mixed space** (a search space with at least one parameter that is 
 msgstr "**混合空間** （連続値以外のパラメータを 1 つ以上含む探索空間。 :doc:`parameter-types` を参照）では、カテゴリラベルの比較や真偽値の論理演算を、数値の不等式と自由に組み合わせられます。"
 
 msgid "In mixed spaces, :func:`~optiseed.api.feasible_candidates` skips repeated feasible rows so every candidate in the pool is distinct."
-msgstr "混合空間では、 :func:`~optiseed.api.feasible_candidates` は重複する制約を満たす行をスキップするため、候補プール内の点はすべて異なります。"
+msgstr "混合空間では、 :func:`~optiseed.api.feasible_candidates` は制約を満たす行のうち重複する行を除くため、候補プール内の点はすべて異なります。"
 
 msgid "Using a custom Python function"
 msgstr "カスタム Python 関数の使用"

@@ -107,8 +107,8 @@ msgstr ":meth:`~optiseed.api.Space.from_records` はすべてのキーと値を�
 msgid "Keys must match ``space.names`` exactly (in any order)."
 msgstr "キーは ``space.names`` と完全に一致する必要があります（順序は問いません）。"
 
-msgid ":class:`~optiseed.api.Integer` values must be Python ``int`` (not ``bool``) within ``[lower, upper]``, and :class:`~optiseed.api.Discrete` values must match one of ``levels`` exactly."
-msgstr ":class:`~optiseed.api.Integer` の値は ``[lower, upper]`` 内の Python の ``int`` （ ``bool`` は不可）、 :class:`~optiseed.api.Discrete` の値は ``levels`` のいずれかと完全に一致する必要があります。"
+msgid ":class:`~optiseed.api.Integer` values must be Python ``int`` (not ``bool``) within ``[lower, upper]``, and :class:`~optiseed.api.Discrete` values must be a Python ``int`` or ``float`` (not ``bool``) that matches one of ``levels`` exactly."
+msgstr ":class:`~optiseed.api.Integer` の値は ``[lower, upper]`` 内の Python の ``int`` （ ``bool`` は不可）、 :class:`~optiseed.api.Discrete` の値は ``levels`` のいずれかと完全に一致する Python の ``int`` または ``float`` （ ``bool`` は不可）である必要があります。"
 
 msgid ":class:`~optiseed.api.Categorical` values must be an exact label ``str`` in ``levels``, and :class:`~optiseed.api.Boolean` values must be Python ``bool``."
 msgstr ":class:`~optiseed.api.Categorical` の値は ``levels`` に含まれる正確な文字列（ ``str`` ）、 :class:`~optiseed.api.Boolean` の値は Python の ``bool`` である必要があります。"

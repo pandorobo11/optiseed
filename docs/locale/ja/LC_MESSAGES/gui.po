@@ -14,17 +14,53 @@ msgstr ""
 msgid "Graphical interface"
 msgstr "グラフィカルインターフェース（GUI）"
 
-msgid "The optional GUI is a Streamlit app. Install the ``gui`` extra (see :doc:`getting-started`) and launch it from a terminal:"
-msgstr "オプションの GUI は Streamlit アプリとして提供されます。 ``gui`` extra をインストールし（ :doc:`getting-started` を参照）、ターミナルから起動してください。"
+msgid "The optional GUI is a browser-based Streamlit app. Install the ``gui`` extra (see :doc:`getting-started`) and launch it from a terminal:"
+msgstr "オプションの GUI はブラウザ上で動く Streamlit アプリです。 ``gui`` extra をインストールし（ :doc:`getting-started` を参照）、ターミナルから起動します。"
 
-msgid "Any extra flags are forwarded to ``streamlit run``, for example ``optiseed-gui --server.port 8502``. The Python library works without the ``gui`` extra installed."
-msgstr "追加のフラグはそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。Python ライブラリは ``gui`` extra なしでも動作します。"
+msgid "Any extra flags are forwarded to ``streamlit run``, for example ``optiseed-gui --server.port 8502``. Run ``optiseed-gui --help`` to list the options. The Python library works without the ``gui`` extra installed."
+msgstr "追加のフラグはそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。オプションの一覧は ``optiseed-gui --help`` で確認できます。Python ライブラリは ``gui`` extra を入れなくても動作します。"
 
-msgid "The page is available in English and Japanese. Switch it at any time with **Language / 言語** at the top of the sidebar; your inputs and results are kept, and the page shows the **Generate** tab. The choice is added to the page URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it, and the browser's Back and Forward buttons return to the previous language. To choose the language at launch, use ``--lang``:"
-msgstr "画面は英語と日本語に対応しています。サイドバー上部の **Language / 言語** でいつでも切り替えられ、入力内容と結果はそのまま保持されます（切り替え後は **生成** （Generate）タブが表示されます）。選択はページの URL に ``?lang=en`` または ``?lang=ja`` として追加されるため、ページを再読み込みしても維持され、ブラウザーの「戻る」「進む」で前の言語に戻ります。起動時に言語を指定するには ``--lang`` を使います:"
+msgid "The interface is available in English and Japanese. You can switch languages at any time with **Language / 言語** at the top of the sidebar; your inputs and results are kept, and the page opens on the **Generate** tab. The choice is added to the URL as ``?lang=en`` or ``?lang=ja``, so reloading the page keeps it, and the browser's Back and Forward buttons return to the previous language. To choose a language at launch, pass ``--lang``:"
+msgstr "画面は英語と日本語に対応しています。サイドバー上部の **Language / 言語** でいつでも切り替えられ、入力内容と結果はそのまま保持されます（切り替え後は **生成** タブが開きます）。選んだ言語は URL に ``?lang=en`` または ``?lang=ja`` として追加されるため、再読み込みしても維持され、ブラウザの「戻る」「進む」で前の言語に戻ります。起動時に言語を指定するには ``--lang`` を渡します:"
 
-msgid "or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``. Otherwise the page follows the browser's language (Japanese for a Japanese browser, English for any other). Method names, metric and dimension names, the ``index`` and ``role`` columns, downloaded files, and library error messages stay in English. ``optiseed-gui --help`` lists the options."
-msgstr "または環境変数 ``OPTISEED_GUI_LANGUAGE`` に ``en`` か ``ja`` を設定します。どちらも指定しない場合は、ブラウザーの言語に従います（日本語のブラウザーでは日本語、それ以外では英語）。手法名、品質指標名と次元名、 ``index`` 列と ``role`` 列、ダウンロードされるファイル、ライブラリのエラーメッセージは英語のままです。オプションの一覧は ``optiseed-gui --help`` で確認できます。"
+msgid "or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``. Otherwise the page follows your browser's language (Japanese for a Japanese browser, English for any other)."
+msgstr "または環境変数 ``OPTISEED_GUI_LANGUAGE`` に ``en`` か ``ja`` を設定します。どちらも指定しない場合は、ブラウザの言語に従います（日本語のブラウザでは日本語、それ以外では英語）。"
+
+msgid "Method names, quality metric names, parameter names, the **Parameters** table column headers (``name``, ``kind``, ``lower``, ``upper``, ``levels``) and kind values (``continuous``, ``integer``, ``discrete``, ``categorical``, ``boolean``), the ``index`` and ``role`` columns, downloaded files, and library error messages always stay in English."
+msgstr "手法名、品質指標名、パラメータ名、 **パラメータ** 表の列見出し（ ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` ）と種類の値（ ``continuous`` 、 ``integer`` 、 ``discrete`` 、 ``categorical`` 、 ``boolean`` ）、 ``index`` 列と ``role`` 列、ダウンロードされるファイル、ライブラリのエラーメッセージは常に英語のままです。"
+
+msgid "Screen layout"
+msgstr "画面の構成"
+
+msgid "The **Shared settings** sidebar on the left holds the inputs shared across tabs:"
+msgstr "左側の **共通設定** サイドバーには、すべてのタブで共通して使う入力項目があります。"
+
+msgid "**Number of points**: a positive integer used by **Generate** and **Compare methods** (**Add points** and **Constraints & Select** have their own point-count inputs)."
+msgstr "**点の数**: **生成** と **手法の比較** で使う正の整数です（ **点の追加** と **制約・候補から選択** にはそれぞれ独自の点の数入力欄があります）。"
+
+msgid "**Parameters**: the table where you define your search space (one row per parameter)."
+msgstr "**パラメータ**: 探索空間を定義する表です（1 行が 1 パラメータです）。"
+
+msgid "**Seed**: the starting value of the random number generator—an integer from ``0`` to ``2**63 - 1``, or leave blank to pick a fresh seed automatically."
+msgstr "**シード**: 乱数の初期値です。 ``0`` から ``2**63 - 1`` までの整数を入力するか、空欄にして新しいシードを自動で選ばせます。"
+
+msgid "The main area has four tabs—pick the one that matches your task:"
+msgstr "メイン画面には 4 つのタブがあります。目的に合わせて選んでください。"
+
+msgid "**Generate**: create one set of **space-filling** points (points spread evenly over the whole search space)."
+msgstr "**生成**: **空間充填性** の高い初期点（探索空間全体にむらなく広がる点）を 1 組生成します。"
+
+msgid "**Compare methods**: run several methods side by side on the same search space and compare their quality metrics and plots."
+msgstr "**手法の比較**: 同じ探索空間で複数の手法を並べて実行し、品質指標やグラフを比較します。"
+
+msgid "**Add points**: place new points in the open gaps around points you already have."
+msgstr "**点の追加**: 既存の点の周りにある空いた場所に新しい点を追加します。"
+
+msgid "**Constraints & Select**: generate points inside a constrained region or pick well-spaced points from an uploaded candidate list."
+msgstr "**制約・候補から選択**: 制約を満たす範囲に点を生成するか、アップロードした候補点の一覧からバランスよく点を選びます。"
+
+msgid "Nothing runs until you press a tab's action button."
+msgstr "各タブの実行ボタンを押すまで処理は走りません。"
 
 msgid "The optiseed GUI: the sidebar with the number of points, a Parameters table with the dimensions temperature, pressure, and time, and the seed; the Generate tab with 30 MaxPro points, the points table, and the scatter-plot matrix."
 msgstr "optiseed の GUI。サイドバーに点の数、temperature・pressure・time の各次元を持つ「パラメータ」表、シードが表示され、「生成」タブに MaxPro で生成した 30 点、点の表、散布図行列が表示されている。"
@@ -32,85 +68,91 @@ msgstr "optiseed の GUI。サイドバーに点の数、temperature・pressure�
 msgid "The **Generate** tab after generating 30 MaxPro points with seed 42 in a three-dimensional space entered in the sidebar **Parameters** table."
 msgstr "サイドバーの **パラメータ** 表で入力した 3 次元空間において、シード 42 で MaxPro の 30 点を生成した後の **生成** タブ。"
 
-msgid "Sidebar settings"
-msgstr "サイドバー設定"
+msgid "Entering parameters"
+msgstr "パラメータの入力"
 
-msgid "The main page has four tabs: **Generate**, **Compare methods**, **Add points**, and **Constraints & Select**. The **Shared settings** sidebar holds the inputs shared across tabs. Nothing runs until you press a tab's action button."
-msgstr "メイン画面には **生成** 、 **手法の比較** 、 **点の追加** 、 **制約・候補から選択** の 4 つのタブがあります。 **共通設定** サイドバーには各タブで共通して使う入力項目があります。各タブの実行ボタンを押すまで処理は走りません。"
+msgid "Define your search space in the sidebar **Parameters** table with one row per parameter and five columns: ``name``, ``kind``, ``lower``, ``upper``, and ``levels``. You can add or delete rows directly in the editor; blank rows are ignored."
+msgstr "サイドバーの **パラメータ** 表に、1 行が 1 パラメータになるように入力して探索空間を定義します。列は ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` の 5 つです。エディタ上で直接行を追加・削除でき、空行は無視されます。"
 
-msgid "Number of points"
-msgstr "点の数"
+msgid "Each row has one of five parameter kinds (``kind`` defaults to ``continuous``; see :doc:`parameter-types`). A search space with at least one non-continuous parameter is called a **mixed space**:"
+msgstr "各行では 5 つのパラメータの種類のいずれかを指定します（ ``kind`` のデフォルトは ``continuous`` です。詳しくは :doc:`parameter-types` を参照）。連続値以外のパラメータを 1 つ以上含む探索空間を **混合空間** と呼びます。"
 
-msgid "A positive integer used by **Generate** and **Compare methods**. (**Add points** and **Constraints & Select** have their own point-count inputs.)"
-msgstr "**生成** と **手法の比較** で使う正の整数です（ **点の追加** と **制約・候補から選択** にはそれぞれ独自の点の数入力欄があります）。"
+msgid "``continuous`` and ``integer`` use ``lower`` and ``upper`` (whole numbers for ``integer``)."
+msgstr "``continuous`` （連続値）と ``integer`` （整数）は ``lower`` と ``upper`` を使います（ ``integer`` では整数値を指定します）。"
 
-msgid "Parameters"
-msgstr "パラメータ"
+msgid "``discrete`` and ``categorical`` use ``levels``—the **levels** (allowed values) a non-continuous parameter can take—entered as comma-separated values, for example ``0, 1, 3`` for ``discrete`` or ``low, high`` for ``categorical``."
+msgstr "``discrete`` （離散値）と ``categorical`` （カテゴリ）は ``levels`` に、連続値以外のパラメータが取れる値である **水準** をカンマ区切りで入力します（例: ``discrete`` は ``0, 1, 3`` 、 ``categorical`` は ``low, high`` ）。"
 
-msgid "The search space, entered in the **Parameters** table: one row per dimension with ``name``, ``kind``, ``lower``, ``upper``, and ``levels`` columns. ``kind`` defaults to ``continuous`` and accepts ``continuous``, ``integer``, ``discrete``, ``categorical``, or ``boolean`` (see :doc:`parameter-types`). ``continuous`` and ``integer`` use ``lower`` and ``upper``; ``discrete`` and ``categorical`` use ``levels`` as comma-separated values (for example ``0, 1, 3`` or ``low, high``); ``boolean`` needs only a name. Changing ``kind`` clears values that the new kind does not use, and changing a kind or the order of levels marks existing results and cached comparisons stale. Add or delete rows directly in the editor; blank rows are ignored. Provide names on every row or leave all names blank to use ``x0, x1, ...``."
-msgstr "**パラメータ** 表に入力する探索空間です。1 行が 1 次元に対応し、 ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` の列を持ちます。 ``kind`` のデフォルトは ``continuous`` で、 ``continuous`` 、 ``integer`` 、 ``discrete`` 、 ``categorical`` 、 ``boolean`` を指定できます（ :doc:`parameter-types` を参照）。 ``continuous`` と ``integer`` は ``lower`` と ``upper`` を使い、 ``discrete`` と ``categorical`` は ``levels`` にカンマ区切りの値（例: ``0, 1, 3`` や ``low, high`` ）を指定します。 ``boolean`` は名前だけで定義できます。 ``kind`` を変更すると新しい種類で使わない値は消去され、種類や水準の順序を変更すると既存の結果やキャッシュされた比較結果は古い状態になります。エディタ上で直接行を追加・削除でき、空行は無視されます。すべての行に名前を付けるか、すべての行を空欄にして ``x0, x1, ...`` を使ってください。"
+msgid "``boolean`` needs only a name (its values are ``False`` and ``True``)."
+msgstr "``boolean`` （真偽値）は名前だけで定義できます（値は ``False`` と ``True`` です）。"
 
-msgid "In ``levels``, ``discrete`` values must be ASCII decimal numbers (such as ``0, 1, 3`` or ``-1.5, 1e3``; ``nan``, ``inf``, full-width digits, and the Unicode minus sign are rejected), while ``categorical`` values are always text labels (for example ``low, high``; ``1`` is the label ``\"1\"``). Unquoted fields are stripped of surrounding whitespace and must not contain ``\"``; put double quotes around a label that contains a comma, ``\"``, a line break, or leading/trailing spaces, and double each ``\"`` inside it (for example ``\"a, b\", c`` or ``\"12\"\" pipe\"``). Empty fields (such as ``a,,b`` or ``\"\"``), unclosed quotes, and text after a closing quote are errors. JSON arrays are not accepted: a cell starting with ``[`` and ending with ``]`` is rejected when it has more than one field or fails to parse (such as ``[0, 1]`` or ``[\"a\"]``), whereas brackets are otherwise ordinary characters (``[a]`` alone, or ``\"[low\", high]`` with the first label quoted). Spaces loaded from files display levels in this format, and copied ``levels`` cells can be pasted back unchanged, except that the clipboard turns line breaks inside quoted labels into spaces."
-msgstr "``levels`` では、 ``discrete`` の値は半角数字の十進数値でなければならず（ ``0, 1, 3`` や ``-1.5, 1e3`` など。 ``nan`` 、 ``inf`` 、全角数字、Unicode のマイナス記号は不可）、 ``categorical`` の値は常にテキストのラベルとして扱われます（例: ``low, high`` 。 ``1`` はラベル ``\"1\"`` になります）。引用符で囲まない項目は前後の空白が取り除かれ、 ``\"`` を含めることはできません。カンマ、 ``\"`` 、改行、または前後の空白を含むラベルは半角の ``\"`` で囲み、中の ``\"`` は 2 つ重ねます（例: ``\"a, b\", c`` や ``\"12\"\" pipe\"`` ）。空の項目（ ``a,,b`` や ``\"\"`` など）、閉じていない引用符、閉じ引用符の後の文字はエラーになります。JSON 配列は使えません。 ``[`` で始まり ``]`` で終わるセルは、項目が 2 つ以上あるか解析できない場合に拒否されます（ ``[0, 1]`` や ``[\"a\"]`` など）。それ以外の場合、角括弧は通常の文字として扱われます（単独の ``[a]`` や、最初のラベルを引用符で囲んだ ``\"[low\", high]`` など）。ファイルから読み込んだ探索空間の水準もこの形式で表示され、コピーした ``levels`` のセルはそのまま貼り戻せます。ただし、引用符で囲んだラベル内の改行は、クリップボードを経由すると空白に変わります。"
+msgid "Changing a row's ``kind`` automatically clears cells that the new kind does not use."
+msgstr "行の ``kind`` を変更すると、新しい種類で使わないセルの値は自動で消去されます。"
 
-msgid "To enter many dimensions, copy tab-separated rows from a spreadsheet with all five columns (``name``, ``kind``, ``lower``, ``upper``, ``levels``), without a header row, and paste starting at the first ``name`` cell (rows are added as needed); ``⇥`` marks a tab below::"
-msgstr "多数の次元を入力するには、表計算ソフトから 5 列すべて（ ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` ）を含むタブ区切りの行を見出し行なしでコピーし、最初の ``name`` のセルから貼り付けます（行は必要に応じて追加されます）。下の例では ``⇥`` がタブを表します::"
+msgid "**Names:** enter unique names on every row, or leave all names blank to use ``x0``, ``x1``, ...."
+msgstr "**名前:** すべての行に重複しない名前を付けるか、すべての行を空欄にして ``x0`` 、 ``x1`` 、... を使ってください。"
 
-msgid "Only the five kinds above are accepted in ``kind``, and ``lower`` / ``upper`` require ASCII numbers (such as ``-1.5`` or ``1e3``; full-width digits and the Unicode minus sign are not accepted). Pasted values that do not fit their column are ignored by the table editor."
-msgstr "``kind`` が受け付けるのは上記の 5 つの型だけで、 ``lower`` と ``upper`` には半角数字の数値（ ``-1.5`` や ``1e3`` など。全角数字や Unicode のマイナス記号 ``−`` は不可）を指定する必要があります。列に合わない値を貼り付けても、表エディタによって無視されます。"
+msgid "**Fill, load or save the table:** expand **Fill, load or save the table** below the editor to:"
+msgstr "**表の一括入力・読み込み・保存:** 表の下にある **表の一括入力・読み込み・保存** を開くと、次の操作ができます。"
 
-msgid "If any row's ``name`` is a plain ASCII number or ``name`` (in any case), a warning appears below the table listing the affected row numbers so you can spot a paste that started in the wrong column, had too few columns, or included a header row. Note that a three-column paste (``name``, ``lower``, ``upper``) shifts values into the wrong columns—putting ``lower`` into ``kind`` (where it is ignored) and ``upper`` into ``lower``—and is not detected by this warning because ``name`` still looks valid."
-msgstr "いずれかの行の ``name`` が半角の数値または ``name`` （大文字・小文字を区別しない）になっている場合、該当する行番号を示した警告が表の下に表示され、貼り付け開始列の誤り・列数不足・見出し行の混入に気付けます。なお、3 列（ ``name`` 、 ``lower`` 、 ``upper`` ）の貼り付けでは値が列方向にずれ（ ``lower`` が ``kind`` に入って無視され、 ``upper`` が ``lower`` に入る）、 ``name`` 自体は妥当なままなのでこの警告では検出されません。"
+msgid "populate a chosen number of continuous dimensions with the same **Lower** and **Upper** bounds using **Fill table**;"
+msgstr "**表に入力** で、指定した次元数の連続値パラメータを同じ **下限** と **上限** で一括入力できます。"
 
-msgid "While the table does not yet define a valid space, a caption below the table explains why (``The table is not a valid space yet: ...``), **Download space (JSON)** is disabled, and the **Generate** tab shows *Fix the parameters in the sidebar first.* There are two exceptions: after you press **Generate** with invalid bounds, the tab shows the error itself instead, and a design that you generated from a continuous-only table stays visible, with its downloads, while you edit continuous bounds."
-msgstr "表がまだ有効な探索空間になっていない間は、表の下に理由を示す注記（ ``表はまだ有効な探索空間ではありません: ...`` ）が表示され、 **探索空間（JSON）をダウンロード** が無効になり、 **生成** タブに *先にサイドバーのパラメータを修正してください。* と表示されます。例外が 2 つあります。無効なパラメータのまま **生成** を押した場合はタブにエラーそのものが表示されます。また、連続値のみの表から生成した結果は、連続値の範囲を編集中もダウンロードボタンとともに表示されたままになります。"
+msgid "load a continuous or mixed space from a space JSON (:func:`~optiseed.api.load_space`) or a saved design JSON (:func:`~optiseed.api.save_design`) using **Load space or result (JSON)**;"
+msgstr "**探索空間または結果（JSON）を読み込む** で、探索空間（JSON）（ :func:`~optiseed.api.load_space` ）や保存済みの結果（JSON）（ :func:`~optiseed.api.save_design` ）から連続空間または混合空間を読み込めます。"
 
-msgid "Dimension names and categorical labels must be unique and non-empty. Because they are written to CSV files, they must not start with a tab or a carriage return, and neither the string nor any part after a ``;``, a tab, or a line break may start with ``=``, ``+``, ``-``, or ``@`` (after optional spaces and double quotes), because spreadsheets could read the CSV cell as a formula."
-msgstr "次元名とカテゴリラベルは重複のない非空の文字列である必要があります。CSV ファイルに書き出されるため、表計算ソフトが CSV のセルを数式として解釈するのを防ぐ目的で、タブやキャリッジリターンで始まる文字列、および文字列全体または ``;`` ・タブ・改行の直後の部分が任意の空白と二重引用符のあとに ``=`` 、 ``+`` 、 ``-`` 、 ``@`` のいずれかで始まる文字列は使用できません。"
+msgid "save the current table as ``space.json`` (:func:`~optiseed.api.save_space`) using **Download space (JSON)**, which you can reload here or in Python with :func:`~optiseed.api.load_space`."
+msgstr "**探索空間（JSON）をダウンロード** で、現在の表を ``space.json`` （ :func:`~optiseed.api.save_space` ）として保存できます。保存したファイルはここから読み戻したり、Python の :func:`~optiseed.api.load_space` で読み込んだりできます。"
 
-msgid "Under **Fill, load or save the table**, **Fill table** populates uniform continuous bounds for a chosen number of dimensions, **Load space or result (JSON)** loads a continuous or mixed space from a space file (:func:`~optiseed.api.load_space`) or a saved design JSON (:func:`~optiseed.api.save_design`), and **Download space (JSON)** saves the current table as ``space.json`` (written by :func:`~optiseed.api.save_space`, using schema version 2 for mixed spaces and the continuous format for continuous-only spaces). Reload that file later through **Load space or result (JSON)** or in Python with :func:`~optiseed.api.load_space`."
-msgstr "**表の一括入力・読み込み・保存** の中では、 **表に入力** で指定した次元数の同じ上下限の連続範囲を一括入力でき、 **探索空間または結果（JSON）を読み込む** で探索空間ファイル（ :func:`~optiseed.api.load_space` ）や保存済みの結果（JSON）（ :func:`~optiseed.api.save_design` ）から連続空間または混合空間を読み込め、 **探索空間（JSON）をダウンロード** で現在の表を ``space.json`` として保存できます（ :func:`~optiseed.api.save_space` で書き出され、混合空間にはスキーマバージョン 2、連続値のみの空間には連続空間形式が使われます）。保存したファイルは後から **探索空間または結果（JSON）を読み込む** や Python の :func:`~optiseed.api.load_space` で読み戻せます。"
+msgid "**Pasting from a spreadsheet:** to enter many parameters at once, copy tab-separated rows with all five columns (``name``, ``kind``, ``lower``, ``upper``, ``levels``) and no header row, then paste starting at the first ``name`` cell (rows are added as needed). In the example below, ``⇥`` marks a tab::"
+msgstr "**表計算ソフトからの貼り付け:** 多数のパラメータをまとめて入力するには、5 列すべて（ ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` ）を並べたタブ区切りの行を見出し行なしでコピーし、最初の ``name`` セルから貼り付けます（行は必要に応じて追加されます）。下の例では ``⇥`` がタブを表します::"
 
-msgid "Seed"
-msgstr "シード"
+msgid "If pasted values shift columns or disappear, see :ref:`gui-details-and-rules` below and :doc:`faq`."
+msgstr "貼り付けた値がずれたり消えたりした場合は、ページ後半の :ref:`gui-details-and-rules` と :doc:`faq` を参照してください。"
 
-msgid "An integer from ``0`` to ``2**63 - 1``, or leave blank to draw a fresh seed automatically."
-msgstr "``0`` 以上 ``2**63 - 1`` 以下の整数です。空欄にすると新しいシードが自動生成されます。"
+msgid "**Validation:** while the table does not yet define a valid search space, a caption below it explains why (``The table is not a valid space yet: ...``), **Download space (JSON)** is disabled, and the tabs prompt you to fix the parameters in the sidebar first. One exception: on **Generate**, points generated from a table of only continuous parameters stay visible while you edit it (see :ref:`gui-details-and-rules`)."
+msgstr "**入力チェック:** 表がまだ有効な探索空間になっていない間は、表の下に理由を示す注記（ ``表はまだ有効な探索空間ではありません: ...`` ）が表示され、 **探索空間（JSON）をダウンロード** が無効になり、各タブでもサイドバーのパラメータを先に修正するよう案内が表示されます。ただし **生成** タブでは、連続値のパラメータだけの表から生成した点は、表を編集している間も表示されたままになります（ :ref:`gui-details-and-rules` を参照）。"
 
 msgid "Generate"
 msgstr "生成"
 
-msgid "The **Generate** tab creates a single design with :func:`~optiseed.api.sample`, producing the exact same points as the Python API for the same inputs."
-msgstr "**生成** タブは :func:`~optiseed.api.sample` を使って初期点を生成します。同じ入力に対して Python API とまったく同じ点を生成します。"
+msgid "Use **Generate** to create a single **design** (a generated set of points together with its settings and seed) with :func:`~optiseed.api.sample`. It produces the exact same points as the Python API for the same inputs."
+msgstr "**生成** タブでは、 :func:`~optiseed.api.sample` を使って初期点（生成した点と設定・シードの組）を 1 組生成します。同じ入力に対して Python API とまったく同じ点を生成します。"
 
-msgid "Pick a **Method** (see :doc:`methods/index`) and optionally open **Method options** to adjust method settings. Hover each option's help icon for a short description. For ``maxpro``, leave **Auto** checked next to ``swap_iterations`` to scale automatically with the problem size, or uncheck it to enter a custom value."
-msgstr "**手法** を選び（ :doc:`methods/index` を参照）、必要に応じて **手法の設定** を開いて各項目を調整します。各項目のヘルプアイコンにカーソルを合わせると短い説明が表示されます。 ``maxpro`` では、 ``swap_iterations`` の横の **自動** にチェックを入れたままにすると問題の規模に応じて自動設定され、チェックを外すと任意の値を入力できます。"
+msgid "**Steps:**"
+msgstr "**手順:**"
 
-msgid "When a large ``maxpro`` design is estimated to take more than a few seconds, a warning appears above **Generate** suggesting how to speed it up (for example, turning off ``continuous``). **Compare methods** and **Add points** show the same warning when applicable."
-msgstr "点数の多い ``maxpro`` の実行に数秒以上かかると見積もられた場合は、 **生成** ボタンの上に高速化のヒント（たとえば ``continuous`` をオフにするなど）を示す警告が表示されます。該当する場合は **手法の比較** と **点の追加** でも同じ警告が表示されます。"
+msgid "Set **Number of points**, **Parameters**, and an optional **Seed** in the sidebar."
+msgstr "サイドバーで **点の数** 、 **パラメータ** 、必要に応じて **シード** を設定します。"
 
-msgid "Press **Generate** to view:"
-msgstr "**生成** を押すと、以下が表示されます。"
+msgid "Pick a **Method** (see :doc:`methods/index` and :doc:`methods/choosing`) and optionally expand **Method options** to adjust its settings. Hover each option's ``?`` icon for a short description. For ``maxpro``, leave **Auto** checked next to ``swap_iterations`` to scale automatically with the problem size, or uncheck it to enter a custom value."
+msgstr "**手法** を選び（ :doc:`methods/index` と :doc:`methods/choosing` を参照）、必要に応じて **手法の設定** を開いて各項目を調整します。各項目の ``?`` アイコンにカーソルを合わせると短い説明が表示されます。 ``maxpro`` では、 ``swap_iterations`` の横の **自動** にチェックを入れたままにすると問題の規模に応じて自動設定され、チェックを外すと任意の値を入力できます。"
 
-msgid "the **Seed used** (use it to reproduce the points later; see :doc:`reproducibility`) and a table of generated points (showing labels and truth values instead of internal codes for mixed spaces);"
-msgstr "**使用したシード** （後から同じ点を再現するのに使います。 :doc:`reproducibility` を参照）と、生成した点の表（混合空間では内部コードではなくラベルや真偽値を表示）"
+msgid "When a large ``maxpro`` run is estimated to take more than a few seconds, a warning appears above **Generate** with speed-up tips (see :doc:`faq`). **Compare methods** and **Add points** show the same warning when applicable."
+msgstr "点数の多い ``maxpro`` の実行に数秒以上かかると見積もられた場合は、 **生成** ボタンの上に高速化のヒントを示す警告が表示されます（ :doc:`faq` も参照）。該当する場合は **手法の比較** と **点の追加** でも同じ警告が表示されます。"
 
-msgid "a scatter-plot matrix (pairwise scatter plots below the diagonal and per-dimension histograms with about √n equal-width bins on the diagonal) with **Original** and **0–1 normalized** coordinate views. For categorical and boolean dimensions, axes show declared levels in declaration order and diagonal cells show frequency bar charts counting points per level (excluded from the interval coverage table); numeric discrete levels use their actual numeric values in the **Original** view and the centers of equal-width bins in the **0–1 normalized** view. For more than six dimensions, pick up to six in **Dimensions**. For very large designs, scatter plots display a representative subset for responsiveness while histograms, the interval coverage table, and metrics always use all points;"
-msgstr "**元の値** と **0〜1 に正規化** の座標表示を切り替えられる散布図行列（下三角に次元ペアごとの散布図、対角に約 √n 個の等幅ビンによるヒストグラム）。カテゴリ・真偽値の次元では、軸に宣言された水準が宣言順に表示され、対角のセルには水準ごとの点数を数える棒グラフが表示されます（区間の埋まり具合の表からは除外されます）。数値の離散水準は、 **元の値** 表示では実際の数値を使い、 **0〜1 に正規化** 表示では等幅ビンの中心に配置します。7 次元以上の場合は、 **次元** から最大 6 次元を選んで表示します。非常に点数が多い場合は、応答性のため散布図には代表的な一部のみを表示しますが、ヒストグラム・区間の埋まり具合の表・品質指標は常にすべての点を使います"
+msgid "Press **Generate**."
+msgstr "**生成** を押します。"
 
-msgid "a histogram of nearest-neighbor distances (in 0–1 normalized coordinates for continuous spaces, or using normalized mixed distances for mixed spaces; shown for two or more points);"
-msgstr "最も近い点までの距離のヒストグラム（連続空間では 0〜1 に正規化した座標で、混合空間では正規化した混合距離で計算。2 点以上で表示）"
+msgid "**What you see in the results:**"
+msgstr "**結果に表示される内容:**"
 
-msgid "the quality report (:func:`~optiseed.api.evaluate`); metrics that are not defined for the space—such as ``centered_discrepancy`` for mixed spaces, or distance metrics with too few dimensions or points—are shown as **not applicable** with the reason;"
-msgstr "品質レポート（ :func:`~optiseed.api.evaluate` ）。混合空間における ``centered_discrepancy`` や、次元数・点数が不足している場合の距離指標など、その探索空間で定義されない指標は理由とともに **対象外** と表示されます"
+msgid "**Seed used** (reuse it to reproduce the exact same points later; see :doc:`reproducibility`), the active **Method options**, and a table of generated points (showing category labels and ``True`` / ``False`` for mixed spaces)."
+msgstr "**使用したシード** （後からまったく同じ点を再現するために使います。 :doc:`reproducibility` を参照）、適用された **手法の設定** 、および生成した点の表（混合空間ではカテゴリのラベルや ``True`` / ``False`` を表示します）。"
 
-msgid "**Download result (JSON)** (design JSON, :func:`~optiseed.api.save_design`) and **Download points (CSV)** (:func:`~optiseed.api.save_points`)."
-msgstr "**結果（JSON）をダウンロード** （結果 JSON、 :func:`~optiseed.api.save_design` ）および **点データ（CSV）をダウンロード** （ :func:`~optiseed.api.save_points` ）。"
+msgid "**Distribution**: a scatter-plot matrix (pairwise scatter plots below the diagonal, and per-dimension histograms—or bar charts per level for categorical and boolean parameters—on the diagonal) that you can switch between **Original** and **0–1 normalized** coordinates, plus a histogram of nearest-neighbor distances (shown for two or more points). When there are more than six dimensions, pick up to six in **Dimensions**. For very large point sets, scatter plots show a representative subset for responsiveness, while histograms, any interval coverage table, and quality metrics always use all points."
+msgstr "**分布**: 散布図行列（下三角に次元ペアごとの散布図、対角に各次元のヒストグラム、またはカテゴリ・真偽値パラメータの水準ごとの棒グラフ）と、最も近い点までの距離のヒストグラム（2 点以上で表示）が表示されます。座標は **元の値** と **0〜1 に正規化** で切り替えられます。7 次元以上のときは **次元** から最大 6 次元を選んで表示します。点数が多い場合は、応答性のため散布図には代表的な一部の点を表示しますが、ヒストグラム、区間の埋まり具合の表、品質指標は常にすべての点を使います。"
+
+msgid "**Quality**: the quality report (:func:`~optiseed.api.evaluate`). With a single point, ``min_distance``, ``projection_2d_min_distance``, and ``maxpro_criterion`` are undefined, and with a single dimension ``projection_2d_min_distance`` is undefined. In a mixed space, undefined metrics (always including ``centered_discrepancy``) appear as **not applicable** with the reason; in a space of only continuous parameters they appear as ``None``."
+msgstr "**品質**: 品質レポート（ :func:`~optiseed.api.evaluate` ）です。点が 1 つだけのときは ``min_distance`` 、 ``projection_2d_min_distance`` 、 ``maxpro_criterion`` が、次元が 1 つだけのときは ``projection_2d_min_distance`` が定義されません。混合空間では、定義されない指標（ ``centered_discrepancy`` は常に含まれます）は理由とともに **対象外** と表示され、連続値のパラメータだけの探索空間では ``None`` と表示されます。"
+
+msgid "**Downloads:** **Download result (JSON)** (design JSON, :func:`~optiseed.api.save_design`) and **Download points (CSV)** (:func:`~optiseed.api.save_points`)."
+msgstr "**ダウンロード:** **結果（JSON）をダウンロード** （ :func:`~optiseed.api.save_design` ）および **点データ（CSV）をダウンロード** （ :func:`~optiseed.api.save_points` ）。"
 
 msgid "Compare methods"
 msgstr "手法の比較"
 
-msgid "The **Compare methods** tab runs multiple methods side by side on the same space, point count, and seed so you can compare their quality metrics and visual distributions."
+msgid "Use **Compare methods** to run several methods side by side on the same search space, point count, and seed so you can compare their quality metrics and distributions."
 msgstr "**手法の比較** タブでは、同じ探索空間・点の数・シードで複数の手法を並べて実行し、品質指標や点の分布を比較できます。"
 
 msgid "The Compare methods tab: the Repeats input, the Focus selection, a table of quality metrics for sobol, lhs, gfp, best-candidate, and maxpro with their average rank, Pareto marks, and the best values starred, and one scatter plot per method with temperature on the x-axis and pressure on the y-axis."
@@ -119,29 +161,35 @@ msgstr "「手法の比較」タブ。試行回数の入力欄、重視する指
 msgid "Five methods compared with 30 points and seed 42: the metric table stars the best value per metric, summarizes Pareto optimality and average rank, and displays side-by-side scatter plots on shared scales."
 msgstr "30 点・シード 42 で 5 手法を比較した画面。品質指標の表では各指標の最良値に星印を付け、パレート最適性と平均順位をまとめ、共通のスケールで散布図を並べて表示します。"
 
-msgid "Select which **Methods** to run, optionally expand **Method options:** *method* to tune any method independently of the **Generate** tab, and choose **Repeats** (1 to 10) to average metrics over multiple seeds derived from the sidebar seed. When the seed is blank, one fresh seed is drawn and shared across all methods."
-msgstr "実行する **手法** を選び、必要に応じて **手法の設定:** *method* を開いて **生成** タブとは独立に各手法を調整し、 **試行回数** （1〜10）を指定するとサイドバーのシードから派生した複数のシードで品質指標を平均できます。シードが空欄の場合は新しいシードが 1 つ自動で選ばれ、すべての手法で共通に使われます。"
+msgid "Select which **Methods** to run."
+msgstr "実行する **手法** を選びます。"
 
-msgid "Press **Compare** to see:"
-msgstr "**比較** を押すと、以下が表示されます。"
+msgid "Optionally expand **Method options:** *method* to tune any method independently of the **Generate** tab."
+msgstr "必要に応じて **手法の設定:** *method* を開き、 **生成** タブとは独立に各手法の設定を調整します。"
 
-msgid "**Focus** and the metrics table: choose **All metrics**, **Coverage**, **Projection**, or **Uniformity** to rank methods for your goal. Arrows show whether lower (↓) or higher (↑) is better, ★ marks the best value per metric and best average rank, and ✓ marks Pareto-optimal methods. With multiple repeats, cells show ``mean ± standard deviation`` and the tab lists the derived seeds. Metrics that are not applicable (such as ``centered_discrepancy`` for mixed spaces) are excluded from rankings and Pareto checks. Timing is shown for reference only and is excluded from rankings."
-msgstr "**重視する指標** と品質指標の表: 目的に合わせて **すべての指標** 、 **被覆** 、 **射影** 、 **一様性** から選んで手法を順位付けできます。矢印は小さいほど良い（↓）か大きいほど良い（↑）かを示し、★ は各指標と平均順位の最良値、✓ はパレート最適な手法を表します。複数回試行した場合はセルに ``平均 ± 標準偏差`` が表示され、派生したシードも一覧表示されます。対象外の指標（混合空間での ``centered_discrepancy`` など）は順位付けとパレート判定から除外されます。実行時間は参考値であり、順位付けには含めません。"
+msgid "Choose **Repeats** (``1`` to ``10``) to average metrics across multiple seeds derived from the sidebar seed. When **Seed** is blank, one fresh seed is drawn and shared across all methods."
+msgstr "**試行回数** （ ``1`` 〜 ``10`` ）を指定すると、サイドバーのシードから派生した複数のシードで品質指標を平均できます。 **シード** が空欄の場合は新しいシードが 1 つ自動で選ばれ、すべての手法で共通に使われます。"
 
-msgid "**Distribution**: side-by-side scatter plots (or histograms when ``x`` and ``y`` are the same dimension or the space is 1D) on shared axes. With repeats, plots show repeat 1."
-msgstr "**分布**: 共通の座標軸で並べた散布図（ ``x`` と ``y`` が同じ次元、または 1 次元空間の場合はヒストグラム）。複数回試行する場合は 1 回目の結果を表示します。"
+msgid "Press **Compare**."
+msgstr "**比較** を押します。"
 
-msgid "**Downloads**: **Metrics (CSV)** (one row per method and repeat), **Summary (CSV)** (means, standard deviations, and rankings), **All (ZIP)** (the CSVs plus each method's repeat-1 design and points), and individual repeat-1 design JSON and points CSV downloads for each method."
-msgstr "**ダウンロード**: **品質指標（CSV）** （手法と試行ごとに 1 行）、 **サマリー（CSV）** （平均、標準偏差、順位）、 **すべて（ZIP）** （各種 CSV に加え、各手法の 1 回目の結果と点データを同梱）、および各手法ごとの 1 回目の結果（JSON）・点データ（CSV）のダウンロード。"
+msgid "**Seed used** (and the list of derived seeds when **Repeats** is greater than 1)."
+msgstr "**使用したシード** （ **試行回数** が 2 以上の場合は派生したシードの一覧も表示されます）。"
 
-msgid "If you change any sampling input after comparing, previous results are hidden until you press **Compare** again (or restore the previous inputs); changing **Focus** or plot controls updates the view immediately."
-msgstr "比較後に生成の入力を変更すると、再度 **比較** を押す（または入力を元に戻す）まで前回の結果は非表示になります。 **重視する指標** やグラフ表示設定の変更は即座に反映されます。"
+msgid "**Focus** and the metrics table: choose **All metrics**, **Coverage**, **Projection**, or **Uniformity** to rank methods for your goal. Arrows show whether lower (``↓``) or higher (``↑``) is better, ``★`` marks the best value per metric and best average rank, and ``✓`` marks **Pareto-optimal** methods (no other compared method is at least as good on every chosen metric and better on at least one). With multiple repeats, cells show ``mean ± standard deviation``. Inapplicable metrics are excluded from rankings and Pareto checks, and timing is shown for reference only."
+msgstr "**重視する指標** と品質指標の表: 目的に合わせて **すべての指標** 、 **被覆** 、 **射影** 、 **一様性** から選んで手法を順位付けできます。矢印は小さいほど良い（ ``↓`` ）か大きいほど良い（ ``↑`` ）かを示し、 ``★`` は各指標と平均順位の最良値、 ``✓`` は **パレート最適** （選んだすべての指標で同等以上で、少なくとも 1 つの指標で上回るほかの手法がないこと）な手法を表します。複数回試行した場合はセルに ``平均 ± 標準偏差`` が表示されます。対象外の指標は順位付けとパレート判定から除外され、実行時間は参考値として表示されます。"
+
+msgid "**Distribution**: side-by-side scatter plots on shared axes (or histograms when ``x`` and ``y`` are the same dimension or the space is 1-D). With multiple repeats, plots show repeat 1. Changing **Focus** or plot controls updates the view immediately without rerunning."
+msgstr "**分布**: 共通の座標軸で並べた散布図（ ``x`` と ``y`` が同じ次元、または 1 次元空間の場合はヒストグラム）が表示されます。複数回試行した場合は 1 回目の結果を表示します。 **重視する指標** やグラフ表示設定の変更は再計算なしで即座に反映されます。"
+
+msgid "**Downloads:** **Metrics (CSV)** (one row per method and repeat), **Summary (CSV)** (means, standard deviations, and rankings), **All (ZIP)** (both CSVs plus each method's repeat-1 result JSON and points CSV), and individual repeat-1 *method* **result (JSON)** and *method* **points (CSV)** buttons."
+msgstr "**ダウンロード:** **品質指標（CSV）** （手法と試行ごとに 1 行）、 **サマリー（CSV）** （平均、標準偏差、順位）、 **すべて（ZIP）** （2 つの CSV に加え、各手法の 1 回目の結果 JSON と点データ CSV を同梱）、および各手法ごとの 1 回目の *method* **の結果（JSON）** ・ *method* **の点データ（CSV）** ボタン。"
 
 msgid "Add points"
 msgstr "点の追加"
 
-msgid "The **Add points** tab adds new space-filling points around points you already have using :func:`~optiseed.api.augment` (see :doc:`augment`). It uses the sidebar parameters and seed, and asks for **Number of new points** directly in the tab."
-msgstr "**点の追加** タブは、 :func:`~optiseed.api.augment` を使って既存の点の周りに空間充填性の高い新しい点を追加します（ :doc:`augment` を参照）。サイドバーのパラメータとシードを使い、 **新しい点の数** はこのタブで直接指定します。"
+msgid "Use **Add points** to place new space-filling points around points you already have with :func:`~optiseed.api.augment` (see :doc:`augment`), keeping your existing points unchanged. It uses the sidebar **Parameters** and **Seed**, and asks for **Number of new points** directly in the tab."
+msgstr "**点の追加** タブでは、 :func:`~optiseed.api.augment` を使って既存の点を変えずにその周りに空間充填性の高い新しい点を追加します（ :doc:`augment` を参照）。サイドバーの **パラメータ** と **シード** を使い、 **新しい点の数** はこのタブで直接指定します。"
 
 msgid "The Add points tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points as hollow blue squares and new points as red circles."
 msgstr "「点の追加」タブ。CSV ファイルから読み込んだ 6 個の既存の点、MaxPro で追加した 14 個の新しい点、および既存の点を白抜きの青い四角・新しい点を赤い丸で示した散布図行列が表示されている。"
@@ -149,17 +197,35 @@ msgstr "「点の追加」タブ。CSV ファイルから読み込んだ 6 個�
 msgid "Fourteen MaxPro points (red circles) added around six existing points (hollow blue squares) that cluster at low temperature and pressure."
 msgstr "低温・低圧領域に偏った 6 個の既存の点（白抜きの青い四角）の周囲に、14 個の MaxPro 点（赤い丸）を追加した結果。"
 
-msgid "Enter **Existing points** directly in the typed table editor (with integer, select, and checkbox cells matching each parameter kind for mixed spaces) or upload them with **Load points (CSV) or result (JSON)**. If an uploaded design JSON uses a different space from the sidebar, the tab offers a button to load that file's space into the sidebar (or you can click **Keep the current table** to dismiss the upload). Choose a method (``gfp``, ``best-candidate``, or ``maxpro``), adjust its **Method options** if needed, and press **Add**."
-msgstr "**既存の点** は型付きテーブルエディタ（混合空間では各パラメータの種類に合わせて整数・選択・チェックボックスのセルになります）に直接入力するか、 **点データ（CSV）または結果（JSON）を読み込む** からアップロードします。アップロードした結果（JSON）の探索空間がサイドバーと異なる場合は、そのファイルの探索空間をサイドバーに読み込むボタンが表示されます（アップロードを取り消すには **現在の表を維持** を押します）。手法（ ``gfp`` 、 ``best-candidate`` 、 ``maxpro`` ）を選び、必要に応じて **手法の設定** を調整して **追加** を押します。"
+msgid "Enter **Existing points** directly in the table editor (columns match each parameter kind—integer, dropdown, or checkbox—for mixed spaces) or upload them with **Load points (CSV) or result (JSON)**. If an uploaded design JSON uses a different space from the sidebar, the tab offers a button to load that file's space into the sidebar, or you can click **Keep the current table** to dismiss the upload."
+msgstr "**既存の点** をテーブルエディタ（混合空間では各パラメータの種類に合わせて整数・プルダウン・チェックボックスになります）に直接入力するか、 **点データ（CSV）または結果（JSON）を読み込む** からアップロードします。アップロードした結果（JSON）の探索空間がサイドバーと異なる場合は、そのファイルの探索空間をサイドバーに読み込むボタンが表示されます（アップロードを取り消すには **現在の表を維持** を押します）。"
 
-msgid "Results show the combined points table (with a ``role`` column), color-coded charts (existing points as hollow blue squares, new points as red circles, and stacked histograms), the combined quality report, and downloads for **Download result (JSON)**, **Download all points (CSV)**, and **Download new points (CSV)**."
-msgstr "結果には、結合された点の表（ ``role`` 列付き）、色分けされたグラフ（既存の点は白抜きの青い四角、新しい点は赤い丸、ヒストグラムは積み上げ表示）、合わせた全体の品質レポート、および **結果（JSON）をダウンロード** 、 **すべての点をダウンロード（CSV）** 、 **新しい点をダウンロード（CSV）** の各ダウンロードボタンが表示されます。"
+msgid "Set **Number of new points**."
+msgstr "**新しい点の数** を設定します。"
+
+msgid "Pick a **Method** (``gfp``, ``best-candidate``, or ``maxpro``; see :doc:`faq` for why ``sobol`` and ``lhs`` are not offered) and adjust **Method options** if needed."
+msgstr "**手法** （ ``gfp`` 、 ``best-candidate`` 、または ``maxpro`` 。 ``sobol`` と ``lhs`` が選べない理由は :doc:`faq` を参照）を選び、必要に応じて **手法の設定** を調整します。"
+
+msgid "Press **Add**."
+msgstr "**追加** を押します。"
+
+msgid "**Seed used** and the combined points table with a ``role`` column distinguishing existing and new points."
+msgstr "**使用したシード** と、既存の点と新しい点を区別する ``role`` 列が付いた点の表。"
+
+msgid "**Distribution**: color-coded charts with existing points as hollow blue squares, new points as red circles, and stacked histograms."
+msgstr "**分布**: 既存の点を白抜きの青い四角、新しい点を赤い丸で色分けしたグラフと、積み上げヒストグラム。"
+
+msgid "**Quality**: the quality report for the existing and new points together."
+msgstr "**品質**: 既存の点と新しい点を合わせた全体の品質レポート。"
+
+msgid "**Downloads:** **Download result (JSON)**, **Download all points (CSV)**, and **Download new points (CSV)**."
+msgstr "**ダウンロード:** **結果（JSON）をダウンロード** 、 **すべての点をダウンロード（CSV）** 、および **新しい点をダウンロード（CSV）** 。"
 
 msgid "Constraints & Select"
 msgstr "制約・候補から選択"
 
-msgid "The **Constraints & Select** tab chooses space-filling points from a candidate set with :func:`~optiseed.api.select` (see :doc:`select`), and is also how the GUI generates points inside a constrained region (see :doc:`constraints`)."
-msgstr "**制約・候補から選択** タブは、 :func:`~optiseed.api.select` を使って候補点から空間充填性の高い点を選びます（ :doc:`select` を参照）。また、GUI で制約を満たす範囲に点を生成する際にもこのタブを使います（ :doc:`constraints` を参照）。"
+msgid "Use **Constraints & Select** to pick space-filling points from a candidate set with :func:`~optiseed.api.select` (see :doc:`select`), or to generate points inside a constrained region (see :doc:`constraints`). It uses the sidebar **Parameters** (and **Seed** when generating candidates), with its own point-count input."
+msgstr "**制約・候補から選択** タブでは、 :func:`~optiseed.api.select` を使って候補点から空間充填性の高い点を選んだり（ :doc:`select` を参照）、制約を満たす範囲に点を生成したりできます（ :doc:`constraints` を参照）。サイドバーの **パラメータ** （候補点を生成するときは **シード** も）を使い、選択する点の数はこのタブで指定します。"
 
 msgid "The Constraints & Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by maximin, and the scatter-plot matrix with the selected points as red circles over the unselected candidates as small faint gray dots."
 msgstr "「制約・候補から選択」タブ。temperature + 10 * pressure <= 100 の範囲内に生成した 150 個の候補点、maximin で選択した 15 点、および未選択の候補点を小さく薄い灰色の点、選択した点を赤い丸で重ねた散布図行列が表示されている。"
@@ -170,20 +236,32 @@ msgstr "``temperature + 10 * pressure <= 100`` 内で生成した 150 個の候�
 msgid "Choose a candidate source under **Candidates**:"
 msgstr "**候補点** で候補点の供給元を選択します。"
 
-msgid "**Generate in the space** (default): generates a pool of feasible candidates in the sidebar space using the sidebar seed—from a scrambled Sobol' sequence when the space has any continuous dimension, or by sampling distinct combinations without replacement on finite discrete products. Adjust **Candidates per selected point** (default 10), or open **Search limit** to raise **Maximum points to test** if a small feasible region runs out of budget. On a finite discrete product with too few distinct feasible combinations, raising the limit does not help once the space is exhausted; lower **Candidates per selected point** (or **Number of points to select**) instead, or relax the constraints. The error message names the remedies that can work, for example when no combination satisfies the constraints."
-msgstr "**探索空間内に生成** （デフォルト）: サイドバーの探索空間とシードを使って、制約を満たす候補プールを生成します（連続値の次元を 1 つでも含む空間ではスクランブルした Sobol' 列、有限の離散空間では重複なしの組み合わせから生成）。 **選択する点 1 つあたりの候補点の数** （デフォルト 10）を調整でき、制約を満たす範囲が狭くて上限に達する場合は **探索の上限** を開いて **試す点の最大数** を増やせます。有限の離散空間で制約を満たす異なる組み合わせが足りない場合、空間をすべて試し終えた後は上限を増やしても解決しないため、 **選択する点 1 つあたりの候補点の数** （または **選択する点の数** ）を下げるか制約を緩めてください。組み合わせが 1 つも制約を満たさない場合など、有効な対処法がエラーメッセージに表示されます。"
+msgid "**Generate in the space** (default): generates a pool of feasible candidates in the sidebar space using the sidebar seed. Adjust **Candidates per selected point** (default ``10``), or open **Search limit** to raise **Maximum points to test** if only a small part of the space satisfies your constraints (see :doc:`faq` if generation runs out of budget or exhausts a finite space)."
+msgstr "**探索空間内に生成** （デフォルト）: サイドバーの探索空間とシードを使って、制約を満たす候補プールを生成します。 **選択する点 1 つあたりの候補点の数** （デフォルト ``10`` ）を調整でき、制約を満たす範囲が狭い場合は **探索の上限** を開いて **試す点の最大数** を増やせます（上限に達した場合や有限空間を使い切った場合の対処法は :doc:`faq` を参照）。"
 
-msgid "**Upload CSV or JSON**: upload candidates from a points CSV or saved design JSON. Every row is numbered from 0 in file order."
-msgstr "**CSV または JSON をアップロード**: 点データ（CSV）または保存済みの結果（JSON）から候補点をアップロードします。各行にはファイル順に 0 始まりの番号が付けられます。"
+msgid "**Upload CSV or JSON**: upload candidates with **Load candidates (CSV) or result (JSON)** from a points CSV or saved design JSON. Rows are numbered from ``0`` in file order."
+msgstr "**CSV または JSON をアップロード**: **候補点（CSV）または結果（JSON）を読み込む** から、点データ（CSV）または保存済みの結果（JSON）をアップロードします。各行にはファイル順に ``0`` 始まりの番号が付きます。"
 
-msgid "Optional **Constraints (optional)** filter either source using one condition per line (click **Constraint syntax** for the full grammar in :doc:`constraints`). Invalid expressions are highlighted immediately and disable **Select** until fixed. You can also enter **Existing points (optional)** in the typed table editor so new selections stay away from points you already have."
-msgstr "任意の **制約（任意）** に 1 行 1 条件で記述すると、どちらの候補点ソースでも絞り込めます（構文の詳細は **制約の文法** から :doc:`constraints` を参照）。無効な式は即座に強調表示され、修正するまで **選択** ボタンが無効になります。また、 **既存の点** （任意）を型付きテーブルエディタで入力すると、すでに持っている点から離して新しく選択します。"
+msgid "Optionally enter **Constraints (optional)**, one condition per line (all must hold; click **Constraint syntax** for the full grammar in :doc:`constraints`). Invalid expressions show an error immediately and disable **Select** until fixed. When **Generate in the space** has no constraints, the tab displays a note suggesting **Generate** (or **Add points** if you have existing points), since those tabs can place points anywhere in the space and optimize new points together with ``maxpro`` rather than picking from a fixed pool (see :doc:`methods/choosing`)."
+msgstr "必要に応じて **制約（任意）** に 1 行 1 条件で制約を入力します（すべての行を満たす必要があります。詳しい文法は **制約の文法** から :doc:`constraints` を参照）。無効な式はその場でエラーが表示され、修正するまで **選択** ボタンが無効になります。 **探索空間内に生成** で制約を設定していない場合は、固定の候補プールから選ぶのではなく探索空間全体に配置でき、 ``maxpro`` で新しい点をまとめて最適化できる **生成** タブ（既存の点がある場合は **点の追加** タブ）を勧める案内が表示されます（ :doc:`methods/choosing` を参照）。"
 
-msgid "When no constraints are set on a generated pool, the tab shows a note suggesting the **Generate** tab—or the **Add points** tab if you have existing points. Those tabs can place points anywhere in the space, and their ``maxpro`` method keeps improving the new points together rather than only picking them greedily from a pool; existing points stay fixed (see :doc:`methods/choosing`)."
-msgstr "生成した候補プールに制約が設定されていない場合は、 **生成** タブ（既存の点がある場合は **点の追加** タブ）を勧める案内が表示されます。それらのタブでは探索空間のどこにでも点を配置でき、 ``maxpro`` では候補プールから順に選ぶのではなく新しい点をまとめて改善し続けます（既存の点は固定されます。 :doc:`methods/choosing` を参照）。"
+msgid "Optionally enter or upload **Existing points** (optional) so new selections stay away from points you already have."
+msgstr "必要に応じて **既存の点** （任意）を入力またはアップロードすると、すでにある点から離して新しく点を選びます。"
 
-msgid "Set **Number of points to select**, pick a **Criterion** (``maximin`` or ``maxpro``), and press **Select**. Results show the selected points and their 0-based candidate indices, scatter plots with unselected candidates as faint gray dots, the quality report, and CSV downloads for selected points, selected indices, combined existing and selected points, and (when generated) the candidate pool."
-msgstr "**選択する点の数** を設定し、 **基準** （ ``maximin`` または ``maxpro`` ）を選んで **選択** を押します。結果には、選択された点と 0 始まりの候補点インデックス、未選択候補点を薄い灰色の点で描いた散布図、品質レポート、および選択した点・選択した index・既存の点と選択した点・候補プール（生成時）の各 CSV ダウンロードが表示されます。"
+msgid "Set **Number of points to select**, pick a **Criterion** (``maximin`` or ``maxpro``), and press **Select**."
+msgstr "**選択する点の数** を設定し、 **基準** （ ``maximin`` または ``maxpro`` ）を選んで **選択** を押します。"
+
+msgid "A summary line (including the pool seed when candidates were generated, and the feasible fraction when constraints were also given) and the table of selected points in selection order with each point's 0-based ``index``."
+msgstr "結果の概要（候補点を生成した場合は候補プールのシード、さらに制約を指定した場合は制約を満たした割合を含みます）と、選択した順に並び 0 始まりの ``index`` が付いた選択した点の表。"
+
+msgid "**Distribution**: scatter plots with selected points as red circles (and existing points as hollow blue squares, if any) over unselected candidates as faint gray dots, plus nearest-neighbor distances when there are at least two existing and selected points in total."
+msgstr "**分布**: 未選択の候補点を薄い灰色の点として背景に置き、選択した点を赤い丸（既存の点がある場合は白抜きの青い四角）で重ねた散布図と、既存の点と選択した点が合わせて 2 点以上ある場合は最も近い点までの距離のヒストグラム。"
+
+msgid "**Quality**: the quality report (including existing points when provided)."
+msgstr "**品質**: 品質レポート（既存の点がある場合はそれも含めます）。"
+
+msgid "**Downloads:** **Download selected points (CSV)**, **Download selected indices (CSV)**, **Download existing and selected points (CSV)** (when existing points are given), and **Download candidate pool (CSV)** (when candidates were generated)."
+msgstr "**ダウンロード:** **選択した点をダウンロード（CSV）** 、 **選択した index をダウンロード（CSV）** 、 **既存の点と選択した点をダウンロード（CSV）** （既存の点がある場合）、および **候補プールをダウンロード（CSV）** （候補点を生成した場合）。"
 
 msgid "Built-in manual"
 msgstr "内蔵マニュアル"
@@ -203,8 +281,83 @@ msgstr "**制約・候補から選択** タブの **選択について** と **�
 msgid "The links open the manual in the page's language; the Python API reference is available in English only, so it opens in English for both languages. In a source checkout where the HTML manual has not been built yet, the sidebar shows the Sphinx build command instead."
 msgstr "リンクは画面の言語のマニュアルを開きます。Python API リファレンスは英語版のみのため、どちらの言語でも英語版を開きます。HTML マニュアルがまだビルドされていないソースチェックアウト環境では、代わりにサイドバーへビルドコマンドが表示されます。"
 
-msgid "The built-in manual is served on ``127.0.0.1`` on the machine running ``optiseed-gui``. If you access the GUI remotely (for example with ``--server.address 0.0.0.0``), those local links will not resolve from the remote browser."
-msgstr "内蔵マニュアルは ``optiseed-gui`` を実行しているマシンの ``127.0.0.1`` 上で配信されます。リモートから GUI にアクセスした場合（例: ``--server.address 0.0.0.0`` ）、これらのローカルリンクはリモートブラウザからは開けません。"
+msgid "The built-in manual is served on ``127.0.0.1`` on the machine running ``optiseed-gui``. If you access the GUI remotely (for example with ``--server.address 0.0.0.0``), those local links will not resolve from the remote browser (see :doc:`faq`)."
+msgstr "内蔵マニュアルは ``optiseed-gui`` を実行しているマシンの ``127.0.0.1`` 上で配信されます。リモートから GUI にアクセスした場合（例: ``--server.address 0.0.0.0`` ）、これらのローカルリンクはリモートブラウザからは開けません（ :doc:`faq` を参照）。"
+
+msgid "Details and rules"
+msgstr "入力の詳しいルールと挙動"
+
+msgid "This section collects the exact input rules for the **Parameters** table and result display. You only need it if an input is rejected or behaves unexpectedly."
+msgstr "このセクションでは、 **パラメータ** 表の詳しい入力ルールと結果表示の挙動をまとめています。入力がエラーになったときや、意図どおりに動かないときに参照してください。"
+
+msgid "Levels and quoting"
+msgstr "水準（levels）の書き方と引用符"
+
+msgid "In the ``levels`` column:"
+msgstr "``levels`` 列のルールは次のとおりです。"
+
+msgid "``discrete`` values must be finite, strictly increasing ASCII decimal numbers (such as ``0, 1, 3`` or ``-1.5, 1e3``; ``nan``, ``inf``, full-width digits, and the Unicode minus sign ``−`` are rejected)."
+msgstr "``discrete`` の値は、有限かつ狭義単調増加（昇順で重複なし）な半角の十進数値である必要があります（ ``0, 1, 3`` や ``-1.5, 1e3`` など。 ``nan`` 、 ``inf`` 、全角数字、Unicode のマイナス記号 ``−`` は不可）。"
+
+msgid "``categorical`` values are always text labels (for example ``low, high``; ``1`` is the label ``\"1\"``)."
+msgstr "``categorical`` の値は常にテキストのラベルとして扱われます（例: ``low, high`` 。 ``1`` はラベル ``\"1\"`` になります）。"
+
+msgid "Unquoted fields have surrounding whitespace stripped and must not contain ``\"``. Put double quotes around any label that contains a comma, ``\"``, a line break, or leading/trailing spaces, and double each ``\"`` inside it (for example ``\"a, b\", c`` or ``\"12\"\" pipe\"``)."
+msgstr "引用符で囲まない項目は前後の空白が取り除かれ、 ``\"`` を含めることはできません。カンマ、 ``\"`` 、改行、または前後の空白を含むラベルは半角の ``\"`` で囲み、中の ``\"`` は 2 つ重ねます（例: ``\"a, b\", c`` や ``\"12\"\" pipe\"`` ）。"
+
+msgid "Empty fields (such as ``a,,b``, a leading or trailing comma, or ``\"\"``), unclosed quotes, and extra text after a closing quote (such as ``\"a\"b``) are errors."
+msgstr "空の項目（ ``a,,b`` 、先頭や末尾のカンマ、 ``\"\"`` など）、閉じていない引用符、閉じ引用符の後に続く文字（ ``\"a\"b`` など）はエラーになります。"
+
+msgid "Spaces loaded from files display levels in this format, and copied ``levels`` cells can be pasted back unchanged—except that the clipboard turns line breaks inside quoted labels into spaces."
+msgstr "ファイルから読み込んだ探索空間の水準もこの形式で表示され、コピーした ``levels`` セルはそのまま貼り戻せます。ただし、引用符で囲んだラベル内の改行は、クリップボードを経由すると空白に変わります。"
+
+msgid "ASCII numbers"
+msgstr "半角数値のルール"
+
+msgid "Numeric cells in ``lower``, ``upper``, and ``discrete`` ``levels`` require ASCII digits and a standard ASCII minus sign (``-``), such as ``-1.5`` or ``1e3``. Full-width digits and the Unicode minus sign (``−``) are not accepted: in ``lower`` and ``upper``, the table editor ignores non-ASCII pasted values; in ``levels``, they are rejected as invalid numbers. For ``integer`` parameters, ``lower`` and ``upper`` must be whole numbers, and ``lower < upper`` must hold for both ``continuous`` and ``integer``. **Seed** also requires ASCII decimal digits from ``0`` to ``2**63 - 1`` (or blank)."
+msgstr "``lower`` 、 ``upper`` 、および ``discrete`` の ``levels`` に入力する数値には、 ``-1.5`` や ``1e3`` のような半角数字と半角マイナス記号（ ``-`` ）が必要です。全角数字や Unicode のマイナス記号（ ``−`` ）は使えません。 ``lower`` と ``upper`` では半角以外の貼り付け値がテーブルエディタに無視され、 ``levels`` では不正な数値としてエラーになります。 ``integer`` パラメータでは ``lower`` と ``upper`` は整数である必要があり、 ``continuous`` と ``integer`` のどちらでも ``lower < upper`` を満たす必要があります。 **シード** も ``0`` から ``2**63 - 1`` までの半角数字（または空欄）のみを受け付けます。"
+
+msgid "JSON arrays are not accepted"
+msgstr "JSON 配列は使えません"
+
+msgid "``levels`` does not accept JSON arrays. A cell whose trimmed text starts with ``[`` and ends with ``]`` is rejected whenever it has more than one field or fails to parse (for example ``[0, 1]``, ``[\"a\", \"b\"]``, or ``[\"a\"]``). Brackets are otherwise ordinary characters in categorical labels: a single unquoted label such as ``[a]`` is not rejected as a JSON array, and to keep brackets in a multi-label list, quote the first label (for example ``\"[low\", high]``)."
+msgstr "``levels`` では JSON 配列を受け付けません。前後の空白を除いた文字列が ``[`` で始まり ``]`` で終わるセルは、項目が 2 つ以上あるか解析できない場合にエラーになります（例: ``[0, 1]`` 、 ``[\"a\", \"b\"]`` 、 ``[\"a\"]`` ）。それ以外の場合、角括弧はカテゴリラベル内の通常の文字として扱われます。 ``[a]`` のような単独のラベルは JSON 配列とは見なされず、複数のラベルで角括弧を残したい場合は先頭のラベルを引用符で囲みます（例: ``\"[low\", high]`` ）。"
+
+msgid "Parameter names and categorical labels"
+msgstr "パラメータ名とカテゴリラベルの制限"
+
+msgid "Parameter names and categorical labels must be unique, non-empty UTF-8 strings (in the GUI table, whitespace-only names count as blank). Because they are written to CSV files, ``optiseed`` rejects any name or label that a spreadsheet could read as a formula:"
+msgstr "パラメータ名とカテゴリラベルは重複しない非空の UTF-8 文字列である必要があります（GUI の表では空白だけの名前は空欄として扱われます）。CSV ファイルに書き出されるため、 ``optiseed`` は表計算ソフトが数式として解釈するおそれのある名前やラベルを拒否します。"
+
+msgid "it must not start with a tab or a carriage return; and"
+msgstr "先頭がタブまたはキャリッジリターンであってはなりません。"
+
+msgid "neither the whole string nor any part after a ``;``, a tab, or a line break may start with ``=``, ``+``, ``-``, or ``@`` (after optional whitespace and double quotes)."
+msgstr "文字列全体、および ``;`` ・タブ・改行の直後の部分は、任意の空白や二重引用符のあとに ``=`` 、 ``+`` 、 ``-`` 、 ``@`` のいずれかで始まってはなりません。"
+
+msgid "Misaligned pastes"
+msgstr "貼り付け時の列ずれ"
+
+msgid "Only the five parameter kinds are accepted in ``kind``, and only ASCII numbers in ``lower`` and ``upper``. Pasted values that do not fit their column are silently ignored by the table editor."
+msgstr "``kind`` が受け付けるのは 5 つの種類だけで、 ``lower`` と ``upper`` は半角の数値だけを受け付けます。列に合わない値を貼り付けても、テーブルエディタによってエラーなしで無視されます。"
+
+msgid "If any row's ``name`` is a plain ASCII number (such as ``0`` or ``-1.5``) or ``name`` (in any case), a warning appears below the table listing the affected row numbers so you can spot a paste that started in the wrong column, had too few columns, or included a header row."
+msgstr "いずれかの行の ``name`` が半角の数値（ ``0`` や ``-1.5`` など）または ``name`` （大文字・小文字を区別しない）になっている場合、該当する行番号を示した警告が表の下に表示され、貼り付け開始列の誤り・列数不足・見出し行の混入に気付けます。"
+
+msgid "**Three-column paste pitfall:** pasting three columns (``name``, ``lower``, ``upper``) shifts ``lower`` into ``kind`` (where it is ignored) and ``upper`` into ``lower``. Because ``name`` still looks valid, this warning does not trigger. Always paste all five columns (``name``, ``kind``, ``lower``, ``upper``, ``levels``) without a header row, starting at the first ``name`` cell (see also :doc:`faq`)."
+msgstr "**3 列貼り付けの落とし穴:** 3 列（ ``name`` 、 ``lower`` 、 ``upper`` ）だけを貼り付けると、 ``lower`` が ``kind`` 列に入って無視され、 ``upper`` が ``lower`` 列にずれます。 ``name`` 自体は妥当なままなので、この警告は表示されません。必ず 5 列すべて（ ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` ）を見出し行なしで、最初の ``name`` セルから貼り付けてください（ :doc:`faq` も参照）。"
+
+msgid "When results are hidden after inputs change"
+msgstr "入力を変更したときに結果が非表示になる条件"
+
+msgid "On **Compare methods**, **Add points**, and **Constraints & Select**, changing any input that affects the calculation (such as parameters, point count, method, method options, seed, existing points, candidates, or constraints) hides the previous results until you press the tab's button again (or restore the previous inputs). Changing display-only controls such as **Focus**, **Coordinates**, or **Dimensions** updates the view immediately."
+msgstr "**手法の比較** 、 **点の追加** 、 **制約・候補から選択** の各タブでは、計算に影響する入力（パラメータ、点の数、手法、手法の設定、シード、既存の点、候補点、制約など）を変更すると、もう一度そのタブのボタンを押す（または入力を元に戻す）まで前回の結果が非表示になります。 **重視する指標** 、 **座標** 、 **次元** といった表示だけの項目を変更した場合は、すぐに画面に反映されます。"
+
+msgid "On **Generate**, points generated from a table of only continuous parameters stay visible, with their downloads, while you edit the continuous bounds, even while the table is temporarily invalid. They still belong to the bounds they were generated with, so press **Generate** again to use the edited table. Editing a mixed space (including changing a parameter's kind or level order), or adding a non-continuous kind, hides the previous result; restoring the previous table shows it again without pressing **Generate**."
+msgstr "**生成** タブでは、連続値のパラメータだけの表から生成した点は、連続値の範囲を編集している間も（表が一時的に無効な間も）ダウンロードとともに表示されたままです。表示されている点は生成したときの範囲のものなので、編集後の表を使うにはもう一度 **生成** を押してください。混合空間を編集したとき（パラメータの種類や水準の順序の変更を含む）や、連続値以外の種類を加えたときは前回の結果が非表示になり、前の表に戻すと **生成** を押さなくても再び表示されます。"
+
+msgid "Pressing any tab's action button when inputs are invalid or execution fails clears the previous result and shows the error message instead."
+msgstr "入力が無効なまま、または実行が失敗する状態でいずれかのタブの実行ボタンを押すと、前回の結果は消去され、代わりにエラーメッセージが表示されます。"
 
 msgid "Entry point"
 msgstr "エントリーポイント"

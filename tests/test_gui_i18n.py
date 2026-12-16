@@ -240,13 +240,32 @@ def test_role_and_column_labels() -> None:
         charts.SELECTED_ROLE,
         charts.CANDIDATE_ROLE,
     }
-    # English labels are the role ids, so the English charts are unchanged.
+    expected_roles = {
+        charts.DESIGN_ROLE: "generated",
+        charts.EXISTING_ROLE: "existing",
+        charts.NEW_ROLE: "new",
+        charts.SELECTED_ROLE: "selected",
+        charts.CANDIDATE_ROLE: "candidate",
+    }
     for role, key in app.ROLE_LABELS.items():
-        assert en.MESSAGES[key] == role
+        assert en.MESSAGES[key] == expected_roles[role]
+    expected_columns = {
+        "metric": "metric",
+        "value": "value",
+        "method": "method",
+        comparison.MEAN_RANK_COLUMN: "average rank",
+        comparison.PARETO_COLUMN: "Pareto",
+        comparison.TIME_COLUMN: "time [s]",
+        "dimension": "dimension",
+        "strata": "intervals",
+        "one point": "one point",
+        "empty": "empty",
+        "several points": "several points",
+    }
     for columns in (app.REPORT_COLUMNS, app.METRICS_COLUMNS, app.STRATA_COLUMNS):
         for column, key in columns.items():
-            assert en.MESSAGES[key] == column
-            assert ja.MESSAGES[key] != column
+            assert en.MESSAGES[key] == expected_columns[column]
+            assert ja.MESSAGES[key] != expected_columns[column]
     space = api.Space(np.array([[0.0, 1.0]]), ("a",))
     design = api.augment([[0.5]], 2, space, "gfp", seed=0)
     strata = charts.strata_table(design, [0], roles=charts.design_roles(design))

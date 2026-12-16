@@ -113,10 +113,11 @@ of megabytes.
 Graphical interface
 -------------------
 
-The **Select** tab of the GUI (:doc:`gui`) lets you either generate candidates
-in the space (with optional constraints from :doc:`constraints`) or upload a CSV
-or design JSON file, pass optional existing points, inspect plots and quality
-metrics, and download the selected points, indices, and candidate pool.
+The **Constraints & Select** tab of the GUI (:doc:`gui`) lets you either
+generate candidates in the space (with optional constraints from
+:doc:`constraints`) or upload a CSV or design JSON file, pass optional existing
+points, inspect plots and quality metrics, and download the selected points,
+indices, and candidate pool.
 
 References
 ----------

@@ -30,23 +30,23 @@ browser, English for any other). Method names, metric and dimension names, the
 stay in English. ``optiseed-gui --help`` lists the options.
 
 .. figure:: _static/gui/generate.png
-   :alt: The optiseed GUI: the sidebar with the number of points, a bounds table with the dimensions temperature, pressure, and time, and the seed; the Generate tab with a 30-point MaxPro design, its points table, and its scatter-plot matrix.
+   :alt: The optiseed GUI: the sidebar with the number of points, a Parameters table with the dimensions temperature, pressure, and time, and the seed; the Generate tab with 30 MaxPro points, the points table, and the scatter-plot matrix.
    :width: 100%
 
-   The **Generate** tab after sampling 30 MaxPro points with seed 42 in a three-dimensional space entered in the sidebar bounds table.
+   The **Generate** tab after generating 30 MaxPro points with seed 42 in a three-dimensional space entered in the sidebar **Parameters** table.
 
 Sidebar settings
 ----------------
 
-The main page has four tabs: **Generate**, **Compare methods**, **Augment**,
-and **Select**. The **Settings** sidebar holds the inputs shared across tabs.
-Nothing runs until you press a tab's action button.
+The main page has four tabs: **Generate**, **Compare methods**, **Add points**,
+and **Constraints & Select**. The **Shared settings** sidebar holds the inputs
+shared across tabs. Nothing runs until you press a tab's action button.
 
 Number of points
-   A positive integer used by **Generate** and **Compare methods**. (**Augment**
-   and **Select** have their own point-count inputs.)
-Bounds
-   The search space, entered in the bounds table: one row per dimension with
+   A positive integer used by **Generate** and **Compare methods**. (**Add
+   points** and **Constraints & Select** have their own point-count inputs.)
+Parameters
+   The search space, entered in the **Parameters** table: one row per dimension with
    ``name``, ``kind``, ``lower``, ``upper``, and ``levels`` columns. ``kind``
    defaults to ``continuous`` and accepts ``continuous``, ``integer``,
    ``discrete``, ``categorical``, or ``boolean`` (see :doc:`parameter-types`).
@@ -99,10 +99,10 @@ Bounds
 
    While the table does not yet define a valid space, a caption below the table
    explains why (``The table is not a valid space yet: ...``), **Download space
-   (JSON)** is disabled, and the **Generate** tab shows *Fix the bounds in the
-   sidebar first.* There are two exceptions: after you press **Generate** with
-   invalid bounds, the tab shows the error itself instead, and a design that
-   you generated from a continuous-only table stays visible, with its
+   (JSON)** is disabled, and the **Generate** tab shows *Fix the parameters in
+   the sidebar first.* There are two exceptions: after you press **Generate**
+   with invalid bounds, the tab shows the error itself instead, and a design
+   that you generated from a continuous-only table stays visible, with its
    downloads, while you edit continuous bounds.
 
    Dimension names and categorical labels must be unique and non-empty. Because
@@ -113,14 +113,14 @@ Bounds
    formula.
 
    Under **Fill, load or save the table**, **Fill table** populates uniform
-   continuous bounds for a chosen number of dimensions, **Load space or design
-   JSON** loads a continuous or mixed space from a space file
+   continuous bounds for a chosen number of dimensions, **Load space or result
+   (JSON)** loads a continuous or mixed space from a space file
    (:func:`~optiseed.api.load_space`) or a saved design JSON
    (:func:`~optiseed.api.save_design`), and **Download space (JSON)** saves
    the current table as ``space.json`` (written by
    :func:`~optiseed.api.save_space`, using schema version 2 for mixed spaces
    and the continuous format for continuous-only spaces). Reload that file
-   later through **Load space or design JSON** or in Python with
+   later through **Load space or result (JSON)** or in Python with
    :func:`~optiseed.api.load_space`.
 Seed
    An integer from ``0`` to ``2**63 - 1``, or leave blank to draw a fresh
@@ -132,41 +132,41 @@ Generate
 The **Generate** tab creates a single design with :func:`~optiseed.api.sample`,
 producing the exact same points as the Python API for the same inputs.
 
-1. Pick a **Method** (see :doc:`methods/index`) and optionally open **Config**
-   to adjust method settings. Hover each option's help icon for a short
-   description. For ``maxpro``, leave **Auto** checked next to
+1. Pick a **Method** (see :doc:`methods/index`) and optionally open **Method
+   options** to adjust method settings. Hover each option's help icon for a
+   short description. For ``maxpro``, leave **Auto** checked next to
    ``swap_iterations`` to scale automatically with the problem size, or uncheck
    it to enter a custom value.
 2. When a large ``maxpro`` design is estimated to take more than a few seconds,
    a warning appears above **Generate** suggesting how to speed it up (for
-   example, turning off ``continuous``). **Compare methods** and **Augment**
+   example, turning off ``continuous``). **Compare methods** and **Add points**
    show the same warning when applicable.
 3. Press **Generate** to view:
 
-   - the effective seed (use it to reproduce the design later; see
+   - the **Seed used** (use it to reproduce the points later; see
      :doc:`reproducibility`) and a table of generated points (showing labels
      and truth values instead of internal codes for mixed spaces);
    - a scatter-plot matrix (pairwise scatter plots below the diagonal and
      per-dimension histograms with about √n equal-width bins on the diagonal)
-     with **Real** and **Unit cube** coordinate views. For categorical and
-     boolean dimensions, axes show declared levels in declaration order and
+     with **Original** and **0–1 normalized** coordinate views. For categorical
+     and boolean dimensions, axes show declared levels in declaration order and
      diagonal cells show frequency bar charts counting points per level
-     (excluded from the strata coverage table); numeric discrete levels use
-     their actual numeric values in the **Real** view and the centers of
-     equal-width bins in the **Unit cube** view. For more than six dimensions,
-     pick up to six
+     (excluded from the interval coverage table); numeric discrete levels use
+     their actual numeric values in the **Original** view and the centers of
+     equal-width bins in the **0–1 normalized** view. For more than six
+     dimensions, pick up to six
      in **Dimensions**. For very large designs, scatter plots display a
-     representative subset for responsiveness while histograms, the strata
+     representative subset for responsiveness while histograms, the interval
      coverage table, and metrics always use all points;
-   - a histogram of nearest-neighbor distances (in the unit cube for continuous
-     spaces, or using normalized mixed distances for mixed spaces; shown for
-     two or more points);
+   - a histogram of nearest-neighbor distances (in 0–1 normalized coordinates
+     for continuous spaces, or using normalized mixed distances for mixed
+     spaces; shown for two or more points);
    - the quality report (:func:`~optiseed.api.evaluate`); metrics that are not
      defined for the space—such as ``centered_discrepancy`` for mixed spaces,
      or distance metrics with too few dimensions or points—are shown as **not
      applicable** with the reason;
-   - downloads for the design JSON (:func:`~optiseed.api.save_design`) and
-     points CSV (:func:`~optiseed.api.save_points`).
+   - **Download result (JSON)** (design JSON, :func:`~optiseed.api.save_design`)
+     and **Download points (CSV)** (:func:`~optiseed.api.save_points`).
 
 Compare methods
 ---------------
@@ -176,22 +176,22 @@ space, point count, and seed so you can compare their quality metrics and
 visual distributions.
 
 .. figure:: _static/gui/compare.png
-   :alt: The Compare methods tab: the Repeats input, the Focus selection, a table of quality metrics for sobol, lhs, gfp, best-candidate, and maxpro with their mean rank, Pareto marks, and the best values starred, and one scatter plot per method with temperature on the x-axis and pressure on the y-axis.
+   :alt: The Compare methods tab: the Repeats input, the Focus selection, a table of quality metrics for sobol, lhs, gfp, best-candidate, and maxpro with their average rank, Pareto marks, and the best values starred, and one scatter plot per method with temperature on the x-axis and pressure on the y-axis.
    :width: 100%
 
-   Five methods compared with 30 points and seed 42: the metric table stars the best value per metric, summarizes Pareto optimality and mean rank, and displays side-by-side scatter plots on shared scales.
+   Five methods compared with 30 points and seed 42: the metric table stars the best value per metric, summarizes Pareto optimality and average rank, and displays side-by-side scatter plots on shared scales.
 
-Select which **Methods** to run, optionally expand **Config:** *method* to tune
-any method independently of the **Generate** tab, and choose **Repeats** (1 to
-10) to average metrics over multiple seeds derived from the sidebar seed. When
-the seed is blank, one fresh seed is drawn and shared across all methods.
+Select which **Methods** to run, optionally expand **Method options:** *method*
+to tune any method independently of the **Generate** tab, and choose **Repeats**
+(1 to 10) to average metrics over multiple seeds derived from the sidebar seed.
+When the seed is blank, one fresh seed is drawn and shared across all methods.
 
 Press **Compare** to see:
 
 - **Focus** and the metrics table: choose **All metrics**, **Coverage**,
   **Projection**, or **Uniformity** to rank methods for your goal. Arrows show
   whether lower (↓) or higher (↑) is better, ★ marks the best value per metric
-  and best mean rank, and ✓ marks Pareto-optimal methods. With multiple
+  and best average rank, and ✓ marks Pareto-optimal methods. With multiple
   repeats, cells show ``mean ± standard deviation`` and the tab lists the
   derived seeds. Metrics that are not applicable (such as
   ``centered_discrepancy`` for mixed spaces) are excluded from rankings and
@@ -209,43 +209,43 @@ If you change any sampling input after comparing, previous results are hidden
 until you press **Compare** again (or restore the previous inputs); changing
 **Focus** or plot controls updates the view immediately.
 
-Augment
--------
+Add points
+----------
 
-The **Augment** tab adds new space-filling points around points you already
+The **Add points** tab adds new space-filling points around points you already
 have using :func:`~optiseed.api.augment` (see :doc:`augment`). It uses the
-sidebar bounds and seed, and asks for **Number of new points** directly in the
-tab.
+sidebar parameters and seed, and asks for **Number of new points** directly in
+the tab.
 
 .. figure:: _static/gui/augment.png
-   :alt: The Augment tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points as hollow blue squares and new points as red circles.
+   :alt: The Add points tab: six existing points loaded from a CSV file, 14 new MaxPro points, and the scatter-plot matrix with existing points as hollow blue squares and new points as red circles.
    :width: 100%
 
    Fourteen MaxPro points (red circles) added around six existing points (hollow blue squares) that cluster at low temperature and pressure.
 
 Enter **Existing points** directly in the typed table editor (with integer,
 select, and checkbox cells matching each parameter kind for mixed spaces) or
-upload them with **Load points CSV or design JSON**. If an uploaded design JSON
-uses a different space from the sidebar, the tab offers a button to load that
-design's space into the sidebar (or you can click **Keep the current table** to
-dismiss the upload). Choose an augmentation method (``gfp``,
-``best-candidate``, or ``maxpro``), adjust its **Config** if needed, and press
-**Augment**.
+upload them with **Load points (CSV) or result (JSON)**. If an uploaded design
+JSON uses a different space from the sidebar, the tab offers a button to load
+that file's space into the sidebar (or you can click **Keep the current table**
+to dismiss the upload). Choose a method (``gfp``, ``best-candidate``, or
+``maxpro``), adjust its **Method options** if needed, and press **Add**.
 
 Results show the combined points table (with a ``role`` column), color-coded
-charts (existing points as hollow blue squares, new points as red circles, and stacked
-histograms), the combined quality report, and downloads for the augmented
-design JSON, all points CSV, and new points only CSV.
+charts (existing points as hollow blue squares, new points as red circles, and
+stacked histograms), the combined quality report, and downloads for **Download
+result (JSON)**, **Download all points (CSV)**, and **Download new points
+(CSV)**.
 
-Select
-------
+Constraints & Select
+--------------------
 
-The **Select** tab chooses space-filling points from a candidate set with
-:func:`~optiseed.api.select` (see :doc:`select`), and is also how the GUI
-builds designs inside a constrained region (see :doc:`constraints`).
+The **Constraints & Select** tab chooses space-filling points from a candidate
+set with :func:`~optiseed.api.select` (see :doc:`select`), and is also how the
+GUI generates points inside a constrained region (see :doc:`constraints`).
 
 .. figure:: _static/gui/select.png
-   :alt: The Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by maximin, and the scatter-plot matrix with the selected points as red circles over the unselected candidates as small faint gray dots.
+   :alt: The Constraints & Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by maximin, and the scatter-plot matrix with the selected points as red circles over the unselected candidates as small faint gray dots.
    :width: 100%
 
    Fifteen points selected by maximin from 150 candidates generated inside ``temperature + 10 * pressure <= 100`` (seed 42); unselected candidates appear as faint gray dots behind the selected points.
@@ -256,10 +256,10 @@ Choose a candidate source under **Candidates**:
   in the sidebar space using the sidebar seed—from a scrambled Sobol' sequence
   when the space has any continuous dimension, or by sampling distinct
   combinations without replacement on finite discrete products. Adjust
-  **Candidates per selected point** (default 10), or open **Generation budget**
-  to raise **Maximum points evaluated** if a small feasible region runs out of
+  **Candidates per selected point** (default 10), or open **Search limit**
+  to raise **Maximum points to test** if a small feasible region runs out of
   budget. On a finite discrete product with too few distinct feasible
-  combinations, raising the budget does not help once the space is exhausted;
+  combinations, raising the limit does not help once the space is exhausted;
   lower **Candidates per selected point** (or **Number of points to select**)
   instead, or relax the constraints. The error message names the remedies
   that can work, for example when no combination satisfies the constraints.
@@ -274,7 +274,7 @@ disable **Select** until fixed. You can also enter **Existing points
 you already have.
 
 When no constraints are set on a generated pool, the tab shows a note
-suggesting the **Generate** tab—or the **Augment** tab if you have existing
+suggesting the **Generate** tab—or the **Add points** tab if you have existing
 points. Those tabs can place points anywhere in the space, and their
 ``maxpro`` method keeps improving the new points together rather than only
 picking them greedily from a pool; existing points stay fixed (see
@@ -295,8 +295,8 @@ locally so that links in the app open the relevant pages in a new browser tab:
 
 - **Manual** at the top of the sidebar opens the manual home page;
 - **About** *method* links open the documentation for the chosen method;
-- **About selection** and **Constraint syntax** in the **Select** tab open
-  :doc:`select` and :doc:`constraints`.
+- **About selection** and **Constraint syntax** in the **Constraints & Select**
+  tab open :doc:`select` and :doc:`constraints`.
 
 The links open the manual in the page's language; the Python API reference
 is available in English only, so it opens in English for both languages. In a

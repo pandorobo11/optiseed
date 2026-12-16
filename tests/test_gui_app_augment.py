@@ -47,7 +47,7 @@ def _app(bounds: str = BOUNDS_TEXT, seed: str = "7") -> AppTest:
 
 def _tab(app: AppTest) -> Any:
     tab = app.tabs[2]
-    assert tab.label == "Augment"
+    assert tab.label == "Add points"
     return tab
 
 
@@ -113,7 +113,7 @@ def test_csv_upload_then_augment_matches_api() -> None:
     tab = _tab(app)
     downloads = {button.proto.label: button for button in tab.get("download_button")}
     assert set(downloads) == {
-        "Download design (JSON)",
+        "Download result (JSON)",
         "Download all points (CSV)",
         "Download new points (CSV)",
     }
@@ -149,7 +149,7 @@ def test_blank_seed_shows_effective_seed() -> None:
     _upload(app, "points.csv", CSV)
     design = _augment(app)
     markdown = [m.value for m in _tab(app).markdown]
-    assert f"Effective seed: `{design.seed}`" in markdown
+    assert f"Seed used: `{design.seed}`" in markdown
     assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=design.seed)
     # A blank seed stays current although every press draws a new one.
     app.radio(key="augment:plot_coordinates").set_value("unit-cube").run()
@@ -181,7 +181,7 @@ def test_design_upload_with_other_space_offers_to_load_it() -> None:
     )
     assert errors[0].endswith(
         "]]. The existing points must belong to the space in the sidebar; load the "
-        "design's space into the sidebar or edit the bounds there."
+        "file's space into the sidebar or edit the parameters there."
     )
     assert app.session_state["augment:rows"] == {"d0": [None], "d1": [None]}
     # The error stays across reruns until it is resolved.
@@ -396,7 +396,7 @@ def test_failed_augment_clears_previous_result() -> None:
     assert "augment_result" not in app.session_state
     app.text_input(key="seed").input("7").run()
     assert _outputs(app) == (0, 0)
-    assert "Enter the existing points and press Augment." in [
+    assert "Enter the existing points and press Add." in [
         c.value for c in _tab(app).caption
     ]
 
@@ -486,10 +486,10 @@ def test_invalid_bounds_disable_the_points_input() -> None:
     set_bounds(app, "width, 5, -5")
     app.run()
     assert not app.exception
-    assert "Fix the bounds in the sidebar" in " ".join(_infos(app))
+    assert "Fix the parameters in the sidebar" in " ".join(_infos(app))
     assert len(_tab(app).data_editor) == 0
     app.button(key="augment_run").click().run()
-    assert "Fix the bounds in the sidebar first." in _errors(app)[0]
+    assert "Fix the parameters in the sidebar first." in _errors(app)[0]
     # The points are kept for when the bounds are valid again.
     set_bounds(app, BOUNDS_TEXT)
     app.run()
@@ -503,7 +503,7 @@ def test_upload_with_invalid_bounds_is_read_once_they_are_valid() -> None:
     set_bounds(app, "width, 5, -5")
     app.run()
     _upload(app, "new.csv", b"width,height\n1.5,120.5\n")
-    assert "Fix the bounds in the sidebar to read new.csv" in " ".join(_infos(app))
+    assert "Fix the parameters in the sidebar to read new.csv" in " ".join(_infos(app))
     assert app.session_state["augment:rows"] == {
         "d0": EXISTING[:, 0].tolist(),
         "d1": EXISTING[:, 1].tolist(),

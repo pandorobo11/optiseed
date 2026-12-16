@@ -257,8 +257,8 @@ def test_generated_design_shows_records_charts_and_downloads(
         "dimensions are all continuous."
     ) in captions
     assert any("declaration order" in caption for caption in captions)
-    # Only the three numeric dimensions are in the strata table.
-    strata = [frame.value for frame in tab.dataframe if "strata" in frame.value]
+    # Only the three numeric dimensions are in the interval coverage table.
+    strata = [frame.value for frame in tab.dataframe if "intervals" in frame.value]
     assert [list(table.iloc[:, 0]) for table in strata] == [["rate", "depth", "step"]]
 
     matrix, nearest = _chart_specs(tab)
@@ -276,7 +276,7 @@ def test_generated_design_shows_records_charts_and_downloads(
     downloads = {button.proto.label: button for button in tab.get("download_button")}
     path = tmp_path / "design.json"
     api.save_design(design, path)
-    assert _download_bytes(media, downloads["Download design (JSON)"]) == (
+    assert _download_bytes(media, downloads["Download result (JSON)"]) == (
         path.read_bytes()
     )
     api.save_points(design.points, path, space=SPACE)
@@ -370,7 +370,7 @@ def test_comparison_plots_nominal_dimensions(tmp_path: Path) -> None:
 
 def _augment_tab(app: AppTest) -> Any:
     tab = app.tabs[2]
-    assert tab.label == "Augment"
+    assert tab.label == "Add points"
     return tab
 
 
@@ -581,7 +581,7 @@ def test_generated_design_is_stale_after_a_level_reorder(tmp_path: Path) -> None
     assert len(tab.get("download_button")) == 0
     assert len(tab.dataframe) == 0
     assert [info.value for info in tab.info] == [
-        "The space changed — press Generate to sample the current space."
+        "The space changed — press Generate to generate points for the current space."
     ]
     assert _generate(app) == api.sample(N_SAMPLES, REVERSED, "sobol", seed=3)
     assert len(app.tabs[0].get("download_button")) == 2
@@ -1017,7 +1017,7 @@ def test_generated_design_stays_stale_while_a_mixed_space_is_invalid(
     assert len(app.tabs[0].dataframe) == 0
     # Pressing Generate would not help: the bounds are what to fix.
     assert [info.value for info in app.tabs[0].info] == [
-        "Fix the bounds in the sidebar first."
+        "Fix the parameters in the sidebar first."
     ]
 
 

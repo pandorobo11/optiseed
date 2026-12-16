@@ -203,12 +203,12 @@ def test_tab_change_does_not_discard_a_running_computation(page: Any, url: str) 
     _fill(page, "seed", "123")
     page.locator(_key("generate")).get_by_role("button").click()
     page.wait_for_timeout(450)
-    page.get_by_role("tab", name="Select", exact=True).click()
+    page.get_by_role("tab", name="Constraints & Select", exact=True).click()
     _settle(page)
     _open_tab(page, "Generate")
     assert _heading(page) == "1024 points (maxpro)"
     panel = page.get_by_role("tabpanel").filter(visible=True)
-    assert "Effective seed: 123" in panel.inner_text()
+    assert "Seed used: 123" in panel.inner_text()
 
 
 @pytest.mark.parametrize("delay", [0, 60, 200])
@@ -223,8 +223,8 @@ def test_rapid_language_changes_keep_inputs(
     _fill(page, "n_samples", "9")
     page.locator(_key("generate")).get_by_role("button").click()
     _settle(page)
-    _click(page, "plot_coordinates", "単位超立方体")
-    _open_tab(page, "選択")
+    _click(page, "plot_coordinates", "0〜1 に正規化")
+    _open_tab(page, "制約・候補から選択")
     _click(page, "select:source", "CSV または JSON をアップロード")
     page.locator(
         f"{_key('select:candidates:upload')} input[type=file]"
@@ -242,8 +242,8 @@ def test_rapid_language_changes_keep_inputs(
         assert _checked(page, "language") == "日本語"
         # The bounds are kept.
         assert _downloaded_space(page, tmp_path) == SPACE
-        assert _checked(page, "plot_coordinates") == "単位超立方体"
-        _open_tab(page, "選択")
+        assert _checked(page, "plot_coordinates") == "0〜1 に正規化"
+        _open_tab(page, "制約・候補から選択")
         assert _checked(page, "select:source") == "CSV または JSON をアップロード"
         assert (
             page.locator(_key("select:candidates:upload"))
@@ -377,15 +377,15 @@ def test_language_changes_keep_every_tab_result(
     _choose(page, "compare:focus", "被覆")
     assert "16 点、5 手法" in _heading(page)
 
-    _open_tab(page, "追加配置")
+    _open_tab(page, "点の追加")
     page.locator(f"{_key('augment:upload')} input[type=file]").set_input_files(
         str(existing)
     )
     _settle(page)
     _press(page, "augment_run")
-    assert _heading(page) == "19 点: 既存点 3 + 新しい点 16（gfp）"
+    assert _heading(page) == "19 点: 既存の点 3 + 新しい点 16（gfp）"
 
-    _open_tab(page, "選択")
+    _open_tab(page, "制約・候補から選択")
     constraints = page.locator(f"{_key('select:constraints')} textarea")
     constraints.fill("width + height <= 160")
     constraints.press("Control+Enter")
@@ -438,29 +438,29 @@ def _assert_tabs_kept(page: Any, *, english: bool) -> None:
         else ["品質指標（CSV）", "サマリー（CSV）", "すべて（ZIP）"]
     )
 
-    _open_tab(page, "Augment" if english else "追加配置")
+    _open_tab(page, "Add points" if english else "点の追加")
     assert _heading(page) == (
         "19 points: 3 existing + 16 new (gfp)"
         if english
-        else "19 点: 既存点 3 + 新しい点 16（gfp）"
+        else "19 点: 既存の点 3 + 新しい点 16（gfp）"
     )
     assert stale not in _panel_text(page)
     assert page.locator(_key("augment:upload")).get_by_text("existing.csv").count()
     assert _download_labels(page) == (
         [
-            "Download design (JSON)",
+            "Download result (JSON)",
             "Download all points (CSV)",
             "Download new points (CSV)",
         ]
         if english
         else [
-            "計画をダウンロード（JSON）",
+            "結果（JSON）をダウンロード",
             "すべての点をダウンロード（CSV）",
             "新しい点をダウンロード（CSV）",
         ]
     )
 
-    _open_tab(page, "Select" if english else "選択")
+    _open_tab(page, "Constraints & Select" if english else "制約・候補から選択")
     assert stale not in _panel_text(page)
     constraints = page.locator(f"{_key('select:constraints')} textarea")
     assert constraints.input_value() == "width + height <= 160"

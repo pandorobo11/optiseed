@@ -28,14 +28,15 @@ browser without writing code. Start the app from a terminal:
 
    optiseed-gui
 
-1. In the **Settings** sidebar, set **Number of points** and enter one row per
-   parameter in the **Bounds** table (``name``, ``kind``, ``lower``, ``upper``,
-   and ``levels``). You can also enter a **Seed**—the starting value of the
-   random number generator—or leave it blank to pick one automatically.
+1. In the **Shared settings** sidebar, set **Number of points** and enter one
+   row per parameter in the **Parameters** table (``name``, ``kind``,
+   ``lower``, ``upper``, and ``levels``). You can also enter a **Seed**—the
+   starting value of the random number generator—or leave it blank to pick one
+   automatically.
 2. On the **Generate** tab, choose a **Method** and press **Generate**.
 3. Check the generated points table, the **Distribution** plots, and the
    **Quality** report.
-4. Save your results with **Download design (JSON)** or **Download points
+4. Save your results with **Download result (JSON)** or **Download points
    (CSV)**.
 
 See :doc:`gui` for all tabs and options, including comparing methods side by

@@ -13,9 +13,9 @@ This module does not import Streamlit.
 Examples
 --------
 >>> translate("en", "sidebar.header")
-'Settings'
+'Shared settings'
 >>> translate("ja", "sidebar.header")
-'設定'
+'共通設定'
 >>> resolve_language(query="ja", environment="en")
 'ja'
 >>> resolve_language(query="fr", locale="ja-JP")
@@ -96,7 +96,7 @@ def translate(language: Language, key: str, /, **values: object) -> str:
     >>> translate("en", "generate.subheader", n_samples=8, method="lhs")
     '8 points (lhs)'
     >>> translate("ja", "common.effective_seed", seed=7)
-    '実効シード: `7`'
+    '使用したシード: `7`'
     """
     try:
         catalog = CATALOGS[language]

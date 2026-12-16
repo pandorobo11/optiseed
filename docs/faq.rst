@@ -31,8 +31,8 @@ Try one or more of the following:
 
 - **Raise the limit:** in Python, pass
   ``config=optiseed.FeasibleConfig(max_candidates=...)``; in the GUI
-  **Select** tab, open **Generation budget** and increase **Maximum points
-  evaluated**.
+  **Constraints & Select** tab, open **Search limit** and increase **Maximum
+  points to test**.
 - **Lower the pool size:** ask for a smaller ``n_feasible`` in Python, or lower
   **Candidates per selected point** (or **Number of points to select**) in the
   GUI.
@@ -55,7 +55,7 @@ estimated time is more than a few seconds.
 To speed it up:
 
 - Turn off ``continuous`` (pass ``MaxProConfig(continuous=False)`` in Python,
-  or uncheck ``continuous`` under **Config** in the GUI), or lower
+  or uncheck ``continuous`` under **Method options** in the GUI), or lower
   ``max_iterations``.
 - Reduce the number of points (or lower ``swap_iterations`` if there are no
   continuous parameters).
@@ -67,7 +67,7 @@ See :doc:`methods/maxpro` and :doc:`methods/choosing`.
 A paste into the GUI parameter table shifted the columns—why?
 -------------------------------------------------------------
 
-The **Bounds** table in the GUI sidebar expects five tab-separated columns in
+The **Parameters** table in the GUI sidebar expects five tab-separated columns in
 this exact order—``name``, ``kind``, ``lower``, ``upper``, ``levels``—without a
 header row, pasted starting at the first ``name`` cell.
 
@@ -92,9 +92,9 @@ How do I reproduce the exact same points later?
 
 Every randomized call records the **seed** (the starting value of the random
 number generator) that was used: ``design.seed`` or ``pool.seed`` in Python.
-In the GUI, the **Generate**, **Compare methods**, and **Augment** tabs show it
-as **Effective seed**, and the **Select** tab shows the seed of a generated
-candidate pool in the line that describes the pool.
+In the GUI, the **Generate**, **Compare methods**, and **Add points** tabs show
+it as **Seed used**, and the **Constraints & Select** tab shows the seed of a
+generated candidate pool in the line that describes the pool.
 
 Pass that same seed back with the same search space, number of points, method,
 and settings (plus the same existing points when adding points, or the same
@@ -113,7 +113,7 @@ Why are Sobol' and LHS not offered for adding points?
 set of points: a Sobol' sequence balances the sequence from the start, and a
 Latin hypercube places one point in each of ``n`` equal intervals per
 dimension. Arbitrary existing points do not follow that structure, so
-:func:`~optiseed.api.augment` and the GUI **Augment** tab offer ``gfp``,
+:func:`~optiseed.api.augment` and the GUI **Add points** tab offer ``gfp``,
 ``best-candidate``, and ``maxpro`` instead.
 
 If your existing points came from ``optiseed`` using ``sobol``, you do not need

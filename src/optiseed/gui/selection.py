@@ -48,9 +48,7 @@ CRITERION_HELP: Final[dict[str, str]] = {
         "Picks each point to be as far as possible from all existing and "
         "already selected points."
     ),
-    "maxpro": (
-        "Spreads points evenly across all projections onto subsets of dimensions."
-    ),
+    "maxpro": ("Spreads points evenly across every combination of parameters."),
 }
 """One-line description of each selection criterion."""
 

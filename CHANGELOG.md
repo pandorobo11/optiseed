@@ -5,6 +5,15 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+The GUI and the manual use plainer wording for readers who are not
+specialists in design of experiments, and mixed spaces keep their numeric
+columns better spread. Fixed-seed points of `"gfp"`, `"best-candidate"` and
+`select` with `"maximin"` change in spaces that mix numeric with categorical
+or boolean columns; all other spaces keep their fixed-seed points. The Python
+API and file formats are unchanged.
+
 ### Changed
 
 - In spaces with both numeric and categorical or boolean columns, `"gfp"`,
@@ -21,6 +30,26 @@ uses Semantic Versioning, including during the pre-1.0 period.
   falls back to maximin because every candidate has an infinite score.
   Continuous-only spaces, as well as spaces with only numeric or only nominal
   columns, keep their fixed-seed points.
+- GUI labels use plainer wording in English and Japanese. The tabs are
+  "Add points" (was "Augment") and "Constraints & Select" (was "Select"),
+  whose button is now "Add" and still "Select". The sidebar is
+  "Shared settings" with a "Parameters" table (were "Settings" and
+  "Bounds"), method settings are "Method options" (was "Config"), and the
+  seed line reads "Seed used" (was "Effective seed"). Design JSON downloads
+  and uploads are called "Result (JSON)". Chart coordinates are "Original"
+  and "0–1 normalized" (were "Real" and "Unit cube"), strata coverage is
+  "interval coverage", "mean rank" is "average rank", and the constraint
+  budget is "Search limit" with "Maximum points to test". The Japanese labels
+  follow the new glossary (for example 点の追加, 制約・候補から選択, 共通設定 and
+  使用したシード), and the long help texts are shorter. Downloaded file names
+  and their column names are unchanged.
+- The manual (English and Japanese) is reorganized for first-time users: new
+  "Overview" and "FAQ and troubleshooting" pages, a GUI quick start in
+  "Getting started", a rule of thumb for the number of points, selection
+  before constraints ("Generating points under constraints"), a GUI page
+  that follows the workflow, and plainer method, metric, reproducibility and
+  optimizer pages. Implementation details moved to the developer notes, and
+  `devdocs/i18n-glossary.md` defines the terms of both languages.
 
 ## [0.3.0] - 2026-12-16
 

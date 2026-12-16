@@ -10,13 +10,13 @@ the wheel from the repository's GitHub Releases page and install it:
 
 .. code-block:: console
 
-   pip install optiseed-0.3.0-py3-none-any.whl
+   pip install optiseed-0.4.0-py3-none-any.whl
 
 To use the optional Streamlit GUI, install the ``gui`` extra:
 
 .. code-block:: console
 
-   pip install "optiseed-0.3.0-py3-none-any.whl[gui]"
+   pip install "optiseed-0.4.0-py3-none-any.whl[gui]"
 
 Quick start with the GUI
 ------------------------

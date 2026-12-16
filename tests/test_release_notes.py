@@ -14,6 +14,7 @@ def _run(version: str, changelog: Path) -> subprocess.CompletedProcess[str]:
         [sys.executable, ROOT / "scripts/release-notes.py", version, changelog],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
 

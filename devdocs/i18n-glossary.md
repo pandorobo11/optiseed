@@ -41,8 +41,10 @@ labels verbatim.
   In Japanese prose, write `Latin hypercube（LHS）` rather than translating it.
 - **Fixed identifiers**: Never translate or rename Python API names, method and
   criterion identifiers, config or metric field names, CSV/JSON keys and
-  columns, GUI table column headers and kind values, or library error messages
-  (Section 3).
+  columns, the GUI parameter table's column headers and kind values, or library
+  error messages (Section 3). Display headers of GUI result tables (such as
+  `metric`, `value`, `mean rank`, and `Pareto` in the comparison table) are
+  ordinary labels and are localized with the terms in Section 4.
 
 ## 3. Fixed identifiers (never translated or renamed)
 
@@ -69,11 +71,17 @@ documentation and GUI text:
 - **Metric and report field names**: `n_samples`, `n_dim`,
   `centered_discrepancy`, `min_distance`, `covering_radius`,
   `projection_2d_min_distance`, `maxpro_criterion`.
+- **Result attributes**: `points`, `seed`, `n_existing`, `indices`,
+  `n_evaluated`, `n_accepted`, `feasible_fraction`, and `constraint_text`
+  (attributes of `Design`, `Selection`, and `FeasibleCandidates`).
 - **CSV and JSON keys and columns**: `schema_version`, `versions`, `method`,
   `config`, `seed`, `rng`, `space`, `bounds`, `names`, `parameters`, `points`,
-  `n_existing`, `index`, `role`, `n_evaluated`, `n_accepted`,
-  `feasible_fraction`, and user-defined or default dimension names (`x0`, `x1`,
-  ...).
+  `n_existing`, `index`, `role`, and user-defined or default dimension names
+  (`x0`, `x1`, ...). The GUI comparison downloads also use the fixed column
+  names `repeat`, `repeats`, `n_samples`, `time_s`, `time_s_mean`, `mean_rank`,
+  `pareto`, `focus`, and the `_mean` / `_sd` suffixes on metric names. The CSV
+  header `mean_rank` stays as is even though the displayed label is
+  `average rank` / `平均順位`.
 - **GUI parameter table columns and kind values**:
   - Column headers: `name`, `kind`, `lower`, `upper`, `levels`.
   - Kind values: `continuous`, `integer`, `discrete`, `categorical`, `boolean`.
@@ -217,14 +225,14 @@ plain-language explanation modeled on these phrasings:
 | `design` / *(by context)* | A generated set of points together with its settings and seed. | *(日本語では単一の訳語を固定せず、文脈に応じて「初期点」「生成した点」などと書く)* |
 | `space-filling` / `空間充填` | Points spread evenly over the whole search space. | 探索空間全体にむらなく広がること。 |
 | `seed` / `シード` | The starting value of the random number generator. | 乱数の初期値。 |
-| `levels` / `水準` | The allowed values of a discrete parameter, or the choices of a categorical parameter. | 離散値パラメータで選べる値、またはカテゴリパラメータの選択肢。 |
-| `mixed space` / `混合空間` | A search space that mixes several parameter kinds. | 複数の種類のパラメータを組み合わせた探索空間。 |
+| `levels` / `水準` | The values a non-continuous parameter can take, such as the listed numbers of a discrete parameter or the choices of a categorical parameter. | 連続値以外のパラメータが取れる値。離散値パラメータに並べた数値や、カテゴリパラメータの選択肢など。 |
+| `mixed space` / `混合空間` | A search space with at least one parameter that is not continuous. | 連続値以外のパラメータを 1 つ以上含む探索空間。 |
 | `minimum distance` / `最小距離` | The smallest distance between any two points. | いちばん近い 2 点の間の距離。 |
-| `covering radius` / `被覆半径` | The size of the largest empty gap in the search space. | 探索空間の中でいちばん大きな空白の大きさ。 |
+| `covering radius` / `被覆半径` | The size of the largest empty gap: how far the spot farthest from every point is from its nearest point (an estimate). | いちばん大きな空白の大きさ。探索空間の中で点からいちばん離れた場所と、そこから最も近い点との距離（推定値）です。 |
 | `centered discrepancy` / `中心化乖離度` | How far the points are from perfectly uniform. | 一様からのずれの大きさ。 |
 | `projection` / `射影` | Looking at only two parameters at a time (or a subset of parameters). | 2 つのパラメータだけを取り出して見ること（一部のパラメータだけに着目すること）。 |
 | `MaxPro criterion` / `MaxPro 基準` | A measure of how well points stay spread out across every combination of parameters (lower is better). | どのパラメータの組み合わせで見ても点が重ならず広がっているかを測る指標（小さいほど良い）。 |
-| `Pareto-optimal` / `パレート最適` | No other compared method is better on every chosen metric. | 比較したほかのどの手法も、選んだすべての指標で同時には上回っていないこと。 |
+| `Pareto-optimal` / `パレート最適` | No other compared method is at least as good on every chosen metric and better on at least one. | 選んだすべての指標で同等以上で、少なくとも 1 つの指標で上回るほかの手法がないこと。 |
 
 ## 6. Spelling unification (do not use → use)
 
@@ -263,7 +271,7 @@ plain-language explanation modeled on these phrasings:
 | `実効シード` | `使用したシード` | Everywhere. |
 | `単位超立方体` | `0〜1 に正規化した座標` (prose) / `0〜1 に正規化` (chart toggle) | Everywhere in user docs and GUI. |
 | `実座標` | `元の値` | Everywhere. |
-| `範囲` (sidebar table title) | `パラメータ` | Keep `範囲` for numeric lower/upper bounds only. |
+| `範囲` (sidebar table title) | `パラメータ` | Applies to the table title only. `範囲` still translates `bounds` (numeric lower/upper limits) and appears in phrases such as `制約を満たす範囲`. |
 | `真偽`, `ブール` | `真偽値` | Unify on `真偽値`. |
 | `名義` | `カテゴリ・真偽値` | Everywhere. |
 | `サンプリング` (in the GUI) | `生成` | GUI text. |

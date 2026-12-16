@@ -72,9 +72,9 @@ with different ranges count equally.
    Spaces the points far apart: at each step, it picks the candidate farthest
    from its nearest existing or already-selected point. When numeric
    parameters are mixed with categorical or boolean ones, "farthest" also
-   takes the distance in the numeric parameters alone into account, so new
-   points do not just repeat the same numeric values with a different label
-   (see :ref:`choosing-mixed-spaces`).
+   takes the distance in the numeric parameters alone into account. This
+   discourages repeating the same numeric values with a different label (see
+   :ref:`choosing-mixed-spaces`).
 ``"maxpro"``
    Keeps points spread out when you look at any subset of parameters, picking at
    each step the candidate that best improves the **MaxPro criterion** (a

@@ -56,8 +56,8 @@ msgstr "選択基準は :class:`~optiseed.api.SelectConfig` で指定します�
 msgid "``\"maximin\"`` (default)"
 msgstr "``\"maximin\"`` （デフォルト）"
 
-msgid "Spaces the points far apart: at each step, it picks the candidate farthest from its nearest existing or already-selected point. When numeric parameters are mixed with categorical or boolean ones, \"farthest\" also takes the distance in the numeric parameters alone into account, so new points do not just repeat the same numeric values with a different label (see :ref:`choosing-mixed-spaces`)."
-msgstr "点どうしの間隔を広く保ちます。各ステップで、既存の点および選択済みの点のうち最も近い点から最も離れた候補点を選びます。数値パラメータとカテゴリ・真偽値パラメータが混在する探索空間では、数値パラメータだけで測った距離も考慮して「最も離れた」点を判断するため、ラベルだけが違って数値が同じ点ばかりが選ばれることはありません（ :ref:`choosing-mixed-spaces` を参照）。"
+msgid "Spaces the points far apart: at each step, it picks the candidate farthest from its nearest existing or already-selected point. When numeric parameters are mixed with categorical or boolean ones, \"farthest\" also takes the distance in the numeric parameters alone into account. This discourages repeating the same numeric values with a different label (see :ref:`choosing-mixed-spaces`)."
+msgstr "点どうしの間隔を広く保ちます。各ステップで、既存の点および選択済みの点のうち最も近い点から最も離れた候補点を選びます。数値パラメータとカテゴリ・真偽値パラメータが混在する探索空間では、数値パラメータだけで測った距離も考慮して「最も離れた」点を判断します。これにより、ラベルだけが異なる同じ数値の組み合わせが選ばれにくくなります（ :ref:`choosing-mixed-spaces` を参照）。"
 
 msgid "``\"maxpro\"``"
 msgstr "``\"maxpro\"``"

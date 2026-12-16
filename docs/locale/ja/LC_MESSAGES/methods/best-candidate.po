@@ -14,23 +14,26 @@ msgstr ""
 msgid "Best candidate"
 msgstr "Best Candidate"
 
-msgid "Method name ``\"best-candidate\"``, config :class:`~optiseed.api.BestCandidateConfig`."
-msgstr "手法名 ``\"best-candidate\"`` 、設定 :class:`~optiseed.api.BestCandidateConfig` 。"
+msgid "Best Candidate places points as far apart as possible. In the benchmark on :doc:`choosing`, it gave the largest **minimum distance** (the smallest distance between any two points) and the smallest empty gaps of the five methods. Use it when maximizing spacing between points is your top priority and you need up to about 1,000 points."
+msgstr "Best Candidate は点どうしをできるだけ離して配置する手法です。 :doc:`choosing` のベンチマークでは、5 つの手法の中で最も大きい **最小距離** （いちばん近い 2 点の間の距離）と最も小さい空白が得られました。点の間隔を最大化することを最優先したい場合で、点の数が約 1,000 点までのときに使ってください。"
+
+msgid "Method name: ``\"best-candidate\"``, config: :class:`~optiseed.api.BestCandidateConfig`."
+msgstr "手法名: ``\"best-candidate\"`` 、設定: :class:`~optiseed.api.BestCandidateConfig` 。"
 
 msgid "How it works"
 msgstr "仕組み"
 
 msgid "Mitchell's best-candidate algorithm places points one at a time, drawing a fresh batch of random candidates for every point:"
-msgstr "Mitchell の Best Candidate アルゴリズムは、1 点配置するたびに新たなランダム候補点のバッチを生成しながら逐次的に点を配置します。"
+msgstr "Mitchell の Best Candidate アルゴリズムは、1 点配置するたびに新しいランダム候補点を生成しながら、1 点ずつ配置します。"
 
-msgid "Place the first point uniformly at random in the unit cube."
-msgstr "最初の 1 点を単位超立方体内に一様ランダムに配置します。"
+msgid "Place the first point uniformly at random in 0–1 normalized coordinates."
+msgstr "最初の 1 点を 0〜1 に正規化した座標に一様ランダムに配置します。"
 
-msgid "For each subsequent point :math:`k` (:math:`k \\ge 2`), draw ``candidates_per_point * (k - 1)`` fresh uniform candidates and keep the one farthest from its nearest already-placed point (ties go to the earlier candidate)."
-msgstr "続く各点 :math:`k` （ :math:`k \\ge 2` ）について、 ``candidates_per_point * (k - 1)`` 個の新たな一様ランダム候補点を生成し、配置済みの点のうち最も近い点から最も遠い候補点を採用します（同点の場合は先に生成された候補点を選びます）。"
+msgid "For each subsequent point :math:`k` (:math:`k \\ge 2`), draw ``candidates_per_point * (k - 1)`` fresh uniform candidates and keep the one farthest from its nearest already-placed point."
+msgstr "続く各点 :math:`k` （ :math:`k \\ge 2` ）について、 ``candidates_per_point * (k - 1)`` 個の新しい一様ランダムな候補点を生成し、配置済みの点のうち最も近い点からいちばん遠い候補点を選びます。"
 
-msgid "Unlike :doc:`gfp`, candidates are regenerated at every step and the batch size grows as more points are placed, helping later points find remaining gaps. Use ``\"best-candidate\"`` when maximizing spacing between points is your top priority and your design has up to about 1,000 points."
-msgstr ":doc:`gfp` とは異なり、ステップごとに候補点が再生成され、配置済みの点数が増えるにつれてバッチサイズも拡大するため、後半の点が残りの空き領域を見つけやすくなります。点間の間隔を最大化することが最優先であり、点数が約 1,000 点以下の計画であれば ``\"best-candidate\"`` を使用してください。"
+msgid "Unlike :doc:`gfp`, candidates are regenerated at every step and the batch size grows as more points are placed, helping later points find remaining gaps."
+msgstr ":doc:`gfp` とは異なり、ステップごとに候補点を作り直し、配置済みの点が増えるにつれて候補数も増やすため、後半の点が残りの空白を見つけやすくなります。"
 
 msgid "Options and trade-offs"
 msgstr "オプションとトレードオフ"
@@ -38,11 +41,11 @@ msgstr "オプションとトレードオフ"
 msgid "``candidates_per_point`` (default ``10``)"
 msgstr "``candidates_per_point`` （デフォルト ``10`` ）"
 
-msgid "Controls how many fresh candidates are tested per existing point at each step. Start with the default ``10``. For small designs where maximizing the minimum distance matters most, try ``20`` to ``30``—keeping in mind that larger pools tend to push points toward the boundary and raise centered discrepancy."
-msgstr "各ステップで配置済みの点 1 点あたりに試行する新規候補点数を制御します。まずはデフォルトの ``10`` から始めてください。最小距離の最大化を最重視する小規模な計画では ``20`` 〜 ``30`` を試すこともできますが、候補数を増やすほど点が境界付近に偏りやすく、中心化乖離度が上昇する点に留意してください。"
+msgid "Controls how many fresh candidates are tested per already-placed point at each step. Start with the default ``10``. For small point sets where maximizing the minimum distance matters most, try ``20`` to ``30``—keeping in mind that larger pools tend to push points toward the boundary and raise the **centered discrepancy** (how far the points are from perfectly uniform)."
+msgstr "各ステップで、すでに配置した点 1 つあたり何個の新しい候補点を試すかを指定します。まずはデフォルトの ``10`` から始めてください。点数が少なく最小距離の最大化を最重視する場合は ``20`` 〜 ``30`` も試せますが、候補数が増えるほど点が境界付近に偏りやすくなり、 **中心化乖離度** （一様からのずれの大きさ）が上がります。"
 
-msgid "**Runtime scaling.** In up to five dimensions, Best Candidate uses a KDTree for nearest-neighbor searches once 512 points have been placed, including any existing points. For large designs in these dimensions, runtime typically grows roughly as :math:`n^2 \\log n`. In higher dimensions, checking every candidate against every placed point costs about :math:`n^3` overall. To reduce runtime, lower ``candidates_per_point`` to ``3``–``5`` or switch to :doc:`gfp`."
-msgstr "**計算時間のスケーリング。** 5 次元以下では、既存点を含めて 512 点を配置した時点から、Best Candidate は最近傍探索に KDTree を使います。これらの次元で大規模な計画を生成する場合、計算時間は通常およそ :math:`n^2 \\log n` に比例します。6 次元以上では各候補点とすべての配置済みの点との距離を計算するため、全体の計算時間はおよそ :math:`n^3` に比例します。計算時間を短縮するには、 ``candidates_per_point`` を ``3`` 〜 ``5`` に下げるか :doc:`gfp` に切り替えてください。"
+msgid "**Runtime.** Because the candidate batch grows with every added point, Best Candidate gets noticeably slower as the number of points increases—especially above five dimensions. To reduce runtime, lower ``candidates_per_point`` to ``3``–``5`` or switch to :doc:`gfp`."
+msgstr "**計算時間。** 点を追加するたびに候補数が増えるため、点の数が増えると Best Candidate は顕著に遅くなります（特に 6 次元以上）。計算時間を抑えたい場合は、 ``candidates_per_point`` を ``3`` 〜 ``5`` に下げるか :doc:`gfp` に切り替えてください。"
 
 msgid "Example"
 msgstr "使用例"

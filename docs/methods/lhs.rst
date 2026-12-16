@@ -1,20 +1,21 @@
 Latin hypercube sampling
 ========================
 
-Method name ``"lhs"``, config :class:`~optiseed.api.LHSConfig`.
+Latin hypercube sampling (LHS) is a fast, reliable default that covers every
+parameter evenly for any number of points. Use it when you want uniform
+coverage without being tied to powers of two.
+
+Method name: ``"lhs"``, config: :class:`~optiseed.api.LHSConfig`.
 
 How it works
 ------------
 
 Latin hypercube sampling divides each dimension into ``n`` equal intervals and
 places exactly one point in each interval along every dimension, pairing the
-intervals randomly across dimensions. This guarantees that every individual
-dimension is covered evenly for any sample size ``n``.
-
-Use ``"lhs"`` as a reliable, fast default when you want uniform coverage for
-any number of points (not only powers of two). ``optiseed`` generates the
-design using :class:`scipy.stats.qmc.LatinHypercube` with the generator built
-from the effective seed.
+intervals at random across dimensions. This guarantees that every individual
+parameter is covered evenly for any number of points ``n``. ``optiseed``
+generates the points with :class:`scipy.stats.qmc.LatinHypercube` with the seed
+(the starting value of the random number generator).
 
 .. diagram:: lhs
 
@@ -23,9 +24,10 @@ Options and trade-offs
 
 ``optimization`` (default ``"random-cd"``)
    Improves the initial Latin hypercube by swapping values within columns and
-   keeping swaps that lower the centered discrepancy (see :doc:`metrics`),
-   while preserving the one-point-per-interval property. Set
-   ``optimization=None`` for a faster, unoptimized Latin hypercube.
+   keeping swaps that lower the **centered discrepancy**—how far the points are
+   from perfectly uniform (see :doc:`metrics`)—while keeping one point per
+   interval. Set ``optimization=None`` for a faster, unoptimized Latin
+   hypercube.
 ``scramble`` (default ``True``)
    Places each point randomly inside its interval. With ``scramble=False``,
    every point is placed at the exact center of its interval.

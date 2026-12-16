@@ -12,19 +12,19 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 msgid "Latin hypercube sampling"
-msgstr "LHS（ラテン超方格サンプリング）"
+msgstr "Latin hypercube（LHS）"
 
-msgid "Method name ``\"lhs\"``, config :class:`~optiseed.api.LHSConfig`."
-msgstr "手法名 ``\"lhs\"`` 、設定 :class:`~optiseed.api.LHSConfig` 。"
+msgid "Latin hypercube sampling (LHS) is a fast, reliable default that covers every parameter evenly for any number of points. Use it when you want uniform coverage without being tied to powers of two."
+msgstr "Latin hypercube（LHS）は、任意の点の数で各パラメータを偏りなくカバーできる高速で扱いやすいデフォルト手法です。2 のべき乗に縛られず一様な被覆が欲しいときに使ってください。"
+
+msgid "Method name: ``\"lhs\"``, config: :class:`~optiseed.api.LHSConfig`."
+msgstr "手法名: ``\"lhs\"`` 、設定: :class:`~optiseed.api.LHSConfig` 。"
 
 msgid "How it works"
 msgstr "仕組み"
 
-msgid "Latin hypercube sampling divides each dimension into ``n`` equal intervals and places exactly one point in each interval along every dimension, pairing the intervals randomly across dimensions. This guarantees that every individual dimension is covered evenly for any sample size ``n``."
-msgstr "LHS（ラテン超方格サンプリング）は、各次元を ``n`` 個の等幅な層（区間）に分割し、すべての次元について各層にちょうど 1 点が入るように配置し、次元間の層の組み合わせをランダムに決めます。これにより、任意の点数 ``n`` に対して個々の次元が均等に被覆されることが保証されます。"
-
-msgid "Use ``\"lhs\"`` as a reliable, fast default when you want uniform coverage for any number of points (not only powers of two). ``optiseed`` generates the design using :class:`scipy.stats.qmc.LatinHypercube` with the generator built from the effective seed."
-msgstr "2 のべき乗に限らず任意の点数で均一な被覆が欲しい場合、信頼性が高く高速なデフォルト手法として ``\"lhs\"`` を使用してください。 ``optiseed`` は実効シードから構築した生成器を用いて :class:`scipy.stats.qmc.LatinHypercube` で計画を生成します。"
+msgid "Latin hypercube sampling divides each dimension into ``n`` equal intervals and places exactly one point in each interval along every dimension, pairing the intervals at random across dimensions. This guarantees that every individual parameter is covered evenly for any number of points ``n``. ``optiseed`` generates the points with :class:`scipy.stats.qmc.LatinHypercube` with the seed (the starting value of the random number generator)."
+msgstr "Latin hypercube（LHS）は、各次元を ``n`` 個の等幅な区間に分割し、どの次元でも各区間にちょうど 1 点が入るようにして、次元ごとの区間の組み合わせをランダムに決めます。これにより、任意の点の数 ``n`` で個々のパラメータを偏りなくカバーできます。 ``optiseed`` はシード（乱数の初期値）を使い、 :class:`scipy.stats.qmc.LatinHypercube` で点を生成します。"
 
 msgid "Options and trade-offs"
 msgstr "オプションとトレードオフ"
@@ -32,14 +32,14 @@ msgstr "オプションとトレードオフ"
 msgid "``optimization`` (default ``\"random-cd\"``)"
 msgstr "``optimization`` （デフォルト ``\"random-cd\"`` ）"
 
-msgid "Improves the initial Latin hypercube by swapping values within columns and keeping swaps that lower the centered discrepancy (see :doc:`metrics`), while preserving the one-point-per-interval property. Set ``optimization=None`` for a faster, unoptimized Latin hypercube."
-msgstr "各層に 1 点という性質を保ったまま列内の値をスワップし、中心化乖離度（ :doc:`metrics` を参照）を下げるスワップを採用することで初期のラテン超方格を改善します。最適化を行わずより高速に生成したい場合は ``optimization=None`` を指定してください。"
+msgid "Improves the initial Latin hypercube by swapping values within columns and keeping swaps that lower the **centered discrepancy**—how far the points are from perfectly uniform (see :doc:`metrics`)—while keeping one point per interval. Set ``optimization=None`` for a faster, unoptimized Latin hypercube."
+msgstr "各区間に 1 点という性質を保ったまま列内の値をスワップし、 **中心化乖離度** （一様からのずれの大きさ。 :doc:`metrics` を参照）を下げるスワップを採用して初期の Latin hypercube を改善します。最適化を行わず高速に生成したい場合は ``optimization=None`` を指定してください。"
 
 msgid "``scramble`` (default ``True``)"
 msgstr "``scramble`` （デフォルト ``True`` ）"
 
 msgid "Places each point randomly inside its interval. With ``scramble=False``, every point is placed at the exact center of its interval."
-msgstr "各点をそれぞれの層内のランダムな位置に配置します。 ``scramble=False`` の場合は、すべての点が各層の厳密な中央に配置されます。"
+msgstr "各点をそれぞれの区間内のランダムな位置に配置します。 ``scramble=False`` の場合は、すべての点が各区間の厳密な中央に配置されます。"
 
 msgid "Example"
 msgstr "使用例"

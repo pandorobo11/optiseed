@@ -1,23 +1,29 @@
 Using designs with optimizers
 =============================
 
-``optiseed`` generates space-filling point sets that you can hand to external
-optimization libraries as initial designs, and it can take evaluated points
-back to generate additional points around them with :func:`~optiseed.api.augment`
-or :func:`~optiseed.api.select`.
+``optiseed`` generates **space-filling** points (points spread evenly over the
+whole search space) that you can hand to external optimization libraries as an
+initial **design** (a generated set of points together with its settings and
+seed). You can also bring evaluated points back to generate new points around
+them with :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`.
 
-Two representations cover most optimizer APIs:
+Two formats cover most optimizer APIs:
 
 - **Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape
-  ``(n_samples, n_dim)`` in the original coordinates of ``space``. Use
+  ``(n_samples, n_dim)``. Continuous, integer, and discrete columns hold their
+  original values; categorical columns hold the 0-based index of the label and
+  boolean columns hold ``0.0`` / ``1.0`` (use the records below for typed
+  values; see :doc:`parameter-types`). Use
   :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model
-  expects coordinates in ``[0, 1]``.
+  expects 0–1 normalized coordinates (``[0, 1]``, called the unit cube in that
+  method's name).
 - **Named records:** :meth:`~optiseed.api.Design.to_records` (and
   :meth:`~optiseed.api.Selection.to_records` or
   :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed
   by ``space.names`` with typed Python values (``float``, ``int``, ``str``,
-  ``bool`` for mixed spaces; see :doc:`parameter-types`). Convert evaluated
-  parameter dictionaries back into a points array with
+  ``bool`` for **mixed spaces**—search spaces with at least one non-continuous
+  parameter; see :doc:`parameter-types`). Convert evaluated parameter
+  dictionaries back into a points array with
   :meth:`~optiseed.api.Space.from_records`.
 
 .. doctest::
@@ -36,9 +42,9 @@ The third-party optimization libraries shown below (Optuna, BoTorch/GPyTorch,
 ``cma``, and ``pymoo``) are not dependencies of ``optiseed``; install whichever
 one you use separately.
 
-The recipes share this space and an example objective, a function of one point
-given as a one-dimensional array in the original coordinates. Replace it with
-your own:
+The recipes below share this search space and example objective, a function of
+one point given as a 1-D array in the original values. Replace it with your
+own:
 
 .. code-block:: python
 
@@ -53,7 +59,7 @@ Optuna
 ------
 
 Enqueue each initial point as a parameter dictionary with
-``study.enqueue_trial`` before calling ``study.optimize``. The dimension names
+``study.enqueue_trial`` before calling ``study.optimize``. The parameter names
 in ``space.names`` must match the names passed to ``trial.suggest_float`` (with
 matching bounds).
 
@@ -95,9 +101,9 @@ only records that contain all names in ``space.names``) before calling
 :meth:`~optiseed.api.Space.from_records`.
 
 Mixed spaces work the same way: :meth:`~optiseed.api.Design.to_records` returns
-``int``, ``str``, and ``bool`` values directly, so they pass naturally to
+``int``, ``str``, and ``bool`` values directly, so they pass straight to
 ``study.enqueue_trial`` alongside ``trial.suggest_int`` and
-``trial.suggest_categorical`` (and ``study.trials[i].params`` round-trips back
+``trial.suggest_categorical`` (and ``study.trials[i].params`` converts back
 through :meth:`~optiseed.api.Space.from_records`):
 
 .. code-block:: python
@@ -127,9 +133,10 @@ BoTorch and GPyTorch
 
 Convert ``design.points`` to a double-precision PyTorch tensor for ``train_X``
 (``torch.tensor`` copies the read-only NumPy array into a writable tensor).
-Models such as ``SingleTaskGP`` expect inputs in the unit cube ``[0, 1]^d``
-unless an ``input_transform`` (such as ``Normalize``) is attached; use
-:meth:`~optiseed.api.Space.to_unit_cube` when normalizing manually:
+Models such as ``SingleTaskGP`` expect inputs in 0–1 normalized coordinates
+(``[0, 1]^d``) unless an ``input_transform`` (such as ``Normalize``) is
+attached; use :meth:`~optiseed.api.Space.to_unit_cube` when normalizing
+manually:
 
 .. code-block:: python
 
@@ -140,7 +147,7 @@ unless an ``input_transform`` (such as ``Normalize``) is attached; use
 
    design = optiseed.sample(16, space, "sobol", seed=0)
 
-   # Evaluate your objective in original coordinates.
+   # Evaluate your objective in original values.
    y = [objective(row) for row in design.points]
 
    # Normalize to [0, 1]^d if the model does not use an input_transform.
@@ -152,18 +159,18 @@ unless an ``input_transform`` (such as ``Normalize``) is attached; use
    fit_gpytorch_mll(mll)
 
 To add more space-filling points around points already evaluated in BoTorch,
-convert ``train_X`` back to original coordinates with
+convert ``train_X`` back to original values with
 ``space.from_unit_cube(train_X.detach().cpu().numpy())`` and pass the result as
 ``existing`` to :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`.
 
 CMA-ES (``cma``)
 ----------------
 
-CMA-ES samples its own Gaussian population around a starting mean ``x0`` with
-initial step-size ``sigma0``; ``cma.fmin2`` and ``cma.CMAEvolutionStrategy`` do
-not take an arbitrary pre-sampled population directly as the first generation.
-``optiseed`` designs are useful for evaluating an initial batch to choose
-``x0`` or for supplying well-spaced starting points across restarts:
+CMA-ES draws its own candidates around a starting point ``x0`` with initial
+step size ``sigma0``; ``cma.fmin2`` and ``cma.CMAEvolutionStrategy`` do not
+accept an arbitrary pre-generated set of points directly as the first
+generation. Instead, use ``optiseed`` to evaluate an initial batch and pick the
+best point as ``x0``, or to supply well-spaced starting points across restarts:
 
 .. code-block:: python
 
@@ -171,7 +178,7 @@ not take an arbitrary pre-sampled population directly as the first generation.
 
    design = optiseed.sample(16, space, "lhs", seed=0)
 
-   # Evaluate the initial design and start CMA-ES from the best point.
+   # Evaluate the initial points and start CMA-ES from the best one.
    values = [objective(row) for row in design.points]
    best_index = min(range(len(values)), key=values.__getitem__)
    x0 = design.points[best_index]
@@ -179,11 +186,11 @@ not take an arbitrary pre-sampled population directly as the first generation.
    bounds = [space.bounds[:, 0].tolist(), space.bounds[:, 1].tolist()]
    xopt, es = cma.fmin2(objective, x0, sigma0=1.0, options={"bounds": bounds})
 
-When dimensions have very different scales, run CMA-ES in the unit cube so
-that a single scalar ``sigma0`` applies uniformly across all dimensions.
-``cma`` passes one point as a one-dimensional vector, while
-:meth:`~optiseed.api.Space.from_unit_cube` takes a two-dimensional array, so
-add and remove the row axis:
+When parameters have very different ranges, run CMA-ES in 0–1 normalized
+coordinates so that a single scalar ``sigma0`` applies evenly across all
+dimensions. ``cma`` passes one point as a 1-D vector, while
+:meth:`~optiseed.api.Space.from_unit_cube` expects a 2-D array, so add and
+remove the row axis:
 
 .. code-block:: python
 
@@ -197,8 +204,8 @@ add and remove the row axis:
    )
    xopt = space.from_unit_cube(uopt[None, :])[0]
 
-For multi-start or restarted CMA-ES, iterate over ``design.points`` and pass
-each row as ``x0``.
+For multi-start or restarted CMA-ES, loop over ``design.points`` and pass each
+row as ``x0``.
 
 pymoo
 -----

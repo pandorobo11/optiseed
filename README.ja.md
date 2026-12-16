@@ -2,14 +2,14 @@
 
 English: [README.md](README.md)
 
-ベイズ最適化、CMA-ES、遺伝的アルゴリズムなどの最適化アルゴリズムのための空間充填初期計画（シード）を生成するライブラリです。
+ベイズ最適化、CMA-ES、遺伝的アルゴリズムなどの最適化アルゴリズムのための、空間充填性の高い初期点（シード）を生成するライブラリです。
 
-- 5 つのサンプリング手法: Sobol' 列、ラテン超方格（任意の `random-cd` 最適化付き）、貪欲最遠点法（GFP）、Best Candidate、MaxPro。
-- 追加配置: 既存の点集合を変えずに、その周囲へ空間充填性の高い点を追加配置できます（`gfp`、`best-candidate`、`maxpro`）。
-- 制約付き計画: 制約式や Python 関数で定義した領域内に実行可能候補点を生成し（`feasible_candidates`、`parse_constraint`）、そこから空間充填性の高い点を選択できます（`select`）。
-- 候補点からの選択: 制約領域の実行可能点、離散格子、実験候補リストなど、任意の有限候補プールから maximin または MaxPro 基準で空間充填性の高い点を選択できます（既存点の周囲への選択にも対応）。決定論的でシードは不要です。
-- 品質指標: 中心化乖離度、最小ペアワイズ距離、被覆半径（充填距離）、2 次元射影最小距離、MaxPro 基準。
-- 再現性: すべての計画は手法・設定・実効シード・パッケージバージョンを JSON に記録し、点集合は CSV として保存できます。
+- 5 つのサンプリング手法: Sobol'、Latin hypercube（LHS、任意の `random-cd` 最適化付き）、GFP、Best Candidate、MaxPro。
+- 点の追加: 既存の点を変えずに、その周囲へ空間充填性の高い新しい点を追加できます（`gfp`、`best-candidate`、`maxpro`）。
+- 制約を満たす点の生成: 制約式や Python 関数で定義した範囲内に制約を満たす候補点を生成し（`feasible_candidates`、`parse_constraint`）、そこから空間充填性の高い点を選択できます（`select`）。
+- 候補点からの選択: 制約を満たす範囲の候補点、離散格子、実験候補リストなど、任意の有限の候補プールから maximin または MaxPro 基準で空間充填性の高い点を選択できます（既存の点の周囲への選択にも対応）。決定論的でシードは不要です。
+- 品質指標: 中心化乖離度、最小距離、被覆半径（充填距離）、2 次元射影での最小距離、MaxPro 基準。
+- 再現性: 生成結果（JSON）には手法・設定・使用したシード・パッケージバージョンが記録され、点データは CSV として保存できます。
 - 1 つの API 上に 2 つのインターフェース: Python（`optiseed.api`、`optiseed` から再エクスポート）およびオプションの Streamlit GUI（`optiseed-gui`）。
 
 ## インストール
@@ -57,7 +57,7 @@ print(optiseed.evaluate_points(points, space=space).maxpro_criterion)
 augmented = optiseed.augment(points, 8, space, "maxpro", seed=1)
 print(augmented.n_existing, augmented.n_samples)  # 16 24
 
-# Constrained design: generate feasible candidates, then select space-filling points.
+# Constraints: generate feasible candidates, then select space-filling points.
 pool = optiseed.feasible_candidates(space, "width + angle <= 8", 40, seed=0)
 selection = optiseed.select(pool.points, 4, space=space)
 print(selection.indices.shape, selection.points.shape)  # (4,) (4, 2)
@@ -67,7 +67,7 @@ more = optiseed.select(pool.points, 4, space=space, existing=selection.points)
 print(more.n_existing, more.points.shape)  # 4 (4, 2)
 ```
 
-記録された手法・設定・シード・点数から計画を再生成すると、同じ optiseed、NumPy、SciPy のバージョンおよび環境下で同一の点集合が得られます。追加配置された計画を再生成する場合は、保存済み計画に含まれる元の既存点（`design.points[:design.n_existing]`）も渡してください。保存した JSON および CSV ファイルは、どの環境でもビット単位で同一の座標を復元します。
+記録された手法・設定・使用したシード・点の数から再生成すると、同じ optiseed、NumPy、SciPy のバージョンおよび環境下で同一の点が得られます。点を追加した結果を再生成する場合は、保存した結果（JSON）に含まれる元の既存の点（`design.points[:design.n_existing]`）も渡してください。保存した JSON および CSV ファイルは、どの環境でもビット単位で同一の座標を復元します。
 
 ## GUI
 
@@ -97,23 +97,23 @@ optiseed-gui   # needs the gui extra (see Installation)
 
 | 手法 | 識別子 | 概要 |
 |---|---|---|
-| Sobol' 列 | `sobol` | 低乖離度列（任意のスクランブリング付き）。点数 `n` が 2 のべき乗のときに最も均等になります。 |
-| ラテン超方格 | `lhs` | 各次元の等幅な区間に 1 点ずつ配置します。任意で `random-cd` による乖離度最適化が可能です。 |
-| GFP（貪欲最遠点法） | `gfp` | `candidate_ratio * n` 個の一様ランダム候補点から最遠点優先で選択します。 |
+| Sobol' 列 | `sobol` | 低乖離度列（任意のスクランブリング付き）。点の数 `n` が 2 のべき乗のときに最もバランスが良くなります。 |
+| Latin hypercube（LHS） | `lhs` | 各次元の等幅な区間に 1 点ずつ配置します。任意で `random-cd` による乖離度最適化が可能です。 |
+| GFP | `gfp` | `candidate_ratio * n` 個の一様ランダムな候補点から最遠点優先で選択します。 |
 | Best Candidate | `best-candidate` | Mitchell のアルゴリズム。`k` 番目の点について `candidates_per_point * (k - 1)` 個の新たな候補点から最良の点を選びます。 |
-| MaxPro | `maxpro` | ラテン超方格のアニーリングと L-BFGS-B による連続最適化で最大射影基準（Joseph, Gul & Ba, 2015）を最小化します。 |
+| MaxPro | `maxpro` | Latin hypercube のアニーリングと L-BFGS-B による連続最適化で MaxPro 基準（Joseph, Gul & Ba, 2015）を最小化します。 |
 
 ## 品質指標
 
-すべての品質指標は、単位超立方体へ写像した点集合に対して計算されます。
+連続値のみの探索空間では、すべての品質指標は 0〜1 に正規化した座標で計算されます（混合空間では列ごとの正規化した差を使います）。
 
 | 指標 | 良否 | 説明 |
 |---|---|---|
 | `centered_discrepancy` | 小さいほど良い | SciPy の二乗中心化 L2 乖離度。値のスケールは次元数に依存します。 |
 | `min_distance` | 大きいほど良い | 任意の 2 点間の最小ユークリッド距離。 |
-| `covering_radius` | 小さいほど良い | 単位超立方体内の任意の点から最も近い計画点までの最大距離（充填距離）。決定論的な下界推定値であり、高次元では精度が低下することがあります。 |
-| `projection_2d_min_distance` | 大きいほど良い | すべての 2 次元射影にわたる最小ペアワイズ距離。 |
-| `maxpro_criterion` | 小さいほど良い | 総合的な射影品質。いずれかの次元で 2 点が同じ座標値を持つ場合は `inf` になります。 |
+| `covering_radius` | 小さいほど良い | 0〜1 に正規化した探索空間の任意の場所から最も近い点までの最大距離（充填距離）。決定論的な下界推定値であり、高次元では精度が低下することがあります。 |
+| `projection_2d_min_distance` | 大きいほど良い | すべての 2 次元射影での最小距離。 |
+| `maxpro_criterion` | 小さいほど良い | 総合的な射影品質。いずれかの連続値パラメータで 2 点が同じ座標値を持つ場合は `inf` になります。 |
 
 ## ドキュメント
 

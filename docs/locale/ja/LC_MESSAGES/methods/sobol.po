@@ -14,17 +14,17 @@ msgstr ""
 msgid "Sobol' sequence"
 msgstr "Sobol' 列"
 
-msgid "Method name ``\"sobol\"``, config :class:`~optiseed.api.SobolConfig`."
-msgstr "手法名 ``\"sobol\"`` 、設定 :class:`~optiseed.api.SobolConfig` 。"
+msgid "Sobol' is a very fast method that spreads points uniformly across the whole search space. Use it when you want uniform coverage—especially when the number of points ``n`` is a power of two (such as 8, 16, 32, or 64) or when you plan to add more points later by calling :func:`~optiseed.api.sample` again with the same **seed** (the starting value of the random number generator) and a larger ``n`` (see :doc:`../augment`)."
+msgstr "Sobol' は、探索空間全体に一様に点を広げられる非常に高速な手法です。一様な被覆が欲しい場合、特に点の数 ``n`` が 2 のべき乗（8、16、32、64 など）のときや、後から同じ **シード** （乱数の初期値）とより大きな ``n`` で :func:`~optiseed.api.sample` を再実行して点を増やす予定があるときに使ってください（ :doc:`../augment` を参照）。"
+
+msgid "Method name: ``\"sobol\"``, config: :class:`~optiseed.api.SobolConfig`."
+msgstr "手法名: ``\"sobol\"`` 、設定: :class:`~optiseed.api.SobolConfig` 。"
 
 msgid "How it works"
 msgstr "仕組み"
 
-msgid "The Sobol' sequence is a low-discrepancy sequence that fills the search space more evenly than plain random sampling. ``optiseed`` takes the first ``n`` points from :class:`scipy.stats.qmc.Sobol` and scales them to your space."
-msgstr "Sobol' 列は、単純なランダムサンプリングよりも均一に探索空間を埋める低乖離度列です。 ``optiseed`` は :class:`scipy.stats.qmc.Sobol` から先頭 ``n`` 点を取り出し、探索空間へスケーリングします。"
-
-msgid "Use ``\"sobol\"`` when you want a very fast, uniform design—especially when the number of points ``n`` is a power of two (such as 8, 16, 32, or 64) or when you plan to extend the design later by calling :func:`~optiseed.api.sample` again with the same seed and a larger ``n`` (see :doc:`../augment`)."
-msgstr "非常に高速かつ均一な計画が欲しい場合、特に点数 ``n`` が 2 のべき乗（8、16、32、64 など）の場合や、後から同じシードとより大きな ``n`` で :func:`~optiseed.api.sample` を再実行して計画を拡張する予定がある場合に ``\"sobol\"`` を使用してください（ :doc:`../augment` を参照）。"
+msgid "The Sobol' sequence is a low-discrepancy sequence—a structured sequence built to fill the search space much more evenly than plain random draws. ``optiseed`` takes the first ``n`` points from :class:`scipy.stats.qmc.Sobol` and scales them to your space."
+msgstr "Sobol' 列は低乖離度列の一種で、単純なランダム生成よりはるかに一様に探索空間を埋めるように作られた点列です。 ``optiseed`` は :class:`scipy.stats.qmc.Sobol` から先頭 ``n`` 点を取り出し、探索空間にスケーリングします。"
 
 msgid "Options and trade-offs"
 msgstr "オプションとトレードオフ"
@@ -32,11 +32,11 @@ msgstr "オプションとトレードオフ"
 msgid "``scramble`` (default ``True``)"
 msgstr "``scramble`` （デフォルト ``True`` ）"
 
-msgid "Randomizes the sequence using the effective seed while preserving its low-discrepancy balance. With ``scramble=False``, the sequence is completely deterministic and starts at the lower corner (the origin in the unit cube), so ``seed`` has no effect."
-msgstr "低乖離度のバランスを保ったまま、実効シードを用いて点列をランダム化（スクランブリング）します。 ``scramble=False`` の場合、点列は完全に決定論的となり下限側の角（単位超立方体の原点）から始まるため、 ``seed`` は影響しません。"
+msgid "Randomizes the sequence (scrambling) with the seed while keeping its even balance. With ``scramble=False``, the sequence is completely deterministic and starts at the lower corner (``0`` on every axis in 0–1 normalized coordinates), so in a space of only continuous parameters ``seed`` has no effect (in a mixed space the seed can still change some points)."
+msgstr "一様なバランスを保ったまま、シードを使って点列をランダム化（スクランブリング）します。 ``scramble=False`` の場合、点列は決定論的となり、下限側の角（0〜1 に正規化した座標ですべての軸が ``0`` の点）から始まるため、連続値のパラメータだけの探索空間では ``seed`` は影響しません（混合空間では、シードによって一部の点が変わることがあります）。"
 
-msgid "**Power-of-two sample sizes.** Sobol' sequences achieve their best balance when ``n`` is a power of two. Non-power-of-two sample sizes are supported (up to SciPy's ``2**30`` sequence limit), though they are slightly less evenly balanced. If you need an arbitrary sample size with even coverage along every dimension, consider :doc:`lhs`."
-msgstr "**2 のべき乗の点数。** Sobol' 列は ``n`` が 2 のべき乗のときに最も均等性が高くなります。2 のべき乗以外の点数も（SciPy の点列上限である ``2**30`` まで）サポートしていますが、均等性はやや低下します。任意の点数で各次元を均等に被覆したい場合は :doc:`lhs` を検討してください。"
+msgid "**Power-of-two sample sizes.** Sobol' sequences achieve their best balance when ``n`` is a power of two. Other sizes are also supported (up to SciPy's ``2**30`` limit), though they are slightly less evenly balanced. If you need an arbitrary number of points with even coverage along every dimension, consider :doc:`lhs`."
+msgstr "**2 のべき乗の点の数。** Sobol' 列は ``n`` が 2 のべき乗のときに最もバランスが良くなります。それ以外の点の数も（SciPy の上限である ``2**30`` まで）サポートしていますが、バランスはやや低下します。任意の点の数で各次元を偏りなくカバーしたい場合は :doc:`lhs` を検討してください。"
 
 msgid "Example"
 msgstr "使用例"

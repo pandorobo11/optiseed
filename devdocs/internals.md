@@ -230,8 +230,25 @@ rules remain in [`devdocs/plan.md`](plan.md).
     selected in the uploader, the tab blocks execution and hides previous
     results until the file is removed/replaced, the sidebar space is updated
     to match, or **Keep the current table** is clicked.
+- **Stale-result handling on the Generate tab (`state.is_design_current`, `app.py`):**
+  - While the sidebar table is invalid (`space is None`), **Download space
+    (JSON)** is disabled and **Generate** shows *Fix the parameters in the
+    sidebar first.*
+  - Two exceptions apply on **Generate**:
+    - Pressing **Generate** with invalid inputs clears the stored design and
+      shows the `ValueError` message itself instead of *Fix the parameters in
+      the sidebar first.*
+    - A design generated from a continuous-only table stays visible, with its
+      downloads, while the sidebar remains continuous-only—even while
+      continuous bounds are being edited or are temporarily invalid
+      (`space is None` and `not bounds.declares_mixed()`). As soon as any row
+      declares a non-continuous kind (`declares_mixed()`) or the stored design
+      came from a mixed space, the design stays visible only while
+      `space == design.space`.
 - **Comparison session cache (`comparison.py`):**
-  - Keyed by `(n_samples, bounds, names, method, config, effective_seed)`.
+  - Keyed by `(n_samples, space.parameters, method, config, effective_seed)` so
+    that changing parameter kinds, level order, or middle levels invalidates
+    cached entries.
   - Keeps the 60 most recently used method results (`MAX_CACHE_ENTRIES = 60`,
     enough for 5 methods × 10 repeats plus headroom). Reused entries preserve
     their original timing.
@@ -241,9 +258,25 @@ rules remain in [`devdocs/plan.md`](plan.md).
 - Diagonal histograms are pre-binned in Python from unit-cube coordinates to
   avoid Vega-Lite bin-edge floating-point drift hiding Latin hypercube
   one-point-per-bin structure.
-- Bin count equals `n_samples` while every bin is at least 2 pixels wide
-  (`n_samples <= cell_size // 2`); otherwise `cell_size // 2` bins are used
-  and the exact strata occupancy table is displayed below.
+- Bin count (`charts.histogram_bin_count`) targets about $\sqrt{n}$ bins,
+  at least `min(n_samples, 5)` and at most `cell_size // 4` (every bin at
+  least `MIN_BIN_WIDTH` = 4 pixels wide), then snaps to the divisor of
+  `n_samples` closest to it within a factor of `BIN_SNAP_FACTOR` = 1.5 if
+  such a divisor exists (otherwise the target is rounded to the nearest
+  integer, e.g. 5 bins for 23 points), so that when it snaps every bin
+  covers a whole number of the `n_samples` equal strata. The exact
+  interval coverage table below the charts counts the strata themselves.
+- In mixed spaces:
+  - Categorical and boolean dimensions display their declared levels in
+    declaration order on chart axes, and their diagonal cells show frequency
+    bar charts counting points per level (excluded from the interval coverage
+    table).
+  - Numeric discrete levels use their actual numeric values in the **Original**
+    view and equal-width bin centers (`Space.to_unit_cube`) in the **0–1
+    normalized** view.
+  - Nearest-neighbor distance histograms (shown for two or more points) use
+    0–1 normalized Euclidean distances in continuous spaces and normalized
+    mixed distances in mixed spaces.
 - Scatter plots cap total rendered marks at roughly `SCATTER_MARK_BUDGET = 30_000`
   across all scatter cells (`30_000 // n_cells` per cell; 2,000 per cell for
   6 dimensions / 15 cells).

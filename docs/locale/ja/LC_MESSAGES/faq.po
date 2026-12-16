@@ -1,0 +1,138 @@
+# Japanese translations for optiseed.
+# Copyright (C) 2026 optiseed contributors
+# This file is distributed under the same license as the optiseed project.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: optiseed\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "FAQ and troubleshooting"
+msgstr "よくある質問とトラブルシューティング"
+
+msgid "Why do I get an ``expected at most N points`` error?"
+msgstr "``expected at most N points`` というエラーが出るのはなぜですか？"
+
+msgid "When every parameter in your search space is non-continuous (integer, discrete, categorical, or boolean), the space only contains a finite number of distinct combinations—the product of the number of **levels** (allowed values) across all parameters."
+msgstr "探索空間のすべてのパラメータが連続値以外（整数・離散値・カテゴリ・真偽値）の場合、空間内に存在する異なる組み合わせの総数は有限（各パラメータの **水準** ［取れる値］の数の積）になります。"
+
+msgid "In a **mixed space** (a search space with at least one non-continuous parameter), ``optiseed`` always returns distinct new points and never repeats existing points when adding points. Asking for more points than the space can hold—or more new points than remain unused—raises :class:`ValueError` with a message such as ``expected at most 6 points, got 7``."
+msgstr "**混合空間** （連続値以外のパラメータを 1 つ以上含む探索空間）では、 ``optiseed`` は常に重複のない新しい点を返し、点を追加するときも既存の点と重複させません。そのため、空間が持つ組み合わせの総数より多い点数や、残りの未使用の組み合わせ数より多い新しい点数を指定すると、 ``expected at most 6 points, got 7`` のようなメッセージで :class:`ValueError` が発生します。"
+
+msgid "Request fewer points, or widen the parameter ranges or level lists. See :doc:`parameter-types` for details."
+msgstr "点の数を減らすか、パラメータの範囲や水準のリストを広げてください。詳しくは :doc:`parameter-types` を参照してください。"
+
+msgid "Why did constraint generation fail with too few feasible candidates?"
+msgstr "制約付きの生成で候補点が足りずエラーになるのはなぜですか？"
+
+msgid "When generating points inside a constrained region, ``optiseed`` tests candidates up to a limit (``max_candidates``, default ``2**20``) until it collects the requested candidate pool. If only a small part of the search space satisfies your constraints, it can reach that limit before collecting enough points."
+msgstr "制約を満たす範囲に点を生成するとき、 ``optiseed`` は指定された候補プールが集まるまで、上限（ ``max_candidates`` 、デフォルトは ``2**20`` ）に達するまで候補点を試します。探索空間のうち制約を満たす範囲がごく狭い場合、必要な数が集まる前に上限に達することがあります。"
+
+msgid "Try one or more of the following:"
+msgstr "次のいずれかを試してください。"
+
+msgid "**Raise the limit:** in Python, pass ``config=optiseed.FeasibleConfig(max_candidates=...)``; in the GUI **Select** tab, open **Generation budget** and increase **Maximum points evaluated**."
+msgstr "**上限を増やす:** Python では ``config=optiseed.FeasibleConfig(max_candidates=...)`` を渡します。GUI の **選択** タブでは **生成の上限** を開き、 **評価する点の最大数** を増やします。"
+
+msgid "**Lower the pool size:** ask for a smaller ``n_feasible`` in Python, or lower **Candidates per selected point** (or **Number of points to select**) in the GUI."
+msgstr "**候補プールのサイズを減らす:** Python では ``n_feasible`` を小さくし、GUI では **選択する点 1 つあたりの候補点の数** （または **選択する点の数** ）を下げます。"
+
+msgid "**Relax the constraint** if the feasible region is too narrow or empty."
+msgstr "**制約を緩める:** 制約を満たす範囲が狭すぎる、または空になっている場合は制約を見直します。"
+
+msgid "If every parameter is non-continuous and the error reports that the finite space is exhausted, every combination has already been tested, so raising ``max_candidates`` will not help; lower the requested count or relax the constraint instead. See :doc:`constraints`."
+msgstr "すべてのパラメータが連続値以外で、有限空間を使い切った（finite space is exhausted）旨のエラーが出た場合は、すべての組み合わせをすでに試し終えているため、 ``max_candidates`` を増やしても解決しません。要求する点数を減らすか、制約を緩めてください。詳しくは :doc:`constraints` を参照してください。"
+
+msgid "MaxPro is slow on a large design—how can I speed it up?"
+msgstr "点数が多いと MaxPro が遅くなります。高速化する方法はありますか？"
+
+msgid "``maxpro`` optimizes a **design** (a generated set of points together with its settings and seed) in two stages, and the second stage (continuous refinement, enabled by default when there are continuous parameters) can take a long time for large point counts. The GUI shows a warning before running when the estimated time is more than a few seconds."
+msgstr "``maxpro`` は 2 段階で点を最適化します。連続値パラメータがある場合にデフォルトで有効になる第 2 段階（連続最適化）は、点の数が多いと時間がかかることがあります。GUI では推定時間が数秒を超えると実行前に警告が表示されます。"
+
+msgid "To speed it up:"
+msgstr "高速化するには次を試してください。"
+
+msgid "Turn off ``continuous`` (pass ``MaxProConfig(continuous=False)`` in Python, or uncheck ``continuous`` under **Config** in the GUI), or lower ``max_iterations``."
+msgstr "``continuous`` をオフにする（Python では ``MaxProConfig(continuous=False)`` を渡し、GUI では **設定** の ``continuous`` のチェックを外します）、または ``max_iterations`` を下げます。"
+
+msgid "Reduce the number of points (or lower ``swap_iterations`` if there are no continuous parameters)."
+msgstr "点の数を減らします（連続値パラメータがない場合は ``swap_iterations`` を下げる方法もあります）。"
+
+msgid "If you mainly need speed and even coverage, switch to ``sobol``, ``lhs``, or ``gfp``."
+msgstr "速さと空間のカバーを重視する場合は、 ``sobol`` 、 ``lhs`` 、または ``gfp`` に切り替えてください。"
+
+msgid "See :doc:`methods/maxpro` and :doc:`methods/choosing`."
+msgstr "詳しくは :doc:`methods/maxpro` と :doc:`methods/choosing` を参照してください。"
+
+msgid "A paste into the GUI parameter table shifted the columns—why?"
+msgstr "GUI のパラメータ表に貼り付けたら列がずれてしまいました。なぜですか？"
+
+msgid "The **Bounds** table in the GUI sidebar expects five tab-separated columns in this exact order—``name``, ``kind``, ``lower``, ``upper``, ``levels``—without a header row, pasted starting at the first ``name`` cell."
+msgstr "GUI サイドバーの **範囲** の表は、 ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` の 5 列をこの順番でタブ区切りにし、見出し行なしで最初の ``name`` のセルから貼り付ける形式を想定しています。"
+
+msgid "Common reasons columns shift or values disappear:"
+msgstr "列がずれたり値が消えたりする主な原因は次のとおりです。"
+
+msgid "**Too few columns:** pasting three columns (``name``, ``lower``, ``upper``) puts ``lower`` into ``kind`` (where it is ignored) and ``upper`` into ``lower``."
+msgstr "**列数が足りない:** 3 列（ ``name`` 、 ``lower`` 、 ``upper`` ）だけを貼り付けると、 ``lower`` が ``kind`` 列に入って無視され、 ``upper`` が ``lower`` 列にずれます。"
+
+msgid "**Header row or wrong starting cell:** starting in the wrong column or including a header row shifts every value (the GUI shows a warning when a row's ``name`` looks like a number or ``name``)."
+msgstr "**見出し行を含めている、または貼り付け開始セルが違う:** 別の列から貼り付けたり見出し行を含めたりすると値がずれます（行の ``name`` が数値や ``name`` のときは GUI に警告が表示されます）。"
+
+msgid "**Unsupported characters or kinds:** ``kind`` accepts only ``continuous``, ``integer``, ``discrete``, ``categorical``, and ``boolean``, and ``lower`` / ``upper`` require ASCII digits and a standard ASCII minus sign (``-``). Pasted values that do not match the column are ignored."
+msgstr "**未対応の文字や種類:** ``kind`` が受け付けるのは ``continuous`` 、 ``integer`` 、 ``discrete`` 、 ``categorical`` 、 ``boolean`` のみで、 ``lower`` と ``upper`` は半角数字と半角マイナス記号（ ``-`` ）が必要です。列に合わない値は貼り付けても無視されます。"
+
+msgid "For many parameters, you can also prepare a space JSON file and load it under **Fill, load or save the table**. See :doc:`gui`."
+msgstr "パラメータ数が多い場合は、探索空間（JSON）ファイルを用意して **表の一括入力・読み込み・保存** から読み込むこともできます。詳しくは :doc:`gui` を参照してください。"
+
+msgid "How do I reproduce the exact same points later?"
+msgstr "後からまったく同じ点を再現するにはどうすればよいですか？"
+
+msgid "Every randomized call records the **seed** (the starting value of the random number generator) that was used: ``design.seed`` or ``pool.seed`` in Python. In the GUI, the **Generate**, **Compare methods**, and **Augment** tabs show it as **Effective seed**, and the **Select** tab shows the seed of a generated candidate pool in the line that describes the pool."
+msgstr "乱数を使う呼び出しでは、使用した **シード** （乱数の初期値）が結果に記録されます。Python では ``design.seed`` や ``pool.seed`` に保存されます。GUI では、 **生成** 、 **手法の比較** 、 **追加配置** タブに **実効シード** として表示され、 **選択** タブでは生成した候補プールを説明する行にそのシードが表示されます。"
+
+msgid "Pass that same seed back with the same search space, number of points, method, and settings (plus the same existing points when adding points, or the same constraint when generating a candidate pool) to regenerate the same points in the same ``optiseed``, NumPy, and SciPy environment. Because floating-point results can differ slightly across library versions or operating systems, save a design JSON or points CSV file when you need exact coordinates later."
+msgstr "同じ ``optiseed`` ・NumPy・SciPy の環境で、同じ探索空間、点の数、手法、設定（点を追加する場合は同じ既存の点、候補プールを生成する場合は同じ制約も）とそのシードを渡せば、同じ点を再生成できます。ライブラリのバージョンや OS が異なると浮動小数点の結果がわずかに変わることがあるため、後から厳密に同じ座標が必要な場合は、結果（JSON）や点データ（CSV）としてファイルに保存してください。"
+
+msgid "Note that :func:`~optiseed.api.select` is completely deterministic and does not use a seed. See :doc:`reproducibility`."
+msgstr "なお、 :func:`~optiseed.api.select` は完全に決定的であり、シードを使いません。詳しくは :doc:`reproducibility` を参照してください。"
+
+msgid "Why are Sobol' and LHS not offered for adding points?"
+msgstr "点の追加で Sobol' と LHS が選べないのはなぜですか？"
+
+msgid "``sobol`` and ``lhs`` get their quality from global structure across the entire set of points: a Sobol' sequence balances the sequence from the start, and a Latin hypercube places one point in each of ``n`` equal intervals per dimension. Arbitrary existing points do not follow that structure, so :func:`~optiseed.api.augment` and the GUI **Augment** tab offer ``gfp``, ``best-candidate``, and ``maxpro`` instead."
+msgstr "``sobol`` と ``lhs`` は点群全体の構造によって品質を保っています。Sobol' 列は列の先頭から全体のバランスを取っており、Latin hypercube（LHS）は各次元の ``n`` 個の等幅区間に 1 点ずつ配置します。任意の既存の点はこの構造に沿わないため、 :func:`~optiseed.api.augment` および GUI の **追加配置** タブでは代わりに ``gfp`` 、 ``best-candidate`` 、 ``maxpro`` を提供しています。"
+
+msgid "If your existing points came from ``optiseed`` using ``sobol``, you do not need :func:`~optiseed.api.augment`: call :func:`~optiseed.api.sample` again with the larger total number of points and the exact same search space, settings, and seed. The leading points stay unchanged. See :doc:`augment` and :doc:`methods/sobol`."
+msgstr "既存の点が ``optiseed`` の ``sobol`` で生成したものなら、 :func:`~optiseed.api.augment` は不要です。同じ探索空間・設定・シードのまま、合計の点の数を増やして :func:`~optiseed.api.sample` をもう一度呼び出せば、先頭の既存の点はそのまま保たれます。詳しくは :doc:`augment` と :doc:`methods/sobol` を参照してください。"
+
+msgid "Why do the built-in manual links not open when I access the GUI remotely?"
+msgstr "GUI にリモート接続すると、内蔵マニュアルのリンクが開けないのはなぜですか？"
+
+msgid "``optiseed-gui`` serves the bundled HTML manual only on ``127.0.0.1`` of the machine running the app. When you connect from a remote browser (for example after starting the GUI with ``--server.address 0.0.0.0``), links such as **Manual** point to ``127.0.0.1`` and cannot be reached from the remote machine."
+msgstr "``optiseed-gui`` に同梱されている HTML マニュアルは、アプリを動かしているマシンの ``127.0.0.1`` 上だけで配信されます。そのため（ ``--server.address 0.0.0.0`` などで起動して）別マシンのブラウザから接続すると、 **マニュアル** などのリンクが ``127.0.0.1`` を指してしまいリモート側からは開けません。"
+
+msgid "Run ``optiseed-gui`` locally if you want the built-in manual links to work, or open the HTML manual separately. See :doc:`gui`."
+msgstr "内蔵マニュアルのリンクを使う場合はローカルで ``optiseed-gui`` を実行するか、HTML マニュアルを別途開いてください。詳しくは :doc:`gui` を参照してください。"
+
+msgid "Which method should I pick?"
+msgstr "どの手法を選べばよいですか？"
+
+msgid "**Not sure yet, or want fast, uniform points:** start with ``sobol`` (especially when the number of points is a power of two) or ``lhs`` (for any point count, or when you want balanced counts across discrete or categorical levels)."
+msgstr "**迷っている、または速く一様な点が欲しい:** まずは ``sobol`` （特に点の数が 2 のべき乗のとき）または ``lhs`` （任意の点数にしたいときや、離散値・カテゴリの水準ごとの点数を揃えたいとき）を試してください。"
+
+msgid "**Several parameters where only a few may matter:** use ``maxpro`` to keep points spread out across every combination of parameters."
+msgstr "**パラメータが複数あり、効くのは一部だけかもしれない:** どのパラメータの組み合わせで見ても点が広がりやすい ``maxpro`` を使ってください。"
+
+msgid "**Maximum spacing between points, or adding points to existing results:** use ``gfp`` or ``best-candidate`` (or ``maxpro``)."
+msgstr "**点どうしの間隔をできるだけ広げたい、または既存の点に新しい点を追加したい:** ``gfp`` 、 ``best-candidate`` 、または ``maxpro`` を使ってください。"
+
+msgid "**Constraints or a fixed candidate list:** use :doc:`select` and :doc:`constraints`."
+msgstr "**制約がある、または決まった候補点から選びたい:** :doc:`select` と :doc:`constraints` を使ってください。"
+
+msgid "See :doc:`methods/choosing` for a decision flowchart and side-by-side comparison, or compare methods on your own search space in the GUI's **Compare methods** tab (:doc:`gui`)."
+msgstr "選び方のフローチャートと比較表は :doc:`methods/choosing` を参照してください。GUI の **手法の比較** タブ（ :doc:`gui` ）で、ご自身の探索空間に対して各手法を並べて比べることもできます。"

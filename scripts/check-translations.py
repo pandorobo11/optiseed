@@ -38,14 +38,16 @@ DEFAULT_LANGUAGE = "ja"
 # Kept in one place so later PRs extend this tuple as more pages are translated.
 REQUIRED_PAGES: tuple[str, ...] = (
     "index",
+    "overview",
     "getting-started",
     "parameter-types",
     "gui",
     "reproducibility",
     "augment",
-    "constraints",
     "select",
+    "constraints",
     "optimizers",
+    "faq",
     "methods/index",
     "methods/choosing",
     "methods/sobol",

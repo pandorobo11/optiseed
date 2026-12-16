@@ -23,71 +23,92 @@ msgstr "``optiseed`` には Python 3.12 以上が必要です。ライブラリ�
 msgid "To use the optional Streamlit GUI, install the ``gui`` extra:"
 msgstr "オプションの Streamlit GUI を使用する場合は、 ``gui`` extra を併せてインストールしてください。"
 
-msgid "Generating a design"
-msgstr "計画の生成"
+msgid "Quick start with the GUI"
+msgstr "GUI でのクイックスタート"
 
-msgid "A design lives in a box-shaped search space defined by a :class:`~optiseed.api.Space`. Pass one ``(lower, upper)`` pair per dimension and optional dimension names:"
-msgstr "計画は :class:`~optiseed.api.Space` で定義される直方体状の探索空間上に生成されます。次元ごとに ``(lower, upper)`` の組と、必要に応じて次元名を渡します。"
+msgid "If you installed the ``gui`` extra, you can generate and inspect points in your browser without writing code. Start the app from a terminal:"
+msgstr "``gui`` extra をインストールしていれば、コードを書かずにブラウザ上で点を生成して確認できます。ターミナルからアプリを起動します。"
 
-msgid ":func:`~optiseed.api.sample` returns a :class:`~optiseed.api.Design` holding the generated points together with the method, configuration, effective seed, and package versions:"
-msgstr ":func:`~optiseed.api.sample` は、生成された点集合とともに手法、設定、実効シード、パッケージバージョンを保持する :class:`~optiseed.api.Design` を返します。"
+msgid "In the **Settings** sidebar, set **Number of points** and enter one row per parameter in the **Bounds** table (``name``, ``kind``, ``lower``, ``upper``, and ``levels``). You can also enter a **Seed**—the starting value of the random number generator—or leave it blank to pick one automatically."
+msgstr "サイドバーの **設定** で **点の数** を指定し、 **範囲** の表にパラメータごとに 1 行ずつ（ ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` ）入力します。 **シード** （乱数の初期値）を指定することも、空欄のまま自動で選ばせることもできます。"
 
-msgid "If you omit ``seed``, ``optiseed`` draws a fresh seed from operating-system entropy and saves it on ``design.seed`` so you can regenerate the same design later:"
-msgstr "``seed`` を省略すると、 ``optiseed`` は OS のエントロピーから新しいシードを生成し、後から同じ計画を再生成できるよう ``design.seed`` に記録します。"
+msgid "On the **Generate** tab, choose a **Method** and press **Generate**."
+msgstr "**生成** タブで **手法** を選び、 **生成** を押します。"
+
+msgid "Check the generated points table, the **Distribution** plots, and the **Quality** report."
+msgstr "生成した点の表、 **分布** のグラフ、 **品質** レポートを確認します。"
+
+msgid "Save your results with **Download design (JSON)** or **Download points (CSV)**."
+msgstr "**計画をダウンロード（JSON）** または **点をダウンロード（CSV）** で結果を保存します。"
+
+msgid "See :doc:`gui` for all tabs and options, including comparing methods side by side, adding points to existing results, and working with constraints."
+msgstr "手法を並べて比較する機能、既存の点の周りに点を追加する機能、制約を扱う機能など、すべてのタブと設定の詳細は :doc:`gui` を参照してください。"
+
+msgid "Generating points in Python"
+msgstr "Python で点を生成する"
+
+msgid "First, define your search space with :class:`~optiseed.api.Space`. Give one ``(lower, upper)`` pair per parameter and optional parameter names, then call :func:`~optiseed.api.sample` to generate space-filling points (points spread evenly over the whole search space):"
+msgstr "まず :class:`~optiseed.api.Space` で探索空間を定義します。パラメータごとに ``(lower, upper)`` の組と、必要に応じてパラメータ名を渡し、 :func:`~optiseed.api.sample` で空間充填な点（探索空間全体にむらなく広がる点）を生成します。"
+
+msgid ":func:`~optiseed.api.sample` returns a :class:`~optiseed.api.Design`—a generated set of points together with its method, settings, seed used, and package versions:"
+msgstr ":func:`~optiseed.api.sample` は :class:`~optiseed.api.Design` を返します。これには生成した点と、手法、設定、使用したシード、パッケージバージョンがまとめて収められています。"
+
+msgid "If you omit ``seed``, ``optiseed`` picks a fresh random seed and stores it in ``design.seed``. Passing that seed back later reproduces the same points:"
+msgstr "``seed`` を省略すると、 ``optiseed`` は新しいシードを自動で選び、 ``design.seed`` に記録します。後からそのシードを渡せば、同じ点を再現できます。"
 
 msgid "Choosing and configuring a method"
 msgstr "手法の選択と設定"
 
-msgid "Call :func:`~optiseed.api.list_methods` to see all available sampling methods, or read :doc:`methods/choosing` for guidance on picking the right one for your problem. Each method has its own configuration dataclass, and leaving ``config=None`` uses sensible defaults. To override specific fields by name, use :func:`~optiseed.api.make_config`:"
-msgstr "利用可能なサンプリング手法の一覧は :func:`~optiseed.api.list_methods` で確認できます。問題に適した手法の選び方は :doc:`methods/choosing` を参照してください。各手法には専用の設定データクラスがあり、 ``config=None`` のままにすると妥当な既定値が使われます。特定のフィールドだけを名前で上書きするには :func:`~optiseed.api.make_config` を使用します。"
-
-msgid "Passing a config of the wrong type, an unknown method name, or an invalid value raises :class:`ValueError`:"
-msgstr "型の異なる設定、未知の手法名、または無効な値を渡すと :class:`ValueError` が送出されます。"
+msgid "Call :func:`~optiseed.api.list_methods` to see all available methods, or read :doc:`methods/choosing` for help picking one. Leaving ``config=None`` uses sensible defaults for every method. To change individual options by name, use :func:`~optiseed.api.make_config`:"
+msgstr "使える手法の一覧は :func:`~optiseed.api.list_methods` で確認でき、選び方は :doc:`methods/choosing` を参照してください。どの手法も ``config=None`` のままにすれば妥当なデフォルト設定が使われます。個別の項目を名前で変更するには :func:`~optiseed.api.make_config` を使います。"
 
 msgid "Evaluating quality"
 msgstr "品質の評価"
 
-msgid ":func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport` with five space-filling metrics (see :doc:`methods/metrics`). Before computing metrics, ``optiseed`` scales every dimension from its bounds to ``[0, 1]`` (the unit cube) so that dimensions with very different ranges count equally:"
-msgstr ":func:`~optiseed.api.evaluate` は 5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します（ :doc:`methods/metrics` を参照）。品質指標を計算する前に、 ``optiseed`` はスケールの大きく異なる次元を対等に評価するため、各次元をその範囲から ``[0, 1]`` （単位超立方体）へ正規化します。"
+msgid ":func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport` with five space-filling metrics (see :doc:`methods/metrics`). When every parameter is continuous, ``optiseed`` first scales each one from its bounds to ``[0, 1]`` (0–1 normalized coordinates) so parameters with very different ranges count equally. Search spaces with other parameter kinds are measured a little differently (see :ref:`metrics-mixed-spaces`):"
+msgstr ":func:`~optiseed.api.evaluate` は 5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します（ :doc:`methods/metrics` を参照）。パラメータがすべて連続値の場合、 ``optiseed`` は指標を計算する前に、範囲が大きく異なるパラメータを対等に扱えるよう、各パラメータを範囲から ``[0, 1]`` （0〜1 に正規化した座標）へ変換します。ほかの種類のパラメータを含む探索空間では、少し違う方法で測ります（ :ref:`metrics-mixed-spaces` を参照）。"
 
-msgid "To evaluate points from another source—such as an existing CSV file—use :func:`~optiseed.api.evaluate_points`:"
-msgstr "既存の CSV ファイルなど、外部から取得した点集合を評価するには :func:`~optiseed.api.evaluate_points` を使用します。"
+msgid "To score points from another source—such as an existing CSV file—use :func:`~optiseed.api.evaluate_points`:"
+msgstr "既存の CSV ファイルなど、別の方法で用意した点を評価するには :func:`~optiseed.api.evaluate_points` を使います。"
 
 msgid "Saving and loading"
 msgstr "保存と読み込み"
 
-msgid "``optiseed`` provides helpers to save and reload full designs (JSON), raw points (CSV with a header of dimension names), and search spaces (JSON):"
-msgstr "``optiseed`` は、計画全体（JSON）、点集合（次元名ヘッダー付き CSV）、および探索空間（JSON）を保存・再読み込みするためのヘルパー関数を提供しています。"
+msgid "You can save and reload full designs (design JSON), raw points (points CSV with parameter names in the header), and search spaces (space JSON):"
+msgstr "生成した点や設定をまとめた結果（JSON）、点の座標だけの点データ（CSV、ヘッダー行にパラメータ名が付きます）、探索空間（JSON）をそれぞれ保存して読み戻せます。"
 
-msgid "Design JSON files store the exact coordinates alongside the space, method, config, seed, and package versions so you can reload or inspect them later. See :doc:`reproducibility` for details on file formats and reproducibility guarantees."
-msgstr "計画 JSON ファイルには、正確な座標とともに探索空間、手法、設定、シード、パッケージバージョンが保存されるため、後から再読み込みや確認を行えます。ファイル形式や再現性の保証範囲の詳細は :doc:`reproducibility` を参照してください。"
+msgid "Design JSON files store the exact coordinates alongside the search space, method, settings, seed used, and package versions so you can reload or inspect them later. See :doc:`reproducibility` for file format details and reproducibility guarantees."
+msgstr "結果（JSON）ファイルには、正確な座標とともに探索空間、手法、設定、使用したシード、パッケージバージョンが保存されるため、後から読み戻したり内容を確認したりできます。ファイル形式の詳細や再現性の範囲は :doc:`reproducibility` を参照してください。"
 
 msgid "Common workflows"
 msgstr "主なワークフロー"
 
-msgid "Once you are comfortable with basic sampling, explore the workflows that match your task:"
-msgstr "基本的なサンプリングに慣れたら、目的に応じて以下のワークフローも参照してください。"
+msgid "Once you are comfortable with generating and saving points, explore the workflows that match your task:"
+msgstr "点の生成と保存に慣れたら、目的に合うワークフローへ進んでください。"
 
-msgid "**Integer, discrete, categorical, and boolean parameters**: :doc:`parameter-types` explains how to build mixed spaces with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and round-trip typed records and files."
-msgstr "**整数・離散数値・カテゴリ・真偽値パラメータ**: :doc:`parameter-types` では、 :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` による混合空間の構築と、型付きレコードおよびファイルの往復変換を解説しています。"
+msgid "**Picking a method**: :doc:`methods/choosing` walks through a decision guide and compares all five methods."
+msgstr "**手法を選ぶ**: :doc:`methods/choosing` では、選び方ガイドに沿って 5 つの手法を比較できます。"
 
-msgid "**Picking a method**: :doc:`methods/choosing` walks through a decision tree and compares all five sampling methods."
-msgstr "**手法を選ぶ**: :doc:`methods/choosing` では、決定木に沿って 5 つのサンプリング手法を比較・選定できます。"
+msgid "**Integer, discrete, categorical, and boolean parameters**: :doc:`parameter-types` explains how to build mixed spaces (search spaces with at least one non-continuous parameter) with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and work with typed records and files."
+msgstr "**整数・離散値・カテゴリ・真偽値パラメータ**: :doc:`parameter-types` では、 :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` を使って混合空間（連続値以外のパラメータを 1 つ以上含む探索空間）を定義し、型付きレコードやファイルを扱う方法を説明しています。"
 
-msgid "**Adding points to existing experiments**: :doc:`augment` places new points around results you already have."
-msgstr "**既存の実験点に追加配置する**: :doc:`augment` では、既存の点集合を避けるように新しい点を追加配置します。"
-
-msgid "**Sampling inside a constrained region**: :doc:`constraints` generates feasible candidates and picks a well-spaced subset."
-msgstr "**制約領域内でサンプリングする**: :doc:`constraints` では、実行可能候補点を生成して空間充填性の高い部分集合を選択します。"
+msgid "**Adding points to existing results**: :doc:`augment` places new points around results you already have."
+msgstr "**既存の結果に点を追加する**: :doc:`augment` では、既存の点の周りに新しい点を追加します。"
 
 msgid "**Choosing from a grid or candidate pool**: :doc:`select` picks space-filling points from any finite list of allowed points."
 msgstr "**格子や候補プールから選択する**: :doc:`select` では、あらかじめ用意された有限個の候補点から空間充填性の高い点を選択します。"
 
-msgid "**GUI**: explore designs interactively in the browser with :doc:`gui`."
-msgstr "**GUI**: ブラウザ上で計画を対話的に探索する場合は :doc:`gui` を参照してください。"
+msgid "**Generating points under constraints**: :doc:`constraints` generates feasible candidates and picks a well-spaced subset."
+msgstr "**制約を満たす点の生成**: :doc:`constraints` では、制約を満たす候補点を生成し、偏りの少ない点を選びます。"
+
+msgid "**Connecting to an optimizer**: :doc:`optimizers` shows how to hand points to Optuna, BoTorch, CMA-ES, pymoo, and SciPy."
+msgstr "**最適化ライブラリに渡す**: :doc:`optimizers` では、Optuna、BoTorch、CMA-ES、pymoo、SciPy に点を渡す手順を紹介しています。"
+
+msgid "**GUI**: explore points interactively in your browser with :doc:`gui`."
+msgstr "**GUI**: ブラウザ上で対話的に点を作成・確認する方法は :doc:`gui` を参照してください。"
 
 msgid "Errors"
 msgstr "エラー"
 
-msgid "Invalid inputs—such as bad shapes, reversed bounds, unknown method names, out-of-range seeds, or malformed files—raise :class:`ValueError` with a message stating what was expected and what was received. Missing optional environment pieces, such as launching the GUI without the ``gui`` extra, raise :class:`RuntimeError` with installation instructions. File-system errors propagate as :class:`OSError`."
-msgstr "不正な配列形状、下限と上限が逆転した範囲、未知の手法名、範囲外のシード、不正な形式のファイルなどの無効な入力では、期待される内容と実際の入力を示すメッセージとともに :class:`ValueError` が送出されます。 ``gui`` extra なしで GUI を起動した場合など、オプション環境が不足している場合は、インストール手順を含む :class:`RuntimeError` が送出されます。ファイルシステム関連のエラーは :class:`OSError` としてそのまま送出されます。"
+msgid "Invalid inputs—such as bad shapes, reversed bounds, unknown method names, a config of the wrong type, out-of-range seeds, or malformed files—raise :class:`ValueError` with a message stating what was expected and what was received. Missing optional environment pieces, such as launching the GUI without the ``gui`` extra, raise :class:`RuntimeError` with installation instructions. File-system errors propagate as :class:`OSError`."
+msgstr "不正な配列形状、下限と上限が逆転した範囲、未知の手法名、型の合わない設定、範囲外のシード、不正な形式のファイルなどの無効な入力では、期待される内容と実際の入力を示すメッセージとともに :class:`ValueError` が送出されます。 ``gui`` extra なしで GUI を起動した場合など、必要なオプション環境が不足している場合は、インストール手順を含む :class:`RuntimeError` が送出されます。ファイルシステム関連のエラーは :class:`OSError` としてそのまま送出されます。"

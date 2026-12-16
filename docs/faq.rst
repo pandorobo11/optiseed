@@ -91,11 +91,14 @@ How do I reproduce the exact same points later?
 -----------------------------------------------
 
 Every randomized call records the **seed** (the starting value of the random
-number generator) that was used: ``design.seed`` or ``pool.seed`` in Python,
-and **Effective seed** in the GUI.
+number generator) that was used: ``design.seed`` or ``pool.seed`` in Python.
+In the GUI, the **Generate**, **Compare methods**, and **Augment** tabs show it
+as **Effective seed**, and the **Select** tab shows the seed of a generated
+candidate pool in the line that describes the pool.
 
 Pass that same seed back with the same search space, number of points, method,
-and settings to regenerate the same points in the same ``optiseed``, NumPy, and
+and settings (plus the same existing points when adding points, or the same
+constraint when generating a candidate pool) to regenerate the same points in the same ``optiseed``, NumPy, and
 SciPy environment. Because floating-point results can differ slightly across
 library versions or operating systems, save a design JSON or points CSV file
 when you need exact coordinates later.

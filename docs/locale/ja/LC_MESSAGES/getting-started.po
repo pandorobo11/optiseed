@@ -65,8 +65,8 @@ msgstr "使える手法の一覧は :func:`~optiseed.api.list_methods` で確認
 msgid "Evaluating quality"
 msgstr "品質の評価"
 
-msgid ":func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport` with five space-filling metrics (see :doc:`methods/metrics`). Before computing metrics, ``optiseed`` scales every parameter from its bounds to ``[0, 1]`` (0–1 normalized coordinates) so parameters with very different ranges count equally:"
-msgstr ":func:`~optiseed.api.evaluate` は 5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します（ :doc:`methods/metrics` を参照）。指標を計算する前に、 ``optiseed`` は範囲が大きく異なるパラメータを対等に扱えるよう、各パラメータを範囲から ``[0, 1]`` （0〜1 に正規化した座標）へ変換します。"
+msgid ":func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport` with five space-filling metrics (see :doc:`methods/metrics`). When every parameter is continuous, ``optiseed`` first scales each one from its bounds to ``[0, 1]`` (0–1 normalized coordinates) so parameters with very different ranges count equally. Search spaces with other parameter kinds are measured a little differently (see :ref:`metrics-mixed-spaces`):"
+msgstr ":func:`~optiseed.api.evaluate` は 5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します（ :doc:`methods/metrics` を参照）。パラメータがすべて連続値の場合、 ``optiseed`` は指標を計算する前に、範囲が大きく異なるパラメータを対等に扱えるよう、各パラメータを範囲から ``[0, 1]`` （0〜1 に正規化した座標）へ変換します。ほかの種類のパラメータを含む探索空間では、少し違う方法で測ります（ :ref:`metrics-mixed-spaces` を参照）。"
 
 msgid "To score points from another source—such as an existing CSV file—use :func:`~optiseed.api.evaluate_points`:"
 msgstr "既存の CSV ファイルなど、別の方法で用意した点を評価するには :func:`~optiseed.api.evaluate_points` を使います。"

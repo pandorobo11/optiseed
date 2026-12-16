@@ -64,9 +64,13 @@ Typical workflow
    levels (:doc:`parameter-types`).
 2. **Generate initial points** with a method that matches your goal
    (:doc:`methods/choosing`).
-3. **Run your experiments or simulations** at those points.
-4. **Hand the points and results to an optimizer** such as Optuna, BoTorch,
-   CMA-ES, pymoo, or SciPy (:doc:`optimizers`).
+3. **Evaluate the initial points** by running your experiments or
+   simulations. Many optimizers can do this for you: hand them the initial
+   points, and they evaluate them as their first trials.
+4. **Continue the search with an optimizer** such as Optuna, BoTorch, CMA-ES,
+   pymoo, or SciPy. Pass the initial points for the optimizer to evaluate, or
+   pass the results you already have where the optimizer accepts them, so that
+   no point is evaluated twice (:doc:`optimizers` has a recipe for each).
 5. **Handle extra needs when they come up:**
 
    - Already have evaluated points? Add new points in the open gaps around them
@@ -95,8 +99,10 @@ How many points?
 ----------------
 
 A widely used starting point for continuous problems is about **10 points per
-dimension** (:math:`10 \times` the number of dimensions), recommended by
-Loeppky, Sacks, and Welch (2009).
+dimension** (:math:`10 \times` the number of dimensions). Loeppky, Sacks, and
+Welch (2009) examined this rule of thumb for computer experiments modeled with
+a Gaussian process (a common surrogate model) and found it a reasonable size
+for a first round of runs.
 
 Treat this as a starting point rather than a strict rule: if each experiment is
 expensive, you can start with fewer points and add more later with

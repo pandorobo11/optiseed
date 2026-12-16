@@ -89,11 +89,11 @@ msgstr "**探索空間を定義する**: パラメータの名前、種類、範
 msgid "**Generate initial points** with a method that matches your goal (:doc:`methods/choosing`)."
 msgstr "**初期点を生成する**: 目的に合う手法を選んで点を作ります（ :doc:`methods/choosing` ）。"
 
-msgid "**Run your experiments or simulations** at those points."
-msgstr "**実験やシミュレーションを実行する**: 生成した各点で評価を行います。"
+msgid "**Evaluate the initial points** by running your experiments or simulations. Many optimizers can do this for you: hand them the initial points, and they evaluate them as their first trials."
+msgstr "**初期点を評価する**: 各点で実験やシミュレーションを実行します。多くの最適化ライブラリでは、初期点を渡せば、最初の試行としてライブラリ側で評価してくれます。"
 
-msgid "**Hand the points and results to an optimizer** such as Optuna, BoTorch, CMA-ES, pymoo, or SciPy (:doc:`optimizers`)."
-msgstr "**最適化ライブラリに渡す**: 点と評価結果を Optuna、BoTorch、CMA-ES、pymoo、SciPy などの最適化ライブラリへ渡します（ :doc:`optimizers` ）。"
+msgid "**Continue the search with an optimizer** such as Optuna, BoTorch, CMA-ES, pymoo, or SciPy. Pass the initial points for the optimizer to evaluate, or pass the results you already have where the optimizer accepts them, so that no point is evaluated twice (:doc:`optimizers` has a recipe for each)."
+msgstr "**最適化ライブラリで探索を続ける**: Optuna、BoTorch、CMA-ES、pymoo、SciPy などに、評価してもらう初期点を渡すか、ライブラリが受け付ける場合はすでに得た評価結果を渡します。同じ点を 2 回評価しないようにしてください（ライブラリごとの手順は :doc:`optimizers` を参照）。"
 
 msgid "**Handle extra needs when they come up:**"
 msgstr "**必要に応じて追加のワークフローを使う:**"
@@ -122,8 +122,8 @@ msgstr "どちらのインターフェースも同じ関数を呼び出すため
 msgid "How many points?"
 msgstr "点の数はいくつにするか"
 
-msgid "A widely used starting point for continuous problems is about **10 points per dimension** (:math:`10 \\times` the number of dimensions), recommended by Loeppky, Sacks, and Welch (2009)."
-msgstr "連続値の問題で広く使われている目安は **1 次元あたり約 10 点** （ :math:`10 \\times` 次元数）で、Loeppky, Sacks, and Welch (2009) で提案されています。"
+msgid "A widely used starting point for continuous problems is about **10 points per dimension** (:math:`10 \\times` the number of dimensions). Loeppky, Sacks, and Welch (2009) examined this rule of thumb for computer experiments modeled with a Gaussian process (a common surrogate model) and found it a reasonable size for a first round of runs."
+msgstr "連続値の問題で広く使われている目安は **1 次元あたり約 10 点** （ :math:`10 \\times` 次元数）です。Loeppky, Sacks, and Welch (2009) は、ガウス過程（よく使われるサロゲートモデル）で解析するコンピュータ実験についてこの目安の妥当性を検討し、最初の実験の点の数として妥当だと結論づけています。"
 
 msgid "Treat this as a starting point rather than a strict rule: if each experiment is expensive, you can start with fewer points and add more later with :doc:`augment`; if simulations are cheap or the response changes quickly, more points can help."
 msgstr "これは厳密な規則ではなく、最初の目安として使ってください。1 回の実験コストが大きい場合は少ない点数から始めて後から :doc:`augment` で追加できますし、シミュレーションが軽い場合や応答の変化が激しい場合は点数を増やすと役立ちます。"

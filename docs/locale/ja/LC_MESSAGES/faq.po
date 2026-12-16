@@ -92,11 +92,11 @@ msgstr "パラメータ数が多い場合は、探索空間（JSON）ファイ�
 msgid "How do I reproduce the exact same points later?"
 msgstr "後からまったく同じ点を再現するにはどうすればよいですか？"
 
-msgid "Every randomized call records the **seed** (the starting value of the random number generator) that was used: ``design.seed`` or ``pool.seed`` in Python, and **Effective seed** in the GUI."
-msgstr "乱数を使う呼び出しでは、使用した **シード** （乱数の初期値）が結果に記録されます。Python では ``design.seed`` や ``pool.seed`` に保存され、GUI では **実効シード** として表示されます。"
+msgid "Every randomized call records the **seed** (the starting value of the random number generator) that was used: ``design.seed`` or ``pool.seed`` in Python. In the GUI, the **Generate**, **Compare methods**, and **Augment** tabs show it as **Effective seed**, and the **Select** tab shows the seed of a generated candidate pool in the line that describes the pool."
+msgstr "乱数を使う呼び出しでは、使用した **シード** （乱数の初期値）が結果に記録されます。Python では ``design.seed`` や ``pool.seed`` に保存されます。GUI では、 **生成** 、 **手法の比較** 、 **追加配置** タブに **実効シード** として表示され、 **選択** タブでは生成した候補プールを説明する行にそのシードが表示されます。"
 
-msgid "Pass that same seed back with the same search space, number of points, method, and settings to regenerate the same points in the same ``optiseed``, NumPy, and SciPy environment. Because floating-point results can differ slightly across library versions or operating systems, save a design JSON or points CSV file when you need exact coordinates later."
-msgstr "同じ ``optiseed`` ・NumPy・SciPy の環境で、同じ探索空間、点の数、手法、設定にそのシードを渡せば同じ点を再生成できます。ライブラリのバージョンや OS が異なると浮動小数点の結果がわずかに変わることがあるため、後から厳密に同じ座標が必要な場合は、結果（JSON）や点データ（CSV）としてファイルに保存してください。"
+msgid "Pass that same seed back with the same search space, number of points, method, and settings (plus the same existing points when adding points, or the same constraint when generating a candidate pool) to regenerate the same points in the same ``optiseed``, NumPy, and SciPy environment. Because floating-point results can differ slightly across library versions or operating systems, save a design JSON or points CSV file when you need exact coordinates later."
+msgstr "同じ ``optiseed`` ・NumPy・SciPy の環境で、同じ探索空間、点の数、手法、設定（点を追加する場合は同じ既存の点、候補プールを生成する場合は同じ制約も）とそのシードを渡せば、同じ点を再生成できます。ライブラリのバージョンや OS が異なると浮動小数点の結果がわずかに変わることがあるため、後から厳密に同じ座標が必要な場合は、結果（JSON）や点データ（CSV）としてファイルに保存してください。"
 
 msgid "Note that :func:`~optiseed.api.select` is completely deterministic and does not use a seed. See :doc:`reproducibility`."
 msgstr "なお、 :func:`~optiseed.api.select` は完全に決定的であり、シードを使いません。詳しくは :doc:`reproducibility` を参照してください。"

@@ -1,49 +1,45 @@
 Parameter types
 ===============
 
-Alongside continuous intervals, ``optiseed`` supports integer, discrete numeric,
-categorical, and boolean parameters. Every workflow—:func:`~optiseed.api.sample`,
-:func:`~optiseed.api.augment`, :func:`~optiseed.api.select`,
-:func:`~optiseed.api.evaluate`, constraints, file I/O, and the GUI—handles
-mixed spaces through the same :class:`~optiseed.api.Space` object.
+Alongside continuous ranges, ``optiseed`` supports integer, discrete numeric,
+categorical, and boolean parameters. A search space with at least one parameter
+that is not continuous is called a **mixed space**. Every
+workflow—:func:`~optiseed.api.sample`, :func:`~optiseed.api.augment`,
+:func:`~optiseed.api.select`, :func:`~optiseed.api.evaluate`, constraints, file
+I/O, and the GUI—works with mixed spaces through the same
+:class:`~optiseed.api.Space` object.
 
 The five parameter kinds
 ------------------------
 
-Build a mixed space with :meth:`Space.from_parameters
-<optiseed.api.Space.from_parameters>` using one parameter object per dimension:
+For non-continuous parameters, the values a parameter can take are called its
+**levels**. Choose one parameter class per dimension:
 
 .. list-table::
    :header-rows: 1
-   :widths: 16 28 28 28
+   :widths: 20 42 38
 
    * - Class
-     - Definition & validation
-     - Representation in ``Design.points``
-     - Typed record / CSV value
+     - What it is for
+     - Example
    * - :class:`~optiseed.api.Continuous`
-     - Finite ``lower < upper`` with finite width
-     - Real ``float64`` value
-     - ``float``
+     - Any real number between ``lower`` and ``upper``
+     - ``Continuous("rate", 0.0, 1.0)``
    * - :class:`~optiseed.api.Integer`
-     - Inclusive integer range ``lower < upper``; ``|endpoint| < 2**53`` and
-       ``2`` to ``2**51`` levels
-     - Exact integer stored as ``float64``
-     - ``int`` (decimal integer in CSV)
+     - Whole numbers from ``lower`` to ``upper`` (inclusive)
+     - ``Integer("depth", 1, 5)``
    * - :class:`~optiseed.api.Discrete`
-     - At least two finite numeric ``levels``, strictly increasing in
-       ``float64`` and after linear normalization to ``[0, 1]``
-     - Exact level value stored as ``float64``
-     - ``float``
+     - A fixed list of increasing numbers (at least two levels)
+     - ``Discrete("step", (0.1, 0.2, 1.0))``
    * - :class:`~optiseed.api.Categorical`
-     - At least two distinct non-empty UTF-8 string ``levels`` (subject to the
-       same CSV formula restrictions as dimension names)
-     - Zero-based index ``0, 1, ..., L - 1`` in declaration order
-     - ``str`` (exact label in CSV)
+     - Named text choices with no numeric order (at least two levels)
+     - ``Categorical("solver", ("a", "b", "c"))``
    * - :class:`~optiseed.api.Boolean`
-     - Only ``name`` (two symmetric levels: ``False`` and ``True``)
-     - ``0.0`` for ``False``, ``1.0`` for ``True``
-     - ``bool`` (lowercase ``true`` / ``false`` in CSV)
+     - ``False`` or ``True``
+     - ``Boolean("flag")``
+
+Build a mixed space with :meth:`Space.from_parameters
+<optiseed.api.Space.from_parameters>`:
 
 .. doctest::
 
@@ -60,40 +56,31 @@ Build a mixed space with :meth:`Space.from_parameters
    >>> [type(p).__name__ for p in space.parameters]
    ['Continuous', 'Integer', 'Discrete', 'Categorical', 'Boolean']
 
-Relationship to ``Space(bounds, names)``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Calling ``Space(bounds, names)`` is shorthand for
+:meth:`~optiseed.api.Space.from_parameters` with one
+:class:`~optiseed.api.Continuous` parameter per dimension (and default names
+``("x0", "x1", ...)`` when ``names`` is omitted). Both constructors store the
+ordered tuple on ``space.parameters``, and two spaces compare equal only when
+their parameters—including kinds and level order—match.
 
-The original constructor :class:`~optiseed.api.Space` ``Space(bounds, names)``
-is equivalent to calling :meth:`~optiseed.api.Space.from_parameters` with one
-:class:`~optiseed.api.Continuous` parameter per dimension (including automatic
-naming ``("x0", "x1", ...)`` when ``names`` is omitted). Both constructors
-populate ``space.parameters`` as an immutable tuple in column order, and two
-spaces compare equal only when their ordered parameters—including kinds and
-level order—match:
-
-.. doctest::
-
-   >>> box = optiseed.Space([[0.0, 1.0], [-5.0, 5.0]], ("x", "y"))
-   >>> same = optiseed.Space.from_parameters((
-   ...     optiseed.Continuous("x", 0.0, 1.0),
-   ...     optiseed.Continuous("y", -5.0, 5.0),
-   ... ))
-   >>> box == same
-   True
-
-Points array vs. typed records
+Points array and typed records
 ------------------------------
 
-``Design.points`` (and ``Selection.points``) is always a read-only ``float64``
-NumPy array of shape ``(n_samples, n_dim)``. Continuous, integer, and discrete
-columns store their actual numeric values; categorical columns store zero-based
-indices into ``levels`` in declaration order; boolean columns store ``0.0``
-(``False``) and ``1.0`` (``True``).
+In a generated **design** (a set of points together with its settings and
+**seed**, the starting value of the random number generator), ``design.points``
+(and ``selection.points``) is always a read-only ``float64`` NumPy array of
+shape ``(n_samples, n_dim)``:
+
+- **Continuous, integer, and discrete** parameters hold their real numeric
+  values.
+- **Categorical** parameters hold the 0-based index of the label in declaration
+  order (``0.0``, ``1.0``, ...).
+- **Boolean** parameters hold ``0.0`` for ``False`` and ``1.0`` for ``True``.
 
 To work with Python ``float``, ``int``, ``str``, and ``bool`` values instead of
 numeric codes, use :meth:`~optiseed.api.Design.to_records`,
 :meth:`~optiseed.api.Selection.to_records`, or
-:meth:`~optiseed.api.Space.to_records`, and convert dictionaries back to a
+:meth:`~optiseed.api.Space.to_records`. Convert dictionaries back into a
 ``float64`` array with :meth:`~optiseed.api.Space.from_records`:
 
 .. doctest::
@@ -105,53 +92,34 @@ numeric codes, use :meth:`~optiseed.api.Design.to_records`,
    >>> space.to_records(points) == [row]
    True
 
-``Space.from_records`` validates every key and value strictly and never rounds
-to a nearby level:
+:meth:`~optiseed.api.Space.from_records` checks every key and value strictly
+and never rounds a value to a nearby level:
 
 - Keys must match ``space.names`` exactly (in any order).
-- :class:`~optiseed.api.Integer` requires a Python ``int`` (not ``bool``) within
-  ``[lower, upper]``.
-- :class:`~optiseed.api.Categorical` requires an exact ``str`` in ``levels``.
-- :class:`~optiseed.api.Boolean` requires a Python ``bool``.
-- :class:`~optiseed.api.Continuous` and :class:`~optiseed.api.Discrete` accept
-  finite ``int`` or ``float`` values (not ``bool``); ``Discrete`` values must
-  belong to ``levels``.
+- :class:`~optiseed.api.Integer` values must be Python ``int`` (not ``bool``)
+  within ``[lower, upper]``, and :class:`~optiseed.api.Discrete` values must
+  be a Python ``int`` or ``float`` (not ``bool``) that matches one of
+  ``levels`` exactly.
+- :class:`~optiseed.api.Categorical` values must be an exact label ``str`` in
+  ``levels``, and :class:`~optiseed.api.Boolean` values must be Python ``bool``.
+- :class:`~optiseed.api.Continuous` accepts any finite ``int`` or ``float``
+  (not ``bool``) within ``[lower, upper]``.
 
-When passing raw numeric arrays to functions such as
-:func:`~optiseed.api.augment`, :func:`~optiseed.api.select`, or
-:func:`~optiseed.api.evaluate_points`, ``optiseed`` validates both bounds and
-integrality / level membership and raises :class:`ValueError` on invalid codes.
+Functions that take raw numeric arrays—such as :func:`~optiseed.api.augment`,
+:func:`~optiseed.api.select`, and :func:`~optiseed.api.evaluate_points`—also
+check bounds and valid levels and raise :class:`ValueError` on invalid values.
 
-Unit-cube mapping
-~~~~~~~~~~~~~~~~~
-
-:meth:`~optiseed.api.Space.from_unit_cube` maps continuous columns linearly and
-maps each non-continuous column of ``m`` levels by equal-width bins
-:math:`j = \min(\lfloor m u \rfloor, m - 1)` (with :math:`u = 1` in the last
-bin), so a uniform :math:`u \in [0, 1]` selects every level with equal
-probability :math:`1 / m`—even when numeric levels are unevenly spaced.
-:meth:`~optiseed.api.Space.to_unit_cube` maps level :math:`j` to its bin center
-:math:`(j + 0.5) / m`, so levels round-trip exactly while the position within a
-bin is discarded:
-
-.. doctest::
-
-   >>> unit = space.to_unit_cube(points)
-   >>> bool((space.from_unit_cube(unit) == points).all())
-   True
-
-Finite capacity and unique rows
--------------------------------
+Capacity limit and unique rows
+------------------------------
 
 In a mixed space, :func:`~optiseed.api.sample` and :func:`~optiseed.api.augment`
-always return distinct new rows (and in ``augment``, new rows never duplicate
-existing rows; existing rows are kept as given, including any duplicates).
+always return distinct new rows (and in ``augment``, new rows never repeat
+existing rows).
 
-When *every* column is non-continuous (a finite discrete product), the space
-contains :math:`M = \prod_k m_k` distinct combinations. Requesting more new
-points than remain (:math:`n > M` for ``sample``, or :math:`n_{\text{new}} > M - E`
-for ``augment``, where :math:`E` is the number of distinct existing rows)
-raises :class:`ValueError` before drawing any random numbers:
+When every parameter is non-continuous, the space holds a finite number of
+distinct combinations: the product of the level counts across all parameters.
+Asking for more points than the space can hold—or more new points than remain
+unused when adding points—raises :class:`ValueError`:
 
 .. doctest::
 
@@ -166,27 +134,15 @@ raises :class:`ValueError` before drawing any random numbers:
    ...
    ValueError: expected at most 6 points, got 7. The space has 3 × 2 = 6 distinct combinations.
 
-File formats and compatibility
-------------------------------
+Saving and loading
+------------------
 
-- **Continuous spaces are unchanged.** A space whose columns are all
-  :class:`~optiseed.api.Continuous`—even when built with
-  :meth:`~optiseed.api.Space.from_parameters`—uses the exact same sampling path,
-  fixed-seed points, unversioned space JSON (``{"bounds", "names"}``), schema
-  version 1 design JSON, and float CSV format as before.
-- **Mixed spaces use schema version 2 JSON.** :func:`~optiseed.api.save_space`
-  writes ``{"schema_version": 2, "parameters": [...]}`` and
-  :func:`~optiseed.api.save_design` writes ``"schema_version": 2`` with
-  ``"space": {"parameters": [...]}`` and typed JSON values in ``"points"`` so
-  the file is human-readable without looking up integer codes. Schema version 2
-  files containing only continuous parameters are accepted on load and saved
-  back in the continuous format.
-- **Mixed CSV files are typed.** :func:`~optiseed.api.save_points` writes a
-  header matching ``space.names``, decimal integers for ``Integer``, exact
-  labels for ``Categorical`` (quoted per standard CSV rules when needed,
-  preserving whitespace), lowercase ``true`` / ``false`` for ``Boolean``, and
-  floats for ``Continuous`` and ``Discrete``. :func:`~optiseed.api.load_points`
-  validates each cell against the column's parameter type.
+:func:`~optiseed.api.save_design`, :func:`~optiseed.api.save_points`, and
+:func:`~optiseed.api.save_space` work for mixed spaces just like they do for
+continuous ones. Saved CSV and design JSON files store human-readable integers,
+category labels, and ``true`` / ``false`` values instead of numeric codes, and
+reload back to the same arrays and spaces. Continuous-only spaces keep the same
+file formats as before; see :doc:`reproducibility` for the file format details.
 
 .. doctest::
 

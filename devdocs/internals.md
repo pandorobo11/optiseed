@@ -5,9 +5,9 @@ complexity bounds, benchmark notes, and internal GUI behaviors moved out of
 the user-facing manual (`docs/`). The high-level architecture and module layer
 rules remain in [`devdocs/plan.md`](plan.md).
 
-## 1. JSON design schema and validation
+## 1. JSON and CSV schemas and validation
 
-`Design.to_dict()` / `save_design()` writes schema version 1:
+`Design.to_dict()` / `save_design()` writes schema version 1 for continuous-only spaces:
 
 ```json
 {
@@ -30,6 +30,21 @@ rules remain in [`devdocs/plan.md`](plan.md).
 - When a saved MaxPro design JSON contains `"swap_iterations": null`, loading
   it resolves the swap budget with the same automatic rule used at sampling
   time: `min(max(10 * n_free * n_dim, 1000), 60000)`.
+- **Continuous-only compatibility:** A space whose columns are all `Continuous`
+  (even when built via `Space.from_parameters`) uses the same sampling path,
+  fixed-seed points, unversioned space JSON (`{"bounds", "names"}`), schema
+  version 1 design JSON, and float CSV format.
+- **Mixed-space schema version 2 JSON:** For spaces with any non-continuous
+  parameter, `save_space()` writes `{"schema_version": 2, "parameters": [...]}`
+  and `save_design()` writes `"schema_version": 2` with
+  `"space": {"parameters": [...]}` and typed JSON values in `"points"`. Schema
+  version 2 files containing only continuous parameters are accepted on load
+  and saved back in the continuous format.
+- **Mixed CSV format:** `save_points()` writes a header matching `space.names`,
+  decimal integers for `Integer`, exact labels for `Categorical` (quoted per
+  standard CSV rules when needed, preserving whitespace), lowercase `true` /
+  `false` for `Boolean`, and floats for `Continuous` and `Discrete`.
+  `load_points()` validates each cell against the column's parameter type.
 
 ## 2. Covering radius estimation (`metrics/covering.py`)
 
@@ -76,7 +91,9 @@ rules remain in [`devdocs/plan.md`](plan.md).
 
 - `augment(..., method="maxpro")` excludes pairs of two existing points from
   the objective so existing points sharing a coordinate do not make the
-  objective infinite.
+  objective infinite. Each stage (Stage 1 simulated-annealing swaps and
+  optional Stage 2 L-BFGS-B refinement) is kept only when it improves the
+  objective.
 - New points start from a greedy sequential selection over `100 * n_new`
   uniform candidates (fixed multiplier `AUGMENT_CANDIDATE_RATIO = 100`, not a
   config field), mirroring `MaxProAugment` in the R `MaxPro` package.
@@ -105,8 +122,10 @@ rules remain in [`devdocs/plan.md`](plan.md).
 ### Duplicate avoidance in `augment`
 
 - When a reused seed generates candidates that duplicate existing or already
-  added points (or share a coordinate in `maxpro`), additional batches are
-  drawn from the same generator up to ten retries before raising `ValueError`.
+  added points (or share a coordinate in `maxpro` on continuous-only spaces),
+  additional batches are drawn from the same generator up to ten retries before
+  raising `ValueError` (this can happen, for example, when bounds are so narrow
+  that very few distinct floating-point coordinates exist).
 - Distinctness is checked in the real coordinates of the space (as returned)
   so unit-cube round-trip rounding cannot collapse a distinct candidate onto
   an existing point.
@@ -115,13 +134,21 @@ rules remain in [`devdocs/plan.md`](plan.md).
 
 ### Discrete factor inference for MaxPro selection
 
+- Standard MaxPro becomes infinite whenever two points share an exact
+  coordinate, which happens constantly on discrete grids.
 - `select(..., config=SelectConfig(criterion="maxpro"))` uses the discrete
   numeric factor extension of Joseph, Gul & Ba (2020), eq. (9): a discrete
   dimension $k$ contributes $(|x_{ik} - x_{jk}| + 1 / m_k)^2$ instead of
   $(x_{ik} - x_{jk})^2$, where $m_k$ is its number of distinct levels.
-- A dimension is inferred as discrete when its unit-cube values repeat among
+- In continuous-only spaces, a dimension is inferred as discrete when its
+  unit-cube values repeat among
   the distinct rows of `candidates` and `existing` combined; `m_k` counts the
-  distinct values there (so off-grid `existing` points add levels).
+  distinct values there (so off-grid `existing` points add levels). Dimensions
+  without repeated values use the standard continuous MaxPro formula.
+- In mixed spaces, `select` uses the mixed greedy of Section 6 instead: the
+  discrete factors and their level counts come from the declared parameter
+  kinds, and when every candidate's MaxPro score is infinite the step falls
+  back to the maximin score.
 - This heuristic is discontinuous: a single incidental repeated value switches
   the entire dimension from continuous to discrete. An explicit per-dimension
   override may be added in the future.
@@ -133,8 +160,18 @@ rules remain in [`devdocs/plan.md`](plan.md).
 
 ### Tie-breaking tolerances and complexity
 
-- Scores within `1e-9` count as ties (ties go to the smallest candidate
-  index):
+- When no `existing` points are provided, the first selected point is the
+  candidate closest to the center of the unit cube. In mixed spaces the
+  distance to the center uses the numeric columns only; with no numeric
+  columns, the first distinct candidate is chosen.
+- Duplicate candidates and candidates equal to an `existing` point are skipped
+  before selection (for duplicate candidates, only the first occurrence is
+  kept).
+- Scores within `1e-9` count as ties:
+  - Ties go to the candidate with the smallest row index. With `"maximin"` in a
+    space that has both numeric and categorical/boolean columns, tied scores
+    are broken first in favor of the larger mixed distance $D$ (see Section 6),
+    then by smallest row index.
   - For initial center selection and `"maximin"`, the tolerance is relative
     and applies to *squared* Euclidean distances.
   - For `"maxpro"`, scores are compared in log space, so the tolerance is
@@ -159,10 +196,25 @@ rules remain in [`devdocs/plan.md`](plan.md).
   an input row or intermediate result marks the row infeasible, even under
   `not` or inside an unused branch of `or`. Infinities follow NumPy comparison
   rules.
-- `feasible_candidates` evaluates scrambled Sobol' points in power-of-two
-  batches up to 1024 rows. `pool.n_evaluated` and `pool.feasible_fraction`
-  include all rows of the final batch, even when extra feasible rows in that
-  batch were truncated.
+- When the space has at least one continuous dimension, `feasible_candidates`
+  filters scrambled Sobol' points in power-of-two batches up to 1024 rows, up
+  to `max_candidates` (default `2**20`), skipping repeated feasible rows in
+  mixed spaces. `pool.n_evaluated` and `pool.feasible_fraction` include all
+  rows of the final batch, even when extra feasible rows in that batch were
+  truncated.
+- When every column is non-continuous (a finite discrete product of size
+  $M = \prod_k m_k$), `feasible_candidates` samples distinct combinations
+  without replacement up to `min(M, max_candidates)`.
+- When too few feasible points are found, `feasible_candidates` raises
+  `ValueError`:
+  - Continuous-only spaces report the accepted count, evaluated count, and
+    observed feasible fraction.
+  - Mixed spaces report counts (`evaluated`, `accepted`, and `unique`) and
+    whether the finite space or the evaluation budget was exhausted.
+  - When a finite discrete product is exhausted and some feasible combinations
+    were found, the message states the largest request that can succeed; if the
+    constraint rejected some combinations, it also notes whether relaxing it
+    helps (and if none are feasible, it asks the user to relax the constraint).
 
 ## 5. GUI internals (`gui/`)
 
@@ -241,3 +293,75 @@ rules remain in [`devdocs/plan.md`](plan.md).
   hostname and valid port (`1..65535`). Users may also set `OPTISEED_DOCS_URL`
   manually before starting `optiseed-gui` to point links at hosted docs when
   no local manual is found.
+
+## 6. Mixed parameter spaces (`core/space.py`, `core/_mixed.py`, `strategies/_mixed.py`)
+
+### Parameter numeric and label limits
+
+- `Continuous`: finite `lower < upper` with finite width (`0 < upper - lower < inf`).
+- `Integer`: inclusive integer range `lower < upper` with `|endpoint| < 2**53`
+  and `2` to `2**51` levels (`2 <= upper - lower + 1 <= 2**51`).
+- `Discrete`: at least two finite numeric `levels`, strictly increasing both in
+  `float64` and after linear normalization `(v - levels[0]) / (levels[-1] - levels[0])`
+  to `[0, 1]`.
+- `Categorical`: at least two distinct non-empty UTF-8 string `levels`, subject
+  to the same CSV formula restrictions as dimension names.
+- `Boolean`: two symmetric levels (`False` and `True`).
+
+### Unit-cube bin mapping and binary-grid bias
+
+- `Space.from_unit_cube` maps continuous columns linearly and maps each
+  non-continuous column of $m$ levels by equal-width bins
+  $j = \min(\lfloor m u \rfloor, m - 1)$ (with $u = 1$ in the last bin), so a
+  uniform $u \in [0, 1]$ selects every level with equal probability $1 / m$—even
+  when numeric levels are unevenly spaced.
+- `Space.to_unit_cube` maps level $j$ to its bin center $(j + 0.5) / m$, so
+  levels round-trip exactly while the position within a bin is discarded.
+- On binary grids (Sobol' and PCG64), level counts per bin differ by at most 1
+  for $m \le 2^{20}$ (relative bias at most $2^{-10}$ on the 30-bit Sobol'
+  grid); larger integer ranges ($m > 2^{20}$) draw extra PCG64 digits for exact
+  equal probability on a uniform grid.
+- A short unscrambled Sobol' prefix need not have uniform level counts; equal
+  probability is a property of the coordinate mapping, not of every finite
+  sample.
+- When every column is non-continuous, candidate pools and the Sobol' fallback
+  draw uniformly from the combinations not used yet, so level frequencies
+  follow the remaining combinations (for example, in `Boolean` × `Integer(0, 2)`
+  with existing rows `(False, 0)` and `(False, 1)`, most remaining combinations
+  have `True`). Criterion-driven methods (`"gfp"`, `"best-candidate"`,
+  `"maxpro"`) then score candidates by their criterion, which can strongly
+  favor certain levels (such as points farther from existing points).
+
+### Method internals in mixed spaces
+
+- **`"lhs"`:** For each non-continuous column with $m$ levels and $n = qm + r$,
+  `"lhs"` assigns $q + 1$ points to $r$ randomly chosen levels and $q$ points
+  to the rest (so level counts differ by at most 1, and $n < m$ has no repeated
+  levels). Continuous columns keep exact one-point-per-stratum coverage in
+  latent unit-cube coordinates (though extremely narrow floating-point bounds
+  can collapse adjacent strata after scaling). `random-cd` runs before
+  discretization; on finite discrete products, duplicate rows are repaired
+  without losing level balance.
+- **`"sobol"`:** Low-discrepancy balance is not guaranteed for non-power-of-two
+  level counts or after deduplication or fallback to unused combinations on a
+  finite discrete product.
+- **`"gfp"`, `"best-candidate"`, and `select` (`"maximin"`):** Score candidates
+  in returned coordinates using the mixed Euclidean distance $D$ (normalized
+  numeric gaps and mismatch `1` for categorical and boolean columns). When the
+  space has both numeric and categorical/boolean columns, $D$ alone would let
+  points with different levels repeat the same numeric values. Each candidate
+  is therefore scored by $\min(D_{\text{nearest}}, \kappa N_{\text{nearest}})$,
+  where $N_{\text{nearest}}$ is its nearest distance over numeric columns only
+  and $\kappa = 1.5 \min(T, n)^{1/p}$, with $T$ categorical/boolean level
+  combinations, $p$ numeric columns, and $n$ points in the final design
+  (including existing points). Ties go to the larger $D$. This keeps the
+  numeric projection of the whole design space-filling—as in optimal sliced
+  Latin hypercube designs (Ba, Myers, and Brenneman 2015)—at the cost of a
+  slightly smaller `min_distance` and a slightly larger `covering_radius`,
+  since both metrics measure $D$. On finite discrete products, candidate pools
+  are drawn without replacement up to the remaining capacity.
+- **`"maxpro"`:** Starts from a balanced mixed LHS (or greedy MaxPro
+  initialization in `augment`), optimizes the mixed MaxPro criterion of Joseph,
+  Gul, and Ba (2020) by column swaps that reject duplicate rows, and runs
+  Stage 2 L-BFGS-B refinement on continuous columns only (skipped when there
+  are no continuous columns).

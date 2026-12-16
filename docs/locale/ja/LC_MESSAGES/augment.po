@@ -12,64 +12,64 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 msgid "Adding points to an existing set"
-msgstr "既存点への追加配置"
+msgstr "既存の点への点の追加"
 
-msgid ":func:`~optiseed.api.augment` adds ``n_new`` space-filling points around points you already have—such as completed experiments, hand-picked settings, results from another tool, or an earlier ``optiseed`` design. Your existing points stay unchanged, and the new points fill the open gaps around them."
-msgstr ":func:`~optiseed.api.augment` は、完了済みの実験、手動で選んだ設定、他ツールの結果、あるいは以前の ``optiseed`` の計画など、すでにお持ちの既存点の周囲に ``n_new`` 個の空間充填点を追加配置します。既存点は変更されず、新しい点がその周囲の空き領域を埋めるように配置されます。"
+msgid ":func:`~optiseed.api.augment` adds ``n_new`` **space-filling** points (points spread evenly over the whole search space) around points you already have—such as completed experiments, hand-picked settings, results from another tool, or an earlier ``optiseed`` **design** (a generated set of points together with its settings and seed). Your existing points stay unchanged, and the new points fill the open gaps around them."
+msgstr ":func:`~optiseed.api.augment` は、完了済みの実験、手作業で選んだ条件、ほかのツールの結果、あるいは以前 ``optiseed`` で生成した点など、すでに手元にある点の周りに、探索空間全体にむらなく広がるように（ **空間充填** ）新しい点を ``n_new`` 点追加します。既存の点は変更されず、その周りの空いた場所を新しい点が埋めます。"
 
 msgid "Pass at least one finite existing point inside the bounds of ``space``, with shape ``(n_existing, n_dim)``; duplicate existing points are allowed. You can load existing points from a CSV file with :func:`~optiseed.api.load_points` (its header must match the dimension names of ``space``)."
-msgstr "``space`` の範囲内に収まる有限値の既存点を少なくとも 1 点、形状 ``(n_existing, n_dim)`` で渡してください（重複する既存点も許容されます）。既存点は :func:`~optiseed.api.load_points` で CSV ファイルから読み込むこともできます（ヘッダーは ``space`` の次元名と一致している必要があります）。"
+msgstr "``space`` の範囲内に収まる有限値の既存の点を少なくとも 1 点、形状 ``(n_existing, n_dim)`` で渡してください（重複する既存の点も許容されます）。既存の点は :func:`~optiseed.api.load_points` で CSV ファイルから読み込むこともできます（ヘッダーは ``space`` の次元名と一致している必要があります）。"
 
-msgid "The returned :class:`~optiseed.api.Design` contains all points—the existing ones first (unchanged as ``float64``), followed by the newly generated ones— and records ``n_existing``. Calling :func:`~optiseed.api.evaluate` scores the combined point set."
-msgstr "返される :class:`~optiseed.api.Design` にはすべての点が含まれ、先頭に既存点（ ``float64`` として変更なし）、その後に新しく生成された点が並び、 ``n_existing`` が記録されます。 :func:`~optiseed.api.evaluate` を呼び出すと、結合された点集合全体が評価されます。"
+msgid "The returned :class:`~optiseed.api.Design` contains all points—the existing ones first (unchanged as ``float64``), followed by the newly generated ones—and records ``n_existing``. Calling :func:`~optiseed.api.evaluate` scores the combined points."
+msgstr "返される :class:`~optiseed.api.Design` には、先頭に既存の点（ ``float64`` のまま変更なし）、続けて新しく生成した点が入っており、 ``n_existing`` に既存の点の数が記録されます。 :func:`~optiseed.api.evaluate` を呼ぶと、既存の点と新しい点を合わせた全体の品質を評価できます。"
 
 msgid "Supported methods"
 msgstr "対応手法"
 
-msgid "``augment`` supports ``\"gfp\"``, ``\"best-candidate\"``, and ``\"maxpro\"`` (:func:`~optiseed.api.list_augment_methods`), using the same config types and defaults as :func:`~optiseed.api.sample`. All three scale existing points to the unit cube first so every dimension counts equally."
-msgstr "``augment`` は ``\"gfp\"`` 、 ``\"best-candidate\"`` 、 ``\"maxpro\"`` の 3 手法に対応しており（ :func:`~optiseed.api.list_augment_methods` ）、 :func:`~optiseed.api.sample` と同じ設定クラスおよびデフォルト値を使用します。いずれの手法も、各次元が均等に扱われるよう、まず既存点を単位超立方体へスケーリングします。"
+msgid ":func:`~optiseed.api.augment` supports ``\"gfp\"``, ``\"best-candidate\"``, and ``\"maxpro\"`` (:func:`~optiseed.api.list_augment_methods`), using the same config types and defaults as :func:`~optiseed.api.sample`. All three scale existing points to ``[0, 1]`` (0–1 normalized coordinates) first so every dimension counts equally."
+msgstr ":func:`~optiseed.api.augment` は ``\"gfp\"`` 、 ``\"best-candidate\"`` 、 ``\"maxpro\"`` の 3 手法に対応しており（ :func:`~optiseed.api.list_augment_methods` ）、 :func:`~optiseed.api.sample` と同じ設定クラスとデフォルトを使います。いずれの手法でも、すべての次元を対等に扱うため、最初に既存の点を ``[0, 1]`` （0〜1 に正規化した座標）へ変換します。"
 
 msgid "``\"gfp\"``"
 msgstr "``\"gfp\"``"
 
-msgid "Draws a pool of ``candidate_ratio * n_new`` random candidates and repeatedly picks the candidate farthest from its nearest existing or already added point."
-msgstr "``candidate_ratio * n_new`` 個のランダムな候補点からなるプールを生成し、既存点および追加済みの点のうち最も近い点からの距離が最大となる候補点を繰り返し選択します。"
+msgid "Draws a random pool of ``candidate_ratio * n_new`` candidates (fewer when a finite space has fewer unused combinations left) and repeatedly picks the one farthest from its nearest existing or already added point."
+msgstr "``candidate_ratio * n_new`` 個の候補点をランダムに生成して候補プールを作り（有限の探索空間で未使用の組み合わせがそれより少ない場合は、その数までになります）、既存の点および追加済みの点から最も離れた候補点を繰り返し選びます。"
 
 msgid "``\"best-candidate\"``"
 msgstr "``\"best-candidate\"``"
 
-msgid "Places each new point by drawing fresh random candidates (scaling with the number of points placed so far) and keeping the one farthest from its nearest existing or added point."
-msgstr "新しい点を 1 点配置するたびに新たなランダム候補点を生成し（配置済みの点数に応じて候補数を増やします）、既存点および追加済みの点のうち最も近い点から最も遠い候補点を採用します。"
+msgid "Places each new point by drawing fresh random candidates (more as the number of placed points grows) and keeping the one farthest from its nearest existing or added point. For both ``\"gfp\"`` and ``\"best-candidate\"``, \"farthest\" in a space that mixes numeric and categorical or boolean parameters also takes the numeric parameters alone into account (see :ref:`choosing-mixed-spaces`)."
+msgstr "新しい点を 1 つ置くたびにランダムな候補点を新しく引き（配置済みの点が増えるほど候補数も増えます）、既存の点および追加済みの点から最も離れた候補点を採用します。 ``\"gfp\"`` と ``\"best-candidate\"`` のどちらも、数値パラメータとカテゴリ・真偽値パラメータが混在する探索空間では、数値パラメータだけで測った距離も考慮して「最も離れた」点を判断します（ :ref:`choosing-mixed-spaces` を参照）。"
 
 msgid "``\"maxpro\"``"
 msgstr "``\"maxpro\"``"
 
-msgid "Minimizes the MaxPro criterion over the new points while holding the existing points fixed. Pairs of two existing points do not affect the objective, so existing points on a grid (sharing coordinates) work cleanly. It starts with a greedy placement of the new points, then runs Stage 1 simulated-annealing swaps (``swap_iterations``) and optional Stage 2 continuous refinement (``continuous``, ``max_iterations``), keeping each stage only when it improves the score (see :doc:`methods/maxpro`)."
-msgstr "既存点を固定したまま、新しい点について MaxPro 基準を最小化します。既存点同士のペアは目的関数に影響しないため、格子上にある既存点（座標を共有する点）でも問題なく動作します。最初に新しい点を貪欲に配置し、続けて第 1 段階のアニーリング（焼きなまし法）によるスワップ（ ``swap_iterations`` ）と、オプションの第 2 段階の連続最適化（ ``continuous`` 、 ``max_iterations`` ）を実行し、スコアが改善した場合のみ各段階の結果を採用します（ :doc:`methods/maxpro` を参照）。"
+msgid "Places the new points and keeps improving them together while existing points stay fixed, keeping points spread out across every combination of parameters (see :doc:`methods/maxpro`). Existing points on a grid (sharing coordinates) work cleanly."
+msgstr "既存の点を固定したまま新しい点を配置してまとめて改善し続け、どのパラメータの組み合わせで見ても点が広がるようにします（ :doc:`methods/maxpro` を参照）。格子上にある既存の点（座標が重なる点）も問題なく扱えます。"
 
-msgid "New points never duplicate existing points or each other (and for ``\"maxpro\"``, never share a coordinate with them). If ``optiseed`` cannot find enough distinct points after extra draws—for example, when bounds are so narrow that very few floating-point coordinates exist—``augment`` raises :class:`ValueError`."
-msgstr "新しい点が既存点や他の新しい点と重複することはありません（ ``\"maxpro\"`` ではいずれの座標値も共有しません）。範囲が極端に狭く表現可能な浮動小数点座標がほとんど存在しない場合など、 ``optiseed`` が追加の試行を行っても十分な数の相異なる点を見つけられないときは、 ``augment`` は :class:`ValueError` を送出します。"
+msgid "New points never duplicate existing points or each other (and in continuous-only spaces, ``\"maxpro\"`` also avoids sharing a coordinate with them)."
+msgstr "新しい点は既存の点とも、新しい点どうしとも重複しません（連続値のみの探索空間では、 ``\"maxpro\"`` は座標値の一致も避けます）。"
 
 msgid "Why not Sobol' or Latin hypercube?"
-msgstr "Sobol' や LHS に対応していない理由"
+msgstr "Sobol' や Latin hypercube（LHS）に対応していない理由"
 
-msgid "``augment`` rejects ``\"sobol\"`` and ``\"lhs\"`` with :class:`ValueError`. Both methods get their quality from global structure across the entire design: a Sobol' sequence balances the whole sequence from the start, and a Latin hypercube places exactly one point in each of ``n`` equal intervals per dimension. Points added around an arbitrary existing set cannot preserve either structure, so ``\"gfp\"``, ``\"best-candidate\"``, and ``\"maxpro\"`` are the right choices instead."
-msgstr "``augment`` は ``\"sobol\"`` と ``\"lhs\"`` に対して :class:`ValueError` を送出します。両手法は計画全体の大域的な構造から品質を得ているためです。Sobol' 列は最初から列全体のバランスを保つように構成され、ラテン超方格は各次元の ``n`` 個の等幅な層にそれぞれちょうど 1 点を配置します。任意の既存点の周囲に点を追加してもこれらの構造は維持できないため、代わりに ``\"gfp\"`` 、 ``\"best-candidate\"`` 、または ``\"maxpro\"`` を使用してください。"
+msgid ":func:`~optiseed.api.augment` rejects ``\"sobol\"`` and ``\"lhs\"`` with :class:`ValueError`. Both methods get their quality from global structure across the entire set of points: a Sobol' sequence balances the whole sequence from the start, and a Latin hypercube places exactly one point in each of ``n`` equal intervals per dimension. Points added around an arbitrary existing set cannot preserve either structure, so ``\"gfp\"``, ``\"best-candidate\"``, and ``\"maxpro\"`` are the right choices instead."
+msgstr ":func:`~optiseed.api.augment` は ``\"sobol\"`` と ``\"lhs\"`` を指定すると :class:`ValueError` を送出します。どちらの手法も点群全体の構造によって品質を保っています。Sobol' 列は列の先頭から全体のバランスを取っており、Latin hypercube（LHS）は各次元の ``n`` 個の等幅区間に 1 点ずつ配置します。任意の既存の点の周りに点を追加してもこれらの構造は保てないため、代わりに ``\"gfp\"`` 、 ``\"best-candidate\"`` 、 ``\"maxpro\"`` を使います。"
 
 msgid "Extending a Sobol' design from optiseed"
-msgstr "optiseed で生成した Sobol' 計画を拡張する方法"
+msgstr "optiseed で生成した Sobol' の点を増やす方法"
 
-msgid "If your existing points came from :func:`~optiseed.api.sample` with ``\"sobol\"``, you do not need ``augment``. Call :func:`~optiseed.api.sample` again with ``n + m`` points using the exact same space, config, and seed. Because the sequence prefix does not change, the first ``n`` points remain identical (whether ``scramble`` is ``True`` or ``False``):"
-msgstr "既存点が ``\"sobol\"`` を用いた :func:`~optiseed.api.sample` で生成されたものであれば、 ``augment`` を使う必要はありません。まったく同じ探索空間、設定、シードを用いて ``n + m`` 点で :func:`~optiseed.api.sample` を再度呼び出してください。点列の先頭部分は変化しないため、最初の ``n`` 点はそのまま一致します（ ``scramble`` が ``True`` でも ``False`` でも同様です）。"
+msgid "If your existing points came from :func:`~optiseed.api.sample` with ``\"sobol\"``, you do not need ``augment``. Call :func:`~optiseed.api.sample` again with ``n + m`` points using the exact same space, config, and **seed** (the starting value of the random number generator). Because the sequence prefix does not change, the first ``n`` points remain identical (whether ``scramble`` is ``True`` or ``False``):"
+msgstr "既存の点が :func:`~optiseed.api.sample` の ``\"sobol\"`` で生成したものなら、 ``augment`` は不要です。まったく同じ探索空間・設定・ **シード** （乱数の初期値）のまま、点の数を ``n + m`` にして :func:`~optiseed.api.sample` をもう一度呼び出してください。列の先頭部分は変わらないため、最初の ``n`` 点はそのまま一致します（ ``scramble`` が ``True`` でも ``False`` でも同じです）。"
 
 msgid "Sobol' balance is strongest when the total number of points is a power of two (see :doc:`methods/sobol`)."
-msgstr "Sobol' の均等性が最も高くなるのは、総点数が 2 のべき乗のときです（ :doc:`methods/sobol` を参照）。"
+msgstr "Sobol' のバランスが最も良くなるのは、合計の点の数が 2 のべき乗のときです（ :doc:`methods/sobol` を参照）。"
 
 msgid "Reproducibility"
 msgstr "再現性"
 
-msgid "All randomness comes from one PCG64 generator built from the effective seed, recorded in ``design.seed``. Calling ``augment`` again with the same existing points, count of new points, method, config, and seed reproduces the design under the same ``optiseed``, NumPy, and SciPy versions and environment (see :doc:`reproducibility`):"
-msgstr "すべての乱数処理は実効シードから構築された単一の PCG64 生成器によって行われ、実効シードは ``design.seed`` に記録されます。同じ既存点、追加点数、手法、設定、シードで ``augment`` を再実行すると、同一の ``optiseed`` 、NumPy、SciPy バージョンおよび環境下で同じ計画が再現されます（ :doc:`reproducibility` を参照）。"
+msgid "All randomness comes from one PCG64 generator built from the seed used, recorded in ``design.seed``. Calling :func:`~optiseed.api.augment` again with the same existing points, count of new points, method, config, and seed reproduces the design under the same ``optiseed``, NumPy, and SciPy versions and environment (see :doc:`reproducibility`):"
+msgstr "乱数はすべて、 ``design.seed`` に記録される使用したシードから作成した 1 つの PCG64 生成器から得られます。同じ ``optiseed`` ・NumPy・SciPy のバージョンと環境で、同じ既存の点・新しい点の数・手法・設定・シードを渡して :func:`~optiseed.api.augment` を再び呼ぶと、同じ結果を再現できます（ :doc:`reproducibility` を参照）。"
 
 msgid "References"
 msgstr "参考文献"

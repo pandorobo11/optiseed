@@ -193,6 +193,8 @@ def test_compare_tab_in_japanese(media: list[MemoryMediaFileStorage]) -> None:
     assert _download(media, "compare_download_metrics", app) == (
         comparison.metrics_csv(result)
     )
+    assert app.selectbox(key="compare:x").label == "x 軸"
+    assert app.selectbox(key="compare:y").label == "y 軸"
     # A one-dimensional comparison shows histograms.
     app.selectbox(key="compare:y").set_value(0).run()
     assert "手法ごとの、範囲全体での width のヒストグラムです。" in _texts(

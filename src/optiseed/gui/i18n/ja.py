@@ -232,7 +232,7 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.about_method": "{method} について",
     "docs.topic.home": "ホーム",
     "docs.topic.getting_started": "はじめに",
-    "docs.topic.gui": "グラフィカルインターフェース（GUI）",
+    "docs.topic.gui": "GUI",
     "docs.topic.methods": "サンプリング手法",
     "docs.topic.choosing": "手法の選び方",
     "docs.topic.method": "手法: {method}",
@@ -339,6 +339,8 @@ MESSAGES: Final[dict[str, str]] = {
         "グラフには 1 回目の試行（シード {seed}）で生成した点を表示しています。"
     ),
     "compare.histograms": "手法ごとの、範囲全体での {name} のヒストグラムです。",
+    "compare.x_axis": "x 軸",
+    "compare.y_axis": "y 軸",
     "compare.shown_points": (
         "応答性のため、散布図には各手法 {total} 点のうち {shown} 点を表示して"
         "います。品質指標はすべての点を使います。"
@@ -510,5 +512,21 @@ MESSAGES: Final[dict[str, str]] = {
     "select.download.indices": "選択した index をダウンロード（CSV）",
     "select.download.all": "既存の点と選択した点をダウンロード（CSV）",
     "select.download.pool": "候補プールをダウンロード（CSV）",
+    "cli.help": (
+        "使い方: optiseed-gui [--lang {{{languages}}}] [streamlit run のオプション]\n"
+        "\n"
+        "optiseed の GUI をブラウザで起動します。\n"
+        "\n"
+        "オプション:\n"
+        "  --lang {{{languages}}}  ページの言語を英語（en）または日本語（ja）に\n"
+        "                  します（{env} を設定します）。\n"
+        "                  指定しない場合は、URL の ?lang=、{env}、\n"
+        "                  ブラウザの言語（ja* なら日本語、それ以外は英語）\n"
+        "                  の順に決まります。サイドバーの「Language / 言語」で\n"
+        "                  いつでも切り替えられます。\n"
+        "\n"
+        "ほかのオプションはすべて `streamlit run` に渡されます。続いて\n"
+        "streamlit run のヘルプ（英語）を表示します。\n"
+    ),
 }
 """Japanese text of every GUI message key."""

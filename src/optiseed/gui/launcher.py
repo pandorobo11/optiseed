@@ -40,22 +40,73 @@ CHECKOUT_DOCS_DIR = Path(__file__).resolve().parents[3] / "docs" / "_build" / "h
 LANGUAGE_OPTION = "--lang"
 """Command-line option of ``optiseed-gui`` choosing the page's language."""
 
-HELP_TEXT = f"""\
-usage: optiseed-gui [--lang {{{",".join(i18n.LANGUAGES)}}}] [streamlit run options]
+LOCALE_ENVS = ("LC_ALL", "LC_MESSAGES", "LANG")
+"""Locale environment variables, by precedence, that choose the help's language."""
 
-Launch the optiseed GUI in the browser.
 
-options:
-  --lang {{{",".join(i18n.LANGUAGES)}}}  language of the page: English (en) or Japanese
-                  (ja). Sets {i18n.LANGUAGE_ENV}. Without it, the
-                  page follows ?lang= in the URL, then
-                  {i18n.LANGUAGE_ENV}, then the browser's language
-                  (Japanese for ja*, English otherwise). The sidebar
-                  selector "Language / 言語" switches it at any time.
+def help_language(
+    language: i18n.Language | None, environ: Mapping[str, str]
+) -> i18n.Language:
+    """Return the language of ``optiseed-gui --help``.
 
-Every other option is passed on to `streamlit run`, whose help follows.
-"""
-"""Text printed before ``streamlit run``'s help by ``optiseed-gui --help``."""
+    The first source with a valid value wins, in this order: the ``--lang``
+    option, the :data:`~optiseed.gui.i18n.LANGUAGE_ENV` environment variable,
+    and the terminal's locale (the first set variable of :data:`LOCALE_ENVS`;
+    Japanese when it starts with ``ja``). Otherwise the help is in English.
+
+    Parameters
+    ----------
+    language : {"en", "ja"} or None
+        Value of the ``--lang`` option, if given.
+    environ : mapping of str to str
+        Environment variables, such as :data:`os.environ`.
+
+    Returns
+    -------
+    {"en", "ja"}
+        The language of the help text.
+
+    Examples
+    --------
+    >>> help_language(None, {"LANG": "ja_JP.UTF-8"})
+    'ja'
+    >>> help_language("en", {"LANG": "ja_JP.UTF-8"})
+    'en'
+    >>> help_language(None, {"LC_ALL": "C", "LANG": "ja_JP.UTF-8"})
+    'en'
+    """
+    locale = next((environ[name] for name in LOCALE_ENVS if environ.get(name)), None)
+    return i18n.resolve_language(
+        selected=language, environment=environ.get(i18n.LANGUAGE_ENV), locale=locale
+    )
+
+
+def help_text(language: i18n.Language) -> str:
+    """Return the text printed before ``streamlit run``'s help by ``--help``.
+
+    Parameters
+    ----------
+    language : {"en", "ja"}
+        Language of the text (see :func:`help_language`).
+
+    Returns
+    -------
+    str
+        The usage and options of ``optiseed-gui``.
+
+    Examples
+    --------
+    >>> "--lang {en,ja}" in help_text("en")
+    True
+    >>> help_text("ja").startswith("使い方: optiseed-gui")
+    True
+    """
+    return i18n.translate(
+        language,
+        "cli.help",
+        languages=",".join(i18n.LANGUAGES),
+        env=i18n.LANGUAGE_ENV,
+    )
 
 
 def parse_language_option(args: list[str]) -> tuple[i18n.Language | None, list[str]]:

@@ -269,6 +269,34 @@ def test_wants_help_ignores_the_page_arguments(args: list[str], expected: bool) 
 def test_help_text_describes_language_option() -> None:
     assert launcher.wants_help(["-h"]) and launcher.wants_help(["x", "--help"])
     assert not launcher.wants_help(["--server.port", "8502"])
-    assert "--lang {en,ja}" in launcher.HELP_TEXT
-    assert "OPTISEED_GUI_LANGUAGE" in launcher.HELP_TEXT
-    assert "Language / 言語" in launcher.HELP_TEXT
+    for language in ("en", "ja"):
+        text = launcher.help_text(language)
+        assert "--lang {en,ja}" in text
+        assert text.count("OPTISEED_GUI_LANGUAGE") == 2
+        assert "Language / 言語" in text
+    assert launcher.help_text("en").startswith("usage: optiseed-gui")
+    assert launcher.help_text("ja").startswith("使い方: optiseed-gui")
+
+
+@pytest.mark.parametrize(
+    ("language", "environ", "expected"),
+    [
+        (None, {}, "en"),
+        (None, {"LANG": "ja_JP.UTF-8"}, "ja"),
+        (None, {"LANG": "en_US.UTF-8"}, "en"),
+        # LC_ALL, then LC_MESSAGES, override LANG; empty values are unset.
+        (None, {"LC_ALL": "C", "LANG": "ja_JP.UTF-8"}, "en"),
+        (None, {"LC_MESSAGES": "ja_JP.UTF-8", "LANG": "C"}, "ja"),
+        (None, {"LC_ALL": "C", "LC_MESSAGES": "ja_JP.UTF-8"}, "en"),
+        (None, {"LC_ALL": "", "LANG": "ja_JP.UTF-8"}, "ja"),
+        # The page's language variable, then --lang, override the locale.
+        (None, {"OPTISEED_GUI_LANGUAGE": "en", "LANG": "ja_JP.UTF-8"}, "en"),
+        (None, {"OPTISEED_GUI_LANGUAGE": "fr", "LANG": "ja_JP.UTF-8"}, "ja"),
+        ("ja", {"OPTISEED_GUI_LANGUAGE": "en"}, "ja"),
+        ("en", {"LANG": "ja_JP.UTF-8"}, "en"),
+    ],
+)
+def test_help_language(
+    language: str | None, environ: dict[str, str], expected: str
+) -> None:
+    assert launcher.help_language(language, environ) == expected  # type: ignore[arg-type]

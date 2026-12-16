@@ -237,7 +237,7 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.about_method": "About {method}",
     "docs.topic.home": "Home",
     "docs.topic.getting_started": "Getting started",
-    "docs.topic.gui": "Graphical interface",
+    "docs.topic.gui": "GUI",
     "docs.topic.methods": "Sampling methods",
     "docs.topic.choosing": "Choosing a method",
     "docs.topic.method": "Method: {method}",
@@ -347,6 +347,8 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "compare.plots_repeat": "The plots show the points of repeat 1 (seed {seed}).",
     "compare.histograms": "Histograms of {name} over its bounds, one per method.",
+    "compare.x_axis": "x axis",
+    "compare.y_axis": "y axis",
     "compare.shown_points": (
         "Showing {shown} of {total} points per method in scatter plots for "
         "responsiveness; metrics use all points."
@@ -524,5 +526,20 @@ MESSAGES: Final[dict[str, str]] = {
     "select.download.indices": "Download selected indices (CSV)",
     "select.download.all": "Download existing and selected points (CSV)",
     "select.download.pool": "Download candidate pool (CSV)",
+    "cli.help": (
+        "usage: optiseed-gui [--lang {{{languages}}}] [streamlit run options]\n"
+        "\n"
+        "Launch the optiseed GUI in the browser.\n"
+        "\n"
+        "options:\n"
+        "  --lang {{{languages}}}  language of the page: English (en) or Japanese\n"
+        "                  (ja). Sets {env}. Without it, the\n"
+        "                  page follows ?lang= in the URL, then\n"
+        "                  {env}, then the browser's language\n"
+        "                  (Japanese for ja*, English otherwise). The sidebar\n"
+        '                  selector "Language / 言語" switches it at any time.\n'
+        "\n"
+        "Every other option is passed on to `streamlit run`, whose help follows.\n"
+    ),
 }
 """English text of every GUI message key."""

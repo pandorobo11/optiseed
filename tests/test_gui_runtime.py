@@ -59,7 +59,7 @@ def test_single_new_point_skips_annealing_when_augmenting() -> None:
     # Sampling a single point returns it as drawn, whatever the budget.
     many = api.MaxProConfig(swap_iterations=1_000_000)
     assert runtime.estimate_maxpro_seconds(1, 6, many) == 0.0
-    assert runtime.maxpro_warning(1, 6, {"swap_iterations": 1_000_000}) is None
+    assert runtime.maxpro_slow_estimate(1, 6, {"swap_iterations": 1_000_000}) is None
 
 
 def test_strategy_constants_match_library() -> None:
@@ -137,52 +137,35 @@ def test_warning_threshold_boundary() -> None:
     config = api.MaxProConfig()
     seconds = runtime.estimate_maxpro_seconds(1000, 6, config)
     values = {"continuous": True}
-    assert runtime.maxpro_warning(1000, 6, values, threshold=seconds) is None
-    message = runtime.maxpro_warning(1000, 6, values, threshold=seconds * 0.999)
-    assert message is not None
-    assert runtime.format_seconds(seconds) in message
-    assert "varies by machine" in message
-    assert "turn off continuous" in message
+    assert runtime.maxpro_slow_estimate(1000, 6, values, threshold=seconds) is None
+    estimate = runtime.maxpro_slow_estimate(1000, 6, values, threshold=seconds * 0.999)
+    assert estimate == runtime.SlowEstimate(seconds, continuous=True)
 
 
 def test_default_threshold() -> None:
-    assert runtime.maxpro_warning(1000, 6, {}) is None
-    assert runtime.maxpro_warning(1500, 6, {}) is not None
-    assert runtime.maxpro_warning(200, 6, {}) is None
-    assert runtime.maxpro_warning(1500, 6, {"continuous": False}) is None
+    assert runtime.maxpro_slow_estimate(1000, 6, {}) is None
+    assert runtime.maxpro_slow_estimate(1500, 6, {}) is not None
+    assert runtime.maxpro_slow_estimate(200, 6, {}) is None
+    assert runtime.maxpro_slow_estimate(1500, 6, {"continuous": False}) is None
 
 
-def test_warning_without_continuous_suggests_fewer_points() -> None:
-    message = runtime.maxpro_warning(3000, 6, {"continuous": False})
-    assert message is not None
-    assert "continuous" not in message
-    assert "reduce the number of points" in message
+def test_estimate_without_continuous_records_it() -> None:
+    estimate = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False})
+    assert estimate is not None
+    assert not estimate.continuous
 
 
-def test_invalid_config_values_give_no_warning() -> None:
-    assert runtime.maxpro_warning(5000, 6, {"max_iterations": 0}) is None
-
-
-@pytest.mark.parametrize(
-    ("seconds", "text"),
-    [
-        (0.2, "about 1 s"),
-        (6.4, "about 6 s"),
-        (89.0, "about 89 s"),
-        (200.0, "about 3 min"),
-    ],
-)
-def test_format_seconds(seconds: float, text: str) -> None:
-    assert runtime.format_seconds(seconds) == text
+def test_invalid_config_values_give_no_estimate() -> None:
+    assert runtime.maxpro_slow_estimate(5000, 6, {"max_iterations": 0}) is None
 
 
 def test_repeats_multiply_the_estimate() -> None:
     seconds = runtime.estimate_maxpro_seconds(500, 6, api.MaxProConfig())
     assert seconds < runtime.SLOW_THRESHOLD_SECONDS < 5 * seconds
-    assert runtime.maxpro_warning(500, 6, {}) is None
-    message = runtime.maxpro_warning(500, 6, {}, repeats=5)
-    assert message is not None
-    assert runtime.format_seconds(5 * seconds) in message
+    assert runtime.maxpro_slow_estimate(500, 6, {}) is None
+    estimate = runtime.maxpro_slow_estimate(500, 6, {}, repeats=5)
+    assert estimate is not None
+    assert estimate.seconds == pytest.approx(5 * seconds)
 
 
 @pytest.mark.parametrize(
@@ -222,7 +205,7 @@ def test_rounded_duration(seconds: float, expected: tuple[int, str]) -> None:
     assert runtime.rounded_duration(seconds) == expected
 
 
-def test_slow_estimate_matches_warning() -> None:
+def test_slow_estimate() -> None:
     assert runtime.maxpro_slow_estimate(200, 6, {}) is None
     assert runtime.maxpro_slow_estimate(1500, 6, {"max_iterations": 0}) is None
     estimate = runtime.maxpro_slow_estimate(1500, 6, {})
@@ -230,8 +213,5 @@ def test_slow_estimate_matches_warning() -> None:
     assert estimate.seconds == runtime.estimate_maxpro_seconds(
         1500, 6, api.MaxProConfig()
     )
-    message = runtime.maxpro_warning(1500, 6, {})
-    assert message is not None
-    assert runtime.format_seconds(estimate.seconds) in message
     slow = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False}, repeats=2)
     assert slow is not None and not slow.continuous

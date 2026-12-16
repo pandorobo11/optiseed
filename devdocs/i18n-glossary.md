@@ -43,7 +43,8 @@ labels verbatim.
   criterion identifiers, config or metric field names, CSV/JSON keys and
   columns, the GUI parameter table's column headers and kind values, or library
   error messages (Section 3). Display headers of GUI result tables (such as
-  `metric`, `value`, `mean rank`, and `Pareto` in the comparison table) are
+  `metric` and `value` in the quality report and `average rank` and `Pareto`
+  in the comparison table) are
   ordinary labels and are localized with the terms in Section 4.
 
 ## 3. Fixed identifiers (never translated or renamed)

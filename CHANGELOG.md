@@ -31,8 +31,8 @@ API and file formats are unchanged.
   Continuous-only spaces, as well as spaces with only numeric or only nominal
   columns, keep their fixed-seed points.
 - GUI labels use plainer wording in English and Japanese. The tabs are
-  "Add points" (was "Augment") and "Constraints & Select" (was "Select"),
-  whose button is now "Add" and still "Select". The sidebar is
+  "Add points" (was "Augment") and "Constraints & Select" (was "Select");
+  their buttons are now "Add" and "Select", respectively. The sidebar is
   "Shared settings" with a "Parameters" table (were "Settings" and
   "Bounds"), method settings are "Method options" (was "Config"), and the
   seed line reads "Seed used" (was "Effective seed"). Design JSON downloads

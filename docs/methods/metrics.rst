@@ -2,62 +2,64 @@ Quality metrics
 ===============
 
 :func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points`
-return a :class:`~optiseed.api.QualityReport` with five space-filling metrics.
-For continuous-only spaces, before computing any metric ``optiseed`` scales
-each dimension from its bounds to ``[0, 1]`` (the unit cube) using
-:meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`, so the results do
-not depend on the units or scales of your parameters. Mixed spaces bypass
-:meth:`~optiseed.api.Space.to_unit_cube` and use mixed per-column gaps instead
-(see :ref:`metrics-mixed-spaces` below).
+return a :class:`~optiseed.api.QualityReport` with five **space-filling**
+metrics—numbers that summarize how evenly points spread over the whole search
+space. For continuous-only spaces, before computing any metric ``optiseed``
+scales each dimension from its bounds to **0–1 normalized coordinates**
+(``[0, 1]``, called the unit cube in
+:meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`), so the results
+do not depend on the units or scales of your parameters. **Mixed spaces**
+(search spaces with at least one non-continuous parameter) use per-column
+normalized differences instead (see :ref:`metrics-mixed-spaces` below).
 
 Centered discrepancy (``centered_discrepancy``)
-   Measures how evenly the points are spread compared to a perfectly uniform
-   distribution across all dimensions and subspaces (Hickernell, 1998).
-   **Lower is better.** Computed with
+   Measures how far the points are from perfectly uniform across all dimensions
+   and subspaces (Hickernell, 1998). **Lower is better.** Computed with
    ``scipy.stats.qmc.discrepancy(points, method="CD")``. Returns ``None`` for
-   mixed spaces (shown as **not applicable** in the GUI), because nominal
-   columns have no ordering and discrete columns are not compared against a
-   continuous uniform distribution.
+   mixed spaces (shown as **not applicable** in the GUI), because categorical
+   and boolean columns have no numeric order and discrete columns are not
+   compared against a continuous uniform distribution.
 
    .. note::
 
       SciPy's ``"CD"`` returns the *squared* centered L2 discrepancy, and its
       scale depends on the number of dimensions. Only compare
-      ``centered_discrepancy`` between designs with the same dimension.
+      ``centered_discrepancy`` between point sets with the same dimension.
 
    .. diagram:: metric-cd
 
 Minimum distance (``min_distance``)
-   The smallest Euclidean distance between any two points in the design.
-   **Higher is better.** It is ``0.0`` if two points coincide and ``None`` when
-   there is only a single point. Larger values mean no two experiments waste
-   budget right next to each other.
+   The smallest Euclidean distance between any two points. **Higher is
+   better.** It is ``0.0`` if two points coincide and ``None`` when there is
+   only a single point. Larger values mean no two experiments waste budget
+   right next to each other.
 
    .. diagram:: metric-min-distance
 
 Covering radius (``covering_radius``)
-   Measures the largest empty gap left unexplored in the unit cube (also called
+   The size of the largest empty gap: how far the spot farthest from every
+   point is from its nearest point in 0–1 normalized coordinates (also called
    the fill distance or minimax-distance criterion):
 
    .. math::
 
       h(D) = \max_{x \in [0, 1]^d} \min_{1 \le i \le n} \lVert x - p_i \rVert_2.
 
-   Intuitively, it is the radius of the largest empty ball centered inside the
-   unit cube that contains no design point. **Lower is better.** Unlike
+   Intuitively, it is the radius of the largest empty ball inside the
+   normalized search space that contains no point. **Lower is better.** Unlike
    ``min_distance`` (which rewards keeping points apart), ``covering_radius``
-   penalizes big unexplored holes—which matters when seeding an optimizer. It
+   penalizes big unexplored gaps—which matters when seeding an optimizer. It
    is defined even for a single point.
 
    .. diagram:: metric-covering-radius
 
    ``optiseed`` computes a deterministic lower-bound estimate of the covering
-   radius by checking distances from a fixed set of probe points in the unit
-   cube. The estimate is accurate in low dimensions (and exact whenever the
-   farthest point is a corner in low dimensions), but becomes less accurate as
-   the number of dimensions grows because any finite probe set covers a
-   high-dimensional cube more sparsely. Only compare ``covering_radius``
-   between designs of the same dimension.
+   radius by checking distances from a fixed set of probe points in 0–1
+   normalized coordinates. The estimate is accurate in low dimensions (and
+   exact whenever the farthest spot is a corner in low dimensions), but becomes
+   less accurate as the number of dimensions grows because any finite probe set
+   covers a high-dimensional space more sparsely. Only compare
+   ``covering_radius`` between point sets of the same dimension.
 
    .. note::
 
@@ -65,19 +67,20 @@ Covering radius (``covering_radius``)
       points, the true covering radius is always at least the reported value.
 
 Minimum distance over 2-D projections (``projection_2d_min_distance``)
-   The smallest distance between any two points after projecting the design
-   onto every pair of dimensions. **Higher is better.** It catches points that
-   look far apart in the full space but nearly overlap when you look at just
-   two parameters. Returns ``None`` when ``n_dim < 2`` or for a single point.
+   The smallest distance between any two points when looking at only two
+   parameters at a time (a **projection**), taken over every pair of
+   dimensions. **Higher is better.** It catches points that look far apart in
+   the full space but nearly overlap when you look at just two parameters.
+   Returns ``None`` when ``n_dim < 2`` or for a single point.
 
    .. diagram:: metric-projection
 
 MaxPro criterion (``maxpro_criterion``)
-   The maximum projection score :math:`\psi` from :doc:`maxpro`, measuring
-   how well points stay separated across *every* subset of dimensions.
-   **Lower is better.** In continuous-only spaces, returns ``inf`` if any two
-   points share an exact coordinate in any dimension (in mixed spaces, only
-   shared continuous coordinates produce ``inf``; see :ref:`metrics-mixed-spaces`
+   A measure of how well points stay spread out across every combination of
+   parameters (the criterion :math:`\psi` from :doc:`maxpro`). **Lower is
+   better.** In continuous-only spaces, returns ``inf`` if any two points share
+   an exact coordinate in any dimension (in mixed spaces, only shared
+   continuous coordinates produce ``inf``; see :ref:`metrics-mixed-spaces`
    below), and ``None`` for a single point.
 
    .. diagram:: metric-maxpro
@@ -106,25 +109,23 @@ Mixed parameter spaces
 ----------------------
 
 When a :class:`~optiseed.api.Space` contains any non-continuous parameter
-(:doc:`../parameter-types`), metrics are computed directly from mixed per-column
-gaps :math:`\delta_{ijk}`:
+(:doc:`../parameter-types`), metrics are computed directly from per-column
+normalized differences :math:`\delta_{ijk}`:
 
 - **Numeric columns** (:class:`~optiseed.api.Continuous`,
-  :class:`~optiseed.api.Integer`, :class:`~optiseed.api.Discrete`): the absolute
-  difference linearly normalized by the declared range
-  (``upper - lower``, or ``levels[-1] - levels[0]`` for ``Discrete``), so
-  :math:`\delta_{ijk} \in [0, 1]`. For example, in
-  ``Discrete("step", (0.1, 0.2, 1.0))``, the gap between ``0.1`` and ``0.2`` is
-  :math:`1 / 9`.
-- **Nominal columns** (:class:`~optiseed.api.Categorical`,
+  :class:`~optiseed.api.Integer`, :class:`~optiseed.api.Discrete`): the
+  absolute difference divided by the declared range (``upper - lower``, or
+  ``levels[-1] - levels[0]`` for ``Discrete``, where **levels** are the values
+  a non-continuous parameter can take), so :math:`\delta_{ijk} \in [0, 1]`. For
+  example, in ``Discrete("step", (0.1, 0.2, 1.0))``, the gap between ``0.1``
+  and ``0.2`` is :math:`1 / 9`.
+- **Categorical and boolean columns** (:class:`~optiseed.api.Categorical`,
   :class:`~optiseed.api.Boolean`): ``0`` when two points have the same value
-  and ``1`` when they differ. Because nominal gaps depend only on equality,
-  permuting category labels never changes pairwise distances
-  (``min_distance`` and ``projection_2d_min_distance``), ``maxpro_criterion``,
-  or the exact (exhaustive) ``covering_radius``. However, the probe-based
-  (estimated) ``covering_radius`` can change with the declaration order
-  because fixed probe coordinates are mapped through equal-width bins in
-  declaration order.
+  and ``1`` when they differ. Because these differences depend only on
+  equality, reordering category labels never changes ``min_distance``,
+  ``projection_2d_min_distance``, ``maxpro_criterion``, or an exact
+  ``covering_radius`` (an estimated probe-based ``covering_radius`` can vary
+  with label order).
 
 The mixed distance between points :math:`i` and :math:`j` is
 :math:`D_{ij} = \sqrt{\sum_{k=1}^{p} \delta_{ijk}^2}`, so every column has the
@@ -134,11 +135,11 @@ same maximum contribution of ``1``:
   the GUI).
 - ``min_distance`` and ``projection_2d_min_distance`` use :math:`D_{ij}` (over
   all columns and over every column pair, respectively).
-- ``covering_radius`` is the maximum nearest-neighbor mixed distance :math:`D`
-  from probe points. When every column is non-continuous and the total product
-  size is at most ``16384``, ``optiseed`` evaluates every combination for an
-  exact covering radius; otherwise it uses 16,384 mapped probe points without
-  corner augmentation (a deterministic lower bound).
+- ``covering_radius`` is the largest nearest-neighbor mixed distance :math:`D`
+  from the probe points. When every column is non-continuous and there are at
+  most ``16384`` total combinations, ``optiseed`` checks every combination for
+  an exact covering radius; otherwise it uses 16,384 probe points (a
+  deterministic lower bound).
 - ``maxpro_criterion`` uses equation (9) of Joseph, Gul, and Ba (2020):
 
   .. math::
@@ -151,9 +152,9 @@ same maximum contribution of ``1``:
   :class:`~optiseed.api.Discrete` (:math:`m_k` declared levels), and
   :math:`a_k = 1 / L_k` for :class:`~optiseed.api.Categorical` (:math:`L_k`
   declared labels) and :class:`~optiseed.api.Boolean` (:math:`L_k = 2`).
-  Sharing a continuous coordinate still produces ``inf``, whereas sharing a
-  discrete or nominal level incurs a finite penalty based on the declared level
-  count.
+  Sharing a continuous coordinate still produces ``inf``, whereas sharing an
+  integer, discrete, categorical, or boolean level incurs a finite penalty
+  based on the number of levels.
 
 .. doctest::
 

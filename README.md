@@ -7,20 +7,21 @@ Bayesian optimization, CMA-ES, and genetic algorithms.
 
 - Five sampling methods: Sobol', Latin hypercube (optionally `random-cd`
   optimized), greedy farthest point, Best Candidate, and MaxPro.
-- Augmentation: add space-filling points around any existing point set (`gfp`,
+- Adding points: add space-filling points around any existing points (`gfp`,
   `best-candidate`, or `maxpro`), keeping the existing points unchanged.
-- Constrained designs: generate feasible candidates inside regions defined by
-  constraint expressions or Python functions (`feasible_candidates`,
-  `parse_constraint`) and select space-filling points from them (`select`).
+- Generating points under constraints: generate feasible candidates inside
+  regions defined by constraint expressions or Python functions
+  (`feasible_candidates`, `parse_constraint`) and select space-filling points
+  from them (`select`).
 - Candidate selection: choose space-filling points from any finite pool you
   supply (feasible points of a constrained region, a discrete grid, or a list
   of available experiments) by maximin or MaxPro, optionally around points
   already chosen. Deterministic, no seed required.
-- Quality metrics: centered discrepancy, minimum pairwise distance, covering
-  radius (fill distance), minimum distance over 2-D projections, and the MaxPro
+- Quality metrics: centered discrepancy, minimum distance, covering radius
+  (fill distance), minimum distance over 2-D projections, and the MaxPro
   criterion.
-- Reproducible: every design records its method, config, effective seed, and
-  package versions in JSON; point sets are saved as CSV.
+- Reproducible: every design records its method, config, seed used, and
+  package versions in JSON; points are saved as CSV.
 - Two interfaces over one API: Python (`optiseed.api`, re-exported from
   `optiseed`) and an optional Streamlit GUI (`optiseed-gui`).
 
@@ -70,7 +71,7 @@ print(optiseed.evaluate_points(points, space=space).maxpro_criterion)
 augmented = optiseed.augment(points, 8, space, "maxpro", seed=1)
 print(augmented.n_existing, augmented.n_samples)  # 16 24
 
-# Constrained design: generate feasible candidates, then select space-filling points.
+# Constraints: generate feasible candidates, then select space-filling points.
 pool = optiseed.feasible_candidates(space, "width + angle <= 8", 40, seed=0)
 selection = optiseed.select(pool.points, 4, space=space)
 print(selection.indices.shape, selection.points.shape)  # (4,) (4, 2)
@@ -80,11 +81,12 @@ more = optiseed.select(pool.points, 4, space=space, existing=selection.points)
 print(more.n_existing, more.points.shape)  # 4 (4, 2)
 ```
 
-Regenerating a design from its recorded method, config, seed, and number of
-points gives the same points with the same optiseed, NumPy, and SciPy versions
-and environment. For an augmented design, also pass the existing points it
-started from (`design.points[:design.n_existing]`), which the saved design
-contains. Saved JSON and CSV files restore coordinates bit for bit everywhere.
+Regenerating a design from its recorded method, config, seed used, and number
+of points gives the same points with the same optiseed, NumPy, and SciPy
+versions and environment. For an augmented design, also pass the existing
+points it started from (`design.points[:design.n_existing]`), which the saved
+design contains. Saved JSON and CSV files restore coordinates bit for bit
+everywhere.
 
 ## GUI
 
@@ -126,19 +128,20 @@ The manual's [GUI page](docs/gui.rst) shows every tab.
 | Latin hypercube | `lhs` | One point per equal interval in every dimension; optional `random-cd` discrepancy optimization. |
 | Greedy farthest point | `gfp` | Farthest-first selection from `candidate_ratio * n` uniform candidates. |
 | Best candidate | `best-candidate` | Mitchell's algorithm: picks the best of `candidates_per_point * (k - 1)` fresh candidates for the `k`-th point. |
-| MaxPro | `maxpro` | Minimizes the maximum projection criterion (Joseph, Gul & Ba, 2015) using Latin hypercube annealing and L-BFGS-B refinement. |
+| MaxPro | `maxpro` | Minimizes the MaxPro criterion (Joseph, Gul & Ba, 2015) using Latin hypercube annealing and L-BFGS-B refinement. |
 
 ## Metrics
 
-All metrics are computed on the points mapped to the unit cube.
+For continuous-only spaces, all metrics are computed in 0–1 normalized
+coordinates (mixed spaces use per-column normalized differences).
 
 | Metric | Better | Notes |
 |---|---|---|
 | `centered_discrepancy` | lower | SciPy's squared centered L2 discrepancy; depends on the dimension. |
 | `min_distance` | higher | Smallest Euclidean distance between any two points. |
-| `covering_radius` | lower | Largest distance from any point in the cube to its nearest design point (fill distance); deterministic lower-bound estimate that can lose accuracy in high dimensions. |
+| `covering_radius` | lower | Largest distance from any point in the normalized space to its nearest point (fill distance); deterministic lower-bound estimate that can lose accuracy in high dimensions. |
 | `projection_2d_min_distance` | higher | Smallest pairwise distance across all 2-D projections. |
-| `maxpro_criterion` | lower | Overall projection quality; `inf` when two points share a coordinate. |
+| `maxpro_criterion` | lower | Overall projection quality; `inf` when two points share a continuous coordinate. |
 
 ## Documentation
 

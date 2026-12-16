@@ -1,21 +1,25 @@
 Sampling methods
 ================
 
-Every sampling method generates points in the unit cube :math:`[0, 1]^d` and
-then scales them to your search space with :meth:`Space.from_unit_cube
-<optiseed.api.Space.from_unit_cube>`. Distances are Euclidean, and all
-randomness in a call comes from one PCG64 generator built from the effective
-seed (see :doc:`../reproducibility`).
+For continuous-only spaces, every method generates points in 0–1 normalized
+coordinates (:math:`[0, 1]^d`) using Euclidean distances and scales them to
+your search space with :meth:`Space.from_unit_cube
+<optiseed.api.Space.from_unit_cube>`. For **mixed spaces** (search spaces with
+at least one non-continuous parameter), see :ref:`choosing-mixed-spaces`. All
+randomness in a call comes from one NumPy PCG64 generator initialized with the
+**seed used** (the starting value of the random number generator; see
+:doc:`../reproducibility`).
 
 Not sure which method to use? Start with :doc:`choosing` for a flowchart and a
-side-by-side comparison, or read :doc:`metrics` to see how designs are scored.
+side-by-side comparison, or read :doc:`metrics` to see how generated points are
+scored.
 
 .. list-table::
    :header-rows: 1
    :widths: 18 22 60
 
    * - Method
-     - Config
+     - Config class
      - Summary
    * - ``"sobol"``
      - :class:`~optiseed.api.SobolConfig`
@@ -35,8 +39,8 @@ side-by-side comparison, or read :doc:`metrics` to see how designs are scored.
        each point; very large minimum distance.
    * - ``"maxpro"``
      - :class:`~optiseed.api.MaxProConfig`
-     - Maximum projection design that keeps points well spread across every
-       subset of dimensions; slowest method, strongest projections.
+     - Keeps points well spread out across every subset of dimensions; slowest
+       method, strongest projections.
 
 .. toctree::
    :maxdepth: 1

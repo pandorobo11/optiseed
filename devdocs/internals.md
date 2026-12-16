@@ -24,6 +24,11 @@ rules remain in [`devdocs/plan.md`](plan.md).
 ```
 
 - `n_existing` is a required key; `load_design()` rejects a file without it.
+- **Seed generation and RNG:** Valid seeds are integers in $[0, 2^{63})$
+  (booleans rejected). When `seed=None`, a fresh 63-bit integer is drawn from
+  operating-system entropy via `numpy.random.SeedSequence` and recorded on the
+  result (`design.seed` or `pool.seed`). All randomness within a single call
+  comes from one `numpy.random.Generator(numpy.random.PCG64(seed))`.
 - `load_design()` rejects unknown schema versions, missing or unknown keys,
   any bit generator other than `"PCG64"`, invalid seeds, a config that does
   not match the method, and points outside the bounds, all with `ValueError`.
@@ -64,6 +69,37 @@ rules remain in [`devdocs/plan.md`](plan.md).
   stays bounded in high dimensions.
 - The probe set depends only on the dimension and is fixed for given NumPy and
   SciPy versions.
+- **Mixed spaces (`metrics/_mixed.py`):** When every column is non-continuous
+  and the total discrete product size is at most `16384`, `covering_radius`
+  evaluates every combination exhaustively for an exact value. Otherwise it
+  uses 16,384 mapped probe points without corner augmentation (a deterministic
+  lower bound). Because categorical gaps depend only on equality, permuting
+  category labels never changes pairwise distances (`min_distance`,
+  `projection_2d_min_distance`), `maxpro_criterion`, or the exact exhaustive
+  `covering_radius`; however, the probe-based estimated `covering_radius` can
+  change with declaration order because fixed probe coordinates are mapped
+  through equal-width bins in declaration order.
+
+## 2a. Sampler backend and scaling internals (`strategies/sobol.py`, `lhs.py`, `gfp.py`, `best_candidate.py`)
+
+- **`"sobol"`:** Delegates to `scipy.stats.qmc.Sobol` (suppressing SciPy's
+  non-power-of-two balance warning), supporting non-power-of-two sizes up to
+  SciPy's `2**30` sequence limit (and `MAXDIM = 21201`).
+- **`"lhs"`:** Delegates to `scipy.stats.qmc.LatinHypercube` with the call's
+  PCG64 generator.
+- **`"gfp"`:** Draws `candidate_ratio * n` uniform candidates in $[0, 1]^d$,
+  picks the first point uniformly at random, and selects subsequent points by
+  farthest-first traversal with ties broken in favor of the earlier candidate
+  (smallest index). Each chosen candidate is removed from further
+  consideration, so distinct candidates are selected in the unit cube (in
+  `sample`, extremely narrow floating-point bounds can still round distinct
+  unit-cube points to the same output coordinates).
+- **`"best-candidate"`:** Breaks distance ties in favor of the earlier
+  candidate (smallest index). In up to five dimensions (`n_dim <= 5`), once
+  512 points have been placed (including any existing points), nearest-neighbor
+  queries switch to `scipy.spatial.KDTree`, giving roughly $O(n^2 \log n)$
+  runtime for large designs. In higher dimensions (`n_dim > 5`), checking every
+  candidate against every placed point takes $O(n^3)$ overall.
 
 ## 3. MaxPro sampling and augmentation (`strategies/maxpro.py`)
 

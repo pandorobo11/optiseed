@@ -14,26 +14,29 @@ msgstr ""
 msgid "Greedy farthest point"
 msgstr "GFP（Greedy Farthest Point）"
 
-msgid "Method name ``\"gfp\"``, config :class:`~optiseed.api.GFPConfig`."
-msgstr "手法名 ``\"gfp\"`` 、設定 :class:`~optiseed.api.GFPConfig` 。"
+msgid "Greedy farthest point (GFP) keeps points well separated while staying fast, even for large point sets. Use it when you want wide spacing between points—especially above about 1,000 points or when adding points to an existing set with :func:`~optiseed.api.augment`."
+msgstr "GFP（Greedy Farthest Point）は、点の数が多い場合でも高速に動作しながら点どうしの間隔を広く保てる手法です。点の間隔を広く取りたい場合、特に約 1,000 点を超える規模や :func:`~optiseed.api.augment` で既存の点の周りに点を追加したい場合に使ってください。"
+
+msgid "Method name: ``\"gfp\"``, config: :class:`~optiseed.api.GFPConfig`."
+msgstr "手法名: ``\"gfp\"`` 、設定: :class:`~optiseed.api.GFPConfig` 。"
 
 msgid "How it works"
 msgstr "仕組み"
 
-msgid "Greedy farthest point builds a design by selecting well-separated points from a pool of random candidates in the unit cube:"
-msgstr "GFP（Greedy Farthest Point）は、単位超立方体内のランダムな候補プールから互いに十分離れた点を選択することで計画を構築します。"
+msgid "Greedy farthest point picks well-separated points from a pool of random candidates in 0–1 normalized coordinates:"
+msgstr "GFP は、0〜1 に正規化した座標上のランダムな候補プールから、互いに離れた点を選んでいきます。"
 
-msgid "Draw ``candidate_ratio * n`` random candidate points uniformly in the unit cube."
-msgstr "単位超立方体内に ``candidate_ratio * n`` 個のランダムな候補点を一様分布で生成します。"
+msgid "Draw ``candidate_ratio * n`` random candidate points uniformly in 0–1 normalized coordinates."
+msgstr "0〜1 に正規化した座標に ``candidate_ratio * n`` 個のランダムな候補点を一様分布で生成します。"
 
-msgid "Pick the first point uniformly at random from the pool."
+msgid "Pick the first point uniformly at random from the candidate pool."
 msgstr "候補プールから最初の 1 点を一様ランダムに選びます。"
 
-msgid "Repeatedly add the candidate that is farthest from its nearest already selected point (ties go to the earlier candidate)."
-msgstr "選択済みの点のうち最も近い点からの距離が最大となる候補点を繰り返し追加します（同点の場合は先に生成された候補点を選びます）。"
+msgid "Repeatedly add the candidate that is farthest from its nearest already selected point."
+msgstr "選択済みの点のうち最も近い点からの距離が最大になる候補点を、繰り返し追加します。"
 
-msgid "Each chosen candidate is removed from further consideration, so distinct candidates are selected (in typical bounds this avoids duplicate points, though extremely narrow bounds can still round distinct unit-cube points to the same coordinates). Use ``\"gfp\"`` when you want large spacing between points and fast runtime—especially for large designs (above about 1,000 points) or when adding points to an existing set with :func:`~optiseed.api.augment`."
-msgstr "選ばれた候補点は以降の候補から除外されるため、相異なる候補点が選択されます（通常の範囲では重複点を避けられますが、極端に狭い範囲では単位超立方体上の異なる点が丸めによって同じ座標になる場合があります）。点間の間隔を大きく保ちつつ高速に生成したい場合、特に大規模な計画（約 1,000 点超）や :func:`~optiseed.api.augment` による既存点への追加配置では ``\"gfp\"`` を使用してください。"
+msgid "Each chosen candidate is removed from the pool, so distinct candidates are selected."
+msgstr "選ばれた候補点は候補プールから除かれるため、重複のない候補点が選ばれます。"
 
 msgid "Options and trade-offs"
 msgstr "オプションとトレードオフ"
@@ -41,8 +44,8 @@ msgstr "オプションとトレードオフ"
 msgid "``candidate_ratio`` (default ``10``)"
 msgstr "``candidate_ratio`` （デフォルト ``10`` ）"
 
-msgid "Number of random candidates generated per requested point. The default of ``10`` gives a practical balance between spacing and uniformity. Increasing ``candidate_ratio`` takes linearly more time and can increase the minimum distance, though larger candidate pools also push more points toward the boundaries of the space and increase centered discrepancy."
-msgstr "要求点数 1 点あたりに生成するランダム候補点の数です。デフォルトの ``10`` は、点間距離と均等性の実用的なバランスを提供します。 ``candidate_ratio`` を大きくすると計算時間は線形に増加し最小距離を大きくできますが、候補プールが大きすぎると点が探索空間の境界付近に偏りやすくなり、中心化乖離度が増加します。"
+msgid "Number of random candidates generated per requested point. The default of ``10`` gives a practical balance between spacing and uniformity. Increasing ``candidate_ratio`` takes linearly more time and can increase the **minimum distance** (the smallest distance between any two points), though larger candidate pools also push more points toward the boundaries of the space and raise the **centered discrepancy** (how far the points are from perfectly uniform)."
+msgstr "生成する点 1 つあたりに用意するランダムな候補点の数です。デフォルトの ``10`` は、点の間隔と一様性の実用的なバランスを取ります。 ``candidate_ratio`` を増やすと計算時間は線形に増え、 **最小距離** （いちばん近い 2 点の間の距離）が大きくなることがあります。一方で、候補プールが大きすぎると点が探索空間の境界付近に偏りやすくなり、 **中心化乖離度** （一様からのずれの大きさ）が上がります。"
 
 msgid "Example"
 msgstr "使用例"

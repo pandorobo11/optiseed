@@ -1,19 +1,22 @@
 Sobol' sequence
 ===============
 
-Method name ``"sobol"``, config :class:`~optiseed.api.SobolConfig`.
+Sobol' is a very fast method that spreads points uniformly across the whole
+search space. Use it when you want uniform coverage—especially when the number
+of points ``n`` is a power of two (such as 8, 16, 32, or 64) or when you plan
+to add more points later by calling :func:`~optiseed.api.sample` again with the
+same **seed** (the starting value of the random number generator) and a larger
+``n`` (see :doc:`../augment`).
+
+Method name: ``"sobol"``, config: :class:`~optiseed.api.SobolConfig`.
 
 How it works
 ------------
 
-The Sobol' sequence is a low-discrepancy sequence that fills the search space
-more evenly than plain random sampling. ``optiseed`` takes the first ``n``
-points from :class:`scipy.stats.qmc.Sobol` and scales them to your space.
-
-Use ``"sobol"`` when you want a very fast, uniform design—especially when the
-number of points ``n`` is a power of two (such as 8, 16, 32, or 64) or when
-you plan to extend the design later by calling :func:`~optiseed.api.sample`
-again with the same seed and a larger ``n`` (see :doc:`../augment`).
+The Sobol' sequence is a low-discrepancy sequence—a structured sequence built
+to fill the search space much more evenly than plain random draws. ``optiseed``
+takes the first ``n`` points from :class:`scipy.stats.qmc.Sobol` and scales
+them to your space.
 
 .. diagram:: sobol
 
@@ -21,16 +24,16 @@ Options and trade-offs
 ----------------------
 
 ``scramble`` (default ``True``)
-   Randomizes the sequence using the effective seed while preserving its
-   low-discrepancy balance. With ``scramble=False``, the sequence is completely
-   deterministic and starts at the lower corner (the origin in the unit cube),
-   so ``seed`` has no effect.
+   Randomizes the sequence (scrambling) using the seed used while keeping its
+   even balance. With ``scramble=False``, the sequence is completely
+   deterministic and starts at the lower corner (``0`` on every axis in 0–1
+   normalized coordinates), so ``seed`` has no effect.
 
 **Power-of-two sample sizes.** Sobol' sequences achieve their best balance when
-``n`` is a power of two. Non-power-of-two sample sizes are supported (up to
-SciPy's ``2**30`` sequence limit), though they are slightly less evenly
-balanced. If you need an arbitrary sample size with
-even coverage along every dimension, consider :doc:`lhs`.
+``n`` is a power of two. Other sizes are also supported (up to SciPy's
+``2**30`` limit), though they are slightly less evenly balanced. If you need an
+arbitrary number of points with even coverage along every dimension, consider
+:doc:`lhs`.
 
 Example
 -------

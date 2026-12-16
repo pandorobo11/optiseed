@@ -12,60 +12,60 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 msgid "Using designs with optimizers"
-msgstr "最適化ライブラリで計画を使う"
+msgstr "最適化ライブラリで初期点を使う"
 
-msgid "``optiseed`` generates space-filling point sets that you can hand to external optimization libraries as initial designs, and it can take evaluated points back to generate additional points around them with :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`."
-msgstr "``optiseed`` は、外部の最適化ライブラリへ初期計画として渡せる空間充填点集合を生成します。また、評価済みの点集合を ``optiseed`` に戻し、 :func:`~optiseed.api.augment` や :func:`~optiseed.api.select` を使ってその周囲に新たな点を追加することもできます。"
+msgid "``optiseed`` generates **space-filling** points (points spread evenly over the whole search space) that you can hand to external optimization libraries as an initial **design** (a generated set of points together with its settings and seed). You can also bring evaluated points back to generate new points around them with :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`."
+msgstr "``optiseed`` は、外部の最適化ライブラリへ初期点として渡せる **空間充填** （探索空間全体にむらなく広がること）な点を生成します。また、評価済みの点を ``optiseed`` に戻し、 :func:`~optiseed.api.augment` や :func:`~optiseed.api.select` を使ってその周囲に新しい点を生成することもできます。"
 
-msgid "Two representations cover most optimizer APIs:"
-msgstr "ほとんどの最適化ライブラリの API は、次の 2 つの表現で対応できます。"
+msgid "Two formats cover most optimizer APIs:"
+msgstr "ほとんどの最適化ライブラリの API には、次の 2 つの形式で対応できます。"
 
-msgid "**Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)`` in the original coordinates of ``space``. Use :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model expects coordinates in ``[0, 1]``."
-msgstr "**配列:** ``design.points`` は ``space`` の元の座標系における形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。最適化ライブラリやサロゲートモデルが ``[0, 1]`` の座標を期待する場合は、 :meth:`~optiseed.api.Space.to_unit_cube` を使用してください。"
+msgid "**Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)`` in the original values of ``space``. Use :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model expects 0–1 normalized coordinates (``[0, 1]``, called the unit cube in that method's name)."
+msgstr "**配列:** ``design.points`` は ``space`` の元の値で表された、形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。最適化ライブラリやサロゲートモデルが 0〜1 に正規化した座標（ ``[0, 1]`` ）を期待する場合は、 :meth:`~optiseed.api.Space.to_unit_cube` を使ってください。"
 
-msgid "**Named records:** :meth:`~optiseed.api.Design.to_records` (and :meth:`~optiseed.api.Selection.to_records` or :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed by ``space.names`` with typed Python values (``float``, ``int``, ``str``, ``bool`` for mixed spaces; see :doc:`parameter-types`). Convert evaluated parameter dictionaries back into a points array with :meth:`~optiseed.api.Space.from_records`."
-msgstr "**名前付きレコード:** :meth:`~optiseed.api.Design.to_records` （および :meth:`~optiseed.api.Selection.to_records` 、 :meth:`~optiseed.api.Space.to_records` ）は、 ``space.names`` をキーとし、型付きの Python 値（混合空間では ``float`` 、 ``int`` 、 ``str`` 、 ``bool`` 。 :doc:`parameter-types` を参照）を持つ辞書のリストを返します。評価済みのパラメータ辞書は :meth:`~optiseed.api.Space.from_records` で点集合の配列に戻せます。"
+msgid "**Named records:** :meth:`~optiseed.api.Design.to_records` (and :meth:`~optiseed.api.Selection.to_records` or :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed by ``space.names`` with typed Python values (``float``, ``int``, ``str``, ``bool`` for **mixed spaces**—search spaces with at least one non-continuous parameter; see :doc:`parameter-types`). Convert evaluated parameter dictionaries back into a points array with :meth:`~optiseed.api.Space.from_records`."
+msgstr "**名前付きレコード:** :meth:`~optiseed.api.Design.to_records` （および :meth:`~optiseed.api.Selection.to_records` 、 :meth:`~optiseed.api.Space.to_records` ）は、 ``space.names`` をキーとし、型付きの Python 値（ **混合空間** ［連続値以外のパラメータを 1 つ以上含む探索空間。 :doc:`parameter-types` を参照］では ``float`` 、 ``int`` 、 ``str`` 、 ``bool`` ）を持つ辞書のリストを返します。評価済みのパラメータ辞書は :meth:`~optiseed.api.Space.from_records` で点の配列に戻せます。"
 
 msgid "The third-party optimization libraries shown below (Optuna, BoTorch/GPyTorch, ``cma``, and ``pymoo``) are not dependencies of ``optiseed``; install whichever one you use separately."
 msgstr "以下に示すサードパーティの最適化ライブラリ（Optuna、BoTorch/GPyTorch、 ``cma`` 、 ``pymoo`` ）は ``optiseed`` の依存関係ではありません。使用するライブラリを別途インストールしてください。"
 
-msgid "The recipes share this space and an example objective, a function of one point given as a one-dimensional array in the original coordinates. Replace it with your own:"
-msgstr "以下のレシピでは、この探索空間と目的関数の例を共通に使います。目的関数は、元の座標の 1 点を 1 次元配列として受け取る関数です。実際には自分の目的関数に置き換えてください。"
+msgid "The recipes below share this search space and example objective, a function of one point given as a 1-D array in the original values. Replace it with your own:"
+msgstr "以下のレシピでは、この探索空間と目的関数の例を共通に使います。目的関数は、元の値の 1 点を 1 次元配列として受け取る関数です。実際にはご自身の目的関数に置き換えてください。"
 
 msgid "Optuna"
 msgstr "Optuna"
 
-msgid "Enqueue each initial point as a parameter dictionary with ``study.enqueue_trial`` before calling ``study.optimize``. The dimension names in ``space.names`` must match the names passed to ``trial.suggest_float`` (with matching bounds)."
-msgstr "``study.optimize`` を呼び出す前に、各初期点をパラメータ辞書として ``study.enqueue_trial`` でキューに登録します。 ``space.names`` の次元名は ``trial.suggest_float`` に渡すパラメータ名と一致させる必要があります（範囲も一致させてください）。"
+msgid "Enqueue each initial point as a parameter dictionary with ``study.enqueue_trial`` before calling ``study.optimize``. The parameter names in ``space.names`` must match the names passed to ``trial.suggest_float`` (with matching bounds)."
+msgstr "``study.optimize`` を呼び出す前に、各初期点をパラメータ辞書として ``study.enqueue_trial`` でキューに登録します。 ``space.names`` のパラメータ名は ``trial.suggest_float`` に渡す名前と一致させる必要があります（範囲も一致させてください）。"
 
 msgid "After running a batch of trials, bring the evaluated parameter dictionaries back with :meth:`~optiseed.api.Space.from_records`, call :func:`~optiseed.api.augment` to add new space-filling points around them, and enqueue only the new points:"
-msgstr "一連のトライアルを実行した後、評価済みのパラメータ辞書を :meth:`~optiseed.api.Space.from_records` で配列へ戻し、 :func:`~optiseed.api.augment` でその周囲に新たな空間充填点を追加配置して、新しく追加された点だけをキューに登録できます。"
+msgstr "一連のトライアルを実行した後、評価済みのパラメータ辞書を :meth:`~optiseed.api.Space.from_records` で配列へ戻し、 :func:`~optiseed.api.augment` でその周囲に空間充填性の高い新しい点を追加して、新しい点だけをキューに登録できます。"
 
 msgid "If your study can include pruned or failed trials that did not record every parameter, filter for ``t.state == optuna.trial.TrialState.COMPLETE`` (or keep only records that contain all names in ``space.names``) before calling :meth:`~optiseed.api.Space.from_records`."
 msgstr "すべてのパラメータが記録されていない枝刈り（pruned）や失敗（failed）のトライアルが含まれる可能性がある場合は、 :meth:`~optiseed.api.Space.from_records` を呼ぶ前に ``t.state == optuna.trial.TrialState.COMPLETE`` で絞り込むか、 ``space.names`` のすべての次元名を含むレコードだけを残してください。"
 
-msgid "Mixed spaces work the same way: :meth:`~optiseed.api.Design.to_records` returns ``int``, ``str``, and ``bool`` values directly, so they pass naturally to ``study.enqueue_trial`` alongside ``trial.suggest_int`` and ``trial.suggest_categorical`` (and ``study.trials[i].params`` round-trips back through :meth:`~optiseed.api.Space.from_records`):"
-msgstr "混合空間でも同じ手順で使えます。 :meth:`~optiseed.api.Design.to_records` は ``int`` 、 ``str`` 、 ``bool`` の値をそのまま返すため、 ``trial.suggest_int`` や ``trial.suggest_categorical`` と組み合わせてそのまま ``study.enqueue_trial`` に渡せます（また、 ``study.trials[i].params`` は :meth:`~optiseed.api.Space.from_records` で元の配列へ往復変換できます）。"
+msgid "Mixed spaces work the same way: :meth:`~optiseed.api.Design.to_records` returns ``int``, ``str``, and ``bool`` values directly, so they pass straight to ``study.enqueue_trial`` alongside ``trial.suggest_int`` and ``trial.suggest_categorical`` (and ``study.trials[i].params`` converts back through :meth:`~optiseed.api.Space.from_records`):"
+msgstr "混合空間でも同じ手順で使えます。 :meth:`~optiseed.api.Design.to_records` は ``int`` 、 ``str`` 、 ``bool`` の値をそのまま返すため、 ``trial.suggest_int`` や ``trial.suggest_categorical`` と組み合わせてそのまま ``study.enqueue_trial`` に渡せます（また、 ``study.trials[i].params`` は :meth:`~optiseed.api.Space.from_records` で元の配列へ戻せます）。"
 
 msgid "BoTorch and GPyTorch"
 msgstr "BoTorch と GPyTorch"
 
-msgid "Convert ``design.points`` to a double-precision PyTorch tensor for ``train_X`` (``torch.tensor`` copies the read-only NumPy array into a writable tensor). Models such as ``SingleTaskGP`` expect inputs in the unit cube ``[0, 1]^d`` unless an ``input_transform`` (such as ``Normalize``) is attached; use :meth:`~optiseed.api.Space.to_unit_cube` when normalizing manually:"
-msgstr "``design.points`` を倍精度の PyTorch テンソルに変換して ``train_X`` として渡します（ ``torch.tensor`` を使うと、読み取り専用の NumPy 配列が書き込み可能なテンソルにコピーされます）。 ``SingleTaskGP`` などのモデルは、 ``Normalize`` のような ``input_transform`` を付けない限り単位超立方体 ``[0, 1]^d`` 上の入力を期待するため、手動で正規化する場合は :meth:`~optiseed.api.Space.to_unit_cube` を使用してください。"
+msgid "Convert ``design.points`` to a double-precision PyTorch tensor for ``train_X`` (``torch.tensor`` copies the read-only NumPy array into a writable tensor). Models such as ``SingleTaskGP`` expect inputs in 0–1 normalized coordinates (``[0, 1]^d``) unless an ``input_transform`` (such as ``Normalize``) is attached; use :meth:`~optiseed.api.Space.to_unit_cube` when normalizing manually:"
+msgstr "``design.points`` を倍精度の PyTorch テンソルに変換して ``train_X`` として渡します（ ``torch.tensor`` を使うと、読み取り専用の NumPy 配列が書き込み可能なテンソルにコピーされます）。 ``SingleTaskGP`` などのモデルは、 ``Normalize`` のような ``input_transform`` を付けない限り 0〜1 に正規化した座標（ ``[0, 1]^d`` ）の入力を期待するため、手動で正規化する場合は :meth:`~optiseed.api.Space.to_unit_cube` を使ってください。"
 
-msgid "To add more space-filling points around points already evaluated in BoTorch, convert ``train_X`` back to original coordinates with ``space.from_unit_cube(train_X.detach().cpu().numpy())`` and pass the result as ``existing`` to :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`."
-msgstr "BoTorch で評価済みの点集合の周囲に空間充填点をさらに追加するには、 ``space.from_unit_cube(train_X.detach().cpu().numpy())`` で ``train_X`` を元の座標系に戻し、その結果を ``existing`` として :func:`~optiseed.api.augment` または :func:`~optiseed.api.select` に渡します。"
+msgid "To add more space-filling points around points already evaluated in BoTorch, convert ``train_X`` back to original values with ``space.from_unit_cube(train_X.detach().cpu().numpy())`` and pass the result as ``existing`` to :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`."
+msgstr "BoTorch で評価済みの点の周囲に空間充填性の高い新しい点を追加するには、 ``space.from_unit_cube(train_X.detach().cpu().numpy())`` で ``train_X`` を元の値に戻し、その結果を ``existing`` として :func:`~optiseed.api.augment` または :func:`~optiseed.api.select` に渡します。"
 
 msgid "CMA-ES (``cma``)"
 msgstr "CMA-ES（ ``cma`` ）"
 
-msgid "CMA-ES samples its own Gaussian population around a starting mean ``x0`` with initial step-size ``sigma0``; ``cma.fmin2`` and ``cma.CMAEvolutionStrategy`` do not take an arbitrary pre-sampled population directly as the first generation. ``optiseed`` designs are useful for evaluating an initial batch to choose ``x0`` or for supplying well-spaced starting points across restarts:"
-msgstr "CMA-ES は初期平均 ``x0`` と初期ステップサイズ ``sigma0`` の周囲から独自のガウス分布で個体群をサンプリングするため、 ``cma.fmin2`` や ``cma.CMAEvolutionStrategy`` は事前に生成した任意の点集合をそのまま第 1 世代として受け取りません。 ``optiseed`` の計画は、初期点群を評価して開始点 ``x0`` を選ぶ用途や、リスタート用のよく分散した開始点を用意する用途に適しています。"
+msgid "CMA-ES draws its own candidates around a starting point ``x0`` with initial step size ``sigma0``; ``cma.fmin2`` and ``cma.CMAEvolutionStrategy`` do not accept an arbitrary pre-generated set of points directly as the first generation. Instead, use ``optiseed`` to evaluate an initial batch and pick the best point as ``x0``, or to supply well-spaced starting points across restarts:"
+msgstr "CMA-ES は開始点 ``x0`` と初期ステップサイズ ``sigma0`` の周囲から独自の候補点を生成するため、 ``cma.fmin2`` や ``cma.CMAEvolutionStrategy`` は事前に生成した任意の点群をそのまま第 1 世代として受け取りません。代わりに ``optiseed`` で生成した初期点を評価して最良の点を ``x0`` に選んだり、リスタート用のよく離れた開始点を用意したりする用途に使います。"
 
-msgid "When dimensions have very different scales, run CMA-ES in the unit cube so that a single scalar ``sigma0`` applies uniformly across all dimensions. ``cma`` passes one point as a one-dimensional vector, while :meth:`~optiseed.api.Space.from_unit_cube` takes a two-dimensional array, so add and remove the row axis:"
-msgstr "次元ごとにスケールが大きく異なる場合は、CMA-ES を単位超立方体の中で実行すると、単一のスカラー値 ``sigma0`` をすべての次元に一様に適用できます。 ``cma`` は 1 点を 1 次元ベクトルとして渡しますが、 :meth:`~optiseed.api.Space.from_unit_cube` は 2 次元配列を受け取るため、行の軸を追加・削除します。"
+msgid "When parameters have very different ranges, run CMA-ES in 0–1 normalized coordinates so that a single scalar ``sigma0`` applies evenly across all dimensions. ``cma`` passes one point as a 1-D vector, while :meth:`~optiseed.api.Space.from_unit_cube` expects a 2-D array, so add and remove the row axis:"
+msgstr "パラメータごとに範囲が大きく異なる場合は、0〜1 に正規化した座標で CMA-ES を実行すると、単一のスカラー値 ``sigma0`` をすべての次元に一様に適用できます。 ``cma`` は 1 点を 1 次元ベクトルとして渡しますが、 :meth:`~optiseed.api.Space.from_unit_cube` は 2 次元配列を受け取るため、行の軸を追加・削除します。"
 
-msgid "For multi-start or restarted CMA-ES, iterate over ``design.points`` and pass each row as ``x0``."
+msgid "For multi-start or restarted CMA-ES, loop over ``design.points`` and pass each row as ``x0``."
 msgstr "マルチスタートやリスタートを行う場合は、 ``design.points`` の各行を順に ``x0`` として渡してください。"
 
 msgid "pymoo"

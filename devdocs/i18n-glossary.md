@@ -30,9 +30,11 @@ labels verbatim.
 - **Japanese tone**: Write Japanese sentences in polite, clear
   **です・ます調**. Use concise noun phrases for GUI labels, table headers, and
   headings.
-- **Explain kept technical terms on first use**: Whenever a kept technical term
-  (Section 5) appears for the first time on a documentation page, include a
-  short plain-language explanation alongside it.
+- **Explain kept technical terms once**: Each kept technical term (Section 5)
+  is explained once, at the place listed in Section 5 (mostly
+  `docs/overview.rst`). Other
+  documentation pages use the term without repeating a parenthetical gloss;
+  link to `:doc:`overview`` or `:doc:`methods/metrics`` where helpful.
 - **One concept = one term**: Always use the same term for the same concept. Do
   not swap in synonyms for stylistic variety (for example, do not alternate
   between 均一, 均等, and 一様 for uniformity).
@@ -99,13 +101,13 @@ forms are shown and clarified in the **Notes** column.
 | English | 日本語 | Where (GUI / docs / both) | Notes |
 | --- | --- | --- | --- |
 | design (docs) / initial points, generated points (GUI and prose) | *(by context)* 初期点 / 生成した点 / 既存の点と新しい点を合わせた全体 / 点群 | both | English keeps `design` in docs, explained once (Section 5); GUI labels and general prose prefer `initial points` or `generated points`. In Japanese, never use `計画`, `初期計画`, or `点セット`: translate by context (`初期計画` becomes `初期点`), and use `点群` only when a single noun for the whole set is unavoidable. |
-| space-filling | 空間充填 | both | Keep both terms; explain once on first use (Section 5). Do not replace `空間充填` with `むらなく広がる` in general prose. |
+| space-filling | 空間充填 | both | Keep both terms; explain once (Section 5). Do not replace `空間充填` with `むらなく広がる` in general prose. |
 | point / points | 点 | both | Avoid `点集合`. |
 | existing points | 既存の点 | both | Do not use `既存点`. |
 | new points | 新しい点 | both | Points added around existing points. |
 | candidate | 候補点 | both | A point considered for selection. |
 | candidate pool | 候補プール | both | Candidates generated in the search space (or uploaded). Do not use `候補集合`. |
-| seed | シード | both | Explain once on first use (Section 5). |
+| seed | シード | both | Explain once (Section 5). |
 | seed used | 使用したシード | both | Replaces `effective seed` / `実効シード` for `design.seed` and `pool.seed`. |
 | 0–1 normalized coordinates | 0〜1 に正規化した座標 | both | Replaces `unit cube` / `単位超立方体`. Mention `unit cube` once in the Python docs next to `Space.to_unit_cube`. |
 | original values | 元の値 | both | Replaces `original coordinates`, `real units`, `original units`, and `実座標`. |
@@ -124,9 +126,9 @@ forms are shown and clarified in the **Notes** column.
 | discrete | 離散値 | both | GUI `kind` value `discrete` stays English. |
 | categorical | カテゴリ | both | GUI `kind` value `categorical` stays English. |
 | boolean | 真偽値 | both | Unify on `真偽値`; do not use `真偽` or `ブール`. GUI `kind` value `boolean` stays English. |
-| levels | 水準 | both | Keep both terms; explain once on first use (Section 5). GUI table column header `levels` stays English. |
+| levels | 水準 | both | Keep both terms; explain once (Section 5). GUI table column header `levels` stays English. |
 | categorical and boolean | カテゴリ・真偽値 | both | Replaces `nominal columns` / `名義`. Do not use `名義`. |
-| mixed space | 混合空間 | both | Keep; explain once on first use (Section 5). |
+| mixed space | 混合空間 | both | Keep; explain once (Section 5). |
 
 ### Workflows and GUI tabs
 
@@ -162,14 +164,14 @@ forms are shown and clarified in the **Notes** column.
 | English | 日本語 | Where (GUI / docs / both) | Notes |
 | --- | --- | --- | --- |
 | quality / quality report / quality metric | 品質 / 品質レポート / 品質指標 | both | Keep. |
-| minimum distance | 最小距離 | both | Corresponds to `min_distance`. Explain once on first use (Section 5). |
-| covering radius | 被覆半径 | both | Corresponds to `covering_radius`. Explain once on first use (Section 5). |
-| centered discrepancy | 中心化乖離度 | both | Corresponds to `centered_discrepancy`. Explain once on first use (Section 5). |
-| minimum distance over 2-D projections | 2 次元射影での最小距離 | both | Corresponds to `projection_2d_min_distance`. Explain `projection` / `射影` once on first use (Section 5). |
+| minimum distance | 最小距離 | both | Corresponds to `min_distance`. Explain once (Section 5). |
+| covering radius | 被覆半径 | both | Corresponds to `covering_radius`. Explain once (Section 5). |
+| centered discrepancy | 中心化乖離度 | both | Corresponds to `centered_discrepancy`. Explain once (Section 5). |
+| minimum distance over 2-D projections | 2 次元射影での最小距離 | both | Corresponds to `projection_2d_min_distance`. Explain `projection` / `射影` once (Section 5). |
 | MaxPro criterion | MaxPro 基準 | both | Keep; corresponds to `maxpro_criterion`. Do not call it `MaxPro score`. |
 | nearest-neighbor distance | 最も近い点までの距離 | both | English keeps `nearest-neighbor distance`; Japanese uses `最も近い点までの距離` (do not use `最近傍距離`). |
 | intervals / interval coverage | 区間 / 区間の埋まり具合 | both | Replaces `strata` / `strata coverage` and `層` / `層被覆`. |
-| Pareto / Pareto-optimal | パレート / パレート最適 | both | Keep; explain once on first use (Section 5). |
+| Pareto / Pareto-optimal | パレート / パレート最適 | both | Keep; explain once (Section 5). |
 | average rank | 平均順位 | both | Replaces `mean rank` in English. |
 | scatter-plot matrix | 散布図行列 | both | Keep. |
 | uniform / uniformity | 一様 / 一様性 | both | Metric group is `一様性`. Do not mix `均一` or `均等` for the same idea. |
@@ -216,10 +218,23 @@ These terms are kept for algorithm explanations on methods pages and in
 | discrete grid | 離散格子 | docs (methods) / devdocs | Discrete candidate grids in `select` / constraints docs; not for the GUI. |
 | subset of dimensions | 座標軸の組み合わせからなる部分空間 | docs (methods) / devdocs | Coordinate-aligned projections (e.g., MaxPro); avoid 「任意の次元の部分空間」, which suggests arbitrary rotated subspaces. Not for the GUI. |
 
-## 5. Terms kept as technical names, with a first-use explanation
+## 5. Terms kept as technical names (explained once)
 
-When a term below first appears on a documentation page, pair it with a short
-plain-language explanation modeled on these phrasings:
+Each term below is explained **once**, at these places:
+
+- `docs/overview.rst`: `space-filling` in "What is an initial design?";
+  `design`, `seed`, `levels`, and `mixed space` in "Basic concepts", where the
+  quality metrics are also summarized in one sentence.
+- `docs/parameter-types.rst`: `mixed space` and `levels` once more, because
+  that page defines parameter kinds in full.
+- `docs/methods/metrics.rst`: each quality metric (`minimum distance`,
+  `covering radius`, `centered discrepancy`, `projection`, `MaxPro criterion`).
+- `docs/gui.rst`: `Pareto-optimal`, where the comparison ranking introduces it.
+
+Other documentation pages
+use the term without a parenthetical gloss (a link such as `:doc:`overview`` or
+`:doc:`methods/metrics`` is fine where useful). Use these phrasings where each
+term is defined:
 
 | Term (EN / JA) | Plain explanation (English) | Plain explanation (日本語) |
 | --- | --- | --- |
@@ -290,5 +305,5 @@ plain-language explanation modeled on these phrasings:
 | `既定値` | `デフォルト` | Everywhere. |
 | `生成の上限` | `探索の上限` | GUI Constraints & Select tab. |
 | `評価する点の最大数` | `試す点の最大数` | GUI Constraints & Select tab. |
-| `むらなく広がる` (replacing `空間充填`) | `空間充填` | Use `探索空間全体にむらなく広がること` only as the first-use explanation. |
+| `むらなく広がる` (replacing `空間充填`) | `空間充填` | Use `探索空間全体にむらなく広がること` only where `空間充填` is defined (Section 5). |
 | `任意の次元の部分空間` | `座標軸の組み合わせからなる部分空間` | Methods pages and `devdocs/` only. |

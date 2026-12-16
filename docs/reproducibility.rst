@@ -4,12 +4,11 @@ Reproducibility
 Seeds
 -----
 
-Every randomized call accepts an integer ``seed``—the starting value of the
-random number generator—with :math:`0 \le \text{seed} < 2^{63}` (``0`` is
-valid; booleans, negative values, and larger integers raise
-:class:`ValueError`). If you pass ``seed=None``, ``optiseed`` picks a fresh
-random integer in that range and records it as the **seed used** on the
-returned result.
+Every randomized call accepts an integer ``seed`` with
+:math:`0 \le \text{seed} < 2^{63}` (``0`` is valid; booleans, negative values,
+and larger integers raise :class:`ValueError`). If you pass ``seed=None``,
+``optiseed`` picks a fresh random integer in that range and records it as the
+**seed used** on the returned result.
 
 All randomness within a single call comes from one NumPy PCG64 generator
 initialized with the seed used.
@@ -19,8 +18,7 @@ How reproducibility works across workflows
 
 - :func:`~optiseed.api.sample`: records the seed used in ``design.seed``.
   Calling ``sample`` again with the same ``n_samples``, ``space``, ``method``,
-  ``config``, and ``seed`` reproduces the same **design** (the generated set
-  of points together with its settings and seed):
+  ``config``, and ``seed`` reproduces the same design:
 
   .. doctest::
 
@@ -98,9 +96,9 @@ Saved file formats
 
 Continuous-only spaces use schema version 1 for design JSON and an unversioned
 bounds/names format for space JSON, even when built with
-:meth:`~optiseed.api.Space.from_parameters`. **Mixed spaces** (search spaces
-with at least one non-continuous parameter; see :doc:`parameter-types`) use
-schema version 2 with typed parameter definitions and typed point values.
+:meth:`~optiseed.api.Space.from_parameters`. Mixed spaces (see
+:doc:`parameter-types`) use schema version 2 with typed parameter definitions
+and typed point values.
 
 Working with external CSV files
 -------------------------------

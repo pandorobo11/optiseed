@@ -14,17 +14,17 @@ msgstr ""
 msgid "Using designs with optimizers"
 msgstr "最適化ライブラリで初期点を使う"
 
-msgid "``optiseed`` generates **space-filling** points (points spread evenly over the whole search space) that you can hand to external optimization libraries as an initial **design** (a generated set of points together with its settings and seed). You can also bring evaluated points back to generate new points around them with :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`."
-msgstr "``optiseed`` は、外部の最適化ライブラリへ初期点として渡せる **空間充填** （探索空間全体にむらなく広がること）な点を生成します。また、評価済みの点を ``optiseed`` に戻し、 :func:`~optiseed.api.augment` や :func:`~optiseed.api.select` を使ってその周囲に新しい点を生成することもできます。"
+msgid "``optiseed`` generates space-filling points that you can hand to external optimization libraries as an initial design. You can also bring evaluated points back to generate new points around them with :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`."
+msgstr "``optiseed`` は、外部の最適化ライブラリへ初期点として渡せる空間充填性の高い点を生成します。また、評価済みの点を ``optiseed`` に戻し、 :func:`~optiseed.api.augment` や :func:`~optiseed.api.select` を使ってその周囲に新しい点を生成することもできます。"
 
 msgid "Two formats cover most optimizer APIs:"
 msgstr "ほとんどの最適化ライブラリの API には、次の 2 つの形式で対応できます。"
 
-msgid "**Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)``. Continuous, integer, and discrete columns hold their original values; categorical columns hold the 0-based index of the label and boolean columns hold ``0.0`` / ``1.0`` (use the records below for typed values; see :doc:`parameter-types`). Use :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model expects 0–1 normalized coordinates (``[0, 1]``, called the unit cube in that method's name)."
-msgstr "**配列:** ``design.points`` は形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。連続値・整数・離散値の列には元の値が入り、カテゴリの列にはラベルの 0 始まりの番号、真偽値の列には ``0.0`` / ``1.0`` が入ります（型付きの値は下のレコードを使ってください。 :doc:`parameter-types` を参照）。最適化ライブラリやサロゲートモデルが 0〜1 に正規化した座標（ ``[0, 1]`` ）を期待する場合は、 :meth:`~optiseed.api.Space.to_unit_cube` を使ってください。"
+msgid "**Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)``. Continuous, integer, and discrete columns hold their original values; categorical columns hold the 0-based index of the label and boolean columns hold ``0.0`` / ``1.0`` (use the records below for typed values; see :doc:`parameter-types`). Use :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model expects 0–1 normalized coordinates."
+msgstr "**配列:** ``design.points`` は形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。連続値・整数・離散値の列には元の値が入り、カテゴリの列にはラベルの 0 始まりの番号、真偽値の列には ``0.0`` / ``1.0`` が入ります（型付きの値は下のレコードを使ってください。 :doc:`parameter-types` を参照）。最適化ライブラリやサロゲートモデルが 0〜1 に正規化した座標を期待する場合は、 :meth:`~optiseed.api.Space.to_unit_cube` を使ってください。"
 
-msgid "**Named records:** :meth:`~optiseed.api.Design.to_records` (and :meth:`~optiseed.api.Selection.to_records` or :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed by ``space.names`` with typed Python values (``float``, ``int``, ``str``, ``bool`` for **mixed spaces**—search spaces with at least one non-continuous parameter; see :doc:`parameter-types`). Convert evaluated parameter dictionaries back into a points array with :meth:`~optiseed.api.Space.from_records`."
-msgstr "**名前付きレコード:** :meth:`~optiseed.api.Design.to_records` （および :meth:`~optiseed.api.Selection.to_records` 、 :meth:`~optiseed.api.Space.to_records` ）は、 ``space.names`` をキーとし、型付きの Python 値（ **混合空間** ［連続値以外のパラメータを 1 つ以上含む探索空間。 :doc:`parameter-types` を参照］では ``float`` 、 ``int`` 、 ``str`` 、 ``bool`` ）を持つ辞書のリストを返します。評価済みのパラメータ辞書は :meth:`~optiseed.api.Space.from_records` で点の配列に戻せます。"
+msgid "**Named records:** :meth:`~optiseed.api.Design.to_records` (and :meth:`~optiseed.api.Selection.to_records` or :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed by ``space.names`` with typed Python values (``float``, ``int``, ``str``, ``bool`` for mixed spaces; see :doc:`parameter-types`). Convert evaluated parameter dictionaries back into a points array with :meth:`~optiseed.api.Space.from_records`."
+msgstr "**名前付きレコード:** :meth:`~optiseed.api.Design.to_records` （および :meth:`~optiseed.api.Selection.to_records` 、 :meth:`~optiseed.api.Space.to_records` ）は、 ``space.names`` をキーとし、型付きの Python 値（混合空間では ``float`` 、 ``int`` 、 ``str`` 、 ``bool`` 。 :doc:`parameter-types` を参照）を持つ辞書のリストを返します。評価済みのパラメータ辞書は :meth:`~optiseed.api.Space.from_records` で点の配列に戻せます。"
 
 msgid "The third-party optimization libraries shown below (Optuna, BoTorch/GPyTorch, ``cma``, and ``pymoo``) are not dependencies of ``optiseed``; install whichever one you use separately."
 msgstr "以下に示すサードパーティの最適化ライブラリ（Optuna、BoTorch/GPyTorch、 ``cma`` 、 ``pymoo`` ）は ``optiseed`` の依存関係ではありません。使用するライブラリを別途インストールしてください。"
@@ -50,8 +50,8 @@ msgstr "混合空間でも同じ手順で使えます。 :meth:`~optiseed.api.De
 msgid "BoTorch and GPyTorch"
 msgstr "BoTorch と GPyTorch"
 
-msgid "Convert ``design.points`` to a double-precision PyTorch tensor for ``train_X`` (``torch.tensor`` copies the read-only NumPy array into a writable tensor). Models such as ``SingleTaskGP`` expect inputs in 0–1 normalized coordinates (``[0, 1]^d``) unless an ``input_transform`` (such as ``Normalize``) is attached; use :meth:`~optiseed.api.Space.to_unit_cube` when normalizing manually:"
-msgstr "``design.points`` を倍精度の PyTorch テンソルに変換して ``train_X`` として渡します（ ``torch.tensor`` を使うと、読み取り専用の NumPy 配列が書き込み可能なテンソルにコピーされます）。 ``SingleTaskGP`` などのモデルは、 ``Normalize`` のような ``input_transform`` を付けない限り 0〜1 に正規化した座標（ ``[0, 1]^d`` ）の入力を期待するため、手動で正規化する場合は :meth:`~optiseed.api.Space.to_unit_cube` を使ってください。"
+msgid "Convert ``design.points`` to a double-precision PyTorch tensor for ``train_X`` (``torch.tensor`` copies the read-only NumPy array into a writable tensor). Models such as ``SingleTaskGP`` expect inputs in 0–1 normalized coordinates unless an ``input_transform`` (such as ``Normalize``) is attached; use :meth:`~optiseed.api.Space.to_unit_cube` when normalizing manually:"
+msgstr "``design.points`` を倍精度の PyTorch テンソルに変換して ``train_X`` として渡します（ ``torch.tensor`` を使うと、読み取り専用の NumPy 配列が書き込み可能なテンソルにコピーされます）。 ``SingleTaskGP`` などのモデルは、 ``Normalize`` のような ``input_transform`` を付けない限り 0〜1 に正規化した座標の入力を期待するため、手動で正規化する場合は :meth:`~optiseed.api.Space.to_unit_cube` を使ってください。"
 
 msgid "To add more space-filling points around points already evaluated in BoTorch, convert ``train_X`` back to original values with ``space.from_unit_cube(train_X.detach().cpu().numpy())`` and pass the result as ``existing`` to :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`."
 msgstr "BoTorch で評価済みの点の周囲に空間充填性の高い新しい点を追加するには、 ``space.from_unit_cube(train_X.detach().cpu().numpy())`` で ``train_X`` を元の値に戻し、その結果を ``existing`` として :func:`~optiseed.api.augment` または :func:`~optiseed.api.select` に渡します。"

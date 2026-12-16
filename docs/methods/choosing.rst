@@ -182,17 +182,16 @@ SciPy versions):
 Mixed parameter spaces
 ----------------------
 
-When a :class:`~optiseed.api.Space` contains any non-continuous parameter
-(:doc:`../parameter-types`)—a **mixed space**—all five sampling methods and all
+In a mixed space (:doc:`../parameter-types`), all five sampling methods and all
 three augmentation methods work directly, with these guarantees:
 
 - **Distinct new rows:** :func:`~optiseed.api.sample` and
   :func:`~optiseed.api.augment` always return distinct new rows (and new rows
   never repeat existing rows in ``augment``).
 - **Capacity limit:** When every parameter is non-continuous, the space holds a
-  finite number of distinct combinations—the product of the number of **levels**
-  (allowed values) across all parameters. Asking for more new points than remain
-  available raises :class:`ValueError`.
+  finite number of distinct combinations—the product of the number of levels
+  across all parameters. Asking for more new points than remain available raises
+  :class:`ValueError`.
 
 How each method behaves in a mixed space:
 

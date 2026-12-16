@@ -1,10 +1,9 @@
 Selecting from candidates
 =========================
 
-:func:`~optiseed.api.select` picks ``n_samples`` **space-filling** points
-(points spread evenly over the whole search space) from a finite list of
-candidates that you provide. Use it whenever only specific points are allowed or
-available:
+:func:`~optiseed.api.select` picks ``n_samples`` space-filling points from a
+finite list of candidates that you provide. Use it whenever only specific
+points are allowed or available:
 
 - **A fixed list of allowed points:** such as the settings on a test rig or the
   configurations a supplier offers.
@@ -65,8 +64,8 @@ Selection criteria
 ------------------
 
 Choose the criterion with :class:`~optiseed.api.SelectConfig`. Both criteria
-scale parameters to ``[0, 1]`` (0–1 normalized coordinates) first so parameters
-with different ranges count equally.
+scale parameters to 0–1 normalized coordinates first so parameters with
+different ranges count equally.
 
 ``"maximin"`` (default)
    Spaces the points far apart: at each step, it picks the candidate farthest
@@ -76,11 +75,10 @@ with different ranges count equally.
    discourages repeating the same numeric values with a different label (see
    :ref:`choosing-mixed-spaces`).
 ``"maxpro"``
-   Keeps points spread out when you look at any subset of parameters, picking at
-   each step the candidate that best improves the **MaxPro criterion** (a
-   measure of projection spread where lower is better; see
-   :doc:`methods/maxpro`). Grids and candidate lists with repeated coordinate
-   values are handled automatically.
+   Keeps points spread out across every subset of parameters, picking at each
+   step the candidate that best improves the **MaxPro criterion** (see
+   :doc:`methods/maxpro` and :doc:`methods/metrics`). Grids and candidate lists
+   with repeated coordinate values are handled automatically.
 
 .. doctest::
 
@@ -94,9 +92,9 @@ with different ranges count equally.
 Determinism and duplicates
 --------------------------
 
-:func:`~optiseed.api.select` is completely deterministic and uses no **seed**
-(the starting value of a random number generator): the same inputs always give
-the same result (under the same NumPy and SciPy versions).
+:func:`~optiseed.api.select` is completely deterministic and uses no seed: the
+same inputs always give the same result (under the same NumPy and SciPy
+versions).
 
 Duplicate candidates and candidates equal to an ``existing`` point are skipped
 automatically. If fewer than ``n_samples`` distinct selectable candidates
@@ -110,8 +108,8 @@ pairwise distance matrix, so memory usage stays modest even for large candidate
 pools—selecting from 100,000 candidates in ten dimensions uses only a few tens
 of megabytes.
 
-Graphical interface
--------------------
+GUI
+---
 
 The **Constraints & Select** tab of the GUI (:doc:`gui`) lets you either
 generate candidates in the space (with optional constraints from

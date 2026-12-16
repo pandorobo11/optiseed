@@ -251,14 +251,14 @@ msgstr "ご自身の環境でこの表を再現するには以下を実行しま
 msgid "Mixed parameter spaces"
 msgstr "混合パラメータ空間"
 
-msgid "When a :class:`~optiseed.api.Space` contains any non-continuous parameter (:doc:`../parameter-types`)—a **mixed space**—all five sampling methods and all three augmentation methods work directly, with these guarantees:"
-msgstr ":class:`~optiseed.api.Space` に連続値以外のパラメータが 1 つ以上含まれる場合（ **混合空間** 。 :doc:`../parameter-types` を参照）、5 つの生成手法と 3 つの点の追加手法はいずれもそのまま動作し、次の点が保証されます。"
+msgid "In a mixed space (:doc:`../parameter-types`), all five sampling methods and all three augmentation methods work directly, with these guarantees:"
+msgstr "混合空間（ :doc:`../parameter-types` ）でも、5 つの生成手法と 3 つの点の追加手法はいずれもそのまま動作し、次の点が保証されます。"
 
 msgid "**Distinct new rows:** :func:`~optiseed.api.sample` and :func:`~optiseed.api.augment` always return distinct new rows (and new rows never repeat existing rows in ``augment``)."
 msgstr "**新しい行は重複しない:** :func:`~optiseed.api.sample` と :func:`~optiseed.api.augment` は常に重複のない新しい行を返します（ ``augment`` では新しい行が既存の点と重複することもありません）。"
 
-msgid "**Capacity limit:** When every parameter is non-continuous, the space holds a finite number of distinct combinations—the product of the number of **levels** (allowed values) across all parameters. Asking for more new points than remain available raises :class:`ValueError`."
-msgstr "**組み合わせの上限:** すべてのパラメータが連続値以外の場合、探索空間に存在する異なる組み合わせの総数は有限（すべてのパラメータの **水準** ［取れる値］の数の積）になります。残りの利用可能な組み合わせ数より多い新しい点数を要求すると、 :class:`ValueError` が送出されます。"
+msgid "**Capacity limit:** When every parameter is non-continuous, the space holds a finite number of distinct combinations—the product of the number of levels across all parameters. Asking for more new points than remain available raises :class:`ValueError`."
+msgstr "**組み合わせの上限:** すべてのパラメータが連続値以外の場合、探索空間に存在する異なる組み合わせの総数は有限（すべてのパラメータの水準数の積）になります。残りの利用可能な組み合わせ数より多い新しい点数を要求すると、 :class:`ValueError` が送出されます。"
 
 msgid "How each method behaves in a mixed space:"
 msgstr "混合空間における各手法の振る舞い:"

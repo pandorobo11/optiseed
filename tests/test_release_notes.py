@@ -22,6 +22,7 @@ def _run(version: str, changelog: Path) -> subprocess.CompletedProcess[str]:
 @pytest.mark.parametrize(
     ("version", "date"),
     [
+        ("0.4.1", "2026-12-17"),
         ("0.4.0", "2026-12-16"),
         ("0.3.0", "2026-12-16"),
         ("0.2.0", "2026-12-15"),

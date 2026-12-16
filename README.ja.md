@@ -19,8 +19,8 @@ Python 3.12 以降が必要です。実行時の依存関係は `numpy` と `sci
 optiseed は PyPI ではなく GitHub Releases で配布しています。[リリース](../../releases)に添付された wheel をインストールしてください。
 
 ```console
-pip install optiseed-0.4.0-py3-none-any.whl
-pip install "optiseed-0.4.0-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
+pip install optiseed-0.4.1-py3-none-any.whl
+pip install "optiseed-0.4.1-py3-none-any.whl[gui]"   # with the optional Streamlit GUI
 ```
 
 ## Python クイックスタート

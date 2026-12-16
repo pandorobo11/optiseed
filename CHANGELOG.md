@@ -5,6 +5,14 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-17
+
+The manual reads more like a reference again: each technical term is
+explained once instead of on every page, and the GUI page follows the
+workflow pages its tabs are built on. `optiseed-gui --help` and the last
+hard-coded GUI labels follow the chosen language. The Python API, file
+formats, and fixed-seed points are unchanged.
+
 ### Changed
 
 - `optiseed-gui --help` describes its options in Japanese when `--lang ja`,

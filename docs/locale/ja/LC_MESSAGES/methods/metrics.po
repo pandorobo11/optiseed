@@ -42,8 +42,8 @@ msgstr "いちばん大きな空白の大きさです。0〜1 に正規化した
 msgid "h(D) = \\max_{x \\in [0, 1]^d} \\min_{1 \\le i \\le n} \\lVert x - p_i \\rVert_2."
 msgstr "h(D) = \\max_{x \\in [0, 1]^d} \\min_{1 \\le i \\le n} \\lVert x - p_i \\rVert_2."
 
-msgid "Intuitively, it is the radius of the largest empty ball inside the normalized search space that contains no point. **Lower is better.** Unlike ``min_distance`` (which rewards keeping points apart), ``covering_radius`` penalizes big unexplored gaps—which matters when seeding an optimizer. It is defined even for a single point."
-msgstr "直感的には、0〜1 に正規化した探索空間の中に中心を持ち、点を 1 つも含まない最大の空球の半径です。 **小さいほど良い指標です。** 点どうしを離すことを評価する ``min_distance`` とは異なり、 ``covering_radius`` は未探索の大きな空白にペナルティを与えるため、最適化の初期点では重要です。点が 1 つだけでも定義されます。"
+msgid "Intuitively, it is the radius of the largest empty ball whose center lies inside the normalized search space (the ball itself may extend beyond it). **Lower is better.** Unlike ``min_distance`` (which rewards keeping points apart), ``covering_radius`` penalizes big unexplored gaps—which matters when seeding an optimizer. It is defined even for a single point."
+msgstr "直感的には、0〜1 に正規化した探索空間の中に中心を持ち、点を 1 つも含まない最大の空球の半径です（球そのものは探索空間の外にはみ出してもかまいません）。 **小さいほど良い指標です。** 点どうしを離すことを評価する ``min_distance`` とは異なり、 ``covering_radius`` は未探索の大きな空白にペナルティを与えるため、最適化の初期点では重要です。点が 1 つだけでも定義されます。"
 
 msgid "``optiseed`` computes a deterministic lower-bound estimate of the covering radius by checking distances from a fixed set of probe points in 0–1 normalized coordinates. The estimate is accurate in low dimensions (and exact whenever the farthest spot is a corner in low dimensions), but becomes less accurate as the number of dimensions grows because any finite probe set covers a high-dimensional space more sparsely. Only compare ``covering_radius`` between point sets of the same dimension."
 msgstr "``optiseed`` は、0〜1 に正規化した座標に置いた固定のプローブ点からの距離を調べることで、被覆半径の決定論的な下界推定値を計算します。低次元では高精度で、最遠点が角にある場合は厳密値と一致します。一方、高次元になるほど有限個のプローブ点では空間のカバーが疎になるため、精度が下がります。 ``covering_radius`` は必ず同じ次元数の点群どうしで比べてください。"

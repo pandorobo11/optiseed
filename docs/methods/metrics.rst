@@ -45,11 +45,11 @@ Covering radius (``covering_radius``)
 
       h(D) = \max_{x \in [0, 1]^d} \min_{1 \le i \le n} \lVert x - p_i \rVert_2.
 
-   Intuitively, it is the radius of the largest empty ball inside the
-   normalized search space that contains no point. **Lower is better.** Unlike
-   ``min_distance`` (which rewards keeping points apart), ``covering_radius``
-   penalizes big unexplored gaps—which matters when seeding an optimizer. It
-   is defined even for a single point.
+   Intuitively, it is the radius of the largest empty ball whose center lies
+   inside the normalized search space (the ball itself may extend beyond it).
+   **Lower is better.** Unlike ``min_distance`` (which rewards keeping points
+   apart), ``covering_radius`` penalizes big unexplored gaps—which matters when
+   seeding an optimizer. It is defined even for a single point.
 
    .. diagram:: metric-covering-radius
 

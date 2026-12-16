@@ -24,10 +24,11 @@ Options and trade-offs
 ----------------------
 
 ``scramble`` (default ``True``)
-   Randomizes the sequence (scrambling) with the seed while keeping its
-   even balance. With ``scramble=False``, the sequence is completely
-   deterministic and starts at the lower corner (``0`` on every axis in 0–1
-   normalized coordinates), so ``seed`` has no effect.
+   Randomizes the sequence (scrambling) with the seed while keeping its even
+   balance. With ``scramble=False``, the sequence is completely deterministic
+   and starts at the lower corner (``0`` on every axis in 0–1 normalized
+   coordinates), so in a space of only continuous parameters ``seed`` has no
+   effect (in a mixed space the seed can still change some points).
 
 **Power-of-two sample sizes.** Sobol' sequences achieve their best balance when
 ``n`` is a power of two. Other sizes are also supported (up to SciPy's

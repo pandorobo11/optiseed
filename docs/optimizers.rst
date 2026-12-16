@@ -10,7 +10,10 @@ them with :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`.
 Two formats cover most optimizer APIs:
 
 - **Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape
-  ``(n_samples, n_dim)`` in the original values of ``space``. Use
+  ``(n_samples, n_dim)``. Continuous, integer, and discrete columns hold their
+  original values; categorical columns hold the 0-based index of the label and
+  boolean columns hold ``0.0`` / ``1.0`` (use the records below for typed
+  values; see :doc:`parameter-types`). Use
   :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model
   expects 0–1 normalized coordinates (``[0, 1]``, called the unit cube in that
   method's name).

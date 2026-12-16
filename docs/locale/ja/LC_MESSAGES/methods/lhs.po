@@ -23,8 +23,8 @@ msgstr "手法名: ``\"lhs\"`` 、設定: :class:`~optiseed.api.LHSConfig` 。"
 msgid "How it works"
 msgstr "仕組み"
 
-msgid "Latin hypercube sampling divides each dimension into ``n`` equal intervals and places exactly one point in each interval along every dimension, pairing the intervals at random across dimensions. This guarantees that every individual parameter is covered evenly for any number of points ``n``. ``optiseed`` generates the points with :class:`scipy.stats.qmc.LatinHypercube` using the seed used (the starting value of the random number generator)."
-msgstr "Latin hypercube（LHS）は、各次元を ``n`` 個の等幅な区間に分割し、どの次元でも各区間にちょうど 1 点が入るようにして、次元ごとの区間の組み合わせをランダムに決めます。これにより、任意の点の数 ``n`` で個々のパラメータを偏りなくカバーできます。 ``optiseed`` は使用したシード（乱数の初期値）を使い、 :class:`scipy.stats.qmc.LatinHypercube` で点を生成します。"
+msgid "Latin hypercube sampling divides each dimension into ``n`` equal intervals and places exactly one point in each interval along every dimension, pairing the intervals at random across dimensions. This guarantees that every individual parameter is covered evenly for any number of points ``n``. ``optiseed`` generates the points with :class:`scipy.stats.qmc.LatinHypercube` with the seed (the starting value of the random number generator)."
+msgstr "Latin hypercube（LHS）は、各次元を ``n`` 個の等幅な区間に分割し、どの次元でも各区間にちょうど 1 点が入るようにして、次元ごとの区間の組み合わせをランダムに決めます。これにより、任意の点の数 ``n`` で個々のパラメータを偏りなくカバーできます。 ``optiseed`` はシード（乱数の初期値）を使い、 :class:`scipy.stats.qmc.LatinHypercube` で点を生成します。"
 
 msgid "Options and trade-offs"
 msgstr "オプションとトレードオフ"

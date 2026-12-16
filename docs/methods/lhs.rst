@@ -14,8 +14,8 @@ Latin hypercube sampling divides each dimension into ``n`` equal intervals and
 places exactly one point in each interval along every dimension, pairing the
 intervals at random across dimensions. This guarantees that every individual
 parameter is covered evenly for any number of points ``n``. ``optiseed``
-generates the points with :class:`scipy.stats.qmc.LatinHypercube` using the
-seed used (the starting value of the random number generator).
+generates the points with :class:`scipy.stats.qmc.LatinHypercube` with the seed
+(the starting value of the random number generator).
 
 .. diagram:: lhs
 

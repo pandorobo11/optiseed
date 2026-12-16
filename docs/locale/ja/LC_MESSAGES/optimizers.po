@@ -20,8 +20,8 @@ msgstr "``optiseed`` は、外部の最適化ライブラリへ初期点とし�
 msgid "Two formats cover most optimizer APIs:"
 msgstr "ほとんどの最適化ライブラリの API には、次の 2 つの形式で対応できます。"
 
-msgid "**Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)`` in the original values of ``space``. Use :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model expects 0–1 normalized coordinates (``[0, 1]``, called the unit cube in that method's name)."
-msgstr "**配列:** ``design.points`` は ``space`` の元の値で表された、形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。最適化ライブラリやサロゲートモデルが 0〜1 に正規化した座標（ ``[0, 1]`` ）を期待する場合は、 :meth:`~optiseed.api.Space.to_unit_cube` を使ってください。"
+msgid "**Arrays:** ``design.points`` is a read-only ``float64`` NumPy array of shape ``(n_samples, n_dim)``. Continuous, integer, and discrete columns hold their original values; categorical columns hold the 0-based index of the label and boolean columns hold ``0.0`` / ``1.0`` (use the records below for typed values; see :doc:`parameter-types`). Use :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model expects 0–1 normalized coordinates (``[0, 1]``, called the unit cube in that method's name)."
+msgstr "**配列:** ``design.points`` は形状 ``(n_samples, n_dim)`` の読み取り専用 ``float64`` NumPy 配列です。連続値・整数・離散値の列には元の値が入り、カテゴリの列にはラベルの 0 始まりの番号、真偽値の列には ``0.0`` / ``1.0`` が入ります（型付きの値は下のレコードを使ってください。 :doc:`parameter-types` を参照）。最適化ライブラリやサロゲートモデルが 0〜1 に正規化した座標（ ``[0, 1]`` ）を期待する場合は、 :meth:`~optiseed.api.Space.to_unit_cube` を使ってください。"
 
 msgid "**Named records:** :meth:`~optiseed.api.Design.to_records` (and :meth:`~optiseed.api.Selection.to_records` or :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed by ``space.names`` with typed Python values (``float``, ``int``, ``str``, ``bool`` for **mixed spaces**—search spaces with at least one non-continuous parameter; see :doc:`parameter-types`). Convert evaluated parameter dictionaries back into a points array with :meth:`~optiseed.api.Space.from_records`."
 msgstr "**名前付きレコード:** :meth:`~optiseed.api.Design.to_records` （および :meth:`~optiseed.api.Selection.to_records` 、 :meth:`~optiseed.api.Space.to_records` ）は、 ``space.names`` をキーとし、型付きの Python 値（ **混合空間** ［連続値以外のパラメータを 1 つ以上含む探索空間。 :doc:`parameter-types` を参照］では ``float`` 、 ``int`` 、 ``str`` 、 ``bool`` ）を持つ辞書のリストを返します。評価済みのパラメータ辞書は :meth:`~optiseed.api.Space.from_records` で点の配列に戻せます。"
@@ -60,7 +60,7 @@ msgid "CMA-ES (``cma``)"
 msgstr "CMA-ES（ ``cma`` ）"
 
 msgid "CMA-ES draws its own candidates around a starting point ``x0`` with initial step size ``sigma0``; ``cma.fmin2`` and ``cma.CMAEvolutionStrategy`` do not accept an arbitrary pre-generated set of points directly as the first generation. Instead, use ``optiseed`` to evaluate an initial batch and pick the best point as ``x0``, or to supply well-spaced starting points across restarts:"
-msgstr "CMA-ES は開始点 ``x0`` と初期ステップサイズ ``sigma0`` の周囲から独自の候補点を生成するため、 ``cma.fmin2`` や ``cma.CMAEvolutionStrategy`` は事前に生成した任意の点群をそのまま第 1 世代として受け取りません。代わりに ``optiseed`` で生成した初期点を評価して最良の点を ``x0`` に選んだり、リスタート用のよく離れた開始点を用意したりする用途に使います。"
+msgstr "CMA-ES は開始点 ``x0`` の周囲に、初期ステップサイズ ``sigma0`` で独自の候補点を生成するため、 ``cma.fmin2`` や ``cma.CMAEvolutionStrategy`` は事前に生成した任意の点群をそのまま第 1 世代として受け取りません。代わりに ``optiseed`` で生成した初期点を評価して最良の点を ``x0`` に選んだり、リスタート用のよく離れた開始点を用意したりする用途に使います。"
 
 msgid "When parameters have very different ranges, run CMA-ES in 0–1 normalized coordinates so that a single scalar ``sigma0`` applies evenly across all dimensions. ``cma`` passes one point as a 1-D vector, while :meth:`~optiseed.api.Space.from_unit_cube` expects a 2-D array, so add and remove the row axis:"
 msgstr "パラメータごとに範囲が大きく異なる場合は、0〜1 に正規化した座標で CMA-ES を実行すると、単一のスカラー値 ``sigma0`` をすべての次元に一様に適用できます。 ``cma`` は 1 点を 1 次元ベクトルとして渡しますが、 :meth:`~optiseed.api.Space.from_unit_cube` は 2 次元配列を受け取るため、行の軸を追加・削除します。"

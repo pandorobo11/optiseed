@@ -1,10 +1,11 @@
 Best candidate
 ==============
 
-Best Candidate places points as far apart as possible, giving the largest
-**minimum distance** (the smallest distance between any two points) and
-smallest empty gaps among the methods here. Use it when maximizing spacing
-between points is your top priority and you need up to about 1,000 points.
+Best Candidate places points as far apart as possible. In the benchmark on
+:doc:`choosing`, it gave the largest **minimum distance** (the smallest
+distance between any two points) and the smallest empty gaps of the five
+methods. Use it when maximizing spacing between points is your top priority and
+you need up to about 1,000 points.
 
 Method name: ``"best-candidate"``, config:
 :class:`~optiseed.api.BestCandidateConfig`.

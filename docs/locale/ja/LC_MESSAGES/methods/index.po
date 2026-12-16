@@ -14,8 +14,8 @@ msgstr ""
 msgid "Sampling methods"
 msgstr "サンプリング手法"
 
-msgid "For continuous-only spaces, every method generates points in 0–1 normalized coordinates (:math:`[0, 1]^d`) using Euclidean distances and scales them to your search space with :meth:`Space.from_unit_cube <optiseed.api.Space.from_unit_cube>`. For **mixed spaces** (search spaces with at least one non-continuous parameter), see :ref:`choosing-mixed-spaces`. All randomness in a call comes from one NumPy PCG64 generator initialized with the **seed used** (the starting value of the random number generator; see :doc:`../reproducibility`)."
-msgstr "連続値のみの探索空間では、すべての手法がまず 0〜1 に正規化した座標（ :math:`[0, 1]^d` ）上でユークリッド距離を使って点を生成し、 :meth:`Space.from_unit_cube <optiseed.api.Space.from_unit_cube>` で探索空間にスケーリングします。 **混合空間** （連続値以外のパラメータを 1 つ以上含む探索空間）での動作は :ref:`choosing-mixed-spaces` を参照してください。1 回の呼び出しで使う乱数はすべて、 **使用したシード** （乱数の初期値。 :doc:`../reproducibility` を参照）で初期化した 1 つの NumPy PCG64 生成器から作られます。"
+msgid "For continuous-only spaces, every method generates points in 0–1 normalized coordinates (:math:`[0, 1]^d`) and scales them to your search space with :meth:`Space.from_unit_cube <optiseed.api.Space.from_unit_cube>`. For **mixed spaces** (search spaces with at least one non-continuous parameter), see :ref:`choosing-mixed-spaces`. All randomness in a call comes from one NumPy PCG64 generator initialized with the **seed used** (the starting value of the random number generator; see :doc:`../reproducibility`)."
+msgstr "連続値のみの探索空間では、すべての手法がまず 0〜1 に正規化した座標（ :math:`[0, 1]^d` ）上で点を生成し、 :meth:`Space.from_unit_cube <optiseed.api.Space.from_unit_cube>` で探索空間にスケーリングします。 **混合空間** （連続値以外のパラメータを 1 つ以上含む探索空間）での動作は :ref:`choosing-mixed-spaces` を参照してください。1 回の呼び出しで使う乱数はすべて、 **使用したシード** （乱数の初期値。 :doc:`../reproducibility` を参照）で初期化した 1 つの NumPy PCG64 生成器から作られます。"
 
 msgid "Not sure which method to use? Start with :doc:`choosing` for a flowchart and a side-by-side comparison, or read :doc:`metrics` to see how generated points are scored."
 msgstr "どの手法を選べばよいか迷った場合は、フローチャートと比較表をまとめた :doc:`choosing` からご覧ください。生成した点の評価方法については :doc:`metrics` を参照してください。"

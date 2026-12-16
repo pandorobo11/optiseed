@@ -17,8 +17,8 @@ msgstr "概要"
 msgid "What is an initial design?"
 msgstr "初期点とは"
 
-msgid "Before an optimization algorithm can decide where to search next—or before you fit a surrogate model to a simulation—it needs a starting set of parameter combinations to evaluate. In ``optiseed``, a **design** is a generated set of points together with its settings and seed."
-msgstr "最適化アルゴリズムが次にどこを探索するか決める前や、シミュレーション結果から代理モデルを作る前には、最初に評価するパラメータの組み合わせ（初期点）が必要です。 ``optiseed`` では、生成した点と、その設定およびシードをまとめて 1 つの結果（ ``Design`` ）として扱います。"
+msgid "Before an optimization algorithm can decide where to search next—or before you fit a surrogate model to a simulation—it needs a starting set of parameter combinations to evaluate: an initial design."
+msgstr "最適化アルゴリズムが次にどこを探索するか決める前や、シミュレーション結果から代理モデルを作る前には、最初に評価するパラメータの組み合わせ（初期点）が必要です。"
 
 msgid "If those starting points are chosen at random or by hand, they often bunch up in some parts of the search space and leave large gaps in others. Near-duplicate points waste experiment or simulation budget, while empty gaps can hide good solutions. A **space-filling** initial design—points spread evenly over the whole search space—gives your optimizer a balanced view of the problem right from the start."
 msgstr "最初の点を手作業や単純な乱数で選ぶと、探索空間の一部に点が固まり、別の場所に大きな空白ができがちです。よく似た点ばかり試すと実験やシミュレーションの予算を無駄にしてしまい、大きな空白には良い解が隠れたままになります。 **空間充填** （探索空間全体にむらなく広がること）な初期点を使うと、最適化の最初から空間全体の様子をバランスよく把握できます。"
@@ -113,8 +113,8 @@ msgstr "``optiseed`` は、同じライブラリの上に 2 つのインター�
 msgid "**Python library** (:doc:`getting-started`): best for scripts, notebooks, and connecting directly to a simulation or optimization loop. It depends only on NumPy and SciPy."
 msgstr "**Python ライブラリ** （ :doc:`getting-started` ）: スクリプトやノートブックから使いたい場合や、シミュレーションや最適化のループに直接組み込みたい場合に適しています。依存関係は NumPy と SciPy のみです。"
 
-msgid "**GUI** (:doc:`gui`): an optional browser-based Streamlit app (``optiseed-gui``) where you can enter parameters, compare methods side by side, inspect plots and quality metrics, and download CSV or JSON files without writing code."
-msgstr "**GUI** （ :doc:`gui` ）: コードを書かずに使えるオプションのブラウザベース Streamlit アプリ（ ``optiseed-gui`` ）です。パラメータの入力、手法の比較、グラフや品質指標の確認、CSV や JSON ファイルのダウンロードができます。"
+msgid "**GUI**: an optional browser-based Streamlit app (``optiseed-gui``; see :doc:`gui`) where you can enter parameters, compare methods side by side, inspect plots and quality metrics, and download CSV or JSON files without writing code."
+msgstr "**GUI**: コードを書かずに使えるオプションのブラウザベース Streamlit アプリ（ ``optiseed-gui`` 、 :doc:`gui` を参照）です。パラメータの入力、手法の比較、グラフや品質指標の確認、CSV や JSON ファイルのダウンロードができます。"
 
 msgid "Both interfaces run the same underlying functions and produce identical points for the same inputs and seed."
 msgstr "どちらのインターフェースも同じ関数を呼び出すため、同じ入力と同じシードを与えればまったく同じ点が生成されます。"

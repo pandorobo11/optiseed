@@ -14,8 +14,7 @@ Two formats cover most optimizer APIs:
   boolean columns hold ``0.0`` / ``1.0`` (use the records below for typed
   values; see :doc:`parameter-types`). Use
   :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model
-  expects 0–1 normalized coordinates (called the unit cube in that method's
-  name).
+  expects 0–1 normalized coordinates.
 - **Named records:** :meth:`~optiseed.api.Design.to_records` (and
   :meth:`~optiseed.api.Selection.to_records` or
   :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed

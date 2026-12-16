@@ -14,8 +14,8 @@ msgstr ""
 msgid "GUI"
 msgstr "GUI"
 
-msgid "The optional GUI is a browser-based Streamlit app. Its four tabs follow the workflows explained in the earlier pages—generating and comparing methods (:doc:`methods/choosing`), adding points (:doc:`augment`), and selecting candidates or handling constraints (:doc:`select`, :doc:`constraints`). Install the ``gui`` extra (see :doc:`getting-started`) and launch it from a terminal:"
-msgstr "オプションの GUI はブラウザ上で動く Streamlit アプリです。4 つのタブは前のページで説明したワークフローに対応しています（手法の選択と比較は :doc:`methods/choosing` 、点の追加は :doc:`augment` 、候補からの選択と制約の扱いは :doc:`select` と :doc:`constraints` を参照）。 ``gui`` extra をインストールし（ :doc:`getting-started` を参照）、ターミナルから起動します。"
+msgid "The optional GUI is a browser-based Streamlit app. Its four tabs follow the workflows explained in the earlier pages—generating points and comparing methods (:doc:`methods/choosing`), adding points (:doc:`augment`), and selecting candidates or handling constraints (:doc:`select`, :doc:`constraints`). Install the ``gui`` extra (see :doc:`getting-started`) and launch it from a terminal:"
+msgstr "オプションの GUI はブラウザ上で動く Streamlit アプリです。4 つのタブは前のページで説明したワークフローに対応しています（点の生成と手法の比較は :doc:`methods/choosing` 、点の追加は :doc:`augment` 、候補からの選択と制約の扱いは :doc:`select` と :doc:`constraints` を参照）。 ``gui`` extra をインストールし（ :doc:`getting-started` を参照）、ターミナルから起動します。"
 
 msgid "Any extra flags are forwarded to ``streamlit run``, for example ``optiseed-gui --server.port 8502``. Run ``optiseed-gui --help`` to list the options. The Python library works without the ``gui`` extra installed."
 msgstr "追加のフラグはそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。オプションの一覧は ``optiseed-gui --help`` で確認できます。Python ライブラリは ``gui`` extra を入れなくても動作します。"

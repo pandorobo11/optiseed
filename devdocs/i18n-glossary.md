@@ -31,9 +31,8 @@ labels verbatim.
   **です・ます調**. Use concise noun phrases for GUI labels, table headers, and
   headings.
 - **Explain kept technical terms once**: Each kept technical term (Section 5)
-  is explained once in `docs/overview.rst` ("Basic concepts") — and quality
-  metrics also on `docs/methods/metrics.rst` where they are defined (with
-  `Pareto-optimal` explained where it is introduced on `docs/gui.rst`). Other
+  is explained once, at the place listed in Section 5 (mostly
+  `docs/overview.rst`). Other
   documentation pages use the term without repeating a parenthetical gloss;
   link to `:doc:`overview`` or `:doc:`methods/metrics`` where helpful.
 - **One concept = one term**: Always use the same term for the same concept. Do
@@ -221,10 +220,18 @@ These terms are kept for algorithm explanations on methods pages and in
 
 ## 5. Terms kept as technical names (explained once)
 
-Each term below is explained **once**, in `docs/overview.rst` ("Basic
-concepts") — and quality metrics are also explained on
-`docs/methods/metrics.rst` where they are defined (`Pareto-optimal` is
-explained where it is introduced on `docs/gui.rst`). Other documentation pages
+Each term below is explained **once**, at these places:
+
+- `docs/overview.rst`: `space-filling` in "What is an initial design?";
+  `design`, `seed`, `levels`, and `mixed space` in "Basic concepts", where the
+  quality metrics are also summarized in one sentence.
+- `docs/parameter-types.rst`: `mixed space` and `levels` once more, because
+  that page defines parameter kinds in full.
+- `docs/methods/metrics.rst`: each quality metric (`minimum distance`,
+  `covering radius`, `centered discrepancy`, `projection`, `MaxPro criterion`).
+- `docs/gui.rst`: `Pareto-optimal`, where the comparison ranking introduces it.
+
+Other documentation pages
 use the term without a parenthetical gloss (a link such as `:doc:`overview`` or
 `:doc:`methods/metrics`` is fine where useful). Use these phrasings where each
 term is defined:

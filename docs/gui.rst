@@ -2,7 +2,7 @@ GUI
 ===
 
 The optional GUI is a browser-based Streamlit app. Its four tabs follow the
-workflows explained in the earlier pages—generating and comparing methods
+workflows explained in the earlier pages—generating points and comparing methods
 (:doc:`methods/choosing`), adding points (:doc:`augment`), and selecting
 candidates or handling constraints (:doc:`select`, :doc:`constraints`). Install
 the ``gui`` extra (see :doc:`getting-started`) and launch it from a terminal:

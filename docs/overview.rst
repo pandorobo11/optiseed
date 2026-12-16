@@ -6,8 +6,7 @@ What is an initial design?
 
 Before an optimization algorithm can decide where to search next—or before you
 fit a surrogate model to a simulation—it needs a starting set of parameter
-combinations to evaluate. In ``optiseed``, a **design** is a generated set of
-points together with its settings and seed.
+combinations to evaluate: an initial design.
 
 If those starting points are chosen at random or by hand, they often bunch up
 in some parts of the search space and leave large gaps in others. Near-duplicate
@@ -86,8 +85,8 @@ Python library or GUI?
 - **Python library** (:doc:`getting-started`): best for scripts, notebooks, and
   connecting directly to a simulation or optimization loop. It depends only on
   NumPy and SciPy.
-- **GUI** (:doc:`gui`): an optional browser-based Streamlit app
-  (``optiseed-gui``) where you can enter parameters, compare methods side by
+- **GUI**: an optional browser-based Streamlit app (``optiseed-gui``; see
+  :doc:`gui`) where you can enter parameters, compare methods side by
   side, inspect plots and quality metrics, and download CSV or JSON files
   without writing code.
 

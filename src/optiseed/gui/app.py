@@ -375,10 +375,10 @@ def option_id(value: object, labels: Mapping[str, str]) -> str | None:
 
     Examples
     --------
-    >>> option_id("Unit cube", COORDINATE_LABELS)
-    'unit-cube'
-    >>> option_id("実座標", COORDINATE_LABELS)
+    >>> option_id("Original", COORDINATE_LABELS)
     'real'
+    >>> option_id("0〜1 に正規化", COORDINATE_LABELS)
+    'unit-cube'
     >>> print(option_id("Imaginary", COORDINATE_LABELS))
     None
     """

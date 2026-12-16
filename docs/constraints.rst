@@ -136,10 +136,10 @@ boolean mask:
 Graphical interface
 -------------------
 
-The **Select** tab in the GUI (:doc:`gui`) lets you enter constraints directly
-using the syntax below, generate feasible candidates, select points with or
-without existing points, and inspect the selected points overlaid on the
-candidate pool in the plots.
+The **Constraints & Select** tab in the GUI (:doc:`gui`) lets you enter
+constraints directly using the syntax below, generate feasible candidates,
+select points with or without existing points, and inspect the selected points
+overlaid on the candidate pool in the plots.
 
 .. _constraint-syntax:
 

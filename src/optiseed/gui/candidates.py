@@ -61,14 +61,12 @@ MAX_MAX_CANDIDATES: Final[int] = 2**30
 """Largest evaluation budget accepted by :class:`optiseed.api.FeasibleConfig`."""
 
 SYNTAX_HELP: Final[str] = (
-    "Enter one condition per line; all conditions must hold. Reference "
-    "dimensions by their sidebar names (wrap names with spaces or punctuation "
-    "in backticks, such as `` `temperature [K]` ``) or by 0-based index "
-    "(`x[0]`, `x[1]`, ...). Supported operators: `+`, `-`, `*`, `/`, `**`, "
-    "comparisons `<`, `<=`, `>`, `>=` (including chains like `0 <= a - b <= 3`), "
-    "`and`, `or`, `not`, and parentheses. Functions: `abs`, `sqrt`, `exp`, "
-    "`log`, `sin`, `cos`, `tan`, `min(...)`, and `max(...)`; constants: `pi` "
-    "and `e`. Text after `#` is a comment."
+    "One condition per line (all must hold). Use sidebar names (backticks "
+    "for spaces or symbols, e.g. `` `temperature [K]` ``) or `x[0]`, "
+    "`x[1]`, ... . Operators: `+`, `-`, `*`, `/`, `**`, `<`, `<=`, `>`, "
+    "`>=` (chains like `0 <= a - b <= 3`), `and`, `or`, `not`, `()`. "
+    "Functions: `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `min`, "
+    "`max`; constants `pi`, `e`; `#` for comments."
 )
 """Short description of the constraint syntax, shown as the text area's help."""
 

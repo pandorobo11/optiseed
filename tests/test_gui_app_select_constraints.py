@@ -72,7 +72,7 @@ def _app(seed: str = str(SEED)) -> AppTest:
 
 def _tab(app: AppTest) -> Any:
     tab = app.tabs[3]
-    assert tab.label == "Select"
+    assert tab.label == "Constraints & Select"
     return tab
 
 

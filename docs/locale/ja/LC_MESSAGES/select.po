@@ -83,8 +83,8 @@ msgstr "どちらの基準も、すべてのペアの距離行列を作る代わ
 msgid "Graphical interface"
 msgstr "グラフィカルインターフェース"
 
-msgid "The **Select** tab of the GUI (:doc:`gui`) lets you either generate candidates in the space (with optional constraints from :doc:`constraints`) or upload a CSV or design JSON file, pass optional existing points, inspect plots and quality metrics, and download the selected points, indices, and candidate pool."
-msgstr "GUI の **選択** タブ（ :doc:`gui` ）では、探索空間内で候補点を生成する（ :doc:`constraints` の制約も指定可能）か、CSV または結果（JSON）ファイルをアップロードし、必要に応じて既存の点を指定して、グラフや品質指標の確認および選択した点・行番号・候補プールのダウンロードができます。"
+msgid "The **Constraints & Select** tab of the GUI (:doc:`gui`) lets you either generate candidates in the space (with optional constraints from :doc:`constraints`) or upload a CSV or design JSON file, pass optional existing points, inspect plots and quality metrics, and download the selected points, indices, and candidate pool."
+msgstr "GUI（ :doc:`gui` ）の **制約・候補から選択** タブでは、探索空間内で候補点を生成する（ :doc:`constraints` の制約も指定可能）か、CSV または結果（JSON）ファイルをアップロードし、必要に応じて既存の点を指定したうえで、グラフと品質指標を確認し、選択した点・index・候補プールをダウンロードできます。"
 
 msgid "References"
 msgstr "参考文献"

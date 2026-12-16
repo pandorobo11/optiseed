@@ -1549,12 +1549,12 @@ CONFIG_FIELD_HELP: Final[Mapping[tuple[str, str], str]] = {
         "Turn off to place points at interval centers."
     ),
     ("gfp", "candidate_ratio"): (
-        "Number of random candidates generated per design point. "
+        "Number of random candidates generated per point. "
         "Higher values can increase spacing at higher cost."
     ),
     ("best-candidate", "candidates_per_point"): (
-        "Multiplier for fresh candidates evaluated per new point. "
-        "Higher values can improve spacing but slow down large designs."
+        "Multiplier for fresh candidates tested per new point. "
+        "Higher values can improve spacing but take longer for many points."
     ),
     ("maxpro", "swap_iterations"): (
         "Number of coordinate-swap steps in stage 1. "
@@ -1562,7 +1562,7 @@ CONFIG_FIELD_HELP: Final[Mapping[tuple[str, str], str]] = {
     ),
     ("maxpro", "continuous"): (
         "Run continuous L-BFGS-B refinement after stage 1. "
-        "Turn off to speed up large designs."
+        "Turn off to run faster with many points."
     ),
     ("maxpro", "max_iterations"): (
         "Maximum number of L-BFGS-B iterations when continuous refinement is enabled."

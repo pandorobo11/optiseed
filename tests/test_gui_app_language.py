@@ -27,8 +27,8 @@ TIMEOUT = 120.0
 BOUNDS_TEXT = "width, -5, 5\nheight, 100, 200"
 SPACE = api.Space(np.array([[-5.0, 5.0], [100.0, 200.0]]), ("width", "height"))
 
-ENGLISH_TABS = ["Generate", "Compare methods", "Augment", "Select"]
-JAPANESE_TABS = ["生成", "手法の比較", "追加配置", "選択"]
+ENGLISH_TABS = ["Generate", "Compare methods", "Add points", "Constraints & Select"]
+JAPANESE_TABS = ["生成", "手法の比較", "点の追加", "制約・候補から選択"]
 
 
 @pytest.fixture(autouse=True)
@@ -129,8 +129,8 @@ def test_selector_switches_language_and_keeps_inputs_and_results() -> None:
     assert app.radio(key="plot_coordinates").value == "unit-cube"
     assert app.session_state["design"] is design
     assert app.subheader[0].value == "9 点（lhs）"
-    assert app.radio(key="plot_coordinates").options == ["実座標", "単位超立方体"]
-    assert "範囲" in [markdown.value for markdown in app.sidebar.markdown]
+    assert app.radio(key="plot_coordinates").options == ["元の値", "0〜1 に正規化"]
+    assert "パラメータ" in [markdown.value for markdown in app.sidebar.markdown]
 
     app.radio(key="language").set_value("en").run()
     _assert_language(app, "en")
@@ -138,7 +138,7 @@ def test_selector_switches_language_and_keeps_inputs_and_results() -> None:
     assert app.session_state["design"] is design
     assert app.subheader[0].value == "9 points (lhs)"
     assert app.radio(key="plot_coordinates").value == "unit-cube"
-    assert app.radio(key="plot_coordinates").options == ["Real", "Unit cube"]
+    assert app.radio(key="plot_coordinates").options == ["Original", "0–1 normalized"]
 
 
 def test_selector_wins_over_query_parameter() -> None:
@@ -172,8 +172,8 @@ def test_generate_tab_in_japanese() -> None:
     assert app.text_input(key="seed").help.startswith("0 から 2^63 - 1")
     _fill_and_generate(app)
     markdown = [element.value for element in app.markdown]
-    assert "実効シード: `11`" in markdown
-    assert "**最近傍距離**" in markdown
+    assert "使用したシード: `11`" in markdown
+    assert "**最も近い点までの距離**" in markdown
     matrix, nearest = _chart_specs(app)[:2]
     histogram = matrix["vconcat"][0]["hconcat"][0]["encoding"]
     assert histogram["y"]["axis"]["title"] == "度数"
@@ -181,15 +181,15 @@ def test_generate_tab_in_japanese() -> None:
         "始点",
         "終点",
         "点",
-        "役割",
+        "種別",
     ]
-    assert nearest["encoding"]["x"]["title"] == "最近傍距離（単位超立方体）"
+    assert nearest["encoding"]["x"]["title"] == "最も近い点までの距離（0〜1 に正規化）"
     # Dimension names and CSV contents stay as they are.
     assert matrix["vconcat"][1]["hconcat"][0]["encoding"]["y"]["axis"]["title"] == (
         "height"
     )
     downloads = {button.proto.label for button in app.get("download_button")}
-    assert {"計画をダウンロード（JSON）", "点をダウンロード（CSV）"} <= downloads
+    assert {"結果（JSON）をダウンロード", "点データ（CSV）をダウンロード"} <= downloads
 
 
 def test_errors_in_japanese_keep_the_library_message() -> None:
@@ -208,7 +208,7 @@ def test_maxpro_warning_in_japanese() -> None:
     app.number_input(key="n_samples").set_value(3000).run()
     warnings = [warning.value for warning in app.tabs[0].warning]
     assert len(warnings) == 1
-    assert warnings[0].startswith("この計画の MaxPro には約 ")
+    assert warnings[0].startswith("この設定の MaxPro には約 ")
     assert "continuous をオフにするか" in warnings[0]
     app.checkbox(key="config:maxpro:continuous").set_value(False).run()
     app.number_input(key="n_samples").set_value(200000).run()
@@ -241,7 +241,7 @@ def test_bounds_table_messages_in_japanese() -> None:
     (button,) = [
         b for b in app.sidebar.get("download_button") if b.key == "space:download"
     ]
-    assert button.proto.label == "探索空間をダウンロード（JSON）"
+    assert button.proto.label == "探索空間（JSON）をダウンロード"
     assert app.sidebar.expander[0].label == "表の一括入力・読み込み・保存"
     app.session_state[_table_key(app)] = {
         "edited_rows": {1: {"name": "2", "upper": None}},
@@ -259,7 +259,7 @@ def test_bounds_table_messages_in_japanese() -> None:
         "表はまだ有効な探索空間ではありません: row 2: expected a finite number for "
         "upper, got an empty cell"
     ) in [element.value for element in app.sidebar.caption]
-    assert app.tabs[0].info[0].value == "先にサイドバーの範囲を修正してください。"
+    assert app.tabs[0].info[0].value == "先にサイドバーのパラメータを修正してください。"
 
 
 def _switch(app: AppTest, language: i18n.Language) -> None:
@@ -350,7 +350,7 @@ def test_language_change_resends_translated_option_values() -> None:
     app.radio(key="plot_coordinates").set_value("unit-cube").run()
     app.radio(key="select:source").set_value("upload").run()
     _switch(app, "en")
-    assert _resent(app, app.radio(key="plot_coordinates")) == "Unit cube"
+    assert _resent(app, app.radio(key="plot_coordinates")) == "0–1 normalized"
     assert _resent(app, app.radio(key="select:source")) == "Upload CSV or JSON"
     # The next rerun keeps them, and does not send them again.
     app.number_input(key="n_samples").set_value(10).run()
@@ -461,7 +461,7 @@ def _upload_pool(app: AppTest) -> None:
     [
         # Labels of the language before the change, which the browser sends
         # until it has shown the new one (a quick second change overtakes it).
-        ("Upload CSV or JSON", "Unit cube"),
+        ("Upload CSV or JSON", "0–1 normalized"),
         # A label of no option is ignored, not replaced with the default.
         ("Elsewhere", "Nowhere"),
     ],
@@ -492,7 +492,7 @@ def test_stale_option_labels_keep_inputs(source: str, coordinates: str) -> None:
     # Switching back at once: the browser still sends the Japanese labels.
     _switch(app, "en")
     _StaleWidget(app.radio(key="select:source"), "CSV または JSON をアップロード")
-    _StaleWidget(app.radio(key="plot_coordinates"), "単位超立方体")
+    _StaleWidget(app.radio(key="plot_coordinates"), "0〜1 に正規化")
     app.run()
     assert not app.exception
     assert app.radio(key="select:source").value == "upload"
@@ -515,7 +515,7 @@ def test_stale_labels_of_the_previous_language_choose_their_option() -> None:
     assert app.radio(key="select:source").value == "generate"
 
     _switch(app, "ja")
-    _StaleWidget(app.radio(key="plot_coordinates"), "Unit cube")
+    _StaleWidget(app.radio(key="plot_coordinates"), "0–1 normalized")
     _StaleWidget(app.radio(key="select:source"), "Upload CSV or JSON")
     app.run()
     assert not app.exception
@@ -538,7 +538,7 @@ def test_back_and_forward_follow_the_query_parameter(
     app.run()
     assert not app.exception
     _assert_language(app, "ja")
-    assert _resent(app, app.radio(key="plot_coordinates")) == "単位超立方体"
+    assert _resent(app, app.radio(key="plot_coordinates")) == "0〜1 に正規化"
     assert app.radio(key="plot_coordinates").value == "unit-cube"
     assert app.text_input(key="seed").value == "11"
     # Later runs keep it.

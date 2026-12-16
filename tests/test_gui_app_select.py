@@ -58,7 +58,7 @@ def _app(bounds: str = BOUNDS_TEXT, source: str | None = candidates.UPLOAD) -> A
 
 def _tab(app: AppTest) -> Any:
     tab = app.tabs[3]
-    assert tab.label == "Select"
+    assert tab.label == "Constraints & Select"
     return tab
 
 
@@ -300,7 +300,7 @@ def test_mismatched_design_offers_its_space() -> None:
     )
     assert errors[0].endswith(
         "]]. The candidates must belong to the space in the sidebar; load the "
-        "design's space into the sidebar or edit the bounds there."
+        "file's space into the sidebar or edit the parameters there."
     )
     app.button(key="select_run").click().run()
     assert _errors(app) == errors  # not repeated
@@ -359,13 +359,13 @@ def test_select_without_candidates_or_with_invalid_bounds() -> None:
     app = _app()
     app.button(key="select_run").click().run()
     assert not app.exception
-    assert _errors(app) == ["Upload a candidates file (CSV or design JSON) first."]
+    assert _errors(app) == ["Upload a candidates file (CSV or result JSON) first."]
     _upload(app, "candidates.csv", _csv(CANDIDATES))
     set_bounds(app, "width, 5, -5")
     app.run()
     assert any("to read the candidates of candidates.csv" in i for i in _infos(app))
     app.button(key="select_run").click().run()
-    assert "Fix the bounds in the sidebar first." in _errors(app)[0]
+    assert "Fix the parameters in the sidebar first." in _errors(app)[0]
     set_bounds(app, BOUNDS_TEXT)
     app.run()
     assert _select(app).selection == api.select(CANDIDATES, N_SELECT, space=SPACE)

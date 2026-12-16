@@ -641,7 +641,7 @@ def test_space_download_is_disabled_while_the_table_is_invalid() -> None:
     ) in _sidebar_texts(app, "caption")
     # The Generate tab points to the sidebar instead of asking to generate.
     assert [info.value for info in _generate_tab(app).info] == [
-        "Fix the bounds in the sidebar first."
+        "Fix the parameters in the sidebar first."
     ]
     # A failed Generate shows only its error.
     app.button(key="generate").click().run()
@@ -848,8 +848,8 @@ def test_tabs_share_the_sidebar_inputs() -> None:
     assert [tab.label for tab in app.tabs] == [
         "Generate",
         "Compare methods",
-        "Augment",
-        "Select",
+        "Add points",
+        "Constraints & Select",
     ]
     assert app.multiselect(key="compare:methods").value == api.list_methods()
     # Each method has its own config widgets, separate from the Generate tab.
@@ -890,7 +890,7 @@ def test_comparison_matches_api_for_each_method() -> None:
         *(
             label
             for method in COMPARED
-            for label in (f"{method} design (JSON)", f"{method} points (CSV)")
+            for label in (f"{method} result (JSON)", f"{method} points (CSV)")
         ),
     ]
 
@@ -969,7 +969,7 @@ def test_comparison_downloads_match_library_writers(
         api.save_points(design.points, path, space=design.space)
         assert points == path.read_bytes() == state.points_csv(design)
         assert archive.read(f"points-{method}.csv") == points
-        design_bytes = _download_bytes(media, downloads[f"{method} design (JSON)"])
+        design_bytes = _download_bytes(media, downloads[f"{method} result (JSON)"])
         assert archive.read(f"design-{method}.json") == design_bytes
 
 
@@ -1240,7 +1240,7 @@ def test_repeats_input_defaults_to_one_and_reproduces_single_comparison() -> Non
     tab = _compare_tab(app)
     assert not any("Seeds of repeats" in element.value for element in tab.markdown)
     table = tab.dataframe[0].value
-    assert list(table.columns[:3]) == ["method", "mean rank", "Pareto"]
+    assert list(table.columns[:3]) == ["method", "average rank", "Pareto"]
     assert not any("±" in str(value) for value in table["min_distance ↑"])
     captions = " ".join(caption.value for caption in tab.caption)
     assert "relative to the compared methods only" in captions
@@ -1279,12 +1279,15 @@ def test_repeated_comparison_shows_means_assessment_and_downloads(
         for element in tab.markdown
     )
     table = tab.dataframe[0].value
-    expected = comparison.metrics_table(result, comparison.assess(result))
+    expected = state.rename_columns(
+        comparison.metrics_table(result, comparison.assess(result)),
+        {comparison.MEAN_RANK_COLUMN: "average rank"},
+    )
     assert {column: list(table[column]) for column in table.columns} == expected
     assert all("±" in value for value in table["covering_radius ↓"])
     captions = " ".join(caption.value for caption in tab.caption)
     assert "means over 3 repeats" in captions
-    assert "designs of repeat 1" in captions
+    assert "points of repeat 1" in captions
     assert "no single method is best for every problem" in captions
 
     downloads = {b.proto.label: b for b in tab.get("download_button")}
@@ -1309,7 +1312,7 @@ def test_repeated_comparison_shows_means_assessment_and_downloads(
     table = tab.dataframe[0].value
     uniformity = comparison.assess(result, "Uniformity")
     assert (
-        list(table["mean rank"])
+        list(table["average rank"])
         == comparison.metrics_table(result, uniformity)["mean rank"]
     )
     downloads = {b.proto.label: b for b in tab.get("download_button")}
@@ -1359,7 +1362,7 @@ def test_comparison_caption_names_excluded_and_partial_metrics(
     app.selectbox(key="compare:focus").set_value("Projection").run()
     captions = " ".join(caption.value for caption in _compare_tab(app).caption)
     assert "No focus metric is defined for every method" in captions
-    assert "mean rank" not in _compare_tab(app).dataframe[0].value.columns
+    assert "average rank" not in _compare_tab(app).dataframe[0].value.columns
 
 
 def test_infinite_metric_in_repeats_does_not_crash() -> None:
@@ -1407,7 +1410,7 @@ def test_infinite_and_finite_repeats_rank_infinity_worst(
     assert comparison.BEST_MARK in sobol_cell
     assessment = comparison.assess(result, "Projection")
     assert (
-        list(table["mean rank"])
+        list(table["average rank"])
         == comparison.metrics_table(result, assessment)["mean rank"]
     )
     downloads = {b.proto.label: b for b in tab.get("download_button")}
@@ -1469,7 +1472,7 @@ def test_focus_is_restored_when_the_results_are_shown_again() -> None:
     table = _compare_tab(app).dataframe[0].value
     uniformity = comparison.assess(result, "Uniformity")
     assert (
-        list(table["mean rank"])
+        list(table["average rank"])
         == comparison.metrics_table(result, uniformity)["mean rank"]
     )
 

@@ -92,28 +92,27 @@ contains. Saved JSON and CSV files restore coordinates bit for bit everywhere.
 optiseed-gui   # needs the gui extra (see Installation)
 ```
 
-Set the number of points, bounds, and seed in the sidebar, then use any of the
-four tabs:
+Set the number of points, parameters, and seed in the **Shared settings**
+sidebar, then use any of the four tabs:
 
-- **Generate**: sample one method, inspect the points, quality report, and
-  effective seed, and download the design JSON or points CSV.
-- **Compare methods**: sample several methods with the same inputs and one
-  shared seed, and compare their quality metrics, runtimes, and plots side by
-  side.
-- **Augment**: add new points around existing ones (from an uploaded points CSV
-  or design JSON, or typed into a table), view existing and new points in
-  different colors, and download the combined design or only the new points.
-- **Select**: choose space-filling points from candidates generated in the
-  space or uploaded from a file, optionally filtered by constraints such as
-  `temperature + 10 * pressure <= 100` and around existing points, and download
-  the selected points and their candidate indices.
+- **Generate**: generate points with one method, inspect the points, quality
+  report, and seed used, and download the result (JSON) or points (CSV).
+- **Compare methods**: run several methods with the same inputs and one shared
+  seed, and compare their quality metrics, runtimes, and plots side by side.
+- **Add points**: add new points around existing ones (from an uploaded points
+  CSV or result JSON, or typed into a table), view existing and new points in
+  different colors, and download the combined result or only the new points.
+- **Constraints & Select**: choose space-filling points from candidates
+  generated in the space or uploaded from a file, optionally filtered by
+  constraints such as `temperature + 10 * pressure <= 100` and around existing
+  points, and download the selected points and their candidate indices.
 
-![The Generate tab: sidebar bounds table and a 30-point MaxPro design with its scatter-plot matrix](docs/_static/gui/generate.png)
+![The Generate tab: sidebar Parameters table and 30 MaxPro points with their scatter-plot matrix](docs/_static/gui/generate.png)
 
 <details>
-<summary>The Select tab</summary>
+<summary>The Constraints & Select tab</summary>
 
-![The Select tab: 15 points selected by maximin over 150 light gray candidates generated in a constrained region](docs/_static/gui/select.png)
+![The Constraints & Select tab: 15 points selected by maximin over 150 light gray candidates generated in a constrained region](docs/_static/gui/select.png)
 
 </details>
 

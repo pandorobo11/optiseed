@@ -18,8 +18,8 @@ msgid "Seeds"
 msgstr "シード"
 
 #, python-brace-format
-msgid "Every randomized call accepts an integer ``seed``—the starting value of the random number generator—with :math:`0 \\le \\text{seed} < 2^{63}` (``0`` is valid; booleans, negative values, and larger integers raise :class:`ValueError`). If you pass ``seed=None``, ``optiseed`` picks a fresh random integer in that range and records it as the **seed used** on the returned result."
-msgstr "乱数を使うすべての呼び出しは、 :math:`0 \\le \\text{seed} < 2^{63}` を満たす整数 ``seed`` （乱数の初期値）を受け取ります（ ``0`` は有効です。真偽値、負の値、範囲を超える整数は :class:`ValueError` を送出します）。 ``seed=None`` を指定すると、 ``optiseed`` はその範囲から新しい整数をランダムに選び、 **使用したシード** として戻り値に記録します。"
+msgid "Every randomized call accepts an integer ``seed`` with :math:`0 \\le \\text{seed} < 2^{63}` (``0`` is valid; booleans, negative values, and larger integers raise :class:`ValueError`). If you pass ``seed=None``, ``optiseed`` picks a fresh random integer in that range and records it as the **seed used** on the returned result."
+msgstr "乱数を使うすべての呼び出しは、 :math:`0 \\le \\text{seed} < 2^{63}` を満たす整数 ``seed`` を受け取ります（ ``0`` は有効です。真偽値、負の値、範囲を超える整数は :class:`ValueError` を送出します）。 ``seed=None`` を指定すると、 ``optiseed`` はその範囲から新しい整数をランダムに選び、 **使用したシード** として戻り値に記録します。"
 
 msgid "All randomness within a single call comes from one NumPy PCG64 generator initialized with the seed used."
 msgstr "1 回の呼び出しで使う乱数はすべて、使用したシードで初期化した 1 つの NumPy PCG64 生成器から作られます。"
@@ -27,8 +27,8 @@ msgstr "1 回の呼び出しで使う乱数はすべて、使用したシード�
 msgid "How reproducibility works across workflows"
 msgstr "各ワークフローでの再現性の仕組み"
 
-msgid ":func:`~optiseed.api.sample`: records the seed used in ``design.seed``. Calling ``sample`` again with the same ``n_samples``, ``space``, ``method``, ``config``, and ``seed`` reproduces the same **design** (the generated set of points together with its settings and seed):"
-msgstr ":func:`~optiseed.api.sample` : 使用したシードを ``design.seed`` に記録します。同じ ``n_samples`` 、 ``space`` 、 ``method`` 、 ``config`` 、 ``seed`` で ``sample`` をもう一度呼び出すと、生成した点と設定・シードをまとめた同じ結果（ ``Design`` ）が再現されます。"
+msgid ":func:`~optiseed.api.sample`: records the seed used in ``design.seed``. Calling ``sample`` again with the same ``n_samples``, ``space``, ``method``, ``config``, and ``seed`` reproduces the same design:"
+msgstr ":func:`~optiseed.api.sample` : 使用したシードを ``design.seed`` に記録します。同じ ``n_samples`` 、 ``space`` 、 ``method`` 、 ``config`` 、 ``seed`` で ``sample`` をもう一度呼び出すと、同じ結果（ ``Design`` ）が再現されます。"
 
 msgid ":func:`~optiseed.api.augment`: records ``design.seed`` and ``design.n_existing``. Pass the first ``design.n_existing`` points, the count of new points, and the recorded method, config, and seed to reproduce the same result (see :doc:`augment`)."
 msgstr ":func:`~optiseed.api.augment` : ``design.seed`` と ``design.n_existing`` を記録します。先頭 ``design.n_existing`` 個の既存の点、新しい点の数、および記録された手法・設定・シードを渡すと、同じ結果を再現できます（ :doc:`augment` を参照）。"
@@ -99,8 +99,8 @@ msgstr ":func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space`"
 msgid "Search space definition only, reusable across Python and the GUI."
 msgstr "探索空間の定義のみ。Python と GUI の両方で再利用できます。"
 
-msgid "Continuous-only spaces use schema version 1 for design JSON and an unversioned bounds/names format for space JSON, even when built with :meth:`~optiseed.api.Space.from_parameters`. **Mixed spaces** (search spaces with at least one non-continuous parameter; see :doc:`parameter-types`) use schema version 2 with typed parameter definitions and typed point values."
-msgstr "連続値のみの探索空間では、 :meth:`~optiseed.api.Space.from_parameters` で作った場合でも、結果（JSON）にはスキーマバージョン 1 を、探索空間（JSON）にはバージョンなしの bounds/names 形式を使います。 **混合空間** （連続値以外のパラメータを 1 つ以上含む探索空間。 :doc:`parameter-types` を参照）では、型付きのパラメータ定義と型付きの点の値を持つスキーマバージョン 2 を使います。"
+msgid "Continuous-only spaces use schema version 1 for design JSON and an unversioned bounds/names format for space JSON, even when built with :meth:`~optiseed.api.Space.from_parameters`. Mixed spaces (see :doc:`parameter-types`) use schema version 2 with typed parameter definitions and typed point values."
+msgstr "連続値のみの探索空間では、 :meth:`~optiseed.api.Space.from_parameters` で作った場合でも、結果（JSON）にはスキーマバージョン 1 を、探索空間（JSON）にはバージョンなしの bounds/names 形式を使います。混合空間（ :doc:`parameter-types` を参照）では、型付きのパラメータ定義と型付きの点の値を持つスキーマバージョン 2 を使います。"
 
 msgid "Working with external CSV files"
 msgstr "外部 CSV ファイルの利用"

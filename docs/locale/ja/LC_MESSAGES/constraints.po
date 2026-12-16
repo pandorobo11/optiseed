@@ -44,14 +44,14 @@ msgstr "**制約を満たす点が足りない場合:** デフォルトでは、
 msgid "**All non-continuous parameters:** When every parameter is non-continuous, the space has a finite number of combinations. Once all combinations have been tried, raising ``max_candidates`` does not help—lower the requested count or relax the constraint instead."
 msgstr "**すべて連続値以外のパラメータの場合:** すべてのパラメータが連続値以外だと、探索空間の組み合わせの総数は有限になります。すべての組み合わせを試し終えた後は ``max_candidates`` を増やしても解決しないため、要求する点数を減らすか制約を緩めてください。"
 
-msgid "**Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates` records the **seed** (the starting value of the random number generator) used in ``pool.seed``. Passing that seed back with the same inputs reproduces the same candidate pool (see :doc:`reproducibility`)."
-msgstr "**再現性:** 返される :class:`~optiseed.api.FeasibleCandidates` の ``pool.seed`` には、使用した **シード** （乱数の初期値）が記録されます。同じ入力とそのシードを再び渡せば、同じ候補プールを再現できます（ :doc:`reproducibility` を参照）。"
+msgid "**Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates` records the seed used in ``pool.seed``. Passing that seed back with the same inputs reproduces the same candidate pool (see :doc:`reproducibility`)."
+msgstr "**再現性:** 返される :class:`~optiseed.api.FeasibleCandidates` の ``pool.seed`` には、使用したシードが記録されます。同じ入力とそのシードを再び渡せば、同じ候補プールを再現できます（ :doc:`reproducibility` を参照）。"
 
 msgid "Mixed parameter constraints"
 msgstr "混合パラメータの制約"
 
-msgid "In a **mixed space** (a search space with at least one parameter that is not continuous; see :doc:`parameter-types`), categorical label checks and boolean logic combine freely with numeric inequalities:"
-msgstr "**混合空間** （連続値以外のパラメータを 1 つ以上含む探索空間。 :doc:`parameter-types` を参照）では、カテゴリラベルの比較や真偽値の論理演算を、数値の不等式と自由に組み合わせられます。"
+msgid "In a mixed space (see :doc:`parameter-types`), categorical label checks and boolean logic combine freely with numeric inequalities:"
+msgstr "混合空間（ :doc:`parameter-types` を参照）では、カテゴリラベルの比較や真偽値の論理演算を、数値の不等式と自由に組み合わせられます。"
 
 msgid "In mixed spaces, :func:`~optiseed.api.feasible_candidates` skips repeated feasible rows so every candidate in the pool is distinct."
 msgstr "混合空間では、 :func:`~optiseed.api.feasible_candidates` は制約を満たす行のうち重複する行を除くため、候補プール内の点はすべて異なります。"
@@ -68,8 +68,8 @@ msgstr "手元の候補点を絞り込む"
 msgid "If you already have a candidate set (for example, a fixed grid or a CSV of available experiments), compile a text constraint with :func:`~optiseed.api.parse_constraint` and call it on your array to get a boolean mask:"
 msgstr "すでに候補点のリスト（固定の格子や実験候補の CSV など）が手元にある場合は、 :func:`~optiseed.api.parse_constraint` で制約式をコンパイルして配列に適用すると、真偽値マスクを得られます。"
 
-msgid "Graphical interface"
-msgstr "グラフィカルインターフェース"
+msgid "GUI"
+msgstr "GUI"
 
 msgid "The **Constraints & Select** tab in the GUI (:doc:`gui`) lets you enter constraints directly using the syntax below, generate feasible candidates, select points with or without existing points, and inspect the selected points overlaid on the candidate pool in the plots."
 msgstr "GUI（ :doc:`gui` ）の **制約・候補から選択** タブでは、以下の構文で制約を直接入力し、制約を満たす候補点を生成して、既存の点の有無を問わず点を選択し、候補プールの上に選択した点を重ねたグラフで確認できます。"

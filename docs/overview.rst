@@ -7,8 +7,7 @@ What is an initial design?
 Before an optimization algorithm can decide where to search next—or before you
 fit a surrogate model to a simulation—it needs a starting set of parameter
 combinations to evaluate. In ``optiseed``, a **design** is a generated set of
-points together with its settings and **seed** (the starting value of the
-random number generator).
+points together with its settings and seed.
 
 If those starting points are chosen at random or by hand, they often bunch up
 in some parts of the search space and leave large gaps in others. Near-duplicate
@@ -87,7 +86,7 @@ Python library or GUI?
 - **Python library** (:doc:`getting-started`): best for scripts, notebooks, and
   connecting directly to a simulation or optimization loop. It depends only on
   NumPy and SciPy.
-- **Graphical interface** (:doc:`gui`): an optional browser-based Streamlit app
+- **GUI** (:doc:`gui`): an optional browser-based Streamlit app
   (``optiseed-gui``) where you can enter parameters, compare methods side by
   side, inspect plots and quality metrics, and download CSV or JSON files
   without writing code.
@@ -99,10 +98,9 @@ How many points?
 ----------------
 
 A widely used starting point for continuous problems is about **10 points per
-dimension** (:math:`10 \times` the number of dimensions). Loeppky, Sacks, and
-Welch (2009) examined this rule of thumb for computer experiments modeled with
-a Gaussian process (a common surrogate model) and found it a reasonable size
-for a first round of runs.
+dimension**. Loeppky, Sacks, and Welch (2009) examined this rule of thumb for
+computer experiments modeled with a Gaussian process and found it a reasonable
+size for a first round of runs.
 
 Treat this as a starting point rather than a strict rule: if each experiment is
 expensive, you can start with fewer points and add more later with

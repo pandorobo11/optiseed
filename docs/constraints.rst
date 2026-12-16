@@ -60,16 +60,14 @@ Pool size and search limit
   tried, raising ``max_candidates`` does not help—lower the requested count or
   relax the constraint instead.
 - **Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates`
-  records the **seed** (the starting value of the random number generator) used
-  in ``pool.seed``. Passing that seed back with the same inputs reproduces the
-  same candidate pool (see :doc:`reproducibility`).
+  records the seed used in ``pool.seed``. Passing that seed back with the same
+  inputs reproduces the same candidate pool (see :doc:`reproducibility`).
 
 Mixed parameter constraints
 ---------------------------
 
-In a **mixed space** (a search space with at least one parameter that is not
-continuous; see :doc:`parameter-types`), categorical label checks and boolean
-logic combine freely with numeric inequalities:
+In a mixed space (see :doc:`parameter-types`), categorical label checks and
+boolean logic combine freely with numeric inequalities:
 
 .. doctest::
 
@@ -133,8 +131,8 @@ boolean mask:
    [[20.0, 1.0], [60.0, 3.0]]
    >>> chosen = optiseed.select(allowed, 1, space=space)
 
-Graphical interface
--------------------
+GUI
+---
 
 The **Constraints & Select** tab in the GUI (:doc:`gui`) lets you enter
 constraints directly using the syntax below, generate feasible candidates,

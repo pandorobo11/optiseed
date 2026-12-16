@@ -29,8 +29,8 @@ msgstr "GUI でのクイックスタート"
 msgid "If you installed the ``gui`` extra, you can generate and inspect points in your browser without writing code. Start the app from a terminal:"
 msgstr "``gui`` extra をインストールしていれば、コードを書かずにブラウザ上で点を生成して確認できます。ターミナルからアプリを起動します。"
 
-msgid "In the **Shared settings** sidebar, set **Number of points** and enter one row per parameter in the **Parameters** table (``name``, ``kind``, ``lower``, ``upper``, and ``levels``). You can also enter a **Seed**—the starting value of the random number generator—or leave it blank to pick one automatically."
-msgstr "**共通設定** サイドバーで **点の数** を設定し、 **パラメータ** 表にパラメータごとに 1 行ずつ入力します（ ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` ）。 **シード** （乱数の初期値）を指定することも、空欄のまま自動選択させることもできます。"
+msgid "In the **Shared settings** sidebar, set **Number of points** and enter one row per parameter in the **Parameters** table (``name``, ``kind``, ``lower``, ``upper``, and ``levels``). You can also enter a **Seed** or leave it blank to pick one automatically."
+msgstr "**共通設定** サイドバーで **点の数** を設定し、 **パラメータ** 表にパラメータごとに 1 行ずつ入力します（ ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` ）。 **シード** を指定することも、空欄のまま自動選択させることもできます。"
 
 msgid "On the **Generate** tab, choose a **Method** and press **Generate**."
 msgstr "**生成** タブで **手法** を選び、 **生成** を押します。"
@@ -47,11 +47,11 @@ msgstr "手法を並べて比較する機能、既存の点の周りに点を追
 msgid "Generating points in Python"
 msgstr "Python で点を生成する"
 
-msgid "First, define your search space with :class:`~optiseed.api.Space`. Give one ``(lower, upper)`` pair per parameter and optional parameter names, then call :func:`~optiseed.api.sample` to generate space-filling points (points spread evenly over the whole search space):"
-msgstr "まず :class:`~optiseed.api.Space` で探索空間を定義します。パラメータごとに ``(lower, upper)`` の組と、必要に応じてパラメータ名を渡し、 :func:`~optiseed.api.sample` で、探索空間全体にむらなく広がる点（空間充填性の高い点）を生成します。"
+msgid "First, define your search space with :class:`~optiseed.api.Space`. Give one ``(lower, upper)`` pair per parameter and optional parameter names, then call :func:`~optiseed.api.sample` to generate space-filling points:"
+msgstr "まず :class:`~optiseed.api.Space` で探索空間を定義します。パラメータごとに ``(lower, upper)`` の組と、必要に応じてパラメータ名を渡し、 :func:`~optiseed.api.sample` で空間充填性の高い点を生成します。"
 
-msgid ":func:`~optiseed.api.sample` returns a :class:`~optiseed.api.Design`—a generated set of points together with its method, settings, seed used, and package versions:"
-msgstr ":func:`~optiseed.api.sample` は :class:`~optiseed.api.Design` を返します。これには生成した点と、手法、設定、使用したシード、パッケージバージョンがまとめて収められています。"
+msgid ":func:`~optiseed.api.sample` returns a :class:`~optiseed.api.Design` holding the points, method, settings, seed used, and package versions:"
+msgstr ":func:`~optiseed.api.sample` は、生成した点・手法・設定・使用したシード・パッケージバージョンをまとめた :class:`~optiseed.api.Design` を返します。"
 
 msgid "If you omit ``seed``, ``optiseed`` picks a fresh random seed and stores it in ``design.seed``. Passing that seed back later reproduces the same points:"
 msgstr "``seed`` を省略すると、 ``optiseed`` は新しいシードを自動で選び、 ``design.seed`` に記録します。後からそのシードを渡せば、同じ点を再現できます。"
@@ -65,8 +65,8 @@ msgstr "使える手法の一覧は :func:`~optiseed.api.list_methods` で確認
 msgid "Evaluating quality"
 msgstr "品質の評価"
 
-msgid ":func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport` with five space-filling metrics (see :doc:`methods/metrics`). When every parameter is continuous, ``optiseed`` first scales each one from its bounds to ``[0, 1]`` (0–1 normalized coordinates) so parameters with very different ranges count equally. Search spaces with other parameter kinds are measured a little differently (see :ref:`metrics-mixed-spaces`):"
-msgstr ":func:`~optiseed.api.evaluate` は 5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します（ :doc:`methods/metrics` を参照）。パラメータがすべて連続値の場合、 ``optiseed`` は指標を計算する前に、範囲が大きく異なるパラメータを対等に扱えるよう、各パラメータを範囲から ``[0, 1]`` （0〜1 に正規化した座標）へ変換します。ほかの種類のパラメータを含む探索空間では、少し違う方法で測ります（ :ref:`metrics-mixed-spaces` を参照）。"
+msgid ":func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport` with five space-filling metrics (see :doc:`methods/metrics`). When every parameter is continuous, ``optiseed`` first scales each one from its bounds to 0–1 normalized coordinates so parameters with very different ranges count equally. Search spaces with other parameter kinds are measured a little differently (see :ref:`metrics-mixed-spaces`):"
+msgstr ":func:`~optiseed.api.evaluate` は 5 つの空間充填品質指標を含む :class:`~optiseed.api.QualityReport` を返します（ :doc:`methods/metrics` を参照）。パラメータがすべて連続値の場合、 ``optiseed`` は指標を計算する前に、範囲が大きく異なるパラメータを対等に扱えるよう、各パラメータを範囲から 0〜1 に正規化した座標へ変換します。ほかの種類のパラメータを含む探索空間では、少し違う方法で測ります（ :ref:`metrics-mixed-spaces` を参照）。"
 
 msgid "To score points from another source—such as an existing CSV file—use :func:`~optiseed.api.evaluate_points`:"
 msgstr "既存の CSV ファイルなど、別の方法で用意した点を評価するには :func:`~optiseed.api.evaluate_points` を使います。"
@@ -89,8 +89,8 @@ msgstr "点の生成と保存に慣れたら、目的に合うワークフロー
 msgid "**Picking a method**: :doc:`methods/choosing` walks through a decision guide and compares all five methods."
 msgstr "**手法を選ぶ**: :doc:`methods/choosing` では、選び方ガイドに沿って 5 つの手法を比較できます。"
 
-msgid "**Integer, discrete, categorical, and boolean parameters**: :doc:`parameter-types` explains how to build mixed spaces (search spaces with at least one non-continuous parameter) with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and work with typed records and files."
-msgstr "**整数・離散値・カテゴリ・真偽値パラメータ**: :doc:`parameter-types` では、 :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` を使って混合空間（連続値以外のパラメータを 1 つ以上含む探索空間）を定義し、型付きレコードやファイルを扱う方法を説明しています。"
+msgid "**Integer, discrete, categorical, and boolean parameters**: :doc:`parameter-types` explains how to build mixed spaces with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and work with typed records and files."
+msgstr "**整数・離散値・カテゴリ・真偽値パラメータ**: :doc:`parameter-types` では、 :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` を使って混合空間を定義し、型付きレコードやファイルを扱う方法を説明しています。"
 
 msgid "**Adding points to existing results**: :doc:`augment` places new points around results you already have."
 msgstr "**既存の結果に点を追加する**: :doc:`augment` では、既存の点の周りに新しい点を追加します。"
@@ -101,11 +101,11 @@ msgstr "**格子や候補プールから選択する**: :doc:`select` では、�
 msgid "**Generating points under constraints**: :doc:`constraints` generates feasible candidates and picks a well-spaced subset."
 msgstr "**制約を満たす点の生成**: :doc:`constraints` では、制約を満たす候補点を生成し、偏りの少ない点を選びます。"
 
-msgid "**Connecting to an optimizer**: :doc:`optimizers` shows how to hand points to Optuna, BoTorch, CMA-ES, pymoo, and SciPy."
-msgstr "**最適化ライブラリに渡す**: :doc:`optimizers` では、Optuna、BoTorch、CMA-ES、pymoo、SciPy に点を渡す手順を紹介しています。"
-
 msgid "**GUI**: explore points interactively in your browser with :doc:`gui`."
 msgstr "**GUI**: ブラウザ上で対話的に点を作成・確認する方法は :doc:`gui` を参照してください。"
+
+msgid "**Connecting to an optimizer**: :doc:`optimizers` shows how to hand points to Optuna, BoTorch, CMA-ES, pymoo, and SciPy."
+msgstr "**最適化ライブラリに渡す**: :doc:`optimizers` では、Optuna、BoTorch、CMA-ES、pymoo、SciPy に点を渡す手順を紹介しています。"
 
 msgid "Errors"
 msgstr "エラー"

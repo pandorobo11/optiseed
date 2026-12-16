@@ -17,11 +17,11 @@ msgstr "よくある質問とトラブルシューティング"
 msgid "Why do I get an ``expected at most N points`` error?"
 msgstr "``expected at most N points`` というエラーが出るのはなぜですか？"
 
-msgid "When every parameter in your search space is non-continuous (integer, discrete, categorical, or boolean), the space only contains a finite number of distinct combinations—the product of the number of **levels** (allowed values) across all parameters."
-msgstr "探索空間のすべてのパラメータが連続値以外（整数・離散値・カテゴリ・真偽値）の場合、空間内に存在する異なる組み合わせの総数は有限（各パラメータの **水準** ［取れる値］の数の積）になります。"
+msgid "When every parameter in your search space is non-continuous (integer, discrete, categorical, or boolean), the space only contains a finite number of distinct combinations—the product of the number of levels across all parameters."
+msgstr "探索空間のすべてのパラメータが連続値以外（整数・離散値・カテゴリ・真偽値）の場合、空間内に存在する異なる組み合わせの総数は有限（各パラメータの水準数の積）になります。"
 
-msgid "In a **mixed space** (a search space with at least one non-continuous parameter), ``optiseed`` always returns distinct new points and never repeats existing points when adding points. Asking for more points than the space can hold—or more new points than remain unused—raises :class:`ValueError` with a message such as ``expected at most 6 points, got 7``."
-msgstr "**混合空間** （連続値以外のパラメータを 1 つ以上含む探索空間）では、 ``optiseed`` は常に重複のない新しい点を返し、点を追加するときも既存の点と重複させません。そのため、空間が持つ組み合わせの総数より多い点数や、残りの未使用の組み合わせ数より多い新しい点数を指定すると、 ``expected at most 6 points, got 7`` のようなメッセージで :class:`ValueError` が発生します。"
+msgid "In a mixed space, ``optiseed`` always returns distinct new points and never repeats existing points when adding points. Asking for more points than the space can hold—or more new points than remain unused—raises :class:`ValueError` with a message such as ``expected at most 6 points, got 7``."
+msgstr "混合空間では、 ``optiseed`` は常に重複のない新しい点を返し、点を追加するときも既存の点と重複させません。そのため、空間が持つ組み合わせの総数より多い点数や、残りの未使用の組み合わせ数より多い新しい点数を指定すると、 ``expected at most 6 points, got 7`` のようなメッセージで :class:`ValueError` が発生します。"
 
 msgid "Request fewer points, or widen the parameter ranges or level lists. See :doc:`parameter-types` for details."
 msgstr "点の数を減らすか、パラメータの範囲や水準のリストを広げてください。詳しくは :doc:`parameter-types` を参照してください。"
@@ -50,7 +50,7 @@ msgstr "すべてのパラメータが連続値以外で、有限空間を使い
 msgid "MaxPro is slow on a large design—how can I speed it up?"
 msgstr "点数が多いと MaxPro が遅くなります。高速化する方法はありますか？"
 
-msgid "``maxpro`` optimizes a **design** (a generated set of points together with its settings and seed) in two stages, and the second stage (continuous refinement, enabled by default when there are continuous parameters) can take a long time for large point counts. The GUI shows a warning before running when the estimated time is more than a few seconds."
+msgid "``maxpro`` optimizes a design in two stages, and the second stage (continuous refinement, enabled by default when there are continuous parameters) can take a long time for large point counts. The GUI shows a warning before running when the estimated time is more than a few seconds."
 msgstr "``maxpro`` は 2 段階で点を最適化します。連続値パラメータがある場合にデフォルトで有効になる第 2 段階（連続最適化）は、点の数が多いと時間がかかることがあります。GUI では推定時間が数秒を超えると実行前に警告が表示されます。"
 
 msgid "To speed it up:"
@@ -92,8 +92,8 @@ msgstr "パラメータ数が多い場合は、探索空間（JSON）ファイ�
 msgid "How do I reproduce the exact same points later?"
 msgstr "後からまったく同じ点を再現するにはどうすればよいですか？"
 
-msgid "Every randomized call records the **seed** (the starting value of the random number generator) that was used: ``design.seed`` or ``pool.seed`` in Python. In the GUI, the **Generate**, **Compare methods**, and **Add points** tabs show it as **Seed used**, and the **Constraints & Select** tab shows the seed of a generated candidate pool in the line that describes the pool."
-msgstr "乱数を使うすべての呼び出しでは、使用した **シード** （乱数の初期値）が記録されます（Python では ``design.seed`` や ``pool.seed`` ）。GUI では、 **生成** 、 **手法の比較** 、 **点の追加** の各タブに **使用したシード** として表示され、 **制約・候補から選択** タブでは候補プールを説明する行にシードが表示されます。"
+msgid "Every randomized call records the seed used: ``design.seed`` or ``pool.seed`` in Python. In the GUI, the **Generate**, **Compare methods**, and **Add points** tabs show it as **Seed used**, and the **Constraints & Select** tab shows the seed of a generated candidate pool in the line that describes the pool."
+msgstr "乱数を使うすべての呼び出しでは、使用したシードが記録されます（Python では ``design.seed`` や ``pool.seed`` ）。GUI では、 **生成** 、 **手法の比較** 、 **点の追加** の各タブに **使用したシード** として表示され、 **制約・候補から選択** タブでは候補プールを説明する行にシードが表示されます。"
 
 msgid "Pass that same seed back with the same search space, number of points, method, and settings (plus the same existing points when adding points, or the same constraint when generating a candidate pool) to regenerate the same points in the same ``optiseed``, NumPy, and SciPy environment. Because floating-point results can differ slightly across library versions or operating systems, save a design JSON or points CSV file when you need exact coordinates later."
 msgstr "同じ ``optiseed`` ・NumPy・SciPy の環境で、同じ探索空間、点の数、手法、設定（点を追加する場合は同じ既存の点、候補プールを生成する場合は同じ制約も）とそのシードを渡せば、同じ点を再生成できます。ライブラリのバージョンや OS が異なると浮動小数点の結果がわずかに変わることがあるため、後から厳密に同じ座標が必要な場合は、結果（JSON）や点データ（CSV）としてファイルに保存してください。"

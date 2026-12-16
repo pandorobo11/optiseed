@@ -1,8 +1,11 @@
-Graphical interface
-===================
+GUI
+===
 
-The optional GUI is a browser-based Streamlit app. Install the ``gui`` extra
-(see :doc:`getting-started`) and launch it from a terminal:
+The optional GUI is a browser-based Streamlit app. Its four tabs follow the
+workflows explained in the earlier pages—generating and comparing methods
+(:doc:`methods/choosing`), adding points (:doc:`augment`), and selecting
+candidates or handling constraints (:doc:`select`, :doc:`constraints`). Install
+the ``gui`` extra (see :doc:`getting-started`) and launch it from a terminal:
 
 .. code-block:: console
 
@@ -44,13 +47,12 @@ tabs:
   point-count inputs).
 - **Parameters**: the table where you define your search space (one row per
   parameter).
-- **Seed**: the starting value of the random number generator—an integer from
-  ``0`` to ``2**63 - 1``, or leave blank to pick a fresh seed automatically.
+- **Seed**: an integer from ``0`` to ``2**63 - 1``, or leave blank to pick a
+  fresh seed automatically.
 
 The main area has four tabs—pick the one that matches your task:
 
-- **Generate**: create one set of **space-filling** points (points spread
-  evenly over the whole search space).
+- **Generate**: create one set of space-filling points.
 - **Compare methods**: run several methods side by side on the same search
   space and compare their quality metrics and plots.
 - **Add points**: place new points in the open gaps around points you already
@@ -75,13 +77,11 @@ parameter and five columns: ``name``, ``kind``, ``lower``, ``upper``, and
 ignored.
 
 Each row has one of five parameter kinds (``kind`` defaults to ``continuous``;
-see :doc:`parameter-types`). A search space with at least one non-continuous
-parameter is called a **mixed space**:
+see :doc:`parameter-types`):
 
 - ``continuous`` and ``integer`` use ``lower`` and ``upper`` (whole numbers for
   ``integer``).
-- ``discrete`` and ``categorical`` use ``levels``—the **levels** (allowed
-  values) a non-continuous parameter can take—entered as comma-separated
+- ``discrete`` and ``categorical`` use ``levels``, entered as comma-separated
   values, for example ``0, 1, 3`` for ``discrete`` or ``low, high`` for
   ``categorical``.
 - ``boolean`` needs only a name (its values are ``False`` and ``True``).
@@ -127,9 +127,8 @@ edit it (see :ref:`gui-details-and-rules`).
 Generate
 --------
 
-Use **Generate** to create a single **design** (a generated set of points
-together with its settings and seed) with :func:`~optiseed.api.sample`. It
-produces the exact same points as the Python API for the same inputs.
+Use **Generate** to create a single design with :func:`~optiseed.api.sample`.
+It produces the exact same points as the Python API for the same inputs.
 
 **Steps:**
 

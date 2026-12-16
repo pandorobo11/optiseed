@@ -1,11 +1,10 @@
 Using designs with optimizers
 =============================
 
-``optiseed`` generates **space-filling** points (points spread evenly over the
-whole search space) that you can hand to external optimization libraries as an
-initial **design** (a generated set of points together with its settings and
-seed). You can also bring evaluated points back to generate new points around
-them with :func:`~optiseed.api.augment` or :func:`~optiseed.api.select`.
+``optiseed`` generates space-filling points that you can hand to external
+optimization libraries as an initial design. You can also bring evaluated points
+back to generate new points around them with :func:`~optiseed.api.augment` or
+:func:`~optiseed.api.select`.
 
 Two formats cover most optimizer APIs:
 
@@ -15,15 +14,14 @@ Two formats cover most optimizer APIs:
   boolean columns hold ``0.0`` / ``1.0`` (use the records below for typed
   values; see :doc:`parameter-types`). Use
   :meth:`~optiseed.api.Space.to_unit_cube` when an optimizer or surrogate model
-  expects 0–1 normalized coordinates (``[0, 1]``, called the unit cube in that
-  method's name).
+  expects 0–1 normalized coordinates (called the unit cube in that method's
+  name).
 - **Named records:** :meth:`~optiseed.api.Design.to_records` (and
   :meth:`~optiseed.api.Selection.to_records` or
   :meth:`~optiseed.api.Space.to_records`) returns a list of dictionaries keyed
   by ``space.names`` with typed Python values (``float``, ``int``, ``str``,
-  ``bool`` for **mixed spaces**—search spaces with at least one non-continuous
-  parameter; see :doc:`parameter-types`). Convert evaluated parameter
-  dictionaries back into a points array with
+  ``bool`` for mixed spaces; see :doc:`parameter-types`). Convert evaluated
+  parameter dictionaries back into a points array with
   :meth:`~optiseed.api.Space.from_records`.
 
 .. doctest::
@@ -134,9 +132,8 @@ BoTorch and GPyTorch
 Convert ``design.points`` to a double-precision PyTorch tensor for ``train_X``
 (``torch.tensor`` copies the read-only NumPy array into a writable tensor).
 Models such as ``SingleTaskGP`` expect inputs in 0–1 normalized coordinates
-(``[0, 1]^d``) unless an ``input_transform`` (such as ``Normalize``) is
-attached; use :meth:`~optiseed.api.Space.to_unit_cube` when normalizing
-manually:
+unless an ``input_transform`` (such as ``Normalize``) is attached; use
+:meth:`~optiseed.api.Space.to_unit_cube` when normalizing manually:
 
 .. code-block:: python
 

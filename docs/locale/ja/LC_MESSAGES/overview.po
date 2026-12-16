@@ -17,8 +17,8 @@ msgstr "概要"
 msgid "What is an initial design?"
 msgstr "初期点とは"
 
-msgid "Before an optimization algorithm can decide where to search next—or before you fit a surrogate model to a simulation—it needs a starting set of parameter combinations to evaluate. In ``optiseed``, a **design** is a generated set of points together with its settings and **seed** (the starting value of the random number generator)."
-msgstr "最適化アルゴリズムが次にどこを探索するか決める前や、シミュレーション結果から代理モデルを作る前には、最初に評価するパラメータの組み合わせ（初期点）が必要です。 ``optiseed`` では、生成した点と、その設定および **シード** （乱数の初期値）をまとめて 1 つの結果（ ``Design`` ）として扱います。"
+msgid "Before an optimization algorithm can decide where to search next—or before you fit a surrogate model to a simulation—it needs a starting set of parameter combinations to evaluate. In ``optiseed``, a **design** is a generated set of points together with its settings and seed."
+msgstr "最適化アルゴリズムが次にどこを探索するか決める前や、シミュレーション結果から代理モデルを作る前には、最初に評価するパラメータの組み合わせ（初期点）が必要です。 ``optiseed`` では、生成した点と、その設定およびシードをまとめて 1 つの結果（ ``Design`` ）として扱います。"
 
 msgid "If those starting points are chosen at random or by hand, they often bunch up in some parts of the search space and leave large gaps in others. Near-duplicate points waste experiment or simulation budget, while empty gaps can hide good solutions. A **space-filling** initial design—points spread evenly over the whole search space—gives your optimizer a balanced view of the problem right from the start."
 msgstr "最初の点を手作業や単純な乱数で選ぶと、探索空間の一部に点が固まり、別の場所に大きな空白ができがちです。よく似た点ばかり試すと実験やシミュレーションの予算を無駄にしてしまい、大きな空白には良い解が隠れたままになります。 **空間充填** （探索空間全体にむらなく広がること）な初期点を使うと、最適化の最初から空間全体の様子をバランスよく把握できます。"
@@ -113,8 +113,8 @@ msgstr "``optiseed`` は、同じライブラリの上に 2 つのインター�
 msgid "**Python library** (:doc:`getting-started`): best for scripts, notebooks, and connecting directly to a simulation or optimization loop. It depends only on NumPy and SciPy."
 msgstr "**Python ライブラリ** （ :doc:`getting-started` ）: スクリプトやノートブックから使いたい場合や、シミュレーションや最適化のループに直接組み込みたい場合に適しています。依存関係は NumPy と SciPy のみです。"
 
-msgid "**Graphical interface** (:doc:`gui`): an optional browser-based Streamlit app (``optiseed-gui``) where you can enter parameters, compare methods side by side, inspect plots and quality metrics, and download CSV or JSON files without writing code."
-msgstr "**グラフィカルインターフェース** （ :doc:`gui` ）: コードを書かずに使えるオプションのブラウザベース Streamlit アプリ（ ``optiseed-gui`` ）です。パラメータの入力、手法の比較、グラフや品質指標の確認、CSV や JSON ファイルのダウンロードができます。"
+msgid "**GUI** (:doc:`gui`): an optional browser-based Streamlit app (``optiseed-gui``) where you can enter parameters, compare methods side by side, inspect plots and quality metrics, and download CSV or JSON files without writing code."
+msgstr "**GUI** （ :doc:`gui` ）: コードを書かずに使えるオプションのブラウザベース Streamlit アプリ（ ``optiseed-gui`` ）です。パラメータの入力、手法の比較、グラフや品質指標の確認、CSV や JSON ファイルのダウンロードができます。"
 
 msgid "Both interfaces run the same underlying functions and produce identical points for the same inputs and seed."
 msgstr "どちらのインターフェースも同じ関数を呼び出すため、同じ入力と同じシードを与えればまったく同じ点が生成されます。"
@@ -122,8 +122,8 @@ msgstr "どちらのインターフェースも同じ関数を呼び出すため
 msgid "How many points?"
 msgstr "点の数はいくつにするか"
 
-msgid "A widely used starting point for continuous problems is about **10 points per dimension** (:math:`10 \\times` the number of dimensions). Loeppky, Sacks, and Welch (2009) examined this rule of thumb for computer experiments modeled with a Gaussian process (a common surrogate model) and found it a reasonable size for a first round of runs."
-msgstr "連続値の問題で広く使われている目安は **1 次元あたり約 10 点** （ :math:`10 \\times` 次元数）です。Loeppky, Sacks, and Welch (2009) は、ガウス過程（よく使われるサロゲートモデル）で解析するコンピュータ実験についてこの目安の妥当性を検討し、最初の実験の点の数として妥当だと結論づけています。"
+msgid "A widely used starting point for continuous problems is about **10 points per dimension**. Loeppky, Sacks, and Welch (2009) examined this rule of thumb for computer experiments modeled with a Gaussian process and found it a reasonable size for a first round of runs."
+msgstr "連続値の問題で広く使われている目安は **1 次元あたり約 10 点** です。Loeppky, Sacks, and Welch (2009) は、ガウス過程で解析するコンピュータ実験についてこの目安の妥当性を検討し、最初の実験の点の数として妥当だと結論づけています。"
 
 msgid "Treat this as a starting point rather than a strict rule: if each experiment is expensive, you can start with fewer points and add more later with :doc:`augment`; if simulations are cheap or the response changes quickly, more points can help."
 msgstr "これは厳密な規則ではなく、最初の目安として使ってください。1 回の実験コストが大きい場合は少ない点数から始めて後から :doc:`augment` で追加できますし、シミュレーションが軽い場合や応答の変化が激しい場合は点数を増やすと役立ちます。"

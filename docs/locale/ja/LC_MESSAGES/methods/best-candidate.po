@@ -14,8 +14,8 @@ msgstr ""
 msgid "Best candidate"
 msgstr "Best Candidate"
 
-msgid "Best Candidate places points as far apart as possible. In the benchmark on :doc:`choosing`, it gave the largest **minimum distance** (the smallest distance between any two points) and the smallest empty gaps of the five methods. Use it when maximizing spacing between points is your top priority and you need up to about 1,000 points."
-msgstr "Best Candidate は点どうしをできるだけ離して配置する手法です。 :doc:`choosing` のベンチマークでは、5 つの手法の中で最も大きい **最小距離** （いちばん近い 2 点の間の距離）と最も小さい空白が得られました。点の間隔を最大化することを最優先したい場合で、点の数が約 1,000 点までのときに使ってください。"
+msgid "Best Candidate places points as far apart as possible. In the benchmark on :doc:`choosing`, it gave the largest **minimum distance** and the smallest empty gaps of the five methods. Use it when maximizing spacing between points is your top priority and you need up to about 1,000 points."
+msgstr "Best Candidate は点どうしをできるだけ離して配置する手法です。 :doc:`choosing` のベンチマークでは、5 つの手法の中で最も大きい **最小距離** と最も小さい空白が得られました。点の間隔を最大化することを最優先したい場合で、点の数が約 1,000 点までのときに使ってください。"
 
 msgid "Method name: ``\"best-candidate\"``, config: :class:`~optiseed.api.BestCandidateConfig`."
 msgstr "手法名: ``\"best-candidate\"`` 、設定: :class:`~optiseed.api.BestCandidateConfig` 。"
@@ -41,8 +41,8 @@ msgstr "オプションとトレードオフ"
 msgid "``candidates_per_point`` (default ``10``)"
 msgstr "``candidates_per_point`` （デフォルト ``10`` ）"
 
-msgid "Controls how many fresh candidates are tested per already-placed point at each step. Start with the default ``10``. For small point sets where maximizing the minimum distance matters most, try ``20`` to ``30``—keeping in mind that larger pools tend to push points toward the boundary and raise the **centered discrepancy** (how far the points are from perfectly uniform)."
-msgstr "各ステップで、すでに配置した点 1 つあたり何個の新しい候補点を試すかを指定します。まずはデフォルトの ``10`` から始めてください。点数が少なく最小距離の最大化を最重視する場合は ``20`` 〜 ``30`` も試せますが、候補数が増えるほど点が境界付近に偏りやすくなり、 **中心化乖離度** （一様からのずれの大きさ）が上がります。"
+msgid "Controls how many fresh candidates are tested per already-placed point at each step. Start with the default ``10``. For small point sets where maximizing the minimum distance matters most, try ``20`` to ``30``—keeping in mind that larger pools tend to push points toward the boundary and raise the **centered discrepancy** (see :doc:`metrics`)."
+msgstr "各ステップで、すでに配置した点 1 つあたり何個の新しい候補点を試すかを指定します。まずはデフォルトの ``10`` から始めてください。点数が少なく最小距離の最大化を最重視する場合は ``20`` 〜 ``30`` も試せますが、候補数が増えるほど点が境界付近に偏りやすくなり、 **中心化乖離度** が上がります（ :doc:`metrics` を参照）。"
 
 msgid "**Runtime.** Because the candidate batch grows with every added point, Best Candidate gets noticeably slower as the number of points increases—especially above five dimensions. To reduce runtime, lower ``candidates_per_point`` to ``3``–``5`` or switch to :doc:`gfp`."
 msgstr "**計算時間。** 点を追加するたびに候補数が増えるため、点の数が増えると Best Candidate は顕著に遅くなります（特に 6 次元以上）。計算時間を抑えたい場合は、 ``candidates_per_point`` を ``3`` 〜 ``5`` に下げるか :doc:`gfp` に切り替えてください。"

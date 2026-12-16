@@ -24,7 +24,7 @@ Options and trade-offs
 ----------------------
 
 ``scramble`` (default ``True``)
-   Randomizes the sequence (scrambling) using the seed used while keeping its
+   Randomizes the sequence (scrambling) with the seed while keeping its
    even balance. With ``scramble=False``, the sequence is completely
    deterministic and starts at the lower corner (``0`` on every axis in 0–1
    normalized coordinates), so ``seed`` has no effect.

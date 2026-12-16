@@ -32,8 +32,8 @@ msgstr "オプションとトレードオフ"
 msgid "``scramble`` (default ``True``)"
 msgstr "``scramble`` （デフォルト ``True`` ）"
 
-msgid "Randomizes the sequence (scrambling) using the seed used while keeping its even balance. With ``scramble=False``, the sequence is completely deterministic and starts at the lower corner (``0`` on every axis in 0–1 normalized coordinates), so ``seed`` has no effect."
-msgstr "一様なバランスを保ったまま、使用したシードで点列をランダム化（スクランブリング）します。 ``scramble=False`` の場合、点列は完全に決定論的となり、下限側の角（0〜1 に正規化した座標ですべての軸が ``0`` の点）から始まるため、 ``seed`` は影響しません。"
+msgid "Randomizes the sequence (scrambling) with the seed while keeping its even balance. With ``scramble=False``, the sequence is completely deterministic and starts at the lower corner (``0`` on every axis in 0–1 normalized coordinates), so ``seed`` has no effect."
+msgstr "一様なバランスを保ったまま、シードを使って点列をランダム化（スクランブリング）します。 ``scramble=False`` の場合、点列は完全に決定論的となり、下限側の角（0〜1 に正規化した座標ですべての軸が ``0`` の点）から始まるため、 ``seed`` は影響しません。"
 
 msgid "**Power-of-two sample sizes.** Sobol' sequences achieve their best balance when ``n`` is a power of two. Other sizes are also supported (up to SciPy's ``2**30`` limit), though they are slightly less evenly balanced. If you need an arbitrary number of points with even coverage along every dimension, consider :doc:`lhs`."
 msgstr "**2 のべき乗の点の数。** Sobol' 列は ``n`` が 2 のべき乗のときに最もバランスが良くなります。それ以外の点の数も（SciPy の上限である ``2**30`` まで）サポートしていますが、バランスはやや低下します。任意の点の数で各次元を偏りなくカバーしたい場合は :doc:`lhs` を検討してください。"

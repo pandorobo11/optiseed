@@ -171,3 +171,15 @@ def test_all_used_probes_and_final_batch(monkeypatch: pytest.MonkeyPatch) -> Non
     assert counter.accepted == len(passed) > 1100
     np.testing.assert_array_equal(used[:-3], passed[:1100])
     np.testing.assert_array_equal(used[-3:], [[0, 0], [1, 0], [0, 1]])
+
+
+def test_constrained_radius_uses_tested_values_for_large_offsets() -> None:
+    # Mapping unit probes to these original values rounds; the radius must be
+    # measured where the predicate accepted the probes, so it cannot exceed the
+    # exact radius 0.5 of the feasible half of the range.
+    space = api.Space(np.array([[1700000000.0, 1700000000.000010]]))
+    report = api.evaluate_points(
+        [[1700000000]], space=space, constraint="x0 <= 1700000000.000005"
+    )
+    assert report.covering_radius <= 0.5
+    assert report.covering_radius > 0.45

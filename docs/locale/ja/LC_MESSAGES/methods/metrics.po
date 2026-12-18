@@ -66,8 +66,8 @@ msgstr "どのパラメータの組み合わせで見ても点が重ならず広
 msgid "Numeric minimum distance (``numeric_min_distance``)"
 msgstr "数値パラメータでの最小距離（ ``numeric_min_distance`` ）"
 
-msgid "For mixed spaces that have both numeric (``Continuous``, ``Integer``, ``Discrete``) and categorical or boolean parameters, the smallest Euclidean distance between any two points using the normalized numeric columns alone. **Higher is better.** Because the mixed ``min_distance`` adds ``1`` for every label mismatch, two points with the same numeric values but different labels look far apart; ``numeric_min_distance`` reveals such numeric repeats. Returns ``None`` when the space does not have both numeric and categorical or boolean parameters, or when there is only a single point."
-msgstr "数値パラメータ（ ``Continuous`` 、 ``Integer`` 、 ``Discrete`` ）とカテゴリ・真偽値パラメータの両方を含む混合空間において、正規化した数値列だけを使って計算した 2 点間の最小ユークリッド距離です。 **大きいほど良い指標です。** 混合空間の ``min_distance`` ではラベルが異なるたびに ``1`` が加算されるため、数値は同じでもラベルが異なる 2 点が遠く離れて見えます。 ``numeric_min_distance`` を使うと、こうした数値の重複を確認できます。数値パラメータとカテゴリ・真偽値パラメータの両方を持たない空間、または点が 1 つしかない場合は ``None`` を返します。"
+msgid "For mixed spaces that have both numeric (``Continuous``, ``Integer``, ``Discrete``) and categorical or boolean parameters, the smallest Euclidean distance between any two points using the normalized numeric columns alone. **Higher is better.** Because the mixed ``min_distance`` adds ``1`` to the squared distance for every label mismatch, two points with the same numeric values but different labels look far apart; ``numeric_min_distance`` reveals such numeric repeats. Returns ``None`` when the space does not have both numeric and categorical or boolean parameters, or when there is only a single point."
+msgstr "数値パラメータ（ ``Continuous`` 、 ``Integer`` 、 ``Discrete`` ）とカテゴリ・真偽値パラメータの両方を含む混合空間において、正規化した数値列だけを使って計算した 2 点間の最小ユークリッド距離です。 **大きいほど良い指標です。** 混合空間の ``min_distance`` ではラベルが異なるたびに距離の 2 乗に ``1`` が加算されるため、数値は同じでもラベルが異なる 2 点が遠く離れて見えます。 ``numeric_min_distance`` を使うと、こうした数値の重複を確認できます。数値パラメータとカテゴリ・真偽値パラメータの両方を持たない空間、または点が 1 つしかない場合は ``None`` を返します。"
 
 msgid "Example"
 msgstr "使用例"

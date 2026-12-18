@@ -95,9 +95,10 @@ Numeric minimum distance (``numeric_min_distance``)
    For mixed spaces that have both numeric (``Continuous``, ``Integer``,
    ``Discrete``) and categorical or boolean parameters, the smallest Euclidean
    distance between any two points using the normalized numeric columns alone.
-   **Higher is better.** Because the mixed ``min_distance`` adds ``1`` for every
-   label mismatch, two points with the same numeric values but different labels
-   look far apart; ``numeric_min_distance`` reveals such numeric repeats.
+   **Higher is better.** Because the mixed ``min_distance`` adds ``1`` to the
+   squared distance for every label mismatch, two points with the same numeric
+   values but different labels look far apart; ``numeric_min_distance`` reveals
+   such numeric repeats.
    Returns ``None`` when the space does not have both numeric and categorical or
    boolean parameters, or when there is only a single point.
 

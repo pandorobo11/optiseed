@@ -246,8 +246,15 @@ class _ProbeFilter:
         self.tested = self.accepted = 0
 
     def _keep(self, batch: Points) -> Points:
-        original = batch if self.space._mixed else self.space.from_unit_cube(batch)
-        return batch[_constraint_mask(self.predicate, original)]
+        if self.space._mixed:
+            return batch[_constraint_mask(self.predicate, batch)]
+        # Measure the accepted points where the predicate saw them: mapping to
+        # original values rounds, which matters for narrow ranges with large
+        # offsets, so normalize the tested values back instead of reusing the
+        # pre-rounding unit coordinates.
+        original = self.space.from_unit_cube(batch)
+        accepted = original[_constraint_mask(self.predicate, original)]
+        return self.space._to_unit_cube(accepted)
 
     def filter(self, stream: Iterator[Points]) -> Iterator[Points]:
         found = False

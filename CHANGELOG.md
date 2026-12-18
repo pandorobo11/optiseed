@@ -5,6 +5,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Added
+
+- `evaluate` and `evaluate_points` accept `constraint` to measure coverage
+  within a feasible region and report the number of infeasible rows and the
+  feasible fraction. Pass `reference_points` for exact coverage of a finite
+  set. Both options leave centered discrepancy undefined.
+- `QualityReport.numeric_min_distance` measures spacing across numeric
+  columns when a design also has categorical or boolean columns. Fixed-seed
+  sampling outputs are unchanged.
+
 ## [0.4.1] - 2026-12-17
 
 The manual reads more like a reference again: each technical term is

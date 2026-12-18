@@ -65,10 +65,16 @@ from scipy.spatial import KDTree
 from scipy.spatial.distance import cdist
 from scipy.stats import qmc
 
+from optiseed.core._mixed import Points
+from optiseed.core.constraint import _constraint_mask, _Predicate
+from optiseed.core.space import Space
 from optiseed.core.validation import validate_unit_points
 
 PROBE_COUNT: Final[int] = 2**14
 """Number of Sobol' (or uniform) probe points, ``2**14 = 16384``."""
+
+MAX_TESTED_PROBES: Final[int] = 2**20
+"""Maximum stream rows tested under a constraint, excluding cube corners."""
 
 MAX_CORNER_DIM: Final[int] = 10
 """Largest dimension whose ``2**n_dim`` cube corners are added to the probes.
@@ -140,22 +146,23 @@ def covering_radius(points: npt.ArrayLike) -> float:
     >>> round(covering_radius([[0.5, 0.5]]), 12)
     0.707106781187
     """
-    return _covering_radius(validate_unit_points(points))
+    unit = validate_unit_points(points)
+    return _covering_radius(unit, _probe_batches(unit.shape[1]))
 
 
-def _covering_radius(unit: npt.NDArray[np.float64]) -> float:
+def _covering_radius(unit: Points, batches: Iterator[Points]) -> float:
     """Compute the metric on validated unit-cube points."""
     if unit.shape[1] >= 10:
-        return _blocked_radius(unit)
+        return _blocked_radius(unit, batches)
     tree = KDTree(unit)
     largest = 0.0
-    for batch in _probe_batches(unit.shape[1]):
+    for batch in batches:
         distances, _ = tree.query(batch)
         largest = max(largest, float(np.max(distances)))
     return largest
 
 
-def _blocked_radius(unit: npt.NDArray[np.float64]) -> float:
+def _blocked_radius(unit: Points, batches: Iterator[Points]) -> float:
     """Screen probes by dot products, then refine the maximum directly."""
     n, d = unit.shape
     # Each probe batch has at most 1024 rows, so even for large designs
@@ -166,7 +173,7 @@ def _blocked_radius(unit: npt.NDArray[np.float64]) -> float:
     # Allow for errors in both norms, the product and both competing probes.
     slack = 16 * np.finfo(np.float64).eps * d**2
     largest = 0.0
-    for probes in _probe_batches(d):
+    for probes in batches:
         best = np.full(len(probes), -np.inf)
         for start in range(0, n, columns):
             block = slice(start, start + columns)
@@ -201,7 +208,11 @@ def _probe_generator() -> np.random.Generator:
 
 def _probe_batches(n_dim: int) -> Iterator[npt.NDArray[np.float64]]:
     """Yield the probe set of ``n_dim`` dimensions in bounded batches."""
-    count = PROBE_COUNT
+    yield from _stream(n_dim, PROBE_COUNT)
+    yield from _corners(n_dim)
+
+
+def _stream(n_dim: int, count: int) -> Iterator[Points]:
     rows = _batch_rows(n_dim)
     rng = _probe_generator()
     if n_dim <= SOBOL_MAX_DIM:
@@ -211,7 +222,53 @@ def _probe_batches(n_dim: int) -> Iterator[npt.NDArray[np.float64]]:
     else:
         for start in range(0, count, rows):
             yield rng.random((min(rows, count - start), n_dim))
+
+
+def _corners(n_dim: int) -> Iterator[Points]:
     if n_dim <= MAX_CORNER_DIM:
         yield ((np.arange(2**n_dim)[:, np.newaxis] >> np.arange(n_dim)) & 1).astype(
             np.float64
         )
+
+
+def _batches(points: Points) -> Iterator[Points]:
+    rows = _batch_rows(points.shape[1])
+    for start in range(0, len(points), rows):
+        yield points[start : start + rows]
+
+
+class _ProbeFilter:
+    """Count decisions over complete stream batches, excluding extra corners."""
+
+    def __init__(self, space: Space, predicate: _Predicate):
+        self.space = space
+        self.predicate = predicate
+        self.tested = self.accepted = 0
+
+    def _keep(self, batch: Points) -> Points:
+        original = batch if self.space._mixed else self.space.from_unit_cube(batch)
+        return batch[_constraint_mask(self.predicate, original)]
+
+    def filter(self, stream: Iterator[Points]) -> Iterator[Points]:
+        found = False
+        for batch in stream:
+            kept = self._keep(batch)
+            remaining = PROBE_COUNT - self.accepted
+            self.tested += len(batch)
+            self.accepted += len(kept)
+            if len(kept):
+                found = True
+                yield kept[:remaining]
+                if self.accepted >= PROBE_COUNT:
+                    break
+        if not self.space._mixed:
+            for corners in _corners(self.space.n_dim):
+                kept = self._keep(corners)
+                if len(kept):
+                    found = True
+                    yield kept
+        if not found:
+            raise ValueError(
+                "expected at least one feasible probe, got none. "
+                "Supply reference_points for a finite region."
+            )

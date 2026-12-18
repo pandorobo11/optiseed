@@ -151,15 +151,18 @@ class Design:
 class QualityReport:
     n_samples: int
     n_dim: int
-    centered_discrepancy: float               # SciPy の "CD"（平方の定義）。次元に依存する
+    centered_discrepancy: float | None        # 全列が連続で領域指定がないときのみ SciPy の "CD"（平方の定義）
     min_distance: float | None                # n_samples < 2 なら None
     covering_radius: float                    # 被覆半径（fill distance）の推定値。固定プローブ点による真の値の下界。小さいほどよい
     projection_2d_min_distance: float | None  # 全2次元射影での最小点間距離の最小値。n_dim < 2 または n_samples < 2 なら None
-    maxpro_criterion: float | None            # n_samples < 2 なら None。座標が一致する点対があれば inf
+    maxpro_criterion: float | None            # n_samples < 2 なら None。連続列の値が一致する点対があれば inf
+    numeric_min_distance: float | None = None  # 数値列と名義列があり、2 点以上のときの数値列だけの最小距離
+    n_infeasible: int | None = None            # constraint 指定時の制約違反行数
+    region_fraction: float | None = None       # constraint 指定時の実行可能割合（頂点を除く）
 ```
 
 - 配列の扱い: `Space` と `Design` は `__post_init__` で配列を `np.array(..., dtype=np.float64)` で自分用にコピーし、`setflags(write=False)` で読み取り専用にする。`frozen=True` だけでは要素の書き換えや、呼び出し側が持つ元の配列からの変更を防げないため。自動生成の `__eq__` は配列で例外になり得るので `eq=False` とし、`np.array_equal` を使う `__eq__` を明示的に定義する（ハッシュ不可のまま）。
-- 指標はすべて、`Space.to_unit_cube` で単位立方体に正規化した点で計算する。
+- 距離は数値列（Continuous、Integer、Discrete）の差を宣言範囲の幅で正規化し、名義列（Categorical、Boolean）の差は一致なら 0、不一致なら 1 としてユークリッド距離を求める。
 
 ### 公開関数
 
@@ -193,8 +196,15 @@ def select(
     config: SelectConfig | None = None, # criterion: "maximin"（既定）/ "maxpro"
 ) -> Selection: ...                   # indices（選択順、読み取り専用 intp）、points（candidates[indices] の float64 コピー）、space、config、n_existing。乱数なし・seed なし。JSON 形式はない
 
-def evaluate(design: Design) -> QualityReport: ...            # evaluate_points(design.points, space=design.space)
-def evaluate_points(points: ArrayLike, *, space: Space) -> QualityReport: ...
+Constraint = str | ConstraintExpression | Callable[[NDArray[np.float64]], NDArray[np.bool_]]
+def evaluate(
+    design: Design, *, constraint: Constraint | None = None,
+    reference_points: ArrayLike | None = None,
+) -> QualityReport: ...
+def evaluate_points(
+    points: ArrayLike, *, space: Space, constraint: Constraint | None = None,
+    reference_points: ArrayLike | None = None,
+) -> QualityReport: ...
 def list_methods() -> list[Method]: ...
 
 def save_design(design: Design, path: str | PathLike[str]) -> None: ...   # JSON
@@ -205,6 +215,7 @@ def save_space(space: Space, path: str | PathLike[str]) -> None: ...      # JSON
 def load_space(path: str | PathLike[str]) -> Space: ...                   # save_space が書く形式
 ```
 
+- 評価時の `constraint` と `reference_points` は併用不可。`constraint` は `feasible_candidates` と同じ検証を行う（式は同じ空間に限定し、関数は読み取り専用の実値・コードから各行の真偽値を返す）。違反行も含む全評価点で距離と MaxPro を計算する。
 - `config=None` なら、registry の既定 Config を使う。`config` の型が `method` と対応しなければ `ValueError`。
 - `n_samples` は正の `int`（`bool` は拒否）。違反は `ValueError`。
 - seed: `int`（`bool` は拒否）で `0 <= seed < 2**63`。範囲外は `ValueError`。`None` のときは `np.random.SeedSequence()` から 63 ビットの整数を1回だけ引いて実効 seed とし、以後のすべての乱数処理（scramble、候補生成、焼きなまし）をこの実効 seed から作った1つの `np.random.Generator`（PCG64）から導出する。`Design.seed` には実効 seed を記録する。
@@ -438,6 +449,9 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # save
 - **被覆半径（fill distance、評価指標 `covering_radius`）**
   - 単位立方体内の点から最も近い設計点までの距離の最大値 $h(D) = \max_{x \in [0,1]^d} \min_i \lVert x - p_i \rVert_2$。小さいほどよい。最大の空白領域を測るので、最適化の初期点として探索漏れがないかを見る。
   - 推定方法: スクランブル付き Sobol' 列の先頭 $2^{14}$ 点と、$d \le 10$ のときは立方体の $2^d$ 個の頂点をプローブ点とし、最近傍設計点までの距離の最大値を取る。10 次元未満では `scipy.spatial.KDTree` を使い、10 次元以上では設計点も最大 1024 行ずつに分け、行列積から二乗距離を求める。桁落ちを避けるため、各バッチの最大値と丸め誤差の範囲で競合するプローブは座標差から再計算する。スクランブルの Generator は固定の 128 ビット定数（$2^{64}$ 以上）を entropy とする `SeedSequence` から作る。optiseed の seed は $[0, 2^{63})$ の整数なので、どの seed でもこの Generator は再現できない。これにより、プローブ点が optiseed の生成する設計（スクランブルなし Sobol など）と系統的に一致して推定値が 0 に潰れることを避ける（有限個の座標が偶然一致することはあり得るが、推定値への影響は小さい）。Sobol の次元上限（21201）を超える場合は同じ Generator の一様乱数をプローブ点にする。メモリを抑えるため、プローブ点は最大 1024 行ずつ生成・照会する。プローブ点は次元だけで決まり、numpy / scipy のバージョンを固定すれば決定的（サンプラーと同じ保証）。プローブ点は立方体内にあるので（丸め誤差を除き）真の値の下界であり、高次元では過小評価が大きくなり得る。
+  - 混合空間では有限な組合せが 16,384 通り以下なら全列挙し、それ以外では同じ乱数列を実値・コードに変換する。頂点は追加しない。
+  - `constraint` 指定時は実行可能なプローブだけを採用する。全列挙の場合は被覆半径と実行可能割合を厳密に求める。それ以外では先頭の実行可能な 16,384 点を集めるまで同じ列を延長し、最大 $2^{20}$ 点（`MAX_TESTED_PROBES`）で打ち切る。不足時は得られた点だけで推定するため、下界が粗くなり得る。実行可能割合は最終バッチ全体を含む合格数を検査数で割る。連続空間の追加頂点は実行可能なものだけを被覆半径に用い、割合には含めない。頂点を含めて実行可能な点がなければ `reference_points` を案内する `ValueError` とする。
+  - `reference_points` 指定時は空間内の空でない参照点群について、各参照点から最近傍の評価点までの距離の最大値を厳密に求める。
   - 参考文献: Johnson, M. E., Moore, L. M., & Ylvisaker, D. (1990). Minimax and maximin distance designs. *Journal of Statistical Planning and Inference*, 26(2), 131–148. / Pronzato, L., & Müller, W. G. (2012). Design of computer experiments: space filling and beyond. *Statistics and Computing*, 22(3), 681–701.
 
 ## 5. GitHub 設定のレビュー

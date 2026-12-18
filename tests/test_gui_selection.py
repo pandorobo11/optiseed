@@ -325,6 +325,8 @@ def test_reuse_pool() -> None:
         _pool(constraint_text="a + b <= 1"),
         _pool(constraint_text=""),
         _pool(max_candidates=4096),
+        _pool(sampler="rejection"),
+        _pool(sampler="hit-and-run"),
         _pool(space=api.Space(SPACE.bounds, ("a", "c")), constraint_text=""),
     ):
         assert candidates.reuse_pool(changed, (request, pool)) is None
@@ -365,6 +367,13 @@ def test_build_pool_request_validates() -> None:
     assert request.n_feasible == 12
     assert request.seed == 5
     assert request.max_candidates == candidates.DEFAULT_MAX_CANDIDATES
+    assert request.sampler == candidates.DEFAULT_SAMPLER == "auto"
+    assert _pool(sampler="hit-and-run").sampler == "hit-and-run"
+    with pytest.raises(
+        ValueError,
+        match=r"expected sampler 'auto', 'rejection' or 'hit-and-run', got 'gibbs'",
+    ):
+        _pool(sampler="gibbs")
     assert request.constraint_text == "a + b <= 2"
     with pytest.raises(ValueError, match="line 1, column 5"):
         _pool(constraint_text="a + c <= 1")
@@ -453,7 +462,7 @@ def test_placeholder_parses_in_its_space() -> None:
         "`pi` + `x``y` <= 0.5"
     )
     assert candidates.constraint_placeholder(spaces[2]).splitlines()[1] == (
-        "# one condition per line; every line must hold"
+        "# one condition per line; every line must hold; == for linear equalities"
     )
     translated = candidates.constraint_placeholder(spaces[2], comment="1 行に 1 条件")
     assert translated.splitlines()[1] == "# 1 行に 1 条件"
@@ -464,6 +473,10 @@ def test_sources() -> None:
     assert candidates.SOURCES == ("generate", "upload")
     assert candidates.SOURCES == (candidates.GENERATE, candidates.UPLOAD)
     assert candidates.DEFAULT_MAX_CANDIDATES == api.FeasibleConfig().max_candidates
+    assert candidates.SAMPLERS == ("auto", "rejection", "hit-and-run")
+    assert candidates.DEFAULT_SAMPLER == api.FeasibleConfig().sampler == "auto"
+    for sampler in candidates.SAMPLERS:
+        assert api.FeasibleConfig(sampler=sampler).sampler == sampler
     api.FeasibleConfig(max_candidates=candidates.MAX_MAX_CANDIDATES)
 
 
@@ -495,3 +508,32 @@ def test_points_digest() -> None:
         GRID.reshape(3, 6)
     )
     assert candidates.points_digest(GRID.T) == candidates.points_digest(GRID.T.copy())
+
+
+def test_pool_request_passes_the_sampler_to_the_library() -> None:
+    for sampler in ("rejection", "hit-and-run"):
+        pool = _pool(sampler=sampler).run()
+        expected = api.feasible_candidates(
+            SPACE,
+            "a + b <= 2",
+            12,
+            seed=5,
+            config=api.FeasibleConfig(sampler=sampler),
+        )
+        np.testing.assert_array_equal(pool.points, expected.points)
+        assert pool.sampler == sampler
+    # The default keeps the rejection pool where rejection succeeds.
+    default = _pool().run()
+    np.testing.assert_array_equal(
+        default.points, _pool(sampler="rejection").run().points
+    )
+    assert default.sampler == "rejection"
+
+
+def test_pool_request_without_constraint_ignores_the_sampler() -> None:
+    request = _pool(constraint_text="", sampler="hit-and-run")
+    assert request.sampler == "auto"
+    assert request == _pool(constraint_text="")
+    # A request made directly samples the whole space all the same.
+    direct = candidates.PoolRequest(SPACE, None, 12, 5, 1024, "hit-and-run")
+    np.testing.assert_array_equal(direct.run().points, request.run().points)

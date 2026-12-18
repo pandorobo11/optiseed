@@ -384,7 +384,8 @@ def test_select_tab_generated_in_japanese() -> None:
     assert constraints.label == "制約（任意）"
     assert constraints.help.startswith("1 行に 1 条件を入力します")
     assert constraints.placeholder == (
-        "width + height <= 150\n# 1 行に 1 条件。すべての行を満たす必要があります"
+        "width + height <= 150\n# 1 行に 1 条件。すべての行を満たす必要があります。"
+        "線形の等式は == で書けます"
     )
     assert app.number_input(key="select:n").label == "選択する点の数"
     assert app.number_input(key="select:ratio").label == (
@@ -392,6 +393,7 @@ def test_select_tab_generated_in_japanese() -> None:
     )
     assert app.number_input(key="select:max_candidates").label == "試す点の最大数"
     assert [expander.label for expander in app.tabs[3].expander] == ["探索の上限"]
+    assert app.radio(key="select:sampler").label == "サンプリング方法"
     criterion = app.selectbox(key="select:criterion")
     assert criterion.label == "基準"
     assert criterion.options == ["maximin", "maxpro"]
@@ -418,8 +420,8 @@ def test_select_tab_generated_in_japanese() -> None:
     )
     captions = _texts(app.tabs[3], "caption")
     assert (
-        f"候補点を 50 個生成しました（試した {pool.n_evaluated:,} 点のうち "
-        f"{pool.n_accepted:,} 点が制約を満たす、"
+        "ランダムな点を試して候補点を 50 個生成しました"
+        f"（試した {pool.n_evaluated:,} 点のうち {pool.n_accepted:,} 点が制約を満たす、"
         f"{100 * pool.feasible_fraction:.3g}%、シード 7）。"
     ) in captions
     assert any(text.startswith("行は選択した順です。index は") for text in captions)

@@ -414,14 +414,17 @@ MESSAGES: Final[dict[str, str]] = {
         "`x[1]`, ... . Operators: `+`, `-`, `*`, `/`, `**`, `<`, `<=`, `>`, "
         "`>=` (chains like `0 <= a - b <= 3`), `and`, `or`, `not`, `()`. "
         "Functions: `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `min`, "
-        "`max`; constants `pi`, `e`; `#` for comments."
+        "`max`; constants `pi`, `e`; `#` for comments. A whole line may be a "
+        "linear equality between numeric parameters, such as `a + b + c == 1`."
     ),
     "select.constraints.caption": (
         "One condition per line (all must hold), e.g. `a + 10*b <= 100`, "
-        "`0 <= a - b <= 3`. Wrap names with spaces in backticks; `#` starts a "
-        "comment. Hover `?` for the full syntax."
+        "`0 <= a - b <= 3`, `a + b + c == 1`. Wrap names with spaces in "
+        "backticks; `#` starts a comment. Hover `?` for the full syntax."
     ),
-    "select.constraints.placeholder": "one condition per line; every line must hold",
+    "select.constraints.placeholder": (
+        "one condition per line; every line must hold; == for linear equalities"
+    ),
     "select.unconstrained_hint": (
         "Without constraints, consider the Generate tab (or Add points if you "
         "have existing points). Those tabs can place points anywhere in the "
@@ -464,7 +467,22 @@ MESSAGES: Final[dict[str, str]] = {
     "select.max_candidates": "Maximum points to test",
     "select.max_candidates.help": (
         "Maximum number of candidate points tested before giving up. Increase "
-        "this if only a small part of the space satisfies your constraints."
+        "this if only a small part of the space satisfies your constraints. "
+        "With the automatic sampling method, each of the two methods may test "
+        "up to this many points."
+    ),
+    "select.sampler": "Sampling method",
+    "select.sampler.auto": "Automatic",
+    "select.sampler.rejection": "Test random points (rejection)",
+    "select.sampler.hit-and-run": "Walk inside the constraints (hit-and-run)",
+    "select.sampler.help": (
+        "Used only with constraints. **Automatic** tests random points first "
+        "and, if too few pass, switches to a chain of points that walks inside "
+        "the linear constraints (all parameters continuous); with an equality "
+        "it uses the chain directly. "
+        "**Test random points** never switches and does not allow equalities. "
+        "**Walk inside the constraints** always uses the chain and needs every "
+        "parameter to be continuous."
     ),
     "select.criterion": "Criterion",
     "select.criterion.maximin": (
@@ -495,9 +513,20 @@ MESSAGES: Final[dict[str, str]] = {
     "select.subheader.uploaded": "candidates",
     "select.subheader.existing": ", {n_existing} existing point(s) taken into account",
     "select.pool.full": ("Generated {n} candidates in the full space (seed {seed})."),
-    "select.pool.constrained": (
-        "Generated {n} candidates ({n_accepted} of {n_evaluated} tested points "
-        "feasible, {percent}%; seed {seed})."
+    "select.pool.rejection": (
+        "Generated {n} candidates by testing random points ({n_accepted} of "
+        "{n_evaluated} tested points feasible, {percent}%; seed {seed})."
+    ),
+    "select.pool.hit-and-run": (
+        "Generated {n} candidates by walking inside the constraints "
+        "(hit-and-run; {n_accepted} of {n_evaluated} tested points feasible, "
+        "{percent}%; seed {seed})."
+    ),
+    "select.pool.both": (
+        "Generated {n} candidates by testing random points and, as too few "
+        "passed, walking inside the constraints (hit-and-run; {n_accepted} of "
+        "{n_evaluated} tested points feasible across both methods, {percent}%; "
+        "seed {seed})."
     ),
     "select.rows.pool": (
         "Rows in selection order; index is the 0-based row number of each "

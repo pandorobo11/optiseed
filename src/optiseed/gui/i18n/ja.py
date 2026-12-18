@@ -406,14 +406,18 @@ MESSAGES: Final[dict[str, str]] = {
         "演算子: `+`, `-`, `*`, `/`, `**`, `<`, `<=`, `>`, `>=`"
         "（`0 <= a - b <= 3` のような連鎖も可）, `and`, `or`, `not`, `()`。"
         "関数: `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `min`, `max`。"
-        "定数: `pi`, `e`。`#` 以降はコメントです。"
+        "定数: `pi`, `e`。`#` 以降はコメントです。数値パラメータどうしの線形の"
+        "等式（`a + b + c == 1` など）も、1 行全体を 1 つの等式にすれば使えます。"
     ),
     "select.constraints.caption": (
         "1 行に 1 条件です（すべてを満たす必要があります）。例: "
-        "`a + 10*b <= 100`、`0 <= a - b <= 3`。空白を含む名前はバッククォートで"
-        "囲み、`#` 以降はコメントです。詳しい文法は `?` で確認できます。"
+        "`a + 10*b <= 100`、`0 <= a - b <= 3`、`a + b + c == 1`。空白を含む名前は"
+        "バッククォートで囲み、`#` 以降はコメントです。詳しい文法は `?` で"
+        "確認できます。"
     ),
-    "select.constraints.placeholder": "1 行に 1 条件。すべての行を満たす必要があります",
+    "select.constraints.placeholder": (
+        "1 行に 1 条件。すべての行を満たす必要があります。線形の等式は == で書けます"
+    ),
     "select.unconstrained_hint": (
         "制約がない場合は、「生成」タブ（既存の点がある場合は「点の追加」タブ）が"
         "適しています。候補プールに縛られず空間全体から配置でき、maxpro では"
@@ -453,7 +457,20 @@ MESSAGES: Final[dict[str, str]] = {
     "select.max_candidates": "試す点の最大数",
     "select.max_candidates.help": (
         "生成をあきらめるまでに試す候補点の最大数です。制約を満たす範囲が"
-        "探索空間のごく一部しかない場合は増やしてください。"
+        "探索空間のごく一部しかない場合は増やしてください。サンプリング方法が"
+        "「自動」の場合は、2 つの方法がそれぞれこの数まで点を試すことがあります。"
+    ),
+    "select.sampler": "サンプリング方法",
+    "select.sampler.auto": "自動",
+    "select.sampler.rejection": "ランダムな点を試す（rejection）",
+    "select.sampler.hit-and-run": "制約の内側を移動する（hit-and-run）",
+    "select.sampler.help": (
+        "制約がある場合にだけ使います。**自動** はまずランダムな点を試し、"
+        "制約を満たす点が少なすぎる場合は、線形の制約の内側を移動する点の列に"
+        "切り替えます（すべてのパラメータが連続値の場合）。等式がある場合は"
+        "最初から点の列を使います。**ランダムな点を試す** は切り替えず、等式は"
+        "使えません。**制約の内側を移動する** は常に点の列を使い、すべての"
+        "パラメータが連続値である必要があります。"
     ),
     "select.criterion": "基準",
     "select.criterion.maximin": (
@@ -484,9 +501,20 @@ MESSAGES: Final[dict[str, str]] = {
     "select.subheader.uploaded": "候補点",
     "select.subheader.existing": "、既存の点 {n_existing} 点を考慮",
     "select.pool.full": "探索空間全体で候補点を {n} 個生成しました（シード {seed}）。",
-    "select.pool.constrained": (
-        "候補点を {n} 個生成しました（試した {n_evaluated} 点のうち "
-        "{n_accepted} 点が制約を満たす、{percent}%、シード {seed}）。"
+    "select.pool.rejection": (
+        "ランダムな点を試して候補点を {n} 個生成しました（試した {n_evaluated} 点"
+        "のうち {n_accepted} 点が制約を満たす、{percent}%、シード {seed}）。"
+    ),
+    "select.pool.hit-and-run": (
+        "制約の内側を移動して候補点を {n} 個生成しました（hit-and-run、試した "
+        "{n_evaluated} 点のうち {n_accepted} 点が制約を満たす、{percent}%、"
+        "シード {seed}）。"
+    ),
+    "select.pool.both": (
+        "ランダムな点を試し、制約を満たす点が少なすぎたため制約の内側を移動して"
+        "候補点を {n} 個生成しました（hit-and-run、2 つの方法で試した "
+        "{n_evaluated} 点のうち {n_accepted} 点が制約を満たす、{percent}%、"
+        "シード {seed}）。"
     ),
     "select.rows.pool": (
         "行は選択した順です。index は、選択した各点の候補プールのダウンロード"

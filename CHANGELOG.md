@@ -14,6 +14,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
   or after rejection exhausts its budget. Each phase may test up to
   `max_candidates` points. The result records the samplers used and counts
   all tested candidates across phases.
+- GUI: the Constraints & Select tab offers the sampling method under
+  **Search limit** (automatic by default), accepts linear equalities such as
+  `a + b + c == 1`, and names the method that produced the pool.
 
 ### Changed
 

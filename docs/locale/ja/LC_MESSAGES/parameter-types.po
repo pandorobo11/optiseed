@@ -35,8 +35,8 @@ msgstr "例"
 msgid ":class:`~optiseed.api.Continuous`"
 msgstr ":class:`~optiseed.api.Continuous`"
 
-msgid "Any real number between ``lower`` and ``upper``"
-msgstr "``lower`` から ``upper`` までの任意の実数"
+msgid "Any real number between ``lower`` and ``upper`` (linear by default, or ``scale=\"log\"`` for a log scale)"
+msgstr "``lower`` から ``upper`` までの任意の実数（デフォルトは線形、対数スケールでは ``scale=\"log\"`` ）"
 
 msgid "``Continuous(\"rate\", 0.0, 1.0)``"
 msgstr "``Continuous(\"rate\", 0.0, 1.0)``"
@@ -80,8 +80,18 @@ msgstr "``Boolean(\"flag\")``"
 msgid "Build a mixed space with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>`:"
 msgstr "混合空間は :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` で作成します。"
 
-msgid "Calling ``Space(bounds, names)`` is shorthand for :meth:`~optiseed.api.Space.from_parameters` with one :class:`~optiseed.api.Continuous` parameter per dimension (and default names ``(\"x0\", \"x1\", ...)`` when ``names`` is omitted). Both constructors store the ordered tuple on ``space.parameters``, and two spaces compare equal only when their parameters—including kinds and level order—match."
-msgstr "``Space(bounds, names)`` は、すべての次元を :class:`~optiseed.api.Continuous` として :meth:`~optiseed.api.Space.from_parameters` を呼ぶ省略記法です（ ``names`` を省略すると ``(\"x0\", \"x1\", ...)`` が使われます）。どちらの作り方でもパラメータのタプルが ``space.parameters`` に順番どおり格納され、2 つの探索空間はパラメータの種類や水準の並び順まですべて一致するときにだけ等しいとみなされます。"
+msgid "Calling ``Space(bounds, names)`` is shorthand for :meth:`~optiseed.api.Space.from_parameters` with one linear :class:`~optiseed.api.Continuous` parameter per dimension (and default names ``(\"x0\", \"x1\", ...)`` when ``names`` is omitted); use :meth:`~optiseed.api.Space.from_parameters` whenever a parameter uses a log scale. Both constructors store the ordered tuple on ``space.parameters``, and two spaces compare equal only when their parameters—including kinds, scales, and level order—match."
+msgstr "``Space(bounds, names)`` は、すべての次元を線形の :class:`~optiseed.api.Continuous` として :meth:`~optiseed.api.Space.from_parameters` を呼ぶ省略記法です（ ``names`` を省略すると ``(\"x0\", \"x1\", ...)`` が使われます）。対数スケールのパラメータを含む場合は :meth:`~optiseed.api.Space.from_parameters` を使ってください。どちらの作り方でもパラメータのタプルが ``space.parameters`` に順番どおり格納され、2 つの探索空間はパラメータの種類・スケール・水準の並び順まですべて一致するときにだけ等しいとみなされます。"
+
+msgid "Log-scale continuous parameters"
+msgstr "対数スケールの連続値パラメータ"
+
+msgid "Use ``Continuous(name, lower, upper, scale=\"log\")`` for positive values whose range spans several orders of magnitude (``lower > 0`` is required; the default is ``scale=\"linear\"``). For example, over a Reynolds number from ``1e4`` to ``1e8``, a linear scale puts almost every point in the top decade (``1e7`` to ``1e8``), while a log scale gives each power of ten about the same share of points:"
+msgstr "範囲が何桁にもわたる正の値には ``Continuous(name, lower, upper, scale=\"log\")`` を使います（ ``lower > 0`` が必要で、デフォルトは ``scale=\"linear\"`` です）。たとえば ``1e4`` から ``1e8`` までのレイノルズ数では、線形スケールだとほぼすべての点が最上位の桁（ ``1e7`` から ``1e8`` ）に集まりますが、対数スケールにすると 10 倍ごとの区間にほぼ同じ割合で点が置かれます。"
+
+#, python-brace-format
+msgid "Internally, ``optiseed`` maps a log-scale parameter to 0–1 normalized coordinates with :math:`u = (\\log x - \\log \\text{lower}) / (\\log \\text{upper} - \\log \\text{lower})`. Every sampling method, quality metric, :func:`~optiseed.api.select`, :func:`~optiseed.api.augment`, :func:`~optiseed.api.feasible_candidates`, and :func:`~optiseed.api.evaluate_points` uses that coordinate, while returned points, constraints, CSV files, and typed records stay in original values. Only :class:`~optiseed.api.Continuous` supports a log scale; :class:`~optiseed.api.Integer` and :class:`~optiseed.api.Discrete` do not."
+msgstr "内部では、対数スケールのパラメータは :math:`u = (\\log x - \\log \\text{lower}) / (\\log \\text{upper} - \\log \\text{lower})` で 0〜1 に正規化した座標へ変換されます。すべての生成手法、品質指標、 :func:`~optiseed.api.select` 、 :func:`~optiseed.api.augment` 、 :func:`~optiseed.api.feasible_candidates` 、 :func:`~optiseed.api.evaluate_points` はこの座標で動作しますが、返される点、制約、CSV ファイル、型付きレコードは元の値のままです。対数スケールを指定できるのは :class:`~optiseed.api.Continuous` だけで、 :class:`~optiseed.api.Integer` や :class:`~optiseed.api.Discrete` にはありません。"
 
 msgid "Points array and typed records"
 msgstr "点の配列と型付きレコード"
@@ -131,8 +141,8 @@ msgstr "すべてのパラメータが連続値以外の場合、探索空間に
 msgid "Saving and loading"
 msgstr "保存と読み込み"
 
-msgid ":func:`~optiseed.api.save_design`, :func:`~optiseed.api.save_points`, and :func:`~optiseed.api.save_space` work for mixed spaces just like they do for continuous ones. Saved CSV and design JSON files store human-readable integers, category labels, and ``true`` / ``false`` values instead of numeric codes, and reload back to the same arrays and spaces. Continuous-only spaces keep the same file formats as before; see :doc:`reproducibility` for the file format details."
-msgstr ":func:`~optiseed.api.save_design` 、 :func:`~optiseed.api.save_points` 、 :func:`~optiseed.api.save_space` は、連続値のみの探索空間と同じように混合空間でも使えます。保存される点データ（CSV）や結果（JSON）には、数値コードではなく読みやすい整数・カテゴリラベル・ ``true`` / ``false`` が記録され、読み戻すと元の配列や探索空間が復元されます。連続値のみの探索空間では従来と同じファイル形式が使われます。ファイル形式の詳細は :doc:`reproducibility` を参照してください。"
+msgid ":func:`~optiseed.api.save_design`, :func:`~optiseed.api.save_points`, and :func:`~optiseed.api.save_space` work for mixed spaces just like they do for continuous ones. Saved CSV and design JSON files store human-readable integers, category labels, and ``true`` / ``false`` values instead of numeric codes, and reload back to the same arrays and spaces. Linear continuous-only spaces keep the same file formats as before; mixed spaces and spaces with log-scale parameters use schema version 2 (see :doc:`reproducibility` for file format details and compatibility)."
+msgstr ":func:`~optiseed.api.save_design` 、 :func:`~optiseed.api.save_points` 、 :func:`~optiseed.api.save_space` は、連続値のみの探索空間と同じように混合空間でも使えます。保存される点データ（CSV）や結果（JSON）には、数値コードではなく読みやすい整数・カテゴリラベル・ ``true`` / ``false`` が記録され、読み戻すと元の配列や探索空間が復元されます。線形の連続値のみの探索空間では従来と同じファイル形式が使われ、混合空間および対数スケールのパラメータを含む探索空間ではスキーマバージョン 2 が使われます（ファイル形式の詳細と互換性は :doc:`reproducibility` を参照してください）。"
 
 msgid "See :doc:`methods/choosing`, :doc:`methods/metrics`, :doc:`constraints`, :doc:`reproducibility`, and :doc:`gui` for how mixed spaces behave across each workflow."
 msgstr "各ワークフローにおける混合空間の振る舞いは、 :doc:`methods/choosing` 、 :doc:`methods/metrics` 、 :doc:`constraints` 、 :doc:`reproducibility` 、および :doc:`gui` を参照してください。"

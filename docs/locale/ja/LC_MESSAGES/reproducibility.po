@@ -99,8 +99,8 @@ msgstr ":func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space`"
 msgid "Search space definition only, reusable across Python and the GUI."
 msgstr "探索空間の定義のみ。Python と GUI の両方で再利用できます。"
 
-msgid "Continuous-only spaces use schema version 1 for design JSON and an unversioned bounds/names format for space JSON, even when built with :meth:`~optiseed.api.Space.from_parameters`. Mixed spaces (see :doc:`parameter-types`) use schema version 2 with typed parameter definitions and typed point values."
-msgstr "連続値のみの探索空間では、 :meth:`~optiseed.api.Space.from_parameters` で作った場合でも、結果（JSON）にはスキーマバージョン 1 を、探索空間（JSON）にはバージョンなしの bounds/names 形式を使います。混合空間（ :doc:`parameter-types` を参照）では、型付きのパラメータ定義と型付きの点の値を持つスキーマバージョン 2 を使います。"
+msgid "Linear continuous-only spaces use schema version 1 for design JSON and an unversioned bounds/names format for space JSON, even when built with :meth:`~optiseed.api.Space.from_parameters`. Mixed spaces and spaces with any log-scale parameter (see :doc:`parameter-types`) use schema version 2 with typed parameter definitions and typed point values. Log-scale continuous parameters write ``\"scale\": \"log\"`` while linear parameters omit ``\"scale\"``, so files without log-scale parameters are unchanged. Older versions of ``optiseed`` refuse to read files that contain a log-scale parameter rather than misreading them as linear."
+msgstr "線形の連続値のみの探索空間では、 :meth:`~optiseed.api.Space.from_parameters` で作った場合でも、結果（JSON）にはスキーマバージョン 1 を、探索空間（JSON）にはバージョンなしの bounds/names 形式を使います。混合空間や対数スケールのパラメータを含む探索空間（ :doc:`parameter-types` を参照）では、型付きのパラメータ定義と型付きの点の値を持つスキーマバージョン 2 を使います。対数スケールの連続値パラメータには ``\"scale\": \"log\"`` が書かれ、線形のパラメータでは ``\"scale\"`` が省略されるため、対数スケールのパラメータを含まないファイルはこれまでと変わりません。古いバージョンの ``optiseed`` は、対数スケールのパラメータを含むファイルを線形と誤読せず読み込みを拒否します。"
 
 msgid "Working with external CSV files"
 msgstr "外部 CSV ファイルの利用"

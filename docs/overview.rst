@@ -27,7 +27,9 @@ Parameter kinds
    Each parameter in a search space has one of five kinds (see
    :doc:`parameter-types`):
 
-   - **Continuous**: any real number between a lower and upper limit.
+   - **Continuous**: any real number between a lower and upper limit (linear by
+     default, or on a log scale for positive ranges spanning several orders of
+     magnitude).
    - **Integer**: whole numbers between a lower and upper limit.
    - **Discrete**: a fixed list of increasing numbers.
    - **Categorical**: named text choices with no numeric order.

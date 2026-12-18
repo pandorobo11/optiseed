@@ -89,8 +89,8 @@ msgstr "点の生成と保存に慣れたら、目的に合うワークフロー
 msgid "**Picking a method**: :doc:`methods/choosing` walks through a decision guide and compares all five methods."
 msgstr "**手法を選ぶ**: :doc:`methods/choosing` では、選び方ガイドに沿って 5 つの手法を比較できます。"
 
-msgid "**Integer, discrete, categorical, and boolean parameters**: :doc:`parameter-types` explains how to build mixed spaces with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and work with typed records and files."
-msgstr "**整数・離散値・カテゴリ・真偽値パラメータ**: :doc:`parameter-types` では、 :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` を使って混合空間を定義し、型付きレコードやファイルを扱う方法を説明しています。"
+msgid "**Log-scale continuous, integer, discrete, categorical, and boolean parameters**: :doc:`parameter-types` explains how to use log scales and build mixed spaces with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>`, and how to work with typed records and files."
+msgstr "**対数スケールの連続値・整数・離散値・カテゴリ・真偽値パラメータ**: :doc:`parameter-types` では、 :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` で対数スケールを使ったり混合空間を定義したりする方法と、型付きレコードやファイルの扱い方を説明しています。"
 
 msgid "**Adding points to existing results**: :doc:`augment` places new points around results you already have."
 msgstr "**既存の結果に点を追加する**: :doc:`augment` では、既存の点の周りに新しい点を追加します。"

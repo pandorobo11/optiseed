@@ -13,6 +13,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   keep the same fixed-seed outputs and byte-identical files.
 - GUI: the parameter table has a `continuous-log` kind for such parameters,
   and the charts draw them on log axes with bins of equal width in log.
+- Docs: document log-scale continuous parameters, the GUI `continuous-log` kind
+  and log axes, and JSON file compatibility in English and Japanese.
 
 ## [0.4.1] - 2026-12-17
 

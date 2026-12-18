@@ -77,9 +77,10 @@ Common reasons columns shift or values disappear:
   including a header row shifts every value (the GUI shows a warning when a
   row's ``name`` looks like a number or ``name``).
 - **Unsupported characters or kinds:** ``kind`` accepts only ``continuous``,
-  ``integer``, ``discrete``, ``categorical``, and ``boolean``, and ``lower`` /
-  ``upper`` require ASCII digits and a standard ASCII minus sign (``-``).
-  Pasted values that do not match the column are ignored.
+  ``continuous-log``, ``integer``, ``discrete``, ``categorical``, and
+  ``boolean``, and ``lower`` / ``upper`` require ASCII digits and a standard
+  ASCII minus sign (``-``). Pasted values that do not match the column are
+  ignored.
 
 For many parameters, you can also prepare a space JSON file and load it under
 **Fill, load or save the table**. See :doc:`gui`.

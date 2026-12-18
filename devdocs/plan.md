@@ -213,7 +213,7 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # save
 
 ### 制約付き候補生成（feasible_candidates）
 
-`feasible_candidates(space, constraint, n_feasible, *, seed=None, config=None)` は、制約を満たす先頭の `n_feasible` 点を返す。文字列と解析済みの `ConstraintExpression` では、行ごとの条件を AND で結び、線形不等式から連続変数の探索範囲を絞る。全行の元の条件で採否を判定する。線形計画の求解が一度でも失敗した場合は、全域から候補を生成する。ソルバーが実行不可能と判定した場合も探索を続け、評価予算を使い切って必要な点数に届かなかったときだけ、境界内に解がない可能性を `ValueError` に追記する。コールバック、線形行がない式、余裕を加えると全域になる式では従来と同じ Sobol' 列を使う。有限空間だけなら従来どおり非復元抽出する。
+`feasible_candidates(space, constraint, n_feasible, *, seed=None, config=None)` は、制約を満たす先頭の `n_feasible` 点を返す。文字列と解析済みの `ConstraintExpression` では、行ごとの条件を AND で結び、線形不等式から連続変数の探索範囲を絞る。全行の元の条件で採否を判定する。線形計画の求解が一度でも失敗した場合は、全域から候補を生成する。ソルバーが実行不可能と判定した場合も探索を続け、候補が 1 点も条件を満たさないまま評価予算を使い切ったときだけ、境界内に解がない可能性を `ValueError` に追記する。コールバック、線形行がない式、余裕を加えると全域になる式では従来と同じ Sobol' 列を使う。有限空間だけなら従来どおり非復元抽出する。
 
 `n_evaluated` は最後のバッチ全体を含む評価数、`n_accepted` は重複除去・打ち切り前の採択数。`feasible_fraction` はその比（採択数 / 評価数）で、縮小後の探索範囲での採択率を示す。宣言した全域に占める体積率とは限らない。
 

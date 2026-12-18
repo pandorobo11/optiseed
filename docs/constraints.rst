@@ -58,8 +58,8 @@ Pool size and search limit
   conditions) and Python callables do not narrow the range and are filtered by
   testing candidates as usual. If the linear inequalities appear to have no
   solution inside the bounds, the search range is not narrowed; when the search
-  limit is then used up, the error message says that the linear lines appear to
-  have no solution.
+  limit is then used up without any point satisfying the constraint, the error
+  message says that the linear lines appear to have no solution.
 - **Tested points and feasible fraction:** ``pool.n_evaluated``,
   ``pool.n_accepted``, and ``pool.feasible_fraction`` count only the candidates
   actually tested. When linear inequalities narrow the search range,

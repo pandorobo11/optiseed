@@ -119,7 +119,8 @@ def feasible_candidates(
     sampling box along continuous axes. The original predicate still tests
     every candidate. If any linear solve fails, sampling uses the declared
     bounds, as it always does for callables. A solver report of infeasibility
-    adds a hint only if sampling exhausts the evaluation budget.
+    adds a hint only if sampling exhausts the evaluation budget without
+    accepting any candidate.
 
     Parameters
     ----------
@@ -256,6 +257,10 @@ def feasible_candidates(
                 return FeasibleCandidates(
                     np.concatenate(chunks), space, effective, evaluated, accepted, text
                 )
+    # The solver's verdict can be numerical noise; never suggest that the
+    # linear lines have no solution once any candidate satisfied them.
+    if accepted:
+        solver_hint = ""
     if space._mixed:
         if size_limit is not None and evaluated == size_limit:
             noun = "point" if target == 1 else "points"

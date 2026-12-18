@@ -394,6 +394,21 @@ def test_presolve_infeasibility_does_not_reject_feasible_pool() -> None:
     assert pool.n_accepted == full.n_accepted
 
 
+def test_no_infeasibility_hint_once_a_candidate_passes() -> None:
+    space = api.Space.from_parameters(
+        (
+            api.Integer("x0", 0, 2),
+            api.Integer("x1", 0, 2),
+            api.Continuous("z", 0, 1),
+        )
+    )
+    expr = api.parse_constraint("x1 <= 1 + 2e-9*(x0-1)\nx0 <= x1\nx0+x1 >= 2", space)
+    with pytest.raises(ValueError, match="budget exhausted") as info:
+        api.feasible_candidates(space, expr, 10, seed=42, config=api.FeasibleConfig(64))
+    assert "accepted 0" not in str(info.value)
+    assert "no solution" not in str(info.value)
+
+
 def test_mixed_infeasible_hint_after_budget_exhaustion() -> None:
     space = api.Space.from_parameters(
         (api.Integer("n", 0, 2), api.Continuous("z", 0, 1))

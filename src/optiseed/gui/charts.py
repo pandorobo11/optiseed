@@ -62,10 +62,10 @@ Examples
 
 from __future__ import annotations
 
+import decimal
 import json
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
-from fractions import Fraction
 from typing import Any, Final, Protocol
 
 import numpy as np
@@ -1056,11 +1056,15 @@ def histogram_records(
     The bounds are split into ``n_bins`` equal bins (equal in the
     log-normalized coordinate for a continuous dimension on a log scale, so
     the real edges grow geometrically). Each bar counts the points in
-    ``[start, end)`` of its shown edges, and the last bin is closed. A
-    continuous dimension compares its real values with its real edges, the
-    unit-cube edges mapped by :meth:`optiseed.api.Space.from_unit_cube`, in
-    both coordinates, so a point on an edge falls into the bin above it
-    whatever the rounding of the normalization. Each
+    ``[start, end)`` of its shown edges, and the last bin is closed. A point
+    on an edge falls into the bin above it whatever the rounding: a linear
+    edge has two representations, the exact division of the bounds (such as
+    0.6, as typed) and the value
+    :meth:`optiseed.api.Space.from_unit_cube` generates (such as
+    0.6000000000000001), and a point at either is in the bin above. The edge
+    shows the shortest decimal between them. A continuous dimension compares
+    its real values in both coordinates, so its points fall into the same
+    bins. Each
     non-empty (bin, role) pair gives one bar;
     bars of the same bin are stacked in order of first appearance of the role.
 
@@ -1746,56 +1750,213 @@ def _roles(design: PointSet, roles: Sequence[str] | None) -> list[str]:
     return list(roles)
 
 
+#: Widest run of approximate thresholds near one value that is evaluated
+#: exactly per value; wider runs evaluate every threshold exactly.
+_EXACT_WINDOW: Final[int] = 64
+
+
 def _bin_indices(
     design: PointSet, dimension: int, n_bins: int, *, unit_cube: bool = True
 ) -> npt.NDArray[np.intp]:
     """Return the bin of every point among ``n_bins`` equal bins of a dimension.
 
-    Every point is compared with the edges of :func:`_bin_edges` shown to
-    users: a point on an edge falls into the bin above it, and the last bin
-    is closed. A continuous dimension compares its real values with its real
-    edges in both coordinates (its strata are the same in both), because
-    these edges come from the mapping that generates the points, whereas
-    normalizing a value back to the unit cube can round a point on an edge
-    (such as unit coordinate 0.75) just below it. Recomputing a coordinate as
-    ``(x - lo) / (hi - lo)`` and flooring it misplaces integer and discrete
-    levels on an edge in the same way.
+    A point on an edge falls into the bin above it, and the last bin is
+    closed. Integer and discrete levels in unit-cube coordinates are compared
+    with the edges ``b / n_bins``. Otherwise the real values are compared with
+    the thresholds of :func:`_real_thresholds`, also for a continuous
+    dimension in unit-cube coordinates, so its points land in the same bins
+    in both coordinates (normalizing a value back to the unit cube can round
+    a point on an edge, such as unit coordinate 0.75, just below it).
+
+    The comparison is vectorized (:func:`_real_bin_indices`), so its cost
+    stays linear in the number of points even with one bin per point.
     """
-    continuous = isinstance(design.space.parameters[dimension], api.Continuous)
-    if unit_cube and not continuous:
-        # Integer and discrete levels at the centers of their unit-cube bins.
-        values = design.space.to_unit_cube(design.points)[:, dimension]
+    space = design.space
+    parameter = space.parameters[dimension]
+    if unit_cube and not isinstance(parameter, api.Continuous):
+        # Integer and discrete levels at the centers of their unit-cube bins,
+        # against the correctly rounded edges b / n_bins.
+        values = space.to_unit_cube(design.points)[:, dimension]
+        bins = _real_bin_indices(None, 0.0, 1.0, n_bins, values)
     else:
         values = np.asarray(design.points, dtype=np.float64)[:, dimension]
-    edges = _bin_edges(
-        design.space, dimension, n_bins, unit_cube=unit_cube and not continuous
-    )
-    bins = np.searchsorted(np.asarray(edges), values, side="right") - 1
+        lo, hi = (float(bound) for bound in space.bounds[dimension])
+        bins = _real_bin_indices(parameter, lo, hi, n_bins, values)
     return np.clip(bins, 0, n_bins - 1).astype(np.intp)
+
+
+def _real_bin_indices(
+    parameter: object,
+    lo: float,
+    hi: float,
+    n_bins: int,
+    values: npt.NDArray[np.float64],
+) -> npt.NDArray[np.intp]:
+    """Return ``searchsorted(thresholds, values, "right") - 1`` (unclipped).
+
+    ``thresholds`` are those of :func:`_real_thresholds` for ``parameter``
+    over the bounds ``[lo, hi]`` (``None`` for plain divisions). A log dimension
+    compares the values with all of them. Otherwise the position of each
+    value among the equal bins is computed arithmetically; only the edges
+    within a few units in the last place of a value are evaluated exactly.
+    """
+    if _is_log(parameter):
+        thresholds = _real_thresholds(parameter, lo, hi, n_bins)
+        return np.searchsorted(thresholds, values, side="right") - 1
+    # Every threshold lies within ``margin`` of the exact division
+    # lo + (hi - lo) * k / n_bins: the correctly rounded division within half
+    # a unit in the last place of max(|lo|, |hi|), the generated value within
+    # a few.
+    margin = 64.0 * float(np.spacing(max(abs(lo), abs(hi))))
+    scale = 1.0 if np.isfinite(hi - lo) else 0.5  # halving keeps hi - lo finite
+    width = hi * scale - lo * scale
+    with np.errstate(under="ignore"):
+        position = np.clip(
+            (values * scale - lo * scale) / width * n_bins, -1, n_bins + 1
+        )
+        slack = margin * scale / width * n_bins + 1e-13 * (np.abs(position) + n_bins)
+    # Thresholds 0 .. first - 1 are at most the value, and thresholds from
+    # last on are above it.
+    first = np.clip(np.floor(position - slack).astype(np.intp) + 1, 0, n_bins + 1)
+    last = np.clip(np.floor(position + slack).astype(np.intp) + 1, 0, n_bins + 1)
+    bins = first - 1
+    near = np.flatnonzero(last > first)
+    if near.size == 0:
+        return bins
+    run = int((last[near] - first[near]).max())
+    if run > _EXACT_WINDOW:
+        # Bins narrower than the rounding error of the bounds: evaluate every
+        # threshold exactly.
+        exact = _real_thresholds(parameter, lo, hi, n_bins)
+        return np.searchsorted(exact, values, side="right") - 1
+    window = first[near, None] + np.arange(run)
+    inside = window < last[near, None]
+    ks = np.unique(window[inside])
+    thresholds = np.zeros(n_bins + 1, dtype=np.float64)
+    thresholds[ks] = _real_thresholds(parameter, lo, hi, n_bins, ks)
+    below = (thresholds[np.where(inside, window, 0)] <= values[near, None]) & inside
+    bins[near] += np.count_nonzero(below, axis=1)
+    return bins
+
+
+def _real_thresholds(
+    parameter: object,
+    lo: float,
+    hi: float,
+    n_bins: int,
+    ks: npt.NDArray[np.intp] | None = None,
+) -> npt.NDArray[np.float64]:
+    """Return the real thresholds of the edges ``ks`` (default: all).
+
+    A value at or above threshold ``k`` lies in bin ``k`` or above. The
+    threshold of a linear continuous edge is the lower of its two
+    representations: the correctly rounded exact division
+    ``lo + (hi - lo) * k / n_bins`` (a round value users type, such as 0.6
+    for ``[-1, 1]`` in five bins) and the value
+    :meth:`optiseed.api.Space.from_unit_cube` maps ``k / n_bins`` to (where
+    generated points lie; one unit in the last place away, such as
+    0.6000000000000001), so a point equal to either is in the bin above. A
+    log edge is the generated value; an integer or discrete edge (or any edge
+    for ``parameter=None``) is the exact division.
+    """
+    if ks is None:
+        ks = np.arange(n_bins + 1)
+    generated = _generated_edges(parameter, n_bins, ks)
+    if generated is not None and _is_log(parameter):
+        return generated
+    divisions = np.asarray(_exact_divisions(lo, hi, n_bins, ks), dtype=np.float64)
+    if generated is None:
+        return divisions
+    return np.fmin(generated, divisions)
+
+
+def _is_log(parameter: object) -> bool:
+    return isinstance(parameter, api.Continuous) and parameter.scale == "log"
+
+
+def _generated_edges(
+    parameter: object, n_bins: int, ks: npt.NDArray[np.intp]
+) -> npt.NDArray[np.float64] | None:
+    """Return the real values of the unit-cube edges ``ks / n_bins``.
+
+    These are the values :meth:`optiseed.api.Space.from_unit_cube` generates
+    for a continuous parameter; ``None`` for an integer or discrete one.
+    """
+    if not isinstance(parameter, api.Continuous):
+        return None
+    unit = (np.asarray(ks, dtype=np.float64) / n_bins)[:, None]
+    space = api.Space.from_parameters((parameter,))
+    edges: npt.NDArray[np.float64] = space.from_unit_cube(unit)[:, 0]
+    return edges
+
+
+def _exact_divisions(
+    lo: float, hi: float, n_bins: int, ks: Iterable[int]
+) -> list[float]:
+    """Return ``lo + (hi - lo) * k / n_bins`` correctly rounded for each ``k``.
+
+    The bounds are binary fractions with a common power-of-two denominator,
+    and Python's integer true division is correctly rounded, so the result is
+    exact up to its final rounding and never overflows for finite bounds.
+    """
+    p_lo, q_lo = lo.as_integer_ratio()
+    p_hi, q_hi = hi.as_integer_ratio()
+    q = max(q_lo, q_hi)
+    a, b = p_lo * (q // q_lo), p_hi * (q // q_hi)
+    denominator = q * n_bins
+    return [(a * n_bins + (b - a) * int(k)) / denominator for k in ks]
 
 
 def _bin_edges(
     space: api.Space, dimension: int, n_bins: int, *, unit_cube: bool
 ) -> list[float]:
-    """Return the ``n_bins + 1`` edges of the equal bins of a dimension.
+    """Return the ``n_bins + 1`` shown edges of the equal bins of a dimension.
 
-    Unit-cube edges are ``b / n_bins``. The real edges of a continuous
-    dimension come from :meth:`optiseed.api.Space.from_unit_cube`, the mapping
-    that generates the points (geometric on a log scale), so the bounds are
-    exact and a point generated on a unit-cube edge lies on the real edge.
-    The real edges of an integer or discrete dimension are the exact equal
-    divisions of its bounds, correctly rounded; they never overflow, even for
-    large finite bounds such as ``[0, 1e308]``.
+    Unit-cube edges are ``b / n_bins``. The real edges are the thresholds of
+    :func:`_real_thresholds` (with the exact bounds), except that a linear
+    continuous edge shows the shortest decimal between its two
+    representations, every value of which is in the bin above: 0.6 rather
+    than 0.6000000000000001 for ``[-1, 1]`` in five bins, and -0.5 and 5.1
+    rather than -0.4999999999999998 and 5.1000000000000005 for
+    ``[-3.3, 7.9]`` in four. Log edges are geometric. The edges never
+    overflow, even for large finite bounds such as ``[0, 1e308]``.
     """
     if unit_cube:
         return [b / n_bins for b in range(n_bins + 1)]
-    if isinstance(space.parameters[dimension], api.Continuous):
-        unit = np.zeros((n_bins + 1, space.n_dim), dtype=np.float64)
-        unit[:, dimension] = np.arange(n_bins + 1) / n_bins
-        edges: list[float] = space.from_unit_cube(unit)[:, dimension].tolist()
+    parameter = space.parameters[dimension]
+    lo, hi = (float(bound) for bound in space.bounds[dimension])
+    if not isinstance(parameter, api.Continuous) or _is_log(parameter):
+        edges: list[float] = _real_thresholds(parameter, lo, hi, n_bins).tolist()
         return edges
-    lo, hi = (Fraction(float(bound)) for bound in space.bounds[dimension])
-    return [float(lo + (hi - lo) * b / n_bins) for b in range(n_bins + 1)]
+    ks = np.arange(n_bins + 1)
+    generated = _generated_edges(parameter, n_bins, ks)
+    assert generated is not None
+    divisions = _exact_divisions(lo, hi, n_bins, ks)
+    return [
+        _shortest_between(min(g, d), max(g, d))
+        for g, d in zip(generated.tolist(), divisions, strict=True)
+    ]
+
+
+def _shortest_between(low: float, high: float) -> float:
+    """Return the float of fewest significant decimal digits in ``[low, high]``.
+
+    Examples
+    --------
+    >>> _shortest_between(5.099999999999999, 5.1000000000000005)
+    5.1
+    >>> _shortest_between(0.6, 0.6000000000000001)
+    0.6
+    >>> _shortest_between(0.1 + 0.2, 0.1 + 0.2)
+    0.30000000000000004
+    """
+    exact = decimal.Decimal(low)
+    for digits in range(1, 17):
+        context = decimal.Context(prec=digits, rounding=decimal.ROUND_CEILING)
+        candidate = float(context.plus(exact))  # smallest such decimal >= low
+        if candidate <= high:
+            return candidate
+    return low  # needs all 17 digits
 
 
 def _log_dimensions(space: api.Space) -> set[int]:

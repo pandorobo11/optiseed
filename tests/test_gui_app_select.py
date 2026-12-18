@@ -157,11 +157,30 @@ def test_upload_and_select_matches_api() -> None:
     # Points and quality report (no strata), two downloads (no existing points).
     assert _outputs(app) == (2, 2)
     report = tab.dataframe[-1].value
+    evaluated = api.evaluate_points(
+        expected.points, space=SPACE, reference_points=CANDIDATES
+    )
+    assert result.report == evaluated
     assert (
         list(report["value"])
-        == state.report_table(api.evaluate_points(expected.points, space=SPACE))[
-            "value"
-        ]
+        == (
+            state.report_table(
+                evaluated,
+                inapplicable=state.inapplicable_metrics(SPACE, N_SELECT, region=True),
+                hidden=state.hidden_metrics(SPACE),
+            )["value"]
+        )
+    )
+    assert list(report["metric"])[2] == "centered_discrepancy"
+    assert list(report["value"])[2] == "not applicable"
+    captions = _captions(app)
+    assert (
+        "Measured over the 15 candidate(s): the covering radius is the largest "
+        "distance from a candidate to its nearest point (exact)."
+    ) in captions
+    assert any(
+        caption.startswith("Not applicable: `centered_discrepancy` compares")
+        for caption in captions
     )
     assert set(_downloads(app)) == {
         "Download selected points (CSV)",
@@ -235,7 +254,9 @@ def test_existing_points_and_maxpro(media: list[MemoryMediaFileStorage]) -> None
     assert result.selection == expected
     assert result.selection.n_existing == 2
     combined = np.vstack([EXISTING, expected.points])
-    assert result.report == api.evaluate_points(combined, space=SPACE)
+    assert result.report == api.evaluate_points(
+        combined, space=SPACE, reference_points=CANDIDATES
+    )
     downloads = _downloads(app)
     assert set(downloads) == {
         "Download selected points (CSV)",

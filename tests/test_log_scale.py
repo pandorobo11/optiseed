@@ -191,3 +191,15 @@ def test_log_transform_skips_linear_arithmetic() -> None:
         points = space.from_unit_cube([[0.5, 1e-30]])
     np.testing.assert_allclose(unit, [[1 / 3, 0]])
     np.testing.assert_array_equal(points, [[1, 1e-300]])
+
+
+def test_constrained_evaluation_measures_log_columns_in_log_coordinates() -> None:
+    space = api.Space.from_parameters(
+        (api.Continuous("Re", 1e4, 1e8, scale="log"),)
+    )
+    report = api.evaluate_points([[1e4], [1e5]], space=space, constraint="Re <= 1e6")
+    # Half of the log range satisfies the constraint, and the farthest feasible
+    # point (1e6) is one decade, a quarter of the log range, from 1e5.
+    assert report.region_fraction == pytest.approx(0.5, abs=1e-3)
+    assert report.covering_radius == pytest.approx(0.25, abs=1e-3)
+    assert report.n_infeasible == 0

@@ -1989,24 +1989,66 @@ NOT_APPLICABLE: Final[str] = "not applicable"
 """Value shown for a metric that is not defined for the kinds of a space."""
 
 
-NOT_APPLICABLE_REASONS = ("kinds", "dimensions", "samples")
+NOT_APPLICABLE_REASONS = ("kinds", "columns", "region", "dimensions", "samples")
 """Reasons why a metric is not applicable, as returned by :func:`inapplicable_metrics`.
 
-``"kinds"``: the metric needs all-continuous dimensions; ``"dimensions"``:
-it needs at least two dimensions; ``"samples"``: it needs at least two
-points.
+``"kinds"``: the metric needs all-continuous dimensions; ``"columns"``: it
+needs both numeric and categorical or boolean dimensions; ``"region"``: it
+compares with the whole search space, so an evaluation inside a constrained
+region or over candidates leaves it out; ``"dimensions"``: it needs at least
+two dimensions; ``"samples"``: it needs at least two points.
 """
 
+REGION_FIELDS: Final[tuple[str, ...]] = ("n_infeasible", "region_fraction")
+"""Fields of :class:`~optiseed.api.QualityReport` that describe the evaluated
+region rather than the points: they are not quality metrics and are left out
+of :func:`report_table` and of the comparison."""
 
-def inapplicable_metrics(space: api.Space, n_samples: int = 2) -> dict[str, str]:
-    """Return the quality metrics of a mixed space that are not applicable.
+
+def hidden_metrics(space: api.Space) -> tuple[str, ...]:
+    """Return the quality metrics that a space never shows.
+
+    ``numeric_min_distance`` complements ``min_distance`` when numeric and
+    categorical or boolean dimensions are mixed. Without any categorical or
+    boolean dimension it would only repeat ``min_distance``, so it is hidden
+    rather than shown as not applicable.
+
+    Parameters
+    ----------
+    space : Space
+        Space of the evaluated points.
+
+    Returns
+    -------
+    tuple of str
+        Metrics to leave out of the tables, in report order.
+
+    Examples
+    --------
+    >>> hidden_metrics(api.Space([[0.0, 1.0]]))
+    ('numeric_min_distance',)
+    >>> hidden_metrics(api.Space.from_parameters((api.Boolean("on"),)))
+    ()
+    """
+    if any(is_nominal(parameter) for parameter in space.parameters):
+        return ()
+    return ("numeric_min_distance",)
+
+
+def inapplicable_metrics(
+    space: api.Space, n_samples: int = 2, *, region: bool = False
+) -> dict[str, str]:
+    """Return the quality metrics of a space that are not applicable.
 
     A mixed space never has ``centered_discrepancy``. With fewer than two
-    dimensions it has no ``projection_2d_min_distance``, and with fewer
-    than two points no distance-based metric (``min_distance``,
-    ``projection_2d_min_distance``, ``maxpro_criterion``). A continuous
-    space reports none, so that its undefined metrics show as ``None``, as
-    they always did.
+    dimensions it has no ``projection_2d_min_distance``; without a numeric
+    dimension, no ``numeric_min_distance``; and with fewer than two points
+    no distance-based metric (``min_distance``,
+    ``projection_2d_min_distance``, ``maxpro_criterion``,
+    ``numeric_min_distance``). With ``region``, ``centered_discrepancy`` is
+    never applicable. Otherwise a continuous space reports none, so that its
+    undefined metrics show as ``None``, as they always did. Metrics of
+    :func:`hidden_metrics` are never listed.
 
     Parameters
     ----------
@@ -2014,35 +2056,51 @@ def inapplicable_metrics(space: api.Space, n_samples: int = 2) -> dict[str, str]
         Space of the evaluated points.
     n_samples : int, default 2
         Number of evaluated points.
+    region : bool, default False
+        Whether the points were evaluated inside a constrained region or over
+        reference candidates rather than over the whole space.
 
     Returns
     -------
     dict of str to str
         The reason (one of :data:`NOT_APPLICABLE_REASONS`) of each metric
         that is not applicable, in the order of the quality report; empty
-        for a continuous space.
+        for a continuous space evaluated over the whole space.
 
     Examples
     --------
     >>> inapplicable_metrics(api.Space([[0.0, 1.0]]), 1)
     {}
-    >>> inapplicable_metrics(api.Space.from_parameters((api.Boolean("on"),)))
-    {'centered_discrepancy': 'kinds', 'projection_2d_min_distance': 'dimensions'}
+    >>> inapplicable_metrics(api.Space([[0.0, 1.0]]), region=True)
+    {'centered_discrepancy': 'region'}
+    >>> flag = api.Space.from_parameters((api.Boolean("on"),))
+    >>> list(inapplicable_metrics(flag).items())[1:]
+    [('projection_2d_min_distance', 'dimensions'), ('numeric_min_distance', 'columns')]
     """
-    if not is_mixed(space):
-        return {}
-    reasons = {"centered_discrepancy": "kinds"}
-    if space.n_dim < 2:
-        reasons["projection_2d_min_distance"] = "dimensions"
-    if n_samples < 2:
-        for metric in (
-            "min_distance",
-            "projection_2d_min_distance",
-            "maxpro_criterion",
-        ):
-            reasons.setdefault(metric, "samples")
+    reasons: dict[str, str] = {}
+    if is_mixed(space):
+        reasons["centered_discrepancy"] = "kinds"
+        if space.n_dim < 2:
+            reasons["projection_2d_min_distance"] = "dimensions"
+        if all(is_nominal(parameter) for parameter in space.parameters):
+            reasons["numeric_min_distance"] = "columns"
+        if n_samples < 2:
+            for metric in (
+                "min_distance",
+                "projection_2d_min_distance",
+                "maxpro_criterion",
+                "numeric_min_distance",
+            ):
+                reasons.setdefault(metric, "samples")
+    if region:
+        reasons.setdefault("centered_discrepancy", "region")
+    hidden = hidden_metrics(space)
     order = [field.name for field in dataclasses.fields(api.QualityReport)]
-    return {metric: reasons[metric] for metric in order if metric in reasons}
+    return {
+        metric: reasons[metric]
+        for metric in order
+        if metric in reasons and metric not in hidden
+    }
 
 
 def report_table(
@@ -2050,8 +2108,12 @@ def report_table(
     *,
     inapplicable: Collection[str] = (),
     not_applicable: str = NOT_APPLICABLE,
+    hidden: Collection[str] = (),
 ) -> dict[str, list[str]]:
     """Return the quality report as two columns of text, for display.
+
+    The region fields (:data:`REGION_FIELDS`) are not metrics and are left
+    out.
 
     Parameters
     ----------
@@ -2061,6 +2123,8 @@ def report_table(
         Metrics not defined for the space (see :func:`inapplicable_metrics`).
     not_applicable : str, default NOT_APPLICABLE
         Text shown as the value of those metrics, in the page's language.
+    hidden : collection of str, default ()
+        Metrics left out (see :func:`hidden_metrics`).
 
     Returns
     -------
@@ -2072,13 +2136,19 @@ def report_table(
     Examples
     --------
     >>> report = api.evaluate_points([[0.0], [1.0]], space=api.Space([[0.0, 1.0]]))
-    >>> table = report_table(report)
+    >>> table = report_table(report, hidden=("numeric_min_distance",))
     >>> table["metric"][3], table["value"][3]
     ('min_distance', '1.0')
+    >>> table["metric"][-1]
+    'maxpro_criterion'
     >>> report_table(report, inapplicable={"centered_discrepancy": "kinds"})["value"][2]
     'not applicable'
     """
-    names = [field.name for field in dataclasses.fields(report)]
+    names = [
+        field.name
+        for field in dataclasses.fields(report)
+        if field.name not in REGION_FIELDS and field.name not in hidden
+    ]
     return {
         "metric": names,
         "value": [

@@ -211,6 +211,14 @@ MESSAGES: Final[dict[str, str]] = {
     "metrics.not_applicable.kinds": (
         "対象外: {metrics} は、すべての次元が連続値の探索空間でのみ定義されます。"
     ),
+    "metrics.not_applicable.columns": (
+        "対象外: {metrics} には、数値のパラメータとカテゴリ・真偽値の"
+        "パラメータの両方が必要です。"
+    ),
+    "metrics.not_applicable.region": (
+        "対象外: {metrics} は点を探索空間全体と比べる指標のため、制約を満たす"
+        "範囲の中や候補点に対して品質を測る場合は表示しません。"
+    ),
     "metrics.not_applicable.dimensions": (
         "対象外: {metrics} には 2 次元以上が必要です。"
     ),
@@ -510,6 +518,32 @@ MESSAGES: Final[dict[str, str]] = {
         "だけを含みます。"
     ),
     "select.quality": "既存の点と選択した点を合わせた品質です。",
+    "select.region.constraint": (
+        "制約を満たす範囲の中で品質を測っています。被覆半径は、その範囲の中の"
+        "空白だけを対象にします。"
+    ),
+    "select.region.candidates": (
+        "候補点 {n} 個に対して品質を測っています。被覆半径は、各候補点から"
+        "最も近い点までの距離の最大値（厳密な値）です。"
+    ),
+    "select.region.pool": (
+        "制約を満たす範囲が小さすぎるため、通常の方法では被覆半径を測れません。"
+        "被覆半径の計算で試す固定の約 100 万点のうち制約を満たす点がないため、"
+        "探索空間のうち制約を満たす割合も推定できませんでした。代わりに、"
+        "生成した候補点 {n} 個（すべて制約を満たします）に対して被覆半径を"
+        "測っています。"
+    ),
+    "select.region.fraction": (
+        "探索空間のおよそ {percent}% が制約を満たします（推定値）。"
+    ),
+    "select.region.infeasible": (
+        "評価した {n} 点のうち {n_infeasible} 点が制約を満たしていません。"
+        "選択した点は必ず制約を満たします。既存の点はそのまま使います。"
+    ),
+    "select.region.feasible": "評価したすべての点が制約を満たしています。",
+    "select.quality.failed": (
+        "品質レポートを計算できませんでした: {message} 上の選択結果はそのまま使えます。"
+    ),
     "select.download.selected": "選択した点をダウンロード（CSV）",
     "select.download.indices": "選択した index をダウンロード（CSV）",
     "select.download.all": "既存の点と選択した点をダウンロード（CSV）",

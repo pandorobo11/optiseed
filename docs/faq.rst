@@ -27,13 +27,12 @@ points.
 
 Try one or more of the following:
 
-- **Use linear inequalities or equalities where possible:** for text
+- **Use linear inequalities where possible:** for text
   constraints, ``optiseed`` automatically narrows the search range of
   continuous parameters using linear inequality lines. When every parameter is
   linear-scale continuous (``continuous`` in the GUI, not ``continuous-log``),
   the default ``"auto"`` sampling method also switches to ``"hit-and-run"`` if
-  testing random points runs out of budget, and uses ``"hit-and-run"`` directly
-  for numeric linear equalities.
+  testing random points runs out of budget.
 - **Check the sampling method:** if you chose ``"rejection"``
   (**Test random points (rejection)** in the GUI), switch back to ``"auto"``
   (**Automatic**) or try ``"hit-and-run"`` (**Walk inside the constraints

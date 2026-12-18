@@ -35,8 +35,8 @@ msgstr "制約を満たす範囲に点を生成するとき、 ``optiseed`` は�
 msgid "Try one or more of the following:"
 msgstr "次のいずれかを試してください。"
 
-msgid "**Use linear inequalities or equalities where possible:** for text constraints, ``optiseed`` automatically narrows the search range of continuous parameters using linear inequality lines. When every parameter is linear-scale continuous (``continuous`` in the GUI, not ``continuous-log``), the default ``\"auto\"`` sampling method also switches to ``\"hit-and-run\"`` if testing random points runs out of budget, and uses ``\"hit-and-run\"`` directly for numeric linear equalities."
-msgstr "**可能な範囲で線形不等式や線形等式を使う:** 制約式では、 ``optiseed`` が線形不等式の行を使って連続値パラメータの探索範囲を自動で狭めます。すべてのパラメータが線形スケールの連続値（GUI では ``continuous-log`` ではなく ``continuous`` ）の場合、デフォルトの ``\"auto\"`` サンプリング方法は、ランダムな点を試す方法で上限を使い切ると ``\"hit-and-run\"`` に切り替わり、数値パラメータどうしの線形等式がある場合は最初から ``\"hit-and-run\"`` を使います。"
+msgid "**Use linear inequalities where possible:** for text constraints, ``optiseed`` automatically narrows the search range of continuous parameters using linear inequality lines. When every parameter is linear-scale continuous (``continuous`` in the GUI, not ``continuous-log``), the default ``\"auto\"`` sampling method also switches to ``\"hit-and-run\"`` if testing random points runs out of budget."
+msgstr "**可能な範囲で線形不等式を使う:** 制約式では、 ``optiseed`` が線形不等式の行を使って連続値パラメータの探索範囲を自動で狭めます。すべてのパラメータが線形スケールの連続値（GUI では ``continuous-log`` ではなく ``continuous`` ）の場合、デフォルトの ``\"auto\"`` サンプリング方法は、ランダムな点を試す方法で上限を使い切ると ``\"hit-and-run\"`` に切り替わります。"
 
 msgid "**Check the sampling method:** if you chose ``\"rejection\"`` (**Test random points (rejection)** in the GUI), switch back to ``\"auto\"`` (**Automatic**) or try ``\"hit-and-run\"`` (**Walk inside the constraints (hit-and-run)**) when every parameter is linear-scale continuous and the region is narrow."
 msgstr "**サンプリング方法を確認する:** ``\"rejection\"`` （GUI では **ランダムな点を試す（rejection）** ）を選んでいる場合は、 ``\"auto\"`` （ **自動** ）に戻すか、すべてのパラメータが線形スケールの連続値で制約を満たす範囲が狭いときは ``\"hit-and-run\"`` （ **制約の内側を移動する（hit-and-run）** ）を試してください。"

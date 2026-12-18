@@ -292,26 +292,24 @@ point-count input.
      limit** to raise **Maximum points to test** or choose the **Sampling
      method** (**Automatic** by default, **Test random points (rejection)**, or
      **Walk inside the constraints (hit-and-run)**; used only when constraints
-     are entered). **Walk inside the constraints (hit-and-run)**, numeric linear
-     equalities, and the **Automatic** fallback require every parameter to be
-     ``continuous`` (linear scale): ``continuous-log`` and other kinds are not
-     supported, and **Automatic** then only tests random points. With
-     **Automatic**, each method may test up to **Maximum points to test**
-     candidates (see :doc:`constraints` and :doc:`faq`).
+     are entered). **Walk inside the constraints (hit-and-run)** and the
+     **Automatic** fallback require every parameter to be ``continuous`` (linear
+     scale): ``continuous-log`` and other kinds are not supported, and
+     **Automatic** then only tests random points. With **Automatic**, each
+     method may test up to **Maximum points to test** candidates (see
+     :doc:`constraints` and :doc:`faq`).
    - **Upload CSV or JSON**: upload candidates with **Load candidates (CSV) or
      result (JSON)** from a points CSV or saved design JSON. Rows are numbered
      from ``0`` in file order.
 
 2. Optionally enter **Constraints (optional)**, one condition per line (all
-   must hold, including numeric linear equalities such as ``a + b + c == 1``
-   when every parameter is ``continuous``; click **Constraint syntax** for the
-   full grammar in :doc:`constraints`). Invalid
-   expressions show an error immediately and disable **Select** until fixed.
-   When **Generate in the space** has no constraints, the tab displays a note
-   suggesting **Generate** (or **Add points** if you have existing points),
-   since those tabs can place points anywhere in the space and optimize new
-   points together with ``maxpro`` rather than picking from a fixed pool (see
-   :doc:`methods/choosing`).
+   must hold; click **Constraint syntax** for the full grammar in
+   :doc:`constraints`). Invalid expressions show an error immediately and
+   disable **Select** until fixed. When **Generate in the space** has no
+   constraints, the tab displays a note suggesting **Generate** (or **Add
+   points** if you have existing points), since those tabs can place points
+   anywhere in the space and optimize new points together with ``maxpro``
+   rather than picking from a fixed pool (see :doc:`methods/choosing`).
 3. Optionally enter or upload **Existing points** (optional) so new selections
    stay away from points you already have.
 4. Set **Number of points to select**, pick a **Criterion** (``maximin`` or
@@ -332,15 +330,11 @@ point-count input.
   When candidates were generated with constraints, quality is measured inside
   the region that satisfies the constraints, with captions showing the estimated
   share of the space that satisfies them and whether any evaluated points do not
-  satisfy them. When the constraints include a numeric linear equality, the
-  allowed points form a lower-dimensional set rather than a region with volume,
-  so a caption explains this, the covering radius is measured over the generated
-  candidates instead, and the share of the search space is not shown. Likewise,
-  if an inequality region is too small to estimate its share, a caption says so
-  and the covering radius is measured over the generated candidates instead.
-  When candidates were uploaded, quality is measured over the uploaded
-  candidates (after any constraint filter), giving an exact covering radius over
-  them. In all these cases ``centered_discrepancy`` is marked **not
+  satisfy them. If that region is too small to estimate its share, a caption
+  says so and the covering radius is measured over the generated candidates
+  instead. When candidates were uploaded, quality is measured over the
+  uploaded candidates (after any constraint filter), giving an exact covering
+  radius over them. In both cases ``centered_discrepancy`` is marked **not
   applicable** because it compares the points with the whole search space.
 
 **Downloads:** **Download selected points (CSV)**, **Download selected indices

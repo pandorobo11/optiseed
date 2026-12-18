@@ -10,9 +10,7 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - `evaluate` and `evaluate_points` accept `constraint` to measure coverage
   within a feasible region and report the number of infeasible rows and the
   feasible fraction. Pass `reference_points` for exact coverage of a finite
-  set. Numeric equality slices can have zero volume, so text or parsed
-  constraints containing them raise `ValueError`. Pass the generated pool as
-  `reference_points` instead. Both options leave centered discrepancy undefined.
+  set. Both options leave centered discrepancy undefined.
 - `QualityReport.numeric_min_distance` measures spacing across numeric
   columns when a design also has categorical or boolean columns. Fixed-seed
   sampling outputs are unchanged.
@@ -23,27 +21,22 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - Manual documentation (English and Japanese) for evaluating points under
   constraints or over reference points, `numeric_min_distance`, and the updated
   GUI quality reports.
-- `feasible_candidates` accepts affine numeric equalities on separate lines
-  and supports hit-and-run on linear-scale continuous spaces. Relative to
-  the tightened rejection sampler below, fixed-seed pools are unchanged
-  whenever rejection collects enough points.
-  The default `auto` switches only for equalities or after rejection
-  exhausts its budget. Each phase may test up to
-  `max_candidates` points. The result records the samplers used and counts
-  all tested candidates across phases.
+- `feasible_candidates` supports hit-and-run on linear-scale continuous spaces
+  for linear inequalities. Relative to the tightened rejection sampler below,
+  fixed-seed pools are unchanged whenever rejection collects enough points.
+  The default `auto` switches to hit-and-run only after rejection exhausts its
+  budget. Each phase may test up to `max_candidates` points. The result records
+  the samplers used and counts all tested candidates across phases.
   Hit-and-run rescales the region using a log barrier and starts chains
   at distinct interior points to improve mixing in thin or tilted regions.
-  Equality reconstruction in original units avoids loss of precision across
-  wide bounds. Hit-and-run preserves folded constants and reliable
-  coefficients in partially cancelling rows. All returned candidates pass
-  the original constraint predicate.
+  Hit-and-run preserves folded constants and drops unreliable cancelled
+  coefficients from walk rows. All returned candidates pass the original
+  constraint predicate.
 - GUI: the Constraints & Select tab offers the sampling method under
-  **Search limit** (automatic by default), accepts linear equalities such as
-  `a + b + c == 1`, and names the method that produced the pool. With a
-  numeric linear equality, quality is measured over the generated candidates.
-- Manual (English and Japanese): document linear numeric equalities, the
-  `sampler` option (`auto`, `rejection`, `hit-and-run`), and the GUI
-  **Sampling method** controls.
+  **Search limit** (automatic by default) and names the method that produced
+  the pool.
+- Manual (English and Japanese): document the `sampler` option (`auto`,
+  `rejection`, `hit-and-run`) and the GUI **Sampling method** controls.
 - `Continuous("Re", 1e4, 1e8, scale="log")` gives each decade equal weight
   in sampling, selection, augmentation, and quality metrics. Constraints
   and saved points use the original units. Log columns skip linear
@@ -56,11 +49,6 @@ uses Semantic Versioning, including during the pre-1.0 period.
   and log axes, and JSON file compatibility in English and Japanese.
 
 ### Changed
-
-- Numeric comparisons retain exact floating-point semantics unless the
-  expression contains a numeric linear equality. In that case, `==`, `<=`
-  and `>=` allow small arithmetic and reconstruction errors at each point.
-  Strict comparisons remain exact.
 
 - `feasible_candidates` uses linear inequalities in parsed constraints to
   narrow continuous sampling bounds before filtering Sobol' points.

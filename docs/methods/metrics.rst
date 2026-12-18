@@ -214,21 +214,18 @@ exclusive:
   probes from up to ``2**20`` tested probes, plus feasible corners for
   continuous boxes of at most 10 dimensions; finite spaces of at most 16,384
   combinations are enumerated exactly). ``covering_radius`` is measured only
-  inside that region, and ``centered_discrepancy`` is ``None``. Text or parsed
-  constraints containing a numeric equality raise :class:`ValueError` because
-  the allowed set can have zero volume; pass a feasible candidate pool as
-  ``reference_points`` instead. Two extra fields describe the region:
+  inside that region, and ``centered_discrepancy`` is ``None``. Two extra fields
+  describe the region:
 
   - ``n_infeasible``: how many evaluated points violate the constraint (all
     evaluated points still contribute to distances).
   - ``region_fraction``: the estimated share of the search space that satisfies
     the constraint (exact for enumerated finite spaces).
 
-- **With** ``reference_points`` (a finite array of points in ``space``, such as
-  a fixed catalog or a feasible candidate pool): ``covering_radius`` is the
-  exact largest distance from any reference point to its nearest evaluated
-  point, ``centered_discrepancy`` is ``None``, and ``n_infeasible`` and
-  ``region_fraction`` are ``None``.
+- **With** ``reference_points`` (a finite array of points in ``space``):
+  ``covering_radius`` is the exact largest distance from any reference point to
+  its nearest evaluated point, ``centered_discrepancy`` is ``None``, and
+  ``n_infeasible`` and ``region_fraction`` are ``None``.
 
 Without ``constraint``, both ``n_infeasible`` and ``region_fraction`` are
 ``None``. With either option, ``min_distance``, ``projection_2d_min_distance``,

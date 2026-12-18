@@ -63,9 +63,7 @@ score existing and selected points together, stack them and call
 When only a finite candidate list or a constrained region is allowed, pass
 ``reference_points=feasible`` (for an exact covering radius over those
 candidates) or ``constraint=...`` (to measure coverage only inside the feasible
-region; for constraints with numeric linear equalities, pass the candidate pool
-as ``reference_points=...`` instead, since ``constraint=...`` raises
-:class:`ValueError`); see :ref:`evaluating-constrained-points`.
+region); see :ref:`evaluating-constrained-points`.
 
 Selection criteria
 ------------------

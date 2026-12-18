@@ -177,3 +177,17 @@ def test_explicit_linear_bytes(space: api.Space, tmp_path: Path) -> None:
         files.append((raw, path.read_bytes()))
     assert files[0] == files[1]
     assert all(b'"scale"' not in raw for raw in files[0])
+
+
+def test_log_transform_skips_linear_arithmetic() -> None:
+    space = api.Space.from_parameters(
+        [
+            api.Continuous("wide", 1e-300, 1e300, scale="log"),
+            api.Continuous("tiny", 1e-300, 2e-300, scale="log"),
+        ]
+    )
+    with np.errstate(all="raise"):
+        unit = space.to_unit_cube([[1e-100, 1e-300]])
+        points = space.from_unit_cube([[0.5, 1e-30]])
+    np.testing.assert_allclose(unit, [[1 / 3, 0]])
+    np.testing.assert_array_equal(points, [[1, 1e-300]])

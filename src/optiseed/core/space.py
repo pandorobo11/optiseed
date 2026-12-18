@@ -246,6 +246,20 @@ Parameter = Continuous | Integer | Discrete | Categorical | Boolean
 RecordValue = float | int | str | bool
 
 
+def _log_unit(p: Continuous, x: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """Normalize original values along a logarithmic axis."""
+    lo, hi = p.lower, p.upper
+    # Nearby endpoints can have identical rounded logarithms.
+    unit: npt.NDArray[np.float64]
+    if hi - lo <= lo:
+        unit = np.log1p((x - lo) / lo) / np.log1p((hi - lo) / lo)
+    else:
+        unit = (np.log(x) - np.log(lo)) / (np.log(hi) - np.log(lo))
+    unit[x == hi] = 1.0
+    unit[x == lo] = 0.0
+    return unit
+
+
 def _bounds(parameter: Parameter) -> tuple[float, float]:
     if isinstance(parameter, Continuous | Integer):
         return parameter.lower, parameter.upper
@@ -626,18 +640,15 @@ class Space:
     ) -> npt.NDArray[np.float64]:
         """Scale numeric gaps before applying generation bins or nominal codes."""
         lower, upper = self.bounds.T
-        unit: npt.NDArray[np.float64] = (array - lower) / (upper - lower)
+        if not self._uses_parameters:
+            unit: npt.NDArray[np.float64] = (array - lower) / (upper - lower)
+            return unit
+        unit = np.empty_like(array)
         for i, p in enumerate(self._mixed_parameters):
             if isinstance(p, Continuous) and p.scale == "log":
-                x = array[:, i]
-                lo, hi = p.lower, p.upper
-                # Nearby endpoints can have identical rounded logarithms.
-                if hi - lo <= lo:
-                    unit[:, i] = np.log1p((x - lo) / lo) / np.log1p((hi - lo) / lo)
-                else:
-                    unit[:, i] = (np.log(x) - np.log(lo)) / (np.log(hi) - np.log(lo))
-                unit[x == hi, i] = 1.0
-                unit[x == lo, i] = 0.0
+                unit[:, i] = _log_unit(p, array[:, i])
+            else:
+                unit[:, i] = (array[:, i] - lower[i]) / (upper[i] - lower[i])
         return unit
 
     def to_unit_cube(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
@@ -716,31 +727,35 @@ class Space:
         array = validate_points(points, unit_bounds(self.n_dim))
         lower = self.bounds[:, 0]
         upper = self.bounds[:, 1]
-        scaled = np.clip(lower + array * (upper - lower), lower, upper)
-        # lower + 1 * (upper - lower) can lose the upper endpoint to
-        # cancellation (e.g. bounds [-1e16, 1]); map 1 to upper exactly.
-        result = np.where(array == 1.0, upper, scaled)
-        if self._uses_parameters:
-            for i, p in enumerate(self.parameters):
-                if isinstance(p, Continuous) and p.scale == "log":
-                    u = array[:, i]
-                    lo, hi = p.lower, p.upper
-                    with np.errstate(over="ignore", under="ignore"):
-                        if hi - lo <= lo:
-                            x = lo + lo * np.expm1(u * np.log1p((hi - lo) / lo))
-                        else:
-                            x = np.exp(np.log(lo) + u * (np.log(hi) - np.log(lo)))
-                    result[:, i] = np.clip(x, lo, hi)
-                    result[u == 0, i] = lo
-                    result[u == 1, i] = hi
-                elif not isinstance(p, Continuous):
-                    m = _count(p)
-                    j = np.minimum(np.floor(m * array[:, i]).astype(np.int64), m - 1)
-                    result[:, i] = (
-                        np.asarray(p.levels)[j]
-                        if isinstance(p, Discrete)
-                        else lower[i] + j
-                    )
+        # Map 1 exactly even when lower + (upper - lower) loses the
+        # upper endpoint to cancellation (e.g. bounds [-1e16, 1]).
+        if not self._uses_parameters:
+            scaled = np.clip(lower + array * (upper - lower), lower, upper)
+            return np.where(array == 1.0, upper, scaled)
+        result = np.empty_like(array)
+        for i, p in enumerate(self.parameters):
+            if isinstance(p, Continuous) and p.scale == "log":
+                u = array[:, i]
+                lo, hi = p.lower, p.upper
+                with np.errstate(over="ignore", under="ignore"):
+                    if hi - lo <= lo:
+                        x = lo + lo * np.expm1(u * np.log1p((hi - lo) / lo))
+                    else:
+                        x = np.exp(np.log(lo) + u * (np.log(hi) - np.log(lo)))
+                result[:, i] = np.clip(x, lo, hi)
+                result[u == 0, i] = lo
+                result[u == 1, i] = hi
+            elif not isinstance(p, Continuous):
+                m = _count(p)
+                j = np.minimum(np.floor(m * array[:, i]).astype(np.int64), m - 1)
+                result[:, i] = (
+                    np.asarray(p.levels)[j] if isinstance(p, Discrete) else lower[i] + j
+                )
+            else:
+                u = array[:, i]
+                lo, hi = p.lower, p.upper
+                result[:, i] = np.clip(lo + u * (hi - lo), lo, hi)
+                result[u == 1, i] = hi
         return result
 
     def __repr__(self) -> str:

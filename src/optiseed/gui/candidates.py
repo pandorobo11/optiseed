@@ -85,7 +85,7 @@ SYNTAX_HELP: Final[str] = (
 """Short description of the constraint syntax, shown as the text area's help."""
 
 PLACEHOLDER_COMMENT: Final[str] = (
-    "one condition per line; every line must hold; == for linear equalities"
+    "one condition per line; every line must hold; == for numeric linear equalities"
 )
 """Comment line of :func:`constraint_placeholder` (English)."""
 
@@ -157,10 +157,10 @@ def constraint_placeholder(
     >>> space = api.Space([[20.0, 80.0], [1.0, 5.0]], ("temperature", "pressure"))
     >>> print(constraint_placeholder(space))
     temperature + pressure <= 53
-    # one condition per line; every line must hold; == for linear equalities
+    # one condition per line; every line must hold; == for numeric linear equalities
     >>> print(constraint_placeholder(api.Space([[0.0, 1.0]], ("a b",))))
     `a b` <= 0.5
-    # one condition per line; every line must hold; == for linear equalities
+    # one condition per line; every line must hold; == for numeric linear equalities
     >>> print(constraint_placeholder(api.Space.from_parameters(
     ...     (api.Continuous("Re", 1e4, 1e8, scale="log"),)), comment="..."))
     Re <= 1e+06

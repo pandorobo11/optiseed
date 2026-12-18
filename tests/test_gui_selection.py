@@ -467,7 +467,8 @@ def test_placeholder_parses_in_its_space() -> None:
         "`pi` + `x``y` <= 0.5"
     )
     assert candidates.constraint_placeholder(spaces[2]).splitlines()[1] == (
-        "# one condition per line; every line must hold; == for linear equalities"
+        "# one condition per line; every line must hold; "
+        "== for numeric linear equalities"
     )
     translated = candidates.constraint_placeholder(spaces[2], comment="1 行に 1 条件")
     assert translated.splitlines()[1] == "# 1 行に 1 条件"
@@ -579,6 +580,26 @@ def test_region_without_feasible_probes_falls_back_to_the_pool(
     assert result.report == expected
     assert result.selection == api.select(
         result.pool.points, 3, space=SPACE, existing=existing
+    )
+
+
+def test_numeric_equality_is_measured_over_the_pool() -> None:
+    constraint_text = "a + b == 2"
+    # The library rejects the equality at once, with the documented error.
+    with pytest.raises(ValueError, match=f"^{selection.EQUALITY_ERROR}"):
+        api.evaluate_points(GRID, space=SPACE, constraint=constraint_text)
+    existing = np.array([[0.0, 0.0]])  # violates the equality
+    request = _request(
+        candidates=None, pool=_pool(constraint_text=constraint_text), existing=existing
+    )
+    result = selection.run_select(request)
+    assert result.pool is not None
+    assert result.pool.sampler == "hit-and-run"
+    assert result.region == "equality"
+    assert result.n_infeasible == 1
+    assert result.evaluation_error == ""
+    assert result.report == api.evaluate_points(
+        result.combined.points, space=SPACE, reference_points=result.pool.points
     )
 
 

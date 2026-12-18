@@ -45,6 +45,14 @@ NARROW_SPACE = api.Space(np.array([[0.0, 1.0]] * 7), NARROW_NAMES)
 NARROW = " + ".join(NARROW_NAMES) + " <= 0.05"
 NARROW_LIMIT = 1024
 
+EQUALITY_CAPTION = (
+    "The constraints include a numeric linear equality, so the points that "
+    "satisfy them form a lower-dimensional set (such as a plane) rather than a "
+    "region with volume. The covering radius is therefore measured over the "
+    "{n} generated candidate(s), which all satisfy the constraints, and the "
+    "share of the search space that satisfies them is not shown."
+)
+
 
 @pytest.fixture(autouse=True)
 def _no_documentation_url(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -235,6 +243,19 @@ def test_equality_constraint_end_to_end(media: list[MemoryMediaFileStorage]) -> 
         f"(hit-and-run; {pool.n_accepted:,} of {pool.n_evaluated:,} tested points "
         f"feasible, {100 * pool.feasible_fraction:.3g}%; seed {SEED})."
     ) in _captions(app)
+    # The plane has no volume: measured over the generated pool directly.
+    assert result.region == "equality"
+    assert result.report == api.evaluate_points(
+        result.combined.points, space=MIXTURE_SPACE, reference_points=pool.points
+    )
+    captions = _captions(app)
+    assert EQUALITY_CAPTION.format(n=10 * N_SELECT) in captions
+    assert "All evaluated points satisfy the constraints." in captions
+    assert not any("too small" in caption for caption in captions)
+    assert not any("of the search space satisfies" in c for c in captions)
+    report = _tab(app).dataframe[-1].value
+    values = dict(zip(report["metric"], report["value"], strict=True))
+    assert values["covering_radius"] == repr(result.report.covering_radius)
     downloads = _downloads(app)
     assert _download_bytes(
         media, downloads["Download candidate pool (CSV)"]
@@ -245,6 +266,32 @@ def test_equality_constraint_end_to_end(media: list[MemoryMediaFileStorage]) -> 
     assert _download_bytes(
         media, downloads["Download selected points (CSV)"]
     ) == state.array_csv(result.selection.points, MIXTURE_SPACE)
+
+
+def test_equality_with_existing_points_counts_the_infeasible_ones() -> None:
+    app = _app(MIXTURE_BOUNDS)
+    _constrain(app, MIXTURE)
+    existing = np.array([[0.0, 0.0, 0.0]])  # off the plane
+    app.file_uploader(key="select:existing:upload").upload(
+        "existing.csv", state.array_csv(existing, MIXTURE_SPACE), "text/csv"
+    ).run()
+    assert not app.exception
+    result = _select(app)
+    assert result.pool is not None
+    assert result.region == "equality"
+    assert result.n_infeasible == 1
+    assert result.report == api.evaluate_points(
+        result.combined.points,
+        space=MIXTURE_SPACE,
+        reference_points=result.pool.points,
+    )
+    captions = _captions(app)
+    assert EQUALITY_CAPTION.format(n=10 * N_SELECT) in captions
+    assert (
+        f"1 of the {N_SELECT + 1} evaluated points do not satisfy the "
+        "constraints. Selected points always do; existing points are used as "
+        "given."
+    ) in captions
 
 
 def test_equality_with_rejection_shows_the_library_error() -> None:
@@ -325,6 +372,68 @@ def test_hit_and_run_on_a_mixed_space_shows_the_library_error() -> None:
     assert "select_result" not in app.session_state
 
 
+def _set_log_bounds(app: AppTest) -> None:
+    n_rows = len(app.session_state[f"{SPACE_PREFIX}:rows"]["name"])
+    app.session_state[table_key(app)] = {
+        "edited_rows": {},
+        "added_rows": [
+            {"name": "width", "kind": "continuous", "lower": -5.0, "upper": 5.0},
+            {
+                "name": "height",
+                "kind": "continuous-log",
+                "lower": 100.0,
+                "upper": 200.0,
+            },
+        ],
+        "deleted_rows": list(range(n_rows)),
+    }
+    app.run()
+    assert not app.exception
+
+
+def test_hit_and_run_on_a_log_scale_space_shows_the_library_error() -> None:
+    app = _app()
+    _set_log_bounds(app)
+    _constrain(app, CONSTRAINT)
+    # Automatic sampling stays with rejection on a log scale.
+    result = _select(app)
+    assert result.pool is not None
+    assert result.pool.sampler == "rejection"
+    _sample_with(app, "hit-and-run")
+    app.button(key="select_run").click().run()
+    assert not app.exception
+    assert _errors(app) == [
+        "expected text constraints and linear-scale continuous columns for "
+        "hit-and-run or numeric equalities, got a callable or unsupported space"
+    ]
+    assert "select_result" not in app.session_state
+
+
+def test_sampler_help_names_numeric_equalities_and_linear_scale() -> None:
+    help_text = _app().radio(key="select:sampler").help
+    assert help_text == (
+        "Used only with constraints. **Automatic** tests random points first "
+        "and, if too few pass, switches to a chain of points that walks inside "
+        "the linear constraints; with a numeric linear equality it uses the "
+        "chain directly. **Test random points** never switches and does not "
+        "allow numeric linear equalities. **Walk inside the constraints** "
+        "always uses the chain. The chain, and so numeric linear equalities, "
+        "needs every parameter to be `continuous` (linear scale): "
+        "`continuous-log` and other kinds are not supported, and "
+        "**Automatic** then only tests random points."
+    )
+    help_text = _app(language="ja").radio(key="select:sampler").help
+    assert "数値パラメータどうしの線形の等式は使えません" in help_text
+    assert (
+        "すべてのパラメータが `continuous`（線形スケール）である必要があります。"
+        "`continuous-log` などほかの種類には対応しておらず"
+    ) in help_text
+    for language in ("en", "ja"):
+        for key in ("select.sampler.help", "select.constraints.placeholder"):
+            text = i18n.translate(language, key)
+            assert ("numeric linear" in text) or ("数値パラメータどうしの線形" in text)
+
+
 def test_japanese_sampler_labels_and_caption() -> None:
     app = _app(MIXTURE_BOUNDS, language="ja")
     sampler = app.radio(key="select:sampler")
@@ -346,6 +455,12 @@ def test_japanese_sampler_labels_and_caption() -> None:
         f"制約の内側を移動して候補点を {10 * N_SELECT} 個生成しました"
         f"（hit-and-run、試した {pool.n_evaluated:,} 点のうち {pool.n_accepted:,} "
         f"点が制約を満たす、{100 * pool.feasible_fraction:.3g}%、シード {SEED}）。"
+    ) in _captions(app)
+    assert (
+        "制約に数値パラメータどうしの線形の等式が含まれるため、制約を満たす点は"
+        "体積のある範囲ではなく、平面のような低い次元の集合になります。そのため、"
+        f"生成した候補点 {10 * N_SELECT} 個（すべて制約を満たします）に対して"
+        "被覆半径を測り、探索空間のうち制約を満たす割合は表示しません。"
     ) in _captions(app)
     # The chosen method survives a language change.
     _sample_with(app, "rejection")

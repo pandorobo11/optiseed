@@ -435,7 +435,7 @@ MESSAGES: Final[dict[str, str]] = {
         "backticks; `#` starts a comment. Hover `?` for the full syntax."
     ),
     "select.constraints.placeholder": (
-        "one condition per line; every line must hold; == for linear equalities"
+        "one condition per line; every line must hold; == for numeric linear equalities"
     ),
     "select.unconstrained_hint": (
         "Without constraints, consider the Generate tab (or Add points if you "
@@ -490,11 +490,13 @@ MESSAGES: Final[dict[str, str]] = {
     "select.sampler.help": (
         "Used only with constraints. **Automatic** tests random points first "
         "and, if too few pass, switches to a chain of points that walks inside "
-        "the linear constraints (all parameters continuous); with an equality "
-        "it uses the chain directly. "
-        "**Test random points** never switches and does not allow equalities. "
-        "**Walk inside the constraints** always uses the chain and needs every "
-        "parameter to be continuous."
+        "the linear constraints; with a numeric linear equality it uses the "
+        "chain directly. **Test random points** never switches and does not "
+        "allow numeric linear equalities. **Walk inside the constraints** "
+        "always uses the chain. The chain, and so numeric linear equalities, "
+        "needs every parameter to be `continuous` (linear scale): "
+        "`continuous-log` and other kinds are not supported, and "
+        "**Automatic** then only tests random points."
     ),
     "select.criterion": "Criterion",
     "select.criterion.maximin": (
@@ -578,6 +580,14 @@ MESSAGES: Final[dict[str, str]] = {
         "that satisfies them could not be estimated. The covering radius is "
         "measured over the {n} generated candidate(s) instead, which all "
         "satisfy the constraints."
+    ),
+    "select.region.equality": (
+        "The constraints include a numeric linear equality, so the points that "
+        "satisfy them form a lower-dimensional set (such as a plane) rather "
+        "than a region with volume. The covering radius is therefore measured "
+        "over the {n} generated candidate(s), which all satisfy the "
+        "constraints, and the share of the search space that satisfies them "
+        "is not shown."
     ),
     "select.region.fraction": (
         "About {percent}% of the search space satisfies the constraints (estimate)."

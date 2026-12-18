@@ -2005,7 +2005,8 @@ def _select_region(result: selection.SelectResult) -> None:
     A constrained evaluation also shows the region's estimated share of the
     space and how many evaluated points violate the constraint; those
     describe the region, not the quality of the points. A region too small
-    for the fixed probe points has no estimated share.
+    for the fixed probe points, or with a numeric equality, has no estimated
+    share.
     """
     import streamlit as st
 
@@ -2015,6 +2016,8 @@ def _select_region(result: selection.SelectResult) -> None:
         st.caption(t("select.region.candidates", n=result.n_candidates))
     elif result.region == "pool":
         st.caption(t("select.region.pool", n=result.n_candidates))
+    elif result.region == "equality":
+        st.caption(t("select.region.equality", n=result.n_candidates))
     elif result.region == "constraint":
         st.caption(t("select.region.constraint"))
         if report is not None:  # always set when the constrained evaluation ran

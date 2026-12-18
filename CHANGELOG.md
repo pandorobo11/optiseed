@@ -37,7 +37,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   wide bounds. All candidates still pass the original constraint predicate.
 - GUI: the Constraints & Select tab offers the sampling method under
   **Search limit** (automatic by default), accepts linear equalities such as
-  `a + b + c == 1`, and names the method that produced the pool.
+  `a + b + c == 1`, and names the method that produced the pool. With a
+  numeric linear equality, quality is measured over the generated candidates.
 - Manual (English and Japanese): document linear numeric equalities, the
   `sampler` option (`auto`, `rejection`, `hit-and-run`), and the GUI
   **Sampling method** controls.

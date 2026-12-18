@@ -5,6 +5,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Added
+
+- `Continuous("Re", 1e4, 1e8, scale="log")` gives each decade equal weight
+  in sampling, selection, augmentation, and quality metrics. Constraints
+  and saved points use the original units. Spaces without log parameters
+  keep the same fixed-seed outputs and byte-identical files.
+
 ## [0.4.1] - 2026-12-17
 
 The manual reads more like a reference again: each technical term is

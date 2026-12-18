@@ -208,7 +208,7 @@ class Design:
             Keys ``schema_version``, ``versions``, ``method``, ``config``,
             ``seed``, ``rng``, ``space``, ``points`` and ``n_existing``.
             Floats are Python ``float`` values, so :mod:`json` round-trips
-            them exactly.
+            them exactly. Mixed spaces and log scales use version 2.
 
         Examples
         --------
@@ -229,7 +229,7 @@ class Design:
         """
         return {
             "schema_version": MIXED_SCHEMA_VERSION
-            if self.space._mixed
+            if self.space._uses_parameters
             else SCHEMA_VERSION,
             "versions": dict(self.versions),
             "method": self.method,
@@ -237,7 +237,7 @@ class Design:
             "seed": self.seed,
             "rng": RNG_NAME,
             "space": {"parameters": _parameter_data(self.space)}
-            if self.space._mixed
+            if self.space._uses_parameters
             else {
                 "bounds": self.space.bounds.tolist(),
                 "names": list(self.space.names),
@@ -409,6 +409,8 @@ def _parameter_data(space: Space) -> list[dict[str, Any]]:
         item: dict[str, Any] = {"kind": type(p).__name__.lower(), "name": p.name}
         if isinstance(p, Continuous | Integer):
             item.update(lower=p.lower, upper=p.upper)
+            if isinstance(p, Continuous) and p.scale == "log":
+                item["scale"] = p.scale
         elif isinstance(p, Discrete | Categorical):
             item["levels"] = list(p.levels)
         result.append(item)
@@ -420,9 +422,18 @@ def _read_parameter(item: object) -> Parameter:
         raise ValueError(f"expected a parameter object, got {item!r}")
     kind = item.get("kind")
     if kind in ("continuous", "integer"):
-        _check_keys(item, frozenset({"kind", "name", "lower", "upper"}), "parameter")
-        constructor = Continuous if kind == "continuous" else Integer
-        return constructor(item["name"], item["lower"], item["upper"])
+        keys = frozenset({"kind", "name", "lower", "upper"})
+        if kind == "continuous" and "scale" in item:
+            keys = keys | {"scale"}
+        _check_keys(item, keys, "parameter")
+        if kind == "continuous":
+            return Continuous(
+                item["name"],
+                item["lower"],
+                item["upper"],
+                scale=item.get("scale", "linear"),
+            )
+        return Integer(item["name"], item["lower"], item["upper"])
     if kind in ("discrete", "categorical"):
         _check_keys(item, frozenset({"kind", "name", "levels"}), "parameter")
         if kind == "discrete":

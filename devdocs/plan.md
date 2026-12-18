@@ -108,6 +108,14 @@ Config = SobolConfig | LHSConfig | GFPConfig | BestCandidateConfig | MaxProConfi
 
 ### Space
 
+`Space(bounds, names)` は全列を線形の連続変数とする。`Space.from_parameters` では
+`Continuous(name, lower, upper, scale="linear")` の `scale` に `"linear"` または
+`"log"` を指定できる。対数尺度では `0 < lower < upper` が必要で、
+`u = (log(x) - log(lower)) / (log(upper) - log(lower))` と正規化し、
+逆変換では両端を厳密に復元する。生成・選択・追加・品質評価（被覆半径の
+評価点を含む）は混合空間でもこの座標を使う。境界検査、制約式、レコード、
+CSV、JSON の点は元の単位で扱う。整数・離散変数には尺度を指定できない。
+
 ```python
 @dataclass(frozen=True, eq=False)
 class Space:
@@ -118,7 +126,7 @@ class Space:
     def n_dim(self) -> int: ...
     def to_unit_cube(self, points: ArrayLike) -> npt.NDArray[np.float64]: ...
     def from_unit_cube(self, points: ArrayLike) -> npt.NDArray[np.float64]: ...
-    def __eq__(self, other: object) -> bool: ...  # np.array_equal と names で比較
+    def __eq__(self, other: object) -> bool: ...  # 尺度を含む parameters を順序どおり比較
 ```
 
 `__post_init__` で次をまとめて検証し、違反は `ValueError`（例: `"expected bounds of shape (n_dim, 2), got (3,)"`）。
@@ -227,7 +235,14 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # save
 }
 ```
 
-- `to_dict` は schema v1 を書く。`n_existing` は必須キーで、`from_dict` はこれがないファイルを拒否する。
+- 全列が線形の連続変数なら従来の schema v1 を書く。混合空間または対数尺度を含む
+  空間では schema v2 を使い、`space.parameters` に列の定義を順番に並べる。
+  例: `{"kind": "continuous", "name": "Re", "lower": 10000, "upper": 100000000, "scale": "log"}`。
+  線形なら `scale` を省略し、読み込み時も省略値を線形とする。空間単体の JSON も
+  対数尺度を含む場合は `schema_version: 2` と `parameters` を使う。
+  0.1.0・0.2.0 は v2 の形式を、0.3.0・0.4.0・0.4.1 は未知のキー `scale` を
+  拒否するため、旧版が線形と誤読することはなく、v3 は不要。
+- `n_existing` は必須キーで、`from_dict` はこれがないファイルを拒否する。
 
 - `from_dict` は、`sample` が受け付けない値を持つ `Design` を作らない。次のどれかに当てはまれば `ValueError`:
   - `schema_version` が未知、未知のキーがある、必須のキーがない

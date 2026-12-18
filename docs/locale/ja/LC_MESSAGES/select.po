@@ -47,8 +47,8 @@ msgstr "既存の点を考慮する"
 msgid "If you already have completed experiments, pass them as ``existing``. They steer new picks away from already-covered areas and are not included in the returned selection (``existing`` points do not need to appear in ``candidates``). To score existing and selected points together, stack them and call :func:`~optiseed.api.evaluate_points`:"
 msgstr "すでに完了した実験がある場合は、それらの点を ``existing`` に渡します。すでにカバーされた場所を避けて新しい点が選ばれ、既存の点自体は選択結果には含まれません（ ``existing`` の点は ``candidates`` に含まれていなくても構いません）。既存の点と選択した点を合わせた全体の品質を評価するには、配列を縦に結合して :func:`~optiseed.api.evaluate_points` を呼び出します。"
 
-msgid "When only a finite candidate list or a constrained region is allowed, pass ``reference_points=feasible`` (for an exact covering radius over those candidates) or ``constraint=...`` (to measure coverage only inside the feasible region); see :ref:`evaluating-constrained-points`."
-msgstr "有限個の候補リストや制約を満たす範囲だけが許容される場合は、 ``reference_points=feasible`` （候補点に対する厳密な被覆半径を計算）または ``constraint=...`` （制約を満たす範囲の中だけで被覆半径を測定）を渡してください（ :ref:`evaluating-constrained-points` を参照）。"
+msgid "When only a finite candidate list or a constrained region is allowed, pass ``reference_points=feasible`` (for an exact covering radius over those candidates) or ``constraint=...`` (to measure coverage only inside the feasible region; for constraints with numeric linear equalities, pass the candidate pool as ``reference_points=...`` instead, since ``constraint=...`` raises :class:`ValueError`); see :ref:`evaluating-constrained-points`."
+msgstr "有限個の候補リストや制約を満たす範囲だけが許容される場合は、 ``reference_points=feasible`` （候補点に対する厳密な被覆半径を計算）または ``constraint=...`` （制約を満たす範囲の中だけで被覆半径を測定。数値パラメータどうしの線形等式を含む制約では ``constraint=...`` が :class:`ValueError` を送出するため、代わりに候補プールを ``reference_points=...`` として渡してください）を指定してください（ :ref:`evaluating-constrained-points` を参照）。"
 
 msgid "Selection criteria"
 msgstr "選択基準"

@@ -13,6 +13,7 @@ from scipy.stats import kstest
 from optiseed import api
 
 UNIT = api.Space(np.array([[0, 1], [0, 1]]))
+SEEDS = (0, 1, 2, 3, 42, 1729)
 WALK = api.FeasibleConfig(sampler="hit-and-run")
 
 
@@ -22,9 +23,9 @@ def test_equality_rows_and_tolerance() -> None:
     np.testing.assert_array_equal(a, [[2, -0.5]])
     np.testing.assert_array_equal(b, [1])
     assert len(expr._linear_rows()[1]) == 1
-    assert expr([[0.5, 1e-12], [0.5, 1e-10]]).tolist() == [True, False]
+    assert expr([[0.5, 1e-13], [0.5, 1e-10]]).tolist() == [True, False]
     same = api.parse_constraint("x0 == x1", UNIT)
-    assert same([[1e8, 1e8 + 1e-5], [1e8, 1e8 + 1e-3], [np.inf, np.inf]]).tolist() == [
+    assert same([[1e8, 1e8 + 1e-6], [1e8, 1e8 + 1e-3], [np.inf, np.inf]]).tolist() == [
         True,
         False,
         False,
@@ -202,6 +203,7 @@ def test_midpoint_after_solver_failure(monkeypatch: pytest.MonkeyPatch) -> None:
         (4, "x0<=0.001\nx0+x1+x2+x3<=1", "hit-and-run", 4),
         (2, "x0+x1<=1", "hit-and-run", 2),
         (3, "x0+x1+x2==1", "auto", 2),
+        (3, "x0+x1+x2==1\nx2>=1-x0-x1", "auto", 2),
     ],
 )
 def test_marginals_across_seeds(
@@ -219,24 +221,28 @@ def test_marginals_across_seeds(
             1 - ((1 - x) ** power - np.maximum(1 - width - x, 0) ** power) / volume
         )
 
-    for seed in range(4):
+    for seed in SEEDS:
         pool = api.feasible_candidates(
-            space, text, 128, seed=seed, config=api.FeasibleConfig(1024, sampler)
+            space, text, 16384, seed=seed, config=api.FeasibleConfig(32768, sampler)
         )
         assert pool.sampler == (
             "both" if dimension == 2 and sampler == "auto" else "hit-and-run"
         )
-        x = pool.points[:, -1]
-        assert abs(x.mean() - mean) < 0.1
-        assert kstest(x, cdf).statistic < 0.2
+        if pool.sampler == "both":
+            assert 0.33 < pool.feasible_fraction < 0.34
+        else:
+            assert pool.n_accepted == pool.n_evaluated
+        x = pool.points[:, 1]
+        assert abs(x.mean() - mean) < 0.015
+        assert kstest(x, cdf).statistic < 0.025
         # The short coordinate has the full simplex marginal conditioned
         # on lying below the cut. Its conditional CDF should be uniform.
         short = pool.points[:, 0]
-        if "x0-x1" in text:
+        if text == "0<=x0-x1<=0.001":
             short = short - x
         quantiles = (1 - (1 - short) ** power) / volume
-        assert abs(quantiles.mean() - 0.5) < 0.1
-        assert kstest(quantiles, "uniform").statistic < 0.2
+        assert abs(quantiles.mean() - 0.5) < 0.015
+        assert kstest(quantiles, "uniform").statistic < 0.025
 
 
 @pytest.mark.parametrize(
@@ -245,6 +251,7 @@ def test_marginals_across_seeds(
         (api.Space(np.array([[-100000, 100000], [0, 1]])), "x0==0.1", 32),
         (UNIT, "x0+x1==1\nx0+x1>=1", 128),
         (UNIT, "x0+x1==1\nx0==x1\nx0>=0.5", 1),
+        (UNIT, "x0+x1==1\nx0==0.9999\nx1>=0.0001", 1),
         (UNIT, "x0+x1==1\nx0==0.8\nx1>=0.2", 1),
         (UNIT, "x0+x1==0.3\nx0==0.1\n0.2<=x1<=0.2", 1),
         (UNIT, "x0+x1==0.4\nx0==0.3\nx1<=0.1", 1),
@@ -253,11 +260,12 @@ def test_marginals_across_seeds(
 )
 def test_original_unit_reconstruction(space: api.Space, text: str, count: int) -> None:
     expr = api.parse_constraint(text, space)
-    pool = api.feasible_candidates(
-        space, expr, count, seed=0, config=api.FeasibleConfig(1024)
-    )
-    assert expr(pool.points).all()
-    assert pool.n_accepted == pool.n_evaluated
+    for seed in SEEDS:
+        pool = api.feasible_candidates(
+            space, expr, count, seed=seed, config=api.FeasibleConfig(1024)
+        )
+        assert expr(pool.points).all()
+        assert pool.n_accepted == pool.n_evaluated
 
 
 @pytest.mark.parametrize(
@@ -273,7 +281,7 @@ def test_decimal_cancellation(text: str) -> None:
     pool = api.feasible_candidates(UNIT, expr, 256, seed=0, config=WALK)
     assert expr(pool.points).all()
     assert np.ptp(pool.points[:, 0]) > 0.9
-    assert not expr._walk_rows()
+    assert not len(expr._walk_rows()[1])
     assert not len(expr._equality_rows()[1])
 
 
@@ -316,6 +324,23 @@ _WIDE = api.Space(np.array([[0, 20], [0, 1]]))
     ("space", "text", "digest"),
     [
         (
+            api.Space.from_parameters(
+                (api.Integer("i", 0, 8), api.Continuous("z", 0, 1))
+            ),
+            "i+z<=5",
+            "5887f61542cd028e1d4fd015e8411a0b9d4afd3ba84acadfbb518ed96bb7e126",
+        ),
+        (
+            api.Space.from_parameters((api.Integer("i", 0, 512),)),
+            "i<=300",
+            "d21dfb80f11da65745f7e88a6ae1fab75f3ce2c4f564e30fca7acc50e6871de0",
+        ),
+        (
+            api.Space.from_parameters((api.Continuous("z", 1, 100, scale="log"),)),
+            "z<=40",
+            "7e5375061585ed2e43687aae5242c86a2d41004cbaf4f4501aafa84bc2f20f9b",
+        ),
+        (
             UNIT,
             "0.3*x0+x1<=0.1*x0+0.2*x0+0.25",
             "7ccc8e8dd5f6d000f9a949f64e5d53c777cb2027c1d23ade783d9986073b92f3",
@@ -344,6 +369,21 @@ def test_rejection_matches_main(space: api.Space, text: str, digest: str) -> Non
 @pytest.mark.parametrize(
     ("space", "text", "column", "width"),
     [
+        (
+            api.Space(np.array([[0, 1]] * 3)),
+            "x0+x1==1\nx0==0.8\nx1>=0.2 and x2*x2<=0.9",
+            2,
+            np.sqrt(0.9),
+        ),
+        (api.Space(np.array([[0, 1]] * 3)), "x0+x1==1\nx0==0.9999\nx1>=0.0001", 2, 1),
+        (UNIT, "0.3*x0+x1==0.1*x0+0.2*x0+0.25", 0, 1),
+        (api.Space(np.array([[-100000, 100000], [0, 1]])), "x0==0.1", 1, 1),
+        (
+            api.Space(np.array([[0, 1e16], [0, 4]])),
+            "x0==1e16\nx0+x1>=10000000000000002",
+            1,
+            4,
+        ),
         (api.Space(np.array([[0, 1]] * 3)), "x0+x1==1\nx0==0.8\nx1>=0.2", 2, 1),
         (UNIT, "x0+x1==0.9\nx0+x1>=0.9", 1, 0.9),
         (_WIDE, f"x0 <= {_TIMESTAMP}", 0, _LIMIT),
@@ -354,11 +394,18 @@ def test_roundoff_uniform_marginals(
     space: api.Space, text: str, column: int, width: float
 ) -> None:
     expr = api.parse_constraint(text, space)
-    for seed in range(4):
+    for seed in SEEDS:
         pool = api.feasible_candidates(
-            space, expr, 8192, seed=seed, config=api.FeasibleConfig(8192, "hit-and-run")
+            space,
+            expr,
+            16384,
+            seed=seed,
+            config=api.FeasibleConfig(32768, "hit-and-run"),
         )
-        assert pool.n_accepted == pool.n_evaluated == 8192
+        if "x2*x2" in text:
+            assert abs(pool.feasible_fraction - width) < 0.01
+        else:
+            assert pool.n_accepted == pool.n_evaluated == 16384
         assert expr(pool.points).all()
         if text == f"x0 == {_TIMESTAMP}":
             np.testing.assert_array_equal(pool.points[:, 0], _LIMIT)
@@ -367,12 +414,14 @@ def test_roundoff_uniform_marginals(
         assert kstest(x, "uniform").statistic < 0.03
 
 
-def test_uncertain_column_excludes_whole_walk_row() -> None:
+def test_uncertain_column_preserves_reliable_direction() -> None:
     expr = api.parse_constraint(
         "0.3*x0+x1<=0.1*x0+0.2*x0+0.25\n0.3*x0+x1==0.1*x0+0.2*x0+0.25", UNIT
     )
-    assert not expr._walk_rows()
-    assert not len(expr._equality_rows()[1])
+    for a, b in (expr._walk_rows(), expr._equality_rows()):
+        np.testing.assert_array_equal(a, [[0, 1]])
+        np.testing.assert_array_equal(b, [0.25])
+    assert expr._linear_rows()[0][0, 0] != 0
     assert len(expr._linear_rows(relax_roundoff=True)[1]) == 1
     with pytest.raises(ValueError, match="no solution"):
         api.feasible_candidates(UNIT, "x0+1<=x0", 1, config=WALK)
@@ -380,12 +429,25 @@ def test_uncertain_column_excludes_whole_walk_row() -> None:
         api.feasible_candidates(UNIT, "x0+x1==1\nx0==0.8\nx1>0.2", 1)
 
 
-def test_large_fixed_term_cannot_move_free_axis() -> None:
-    space = api.Space(np.array([[0, 1e16], [0, 4]]))
-    pool = api.feasible_candidates(
-        space, "x0==1e16\nx0+x1>=10000000000000002", 1024, seed=0
-    )
-    # Adding x1 to 1e16 rounds to the next float only for x1 > 1.
-    # Filter the other quarter instead of shifting it two units inward.
-    assert 0.70 < pool.feasible_fraction < 0.80
-    assert (pool.points[:, 1] > 1).all()
+@pytest.mark.parametrize("op", ["<=", ">=", "==", "<", ">"])
+def test_comparison_limit(op: str) -> None:
+    # At 0.5 the two operands and the unit column contribute 2 in total.
+    eps = np.finfo(float).eps
+    sign = -1 if op.startswith(">") else 1
+    points = [[0.5 + sign * k * eps, 0] for k in (-1, 0, 255, 257)]
+    inclusive = op in ("<=", ">=", "==")
+    assert api.parse_constraint(f"x0 {op} 0.5", UNIT)(points).tolist() == [
+        True,
+        inclusive,
+        inclusive,
+        False,
+    ]
+
+
+def test_adjacent_comparison_scales() -> None:
+    eps = np.finfo(float).eps
+    expr = api.parse_constraint("0.5 <= x0 <= x1*x1", UNIT)
+    # Lower edge has S=1, upper edge is nonlinear with S=0.
+    points = [[0.5 + k * eps, np.sqrt(0.5)] for k in (-257, -255, 127, 129)]
+    assert expr(points).tolist() == [False, True, True, False]
+    assert api.parse_constraint("x0-x0+x1==0", UNIT)([[1, 200 * eps]]).item()

@@ -89,8 +89,7 @@ def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array, _Array, _Arra
             raise ValueError(
                 "expected consistent linear equalities, got incompatible rows"
             )
-    rows = np.asarray([r.values for r in expr._walk_rows()]).reshape(-1, d + 1)
-    a, b = _unit((rows[:, :-1], -rows[:, -1]), space)
+    a, b = _unit(expr._walk_rows(), space)
     a = np.vstack((a, identity, -identity))
     b = np.concatenate((b, np.ones(d), np.zeros(d))) - a @ origin
     projected = a @ basis
@@ -129,48 +128,6 @@ def _round(a: _Array, b: _Array, center: _Array) -> tuple[_Array, _Array]:
     return center, transform
 
 
-def _repair_boundaries(expr: ConstraintExpression, points: _Array) -> None:
-    """Snap roundoff violations without advancing or filtering the chains."""
-    lo, hi = expr.space.bounds.T
-    for row in expr._walk_rows():
-        if row.boundary is None:
-            continue
-        # Compare in the original order: even the sign of a dot-product
-        # residual can differ from the expression's floating-point result.
-        valid = np.ones(len(points), dtype=bool)
-        failed = np.flatnonzero(~row.boundary(points, valid).astype(bool) & valid)
-        if not len(failed):
-            continue
-        a, offset = row.values[:-1], row.values[-1]
-        x = points[failed]
-        residual = x @ a + offset
-        # Allow for the dot product and pivot solve, in original units.
-        scale = np.abs(x) @ np.abs(a) + abs(offset)
-        tolerance = 32 * len(a) * np.finfo(float).eps
-        limit = tolerance * scale
-        near = np.isfinite(limit) & (np.abs(residual) <= limit)
-        # Minimize displacement in unit coordinates. A large fixed term
-        # must not authorize a macroscopic jump on a small free axis.
-        inward = np.where(a > 0, lo, hi)
-        effect = np.abs(a) * (hi - lo)
-        columns = np.argmax(np.where(x != inward, effect, 0), axis=1)
-        near &= np.abs(residual) <= tolerance * effect[columns]
-        indices = np.flatnonzero(near & (effect[columns] > 0))
-        cols = columns[indices]
-        target = (failed[indices], cols)
-        original = points[target]
-        snapped = original - np.maximum(residual[indices], 0) / a[cols]
-        points[target] = np.clip(snapped, lo[cols], hi[cols])
-        # Rounding the correction itself can land just outside the face.
-        still = ~row.boundary(points, valid).astype(bool)
-        corrected = np.where(
-            still[target[0]], np.nextafter(points[target], inward[cols]), points[target]
-        )
-        # Even one ulp can span much of a narrow interval far from zero.
-        small = np.abs(corrected - original) <= tolerance * (hi - lo)[cols]
-        points[target] = np.where(small, corrected, original)
-
-
 def _restore(expr: ConstraintExpression, unit: _Array, rank: int) -> _Array:
     """Recompute dependent coordinates directly in original units."""
     points = expr.space.from_unit_cube(np.clip(unit, 0, 1))
@@ -187,8 +144,6 @@ def _restore(expr: ConstraintExpression, unit: _Array, rank: int) -> _Array:
     target = b[rows, None] - system @ points.T
     points[:, columns] = np.linalg.solve(system[:, columns], target).T
     np.clip(points, *expr.space.bounds.T, out=points)
-    with np.errstate(all="ignore"):
-        _repair_boundaries(expr, points)
     return points
 
 

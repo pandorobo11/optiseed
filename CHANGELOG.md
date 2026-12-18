@@ -26,7 +26,7 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - `feasible_candidates` accepts affine numeric equalities on separate lines
   and supports hit-and-run on linear-scale continuous spaces. Relative to
   the tightened rejection sampler below, fixed-seed pools are unchanged
-  whenever rejection collects enough points.
+  when rejection collects enough points that still pass the predicate.
   The default `auto` switches only for equalities or after rejection
   exhausts its budget. Each phase may test up to
   `max_candidates` points. The result records the samplers used and counts
@@ -34,8 +34,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   Hit-and-run rescales the region using a log barrier and starts chains
   at distinct interior points to improve mixing in thin or tilted regions.
   Equality reconstruction in original units avoids loss of precision across
-  wide bounds. Hit-and-run preserves folded constants and repairs roundoff
-  at inclusive boundaries on equality slices. All returned candidates pass
+  wide bounds. Hit-and-run preserves folded constants and reliable
+  coefficients in partially cancelling rows. All returned candidates pass
   the original constraint predicate.
 - GUI: the Constraints & Select tab offers the sampling method under
   **Search limit** (automatic by default), accepts linear equalities such as
@@ -56,6 +56,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
   and log axes, and JSON file compatibility in English and Japanese.
 
 ### Changed
+
+- Parsed numeric `<=`, `>=` and `==` comparisons tolerate floating-point
+  roundoff relative to operand magnitudes and affine parameter ranges,
+  including for uploaded CSV candidates. Strict comparisons remain exact.
+  Rejection retains its exact filter as well. Negating an inclusive comparison
+  can now exclude points just beyond the boundary.
 
 - `feasible_candidates` uses linear inequalities in parsed constraints to
   narrow continuous sampling bounds before filtering Sobol' points.

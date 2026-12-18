@@ -178,8 +178,19 @@ def test_constrained_radius_uses_tested_values_for_large_offsets() -> None:
     # measured where the predicate accepted the probes, so it cannot exceed the
     # exact radius 0.5 of the feasible half of the range.
     space = api.Space(np.array([[1700000000.0, 1700000000.000010]]))
+    # Use the next float as an exclusive cutoff to include the midpoint.
+    midpoint = 1700000000.000005
+    cutoff = float(np.nextafter(midpoint, np.inf))
     report = api.evaluate_points(
-        [[1700000000]], space=space, constraint="x0 <= 1700000000.000005"
+        [[1700000000]], space=space, constraint=f"x0 < {cutoff}"
     )
     assert report.covering_radius <= 0.5
     assert report.covering_radius > 0.45
+
+
+def test_inclusive_tolerance_can_cover_a_narrow_timestamp_range() -> None:
+    space = api.Space(np.array([[1700000000.0, 1700000000.000010]]))
+    report = api.evaluate_points(
+        [[1700000000]], space=space, constraint="x0 <= 1700000000.000005"
+    )
+    assert report.covering_radius == report.region_fraction == 1.0

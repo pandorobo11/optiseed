@@ -260,6 +260,11 @@ def feasible_candidates(
                 else space.from_unit_cube(unit)
             )
         mask = _constraint_mask(constraint, batch)
+        if expression is not None:
+            # Preserve the legacy rejection sequence even for comparisons
+            # that cancel everywhere. The public mask also enforces "not"
+            # around tolerant comparisons, which can narrow the feasible set.
+            mask &= expression._evaluate(batch, tolerant=False)
         evaluated += size
         count = int(np.count_nonzero(mask))
         if count:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import itertools
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -17,7 +18,7 @@ from optiseed.core.validation import as_float_array
 type _Points = npt.NDArray[np.float64]
 type _Mask = npt.NDArray[np.bool_]
 type _Value = _Points | _Mask
-type _Operation = Callable[[_Points, _Mask], _Value]
+type _Operation = Callable[[_Points, _Mask, bool], _Value]
 
 _FUNCTIONS = {
     "abs": np.absolute,
@@ -55,25 +56,44 @@ _TOKEN = re.compile(
 
 
 def _apply(op: np.ufunc, operands: list[_Operation]) -> _Operation:
-    def run(points: _Points, valid: _Mask) -> _Value:
-        value = operands[0](points, valid)
+    def run(points: _Points, valid: _Mask, tolerant: bool) -> _Value:
+        value = operands[0](points, valid, tolerant)
         if len(operands) == 1:
             value = op(value)
         for operand in operands[1:]:
-            value = op(value, operand(points, valid))
+            value = op(value, operand(points, valid, tolerant))
         valid &= ~np.isnan(value)
         return value
 
     return run
 
 
-def _chain(ops: list[np.ufunc], operands: list[_Operation]) -> _Operation:
-    def run(points: _Points, valid: _Mask) -> _Mask:
-        left = operands[0](points, valid)
+# For unit roundoff u = eps/2, gamma(255) = 255u/(1-255u) < 128 eps.
+# Budget 48 operations per side and 159 for projection, reconstruction
+# and comparison. This is a working bound for short, well-conditioned
+# paths, not a forward-error guarantee for ill-conditioned solves.
+_ROUNDOFF = 128 * np.finfo(float).eps
+
+
+def _chain(
+    ops: list[np.ufunc], operands: list[_Operation], scales: list[float]
+) -> _Operation:
+    def run(points: _Points, valid: _Mask, tolerant: bool) -> _Mask:
+        left = operands[0](points, valid, tolerant)
         result = np.ones(len(points), dtype=bool)
-        for op, operand in zip(ops, operands[1:], strict=True):
-            right = operand(points, valid)
-            result &= op(left, right)
+        for op, operand, scale in zip(ops, operands[1:], scales, strict=True):
+            right = operand(points, valid, tolerant)
+            if tolerant and op in (np.less_equal, np.greater_equal, np.equal):
+                # Scale before adding to avoid overflow near float64 max.
+                limit = (
+                    _ROUNDOFF * np.abs(left)
+                    + _ROUNDOFF * np.abs(right)
+                    + _ROUNDOFF * scale
+                )
+                close = (np.abs(left - right) <= limit) & np.isfinite(limit)
+                result &= close if op is np.equal else op(left, right) | close
+            else:
+                result &= op(left, right)
             left = right
         return result
 
@@ -88,25 +108,24 @@ class _Affine:
     # None identifies a column-free subtree evaluated just like the predicate.
     scale: float | None
     terms: _Points
-    boundary: _Operation | None = None
 
-    def usable(self, space: Space, *, equality: bool) -> bool:
-        # Only column coefficients accumulate cancellation uncertainty.
-        # Constant subexpressions already have the predicate's float value.
+    def walk_row(self, space: Space, *, equality: bool) -> _Points | None:
         coefficients = np.abs(self.values[:-1])
         error = 4 * _MAX_DEPTH * np.finfo(float).eps * self.terms
-        if np.any(coefficients > error):
-            # Never rotate a plane by zeroing just one uncertain residual.
-            return not np.any((coefficients != 0) & (coefficients <= error))
+        reliable = coefficients > error
+        if reliable.any():
+            values = self.values.copy()
+            values[:-1][~reliable] = 0
+            return values
 
         # No reliable direction. Only diagnose contradictions that exceed
         # even the largest possible residual and predicate tolerance.
         offset = float(self.values[-1])
         with np.errstate(over="ignore"):
             variation = coefficients @ np.abs(space.bounds).max(axis=1)
-            if (abs(offset) if equality else offset) > variation + 2e-12 * max(
-                1, self.magnitude
-            ):
+            if (
+                abs(offset) if equality else offset
+            ) > variation + 2 * _ROUNDOFF * self.magnitude:
                 if equality:
                     raise ValueError(
                         "expected consistent linear equalities, got incompatible rows"
@@ -115,7 +134,7 @@ class _Affine:
                     "expected feasible linear constraints, got no solution "
                     "inside the bounds"
                 )
-        return False
+        return None
 
     @property
     def magnitude(self) -> float:
@@ -213,8 +232,7 @@ class _Line:
             return rows
         if not isinstance(node, ast.Compare) or type(node.ops[0]) not in _COMPARE:
             return None
-        previous = node.left
-        left = self.affine(previous)
+        left = self.affine(node.left)
         for op, expr in zip(node.ops, node.comparators, strict=True):
             right = self.affine(expr)
             if left is None or right is None:
@@ -229,15 +247,8 @@ class _Line:
                     row,
                     left.magnitude + right.magnitude,
                     left.terms + right.terms,
-                    _chain(
-                        [_COMPARE[type(op)]],
-                        [self.build(previous, False), self.build(expr, False)],
-                    )
-                    if isinstance(op, (ast.LtE, ast.GtE))
-                    else None,
                 )
             )
-            previous = expr
             left = right
         return rows
 
@@ -341,6 +352,21 @@ class _Line:
             return index
         return None
 
+    def range_scale(self, terms: _Points) -> float:
+        # Absolute contributions before cancellation, including coefficients
+        # that are too uncertain to use in the walk.
+        return float(terms @ np.abs(self.space.bounds).max(axis=1))
+
+    def comparison_scales(self, nodes: list[ast.expr]) -> list[float]:
+        with np.errstate(all="ignore"):
+            parts = [self.affine(node) for node in nodes]
+            return [
+                self.range_scale(a.terms + b.terms)
+                if a is not None and b is not None
+                else 0.0
+                for a, b in itertools.pairwise(parts)
+            ]
+
     def equality(self, node: ast.Compare, depth: int) -> _Operation:
         column, literal = node.left, node.comparators[0]
         if isinstance(column, ast.Constant):
@@ -373,19 +399,9 @@ class _Line:
                     "got a nested or unsupported comparison; try abs(lhs - rhs) <= tol",
                 )
 
-            coefficients = np.abs(self.eq_row.values[:-1])
-
-            def close(points: _Points, valid: _Mask) -> _Mask:
-                lhs, rhs = left(points, valid), right(points, valid)
-                scale = np.maximum(1.0, np.maximum(np.abs(lhs), np.abs(rhs)))
-                # Include term magnitudes before cancellation, e.g. x+y == 0.
-                scale = np.maximum(scale, np.abs(points) @ coefficients)
-                return np.asarray(
-                    (np.abs(lhs - rhs) <= 1e-12 * scale) & np.isfinite(scale),
-                    dtype=bool,
-                )
-
-            return close
+            return _chain(
+                [np.equal], [left, right], [self.range_scale(self.eq_row.terms)]
+            )
         if index is None or not isinstance(literal, ast.Constant):
             self.error(pos, "expected a nominal column and literal")
         p = self.space.parameters[index]
@@ -400,7 +416,7 @@ class _Line:
                 pos, "expected a category label or boolean literal for its column"
             )
         op = np.equal if isinstance(node.ops[0], ast.Eq) else np.not_equal
-        return lambda points, valid: op(points[:, index], code)
+        return lambda points, valid, tolerant: op(points[:, index], code)
 
     def build(self, node: ast.expr, boolean: bool, depth: int = 0) -> _Operation:
         pos = self.offset(node)
@@ -416,7 +432,7 @@ class _Line:
         if boolean:
             index = self.column(node)
             if index is not None and isinstance(self.space.parameters[index], Boolean):
-                return lambda points, valid: points[:, index] == 1
+                return lambda points, valid, tolerant: points[:, index] == 1
             if isinstance(node, ast.BoolOp):
                 op = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
                 return _apply(op, [child(v, True) for v in node.values])
@@ -427,9 +443,11 @@ class _Line:
                     self.error(
                         pos, "expected <, <=, > or >=, got unsupported comparison"
                     )
+                nodes = [node.left, *node.comparators]
                 return _chain(
                     [_COMPARE[type(op)] for op in node.ops],
-                    [child(v) for v in [node.left, *node.comparators]],
+                    [child(v) for v in nodes],
+                    self.comparison_scales(nodes),
                 )
             self.error(pos, f"expected a boolean condition, got {type(node).__name__}")
 
@@ -451,19 +469,19 @@ class _Line:
                 number = float(cast(int | float, node.value))
             except OverflowError:
                 self.error(pos, "expected a real number, got oversized integer")
-            return lambda points, valid: np.asarray(number)
+            return lambda points, valid, tolerant: np.asarray(number)
         if (
             isinstance(node, ast.Name)
             and pos not in self.quoted
             and self.name(node) in _CONSTANTS
         ):
             number = _CONSTANTS[self.name(node)]
-            return lambda points, valid: np.asarray(number)
+            return lambda points, valid, tolerant: np.asarray(number)
         index = self.column(node)
         if index is not None:
             if isinstance(self.space.parameters[index], (Boolean, Categorical)):
                 self.error(pos, "expected numeric column, got nominal column")
-            return lambda points, valid: points[:, index]
+            return lambda points, valid, tolerant: points[:, index]
         self.error(pos, f"expected arithmetic, got unsupported {type(node).__name__}")
 
 
@@ -522,14 +540,19 @@ class ConstraintExpression:
 
     def _equality_rows(self) -> tuple[_Points, _Points]:
         """Return A, b for numeric A x == b in original column order."""
+        return self._walk_rows(equality=True)
+
+    def _walk_rows(self, *, equality: bool = False) -> tuple[_Points, _Points]:
+        source = self._equalities if equality else self._rows
         rows = np.asarray(
-            [r.values for r in self._equalities if r.usable(self.space, equality=True)],
+            [
+                v
+                for r in source
+                if (v := r.walk_row(self.space, equality=equality)) is not None
+            ],
             dtype=np.float64,
         ).reshape(-1, self.space.n_dim + 1)
         return rows[:, :-1], -rows[:, -1]
-
-    def _walk_rows(self) -> tuple[_Affine, ...]:
-        return tuple(r for r in self._rows if r.usable(self.space, equality=False))
 
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""
@@ -569,10 +592,13 @@ class ConstraintExpression:
             raise ValueError(
                 f"expected points of shape (m, {self.space.n_dim}), got {array.shape}"
             )
+        return self._evaluate(array, tolerant=True)
+
+    def _evaluate(self, array: _Points, *, tolerant: bool) -> _Mask:
         valid = ~np.isnan(array).any(axis=1)
         with np.errstate(all="ignore"):
             for condition in self._conditions:
-                valid &= cast(_Mask, condition(array, valid))
+                valid &= cast(_Mask, condition(array, valid, tolerant))
         return valid
 
 

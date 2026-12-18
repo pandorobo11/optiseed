@@ -15,6 +15,12 @@ one through floating-point rounding of the bin edges, which would hide the
 one-point-per-stratum structure of a Latin hypercube. The specifications
 therefore carry pre-aggregated bars with explicit edges and counts.
 
+A continuous dimension on a log scale (``Continuous(..., scale="log")``) is
+drawn on a log axis (Vega-Lite ``"scale": {"type": "log"}``) in real
+coordinates, and its histogram bins are equal-width in the log-normalized
+unit-cube coordinate, so every bin covers the same ratio of values. In
+unit-cube coordinates every axis is linear on ``[0, 1]``.
+
 Every record carries a ``role`` field. All points of a generated design have
 the role :data:`DESIGN_ROLE`; the points of an augmented design have the roles
 of :func:`design_roles`. Only when more than one role is present, the charts
@@ -55,7 +61,7 @@ Examples
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from typing import Any, Final, Protocol
 
@@ -986,7 +992,9 @@ def mixed_distance_coordinates(
     The quality report of a mixed space measures numeric differences
     relative to the declared range and counts a category or boolean
     mismatch as one (see :class:`optiseed.api.QualityReport`). Numeric
-    columns are therefore scaled to ``(x - lower) / (upper - lower)``, and
+    columns are therefore scaled to ``(x - lower) / (upper - lower)`` (the
+    log-normalized coordinate of :meth:`optiseed.api.Space.to_unit_cube` for
+    a continuous column on a log scale), and
     each nominal column becomes one coordinate per level, ``1 / sqrt(2)``
     for the point's level and 0 otherwise, so that two different levels lie
     at distance one.
@@ -1013,10 +1021,14 @@ def mixed_distance_coordinates(
     1.25
     """
     array = np.asarray(points, dtype=np.float64).reshape(-1, space.n_dim)
+    log = _log_dimensions(space)
+    unit = space.to_unit_cube(array) if log and array.size else array
     columns: list[npt.NDArray[np.float64]] = []
     for d, parameter in enumerate(space.parameters):
         labels = level_labels(parameter)
-        if labels is None:
+        if d in log:
+            columns.append(unit[:, d, np.newaxis])
+        elif labels is None:
             lo, hi = (float(bound) for bound in space.bounds[d])
             columns.append(((array[:, d] - lo) / (hi - lo))[:, np.newaxis])
         else:
@@ -1038,9 +1050,14 @@ def histogram_records(
 ) -> list[dict[str, float | int | str]]:
     """Return the bars of a histogram of one dimension, binned in Python.
 
-    The bounds are split into ``n_bins`` equal bins. A point with unit-cube
+    The bounds are split into ``n_bins`` equal bins (equal in the
+    log-normalized coordinate for a continuous dimension on a log scale, so
+    the real edges grow geometrically). A point with unit-cube
     coordinate ``u`` falls into bin ``min(floor(u * n_bins), n_bins - 1)``,
-    so the last bin is closed. Each non-empty (bin, role) pair gives one bar;
+    so the last bin is closed. On a log scale the real value is compared
+    with the real edges instead, so a point on a shown edge falls into the
+    bin above it whatever the rounding of the log normalization. Each
+    non-empty (bin, role) pair gives one bar;
     bars of the same bin are stacked in order of first appearance of the role.
 
     Parameters
@@ -1073,6 +1090,10 @@ def histogram_records(
     >>> design = api.sample(2, api.Space([[0.0, 10.0]]), "lhs", seed=0)
     >>> [(r["start"], r["end"], r["count"]) for r in histogram_records(design, 0, 2)]
     [(0.0, 5.0, 1), (5.0, 10.0, 1)]
+    >>> log = api.Space.from_parameters((api.Continuous("Re", 1e4, 1e8, scale="log"),))
+    >>> design = api.sample(2, log, "lhs", seed=0)
+    >>> [(round(r["start"]), round(r["end"])) for r in histogram_records(design, 0, 2)]
+    [(10000, 1000000), (1000000, 100000000)]
     """
     _check_dimensions([dimension], design.space.n_dim)
     if n_bins < 1:
@@ -1080,9 +1101,14 @@ def histogram_records(
     all_roles = _roles(design, roles)
     lo, hi = _domains(design, unit_cube)[dimension]
     bins = _bin_indices(design, dimension, n_bins, unit_cube=unit_cube)
-    # Interpolate without multiplying (hi - lo) by b first, which overflows for
-    # large finite bounds such as [0, 1e308].
-    edges = [lo * (1 - b / n_bins) + hi * (b / n_bins) for b in range(n_bins)] + [hi]
+    if not unit_cube and dimension in _log_dimensions(design.space):
+        edges = _log_edges(design.space, dimension, n_bins)
+    else:
+        # Interpolate without multiplying (hi - lo) by b first, which overflows
+        # for large finite bounds such as [0, 1e308].
+        edges = [lo * (1 - b / n_bins) + hi * (b / n_bins) for b in range(n_bins)] + [
+            hi
+        ]
     role_array = np.asarray(all_roles, dtype=object)
     base = np.zeros(n_bins, dtype=np.int64)
     records: list[dict[str, float | int | str]] = []
@@ -1207,7 +1233,9 @@ def scatter_matrix_spec(
     unless the display budget :data:`SCATTER_MARK_BUDGET` is exceeded. The
     histograms always count all points.
 
-    Every axis spans the bounds (or ``[0, 1]`` in unit-cube coordinates). X
+    Every axis spans the bounds (or ``[0, 1]`` in unit-cube coordinates),
+    on a log scale for a continuous dimension on a log scale in real
+    coordinates. X
     axes are labeled on the bottom row and y axes on the first column only,
     with fixed extents so that the columns align; the histogram counts are on
     a right-hand axis of each diagonal cell (left on the first column).
@@ -1301,6 +1329,7 @@ def scatter_matrix_spec(
     histogram_color = _bar_color(color) if color is not None and k > 1 else color
     names = design.space.names
     domains = _domains(design, options.unit_cube)
+    log = set() if options.unit_cube else _log_dimensions(design.space)
     levels = _levels(design.space)
     last = k - 1
 
@@ -1339,6 +1368,7 @@ def scatter_matrix_spec(
                         size=cell,
                         color=histogram_color,
                         text=text,
+                        log=column_dim in log,
                     )
                 )
             else:
@@ -1355,6 +1385,7 @@ def scatter_matrix_spec(
                         color=color,
                         opacity=opacity,
                         levels=levels,
+                        log=log,
                     )
                 )
         # "flush" keeps columns aligned whatever the width of axis titles.
@@ -1619,6 +1650,7 @@ def comparison_spec(
         raise ValueError(f"expected a positive int cell size, got {cell_size!r}")
 
     domains = _domains(designs[0], unit_cube)
+    log = set() if unit_cube else _log_dimensions(space)
     levels = _levels(space)
     names = space.names
     histograms: list[list[dict[str, float | int | str]]] = []
@@ -1663,6 +1695,7 @@ def comparison_spec(
                     color=None,
                     count_max=count_max,
                     text=text,
+                    log=dimension in log,
                 )
         else:
             x_dim, y_dim = dimensions
@@ -1678,6 +1711,7 @@ def comparison_spec(
                 marker=marker_style(int(indices.size)),
                 color=None,
                 levels=levels,
+                log=log,
             )
             panel["data"] = {
                 "values": point_records(
@@ -1720,6 +1754,15 @@ def _bin_indices(
     design: PointSet, dimension: int, n_bins: int, *, unit_cube: bool = True
 ) -> npt.NDArray[np.intp]:
     parameter = design.space.parameters[dimension]
+    if dimension in _log_dimensions(design.space):
+        # Compare real values with the real edges shown to users: normalizing
+        # a value back to the log coordinate can round a point that lies on
+        # an edge (such as unit coordinate 0.75) just below it. The strata of
+        # a continuous dimension are the same in both coordinates.
+        edges = np.asarray(_log_edges(design.space, dimension, n_bins))
+        values = np.asarray(design.points, dtype=np.float64)[:, dimension]
+        bins = np.searchsorted(edges, values, side="right") - 1
+        return np.clip(bins, 0, n_bins - 1).astype(np.intp)
     if unit_cube or isinstance(parameter, api.Continuous):
         unit = design.space.to_unit_cube(design.points)[:, dimension]
     else:
@@ -1728,6 +1771,36 @@ def _bin_indices(
         unit = (np.asarray(design.points)[:, dimension] - lo) / (hi - lo)
     bins = np.floor(unit * n_bins).astype(np.intp)
     return np.clip(bins, 0, n_bins - 1)
+
+
+def _log_dimensions(space: api.Space) -> set[int]:
+    """Return the indices of the continuous dimensions on a log scale."""
+    return {
+        d
+        for d, p in enumerate(space.parameters)
+        if isinstance(p, api.Continuous) and p.scale == "log"
+    }
+
+
+def _log_edges(space: api.Space, dimension: int, n_bins: int) -> list[float]:
+    """Return the real edges of ``n_bins`` equal unit-cube bins of a log dimension.
+
+    The edges come from :meth:`optiseed.api.Space.from_unit_cube`, the inverse
+    of the mapping that bins the points, so the bounds are exact.
+    """
+    unit = np.zeros((n_bins + 1, space.n_dim), dtype=np.float64)
+    unit[:, dimension] = np.arange(n_bins + 1) / n_bins
+    edges: list[float] = space.from_unit_cube(unit)[:, dimension].tolist()
+    return edges
+
+
+def _scale(domain: tuple[float, float], log: bool) -> Spec:
+    """Return a quantitative position scale over ``domain``, linear or log."""
+    lo, hi = domain
+    if log:
+        # Vega-Lite 6 drops "zero" from a log scale with a warning.
+        return {"type": "log", "domain": [lo, hi], "nice": False}
+    return {"domain": [lo, hi], "nice": False, "zero": False}
 
 
 def _domains(design: PointSet, unit_cube: bool) -> list[tuple[float, float]]:
@@ -1915,9 +1988,9 @@ def _histogram_cell(
     color: Spec | None,
     count_max: int | None = None,
     text: ChartText,
+    log: bool = False,
 ) -> Spec:
-    lo, hi = domain
-    scale = {"domain": [lo, hi], "nice": False, "zero": False}
+    scale = _scale(domain, log)
     y_axis = _y_axis(
         text.count if first_column else None,
         True,
@@ -2052,6 +2125,7 @@ def _scatter_cell(
     color: Spec | None,
     opacity: Spec | None = None,
     levels: Sequence[list[str] | None] | None = None,
+    log: Set[int] = frozenset(),
 ) -> Spec:
     encoding: Spec = {}
     kinds: dict[int, str] = {}
@@ -2068,11 +2142,10 @@ def _scatter_cell(
             }
             continue
         kinds[dimension] = "quantitative"
-        lo, hi = domains[dimension]
         encoding[channel] = {
             "field": field_name(dimension),
             "type": "quantitative",
-            "scale": {"domain": [lo, hi], "nice": False, "zero": False},
+            "scale": _scale(domains[dimension], dimension in log),
             "axis": axis,
         }
     encoding["tooltip"] = [

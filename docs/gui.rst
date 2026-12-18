@@ -32,9 +32,9 @@ browser, English for any other).
 
 Method names, quality metric names, parameter names, the **Parameters** table
 column headers (``name``, ``kind``, ``lower``, ``upper``, ``levels``) and kind
-values (``continuous``, ``integer``, ``discrete``, ``categorical``,
-``boolean``), the ``index`` and ``role`` columns, downloaded files, and library
-error messages always stay in English.
+values (``continuous``, ``continuous-log``, ``integer``, ``discrete``,
+``categorical``, ``boolean``), the ``index`` and ``role`` columns, downloaded
+files, and library error messages always stay in English.
 
 Screen layout
 -------------
@@ -76,11 +76,13 @@ parameter and five columns: ``name``, ``kind``, ``lower``, ``upper``, and
 ``levels``. You can add or delete rows directly in the editor; blank rows are
 ignored.
 
-Each row has one of five parameter kinds (``kind`` defaults to ``continuous``;
+Each row has one of six parameter kinds (``kind`` defaults to ``continuous``;
 see :doc:`parameter-types`):
 
-- ``continuous`` and ``integer`` use ``lower`` and ``upper`` (whole numbers for
-  ``integer``).
+- ``continuous``, ``continuous-log``, and ``integer`` use ``lower`` and
+  ``upper`` (``lower > 0`` for ``continuous-log``; whole numbers for
+  ``integer``). Use ``continuous-log`` for positive values whose range spans
+  several orders of magnitude.
 - ``discrete`` and ``categorical`` use ``levels``, entered as comma-separated
   values, for example ``0, 1, 3`` for ``discrete`` or ``low, high`` for
   ``categorical``.
@@ -121,8 +123,8 @@ below and :doc:`faq`.
 caption below it explains why (``The table is not a valid space yet: ...``),
 **Download space (JSON)** is disabled, and the tabs prompt you to fix the
 parameters in the sidebar first. One exception: on **Generate**, points
-generated from a table of only continuous parameters stay visible while you
-edit it (see :ref:`gui-details-and-rules`).
+generated from a table of only linear ``continuous`` parameters stay visible
+while you edit it (see :ref:`gui-details-and-rules`).
 
 Generate
 --------
@@ -156,7 +158,9 @@ It produces the exact same points as the Python API for the same inputs.
   diagonal, and per-dimension histograms—or bar charts per level for
   categorical and boolean parameters—on the diagonal) that you can switch
   between **Original** and **0–1 normalized** coordinates, plus a histogram of
-  nearest-neighbor distances (shown for two or more points). When there are
+  nearest-neighbor distances (shown for two or more points). In **Original**
+  coordinates, ``continuous-log`` parameters use log axes and histograms with
+  equal-width bins in the log-normalized coordinate. When there are
   more than six dimensions, pick up to six in **Dimensions**. For very large
   point sets, scatter plots show a representative subset for responsiveness,
   while histograms, any interval coverage table, and quality metrics always use
@@ -396,8 +400,9 @@ ASCII digits and a standard ASCII minus sign (``-``), such as ``-1.5`` or
 ``1e3``. Full-width digits and the Unicode minus sign (``−``) are not accepted:
 in ``lower`` and ``upper``, the table editor ignores non-ASCII pasted values;
 in ``levels``, they are rejected as invalid numbers. For ``integer``
-parameters, ``lower`` and ``upper`` must be whole numbers, and
-``lower < upper`` must hold for both ``continuous`` and ``integer``. **Seed**
+parameters, ``lower`` and ``upper`` must be whole numbers; ``lower < upper``
+must hold for ``continuous``, ``continuous-log``, and ``integer``, with
+``lower > 0`` for ``continuous-log``. **Seed**
 also requires ASCII decimal digits from ``0`` to ``2**63 - 1`` (or blank).
 
 JSON arrays are not accepted
@@ -426,7 +431,7 @@ could read as a formula:
 Misaligned pastes
 ~~~~~~~~~~~~~~~~~
 
-Only the five parameter kinds are accepted in ``kind``, and only ASCII numbers
+Only the six parameter kinds are accepted in ``kind``, and only ASCII numbers
 in ``lower`` and ``upper``. Pasted values that do not fit their column are
 silently ignored by the table editor.
 
@@ -452,13 +457,15 @@ When results are hidden after inputs change
   again (or restore the previous inputs). Changing display-only controls such
   as **Focus**, **Coordinates**, or **Dimensions** updates the view
   immediately.
-- On **Generate**, points generated from a table of only continuous parameters
-  stay visible, with their downloads, while you edit the continuous bounds,
-  even while the table is temporarily invalid. They still belong to the bounds
-  they were generated with, so press **Generate** again to use the edited
-  table. Editing a mixed space (including changing a parameter's kind or level
-  order), or adding a non-continuous kind, hides the previous result; restoring
-  the previous table shows it again without pressing **Generate**.
+- On **Generate**, points generated from a table of only linear ``continuous``
+  parameters stay visible, with their downloads, while you edit the continuous
+  bounds, even while the table is temporarily invalid. They still belong to the
+  bounds they were generated with, so press **Generate** again to use the edited
+  table. Editing a mixed space or a space with a ``continuous-log`` parameter
+  (including changing a parameter's kind—such as switching between
+  ``continuous`` and ``continuous-log``—or level order), or adding any kind
+  other than ``continuous``, hides the previous result; restoring the previous
+  table shows it again without pressing **Generate**.
 - Pressing any tab's action button when inputs are invalid or execution fails
   clears the previous result and shows the error message instead.
 

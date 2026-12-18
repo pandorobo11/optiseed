@@ -87,7 +87,8 @@ documentation and GUI text:
   `average rank` / `平均順位`.
 - **GUI parameter table columns and kind values**:
   - Column headers: `name`, `kind`, `lower`, `upper`, `levels`.
-  - Kind values: `continuous`, `integer`, `discrete`, `categorical`, `boolean`.
+  - Kind values: `continuous`, `continuous-log`, `integer`, `discrete`,
+    `categorical`, `boolean`.
 - **Library error messages**: `ValueError` and `RuntimeError` messages raised
   by `optiseed` stay in English and are displayed verbatim.
 
@@ -122,6 +123,7 @@ forms are shown and clarified in the **Notes** column.
 | lower / upper | 下限 / 上限 | both | Keep. The GUI table column headers `lower` and `upper` stay English. |
 | dimension | 次元 | both | Keep; `parameter` / `パラメータ` is allowed in user-facing explanations. |
 | continuous | 連続値 | both | GUI `kind` value `continuous` stays English. |
+| log scale | 対数スケール | both | A continuous parameter with `scale="log"`. GUI `kind` value `continuous-log` stays English; explain it as a range spanning several orders of magnitude / 何桁にもわたる範囲. |
 | integer | 整数 | both | GUI `kind` value `integer` stays English. |
 | discrete | 離散値 | both | GUI `kind` value `discrete` stays English. |
 | categorical | カテゴリ | both | GUI `kind` value `categorical` stays English. |

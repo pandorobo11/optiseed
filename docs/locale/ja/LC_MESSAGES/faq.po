@@ -89,8 +89,8 @@ msgstr "**列数が足りない:** 3 列（ ``name`` 、 ``lower`` 、 ``upper``
 msgid "**Header row or wrong starting cell:** starting in the wrong column or including a header row shifts every value (the GUI shows a warning when a row's ``name`` looks like a number or ``name``)."
 msgstr "**見出し行を含めている、または貼り付け開始セルが違う:** 別の列から貼り付けたり見出し行を含めたりすると値がずれます（行の ``name`` が数値や ``name`` のときは GUI に警告が表示されます）。"
 
-msgid "**Unsupported characters or kinds:** ``kind`` accepts only ``continuous``, ``integer``, ``discrete``, ``categorical``, and ``boolean``, and ``lower`` / ``upper`` require ASCII digits and a standard ASCII minus sign (``-``). Pasted values that do not match the column are ignored."
-msgstr "**未対応の文字や種類:** ``kind`` が受け付けるのは ``continuous`` 、 ``integer`` 、 ``discrete`` 、 ``categorical`` 、 ``boolean`` のみで、 ``lower`` と ``upper`` は半角数字と半角マイナス記号（ ``-`` ）が必要です。列に合わない値は貼り付けても無視されます。"
+msgid "**Unsupported characters or kinds:** ``kind`` accepts only ``continuous``, ``continuous-log``, ``integer``, ``discrete``, ``categorical``, and ``boolean``, and ``lower`` / ``upper`` require ASCII digits and a standard ASCII minus sign (``-``). Pasted values that do not match the column are ignored."
+msgstr "**未対応の文字や種類:** ``kind`` が受け付けるのは ``continuous`` 、 ``continuous-log`` 、 ``integer`` 、 ``discrete`` 、 ``categorical`` 、 ``boolean`` のみで、 ``lower`` と ``upper`` は半角数字と半角マイナス記号（ ``-`` ）が必要です。列に合わない値は貼り付けても無視されます。"
 
 msgid "For many parameters, you can also prepare a space JSON file and load it under **Fill, load or save the table**. See :doc:`gui`."
 msgstr "パラメータ数が多い場合は、探索空間（JSON）ファイルを用意して **表の一括入力・読み込み・保存** から読み込むこともできます。詳しくは :doc:`gui` を参照してください。"

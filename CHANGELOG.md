@@ -34,11 +34,23 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - Manual (English and Japanese): document linear numeric equalities, the
   `sampler` option (`auto`, `rejection`, `hit-and-run`), and the GUI
   **Sampling method** controls.
+- `Continuous("Re", 1e4, 1e8, scale="log")` gives each decade equal weight
+  in sampling, selection, augmentation, and quality metrics. Constraints
+  and saved points use the original units. Log columns skip linear
+  normalization to avoid spurious underflow across wide ranges.
+  Adding log support preserves fixed-seed outputs and byte-identical files
+  for spaces without log parameters.
+- GUI: the parameter table has a `continuous-log` kind for such parameters,
+  and the charts draw them on log axes with bins of equal width in log.
+- Docs: document log-scale continuous parameters, the GUI `continuous-log` kind
+  and log axes, and JSON file compatibility in English and Japanese.
 
 ### Changed
 
 - `feasible_candidates` uses linear inequalities in parsed constraints to
-  narrow continuous sampling bounds before filtering Sobol' points. Small
+  narrow continuous sampling bounds before filtering Sobol' points.
+  The solver uses linear coordinates. Tightened bounds are mapped to each axis's
+  sampling scale, preserving equal weight per decade on log axes. Small
   regions can now fit within the evaluation budget. `feasible_fraction`
   reports acceptance among the candidates actually tested in that box.
   Fixed-seed pools change when linear constraints tighten the box. They

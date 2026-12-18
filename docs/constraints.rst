@@ -53,10 +53,11 @@ Pool size and search limit
   :func:`~optiseed.api.feasible_candidates` reads linear inequality lines (such
   as ``x1 + 10*x2 <= 100`` or ``0 <= x1 - x2 <= 3``) and automatically narrows
   the search range of continuous parameters before generating and filtering
-  candidates. The pool stays uniform over the feasible region. Non-linear lines
-  (functions, powers, products of parameters, ``or``, categorical or boolean
-  conditions) and Python callables do not narrow the range and are filtered by
-  testing candidates as usual. If the linear inequalities appear to have no
+  candidates. The pool stays uniform over the feasible region in 0–1
+  normalized coordinates (so log-scale parameters stay spread evenly over
+  orders of magnitude). Non-linear lines (functions, powers, products of
+  parameters, ``or``, categorical or boolean conditions) and Python callables do
+  not narrow the range and are filtered by testing candidates as usual. If the linear inequalities appear to have no
   solution inside the bounds, the search range is not narrowed; when the search
   limit is then used up without any point satisfying the constraint, the error
   message says that the linear lines appear to have no solution.

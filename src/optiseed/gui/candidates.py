@@ -145,7 +145,8 @@ def constraint_placeholder(
     -------
     str
         A condition on the first one or two numeric (continuous, integer or
-        discrete) dimensions that cuts their range roughly in half, and a
+        discrete) dimensions that cuts their range roughly in half (at the
+        geometric mean of the bounds on a log scale), and a
         comment line. Without a numeric dimension, the condition tests the
         first categorical dimension for its first label, or is the first
         boolean dimension itself; codes of categories and booleans never
@@ -160,6 +161,10 @@ def constraint_placeholder(
     >>> print(constraint_placeholder(api.Space([[0.0, 1.0]], ("a b",))))
     `a b` <= 0.5
     # one condition per line; every line must hold; == for linear equalities
+    >>> print(constraint_placeholder(api.Space.from_parameters(
+    ...     (api.Continuous("Re", 1e4, 1e8, scale="log"),)), comment="..."))
+    Re <= 1e+06
+    # ...
     >>> mixed = api.Space.from_parameters(
     ...     (api.Categorical("solver", ("lbfgs", "adam")), api.Integer("depth", 1, 8)))
     >>> print(constraint_placeholder(mixed, comment="..."))
@@ -176,6 +181,12 @@ def constraint_placeholder(
         if not state.is_nominal(parameter)
     ]
     centers = space.bounds.mean(axis=1)
+    for column, parameter in enumerate(space.parameters):
+        if isinstance(parameter, api.Continuous) and parameter.scale == "log":
+            # The middle of a log scale is the geometric mean of its bounds.
+            centers[column] = math.exp(
+                (math.log(parameter.lower) + math.log(parameter.upper)) / 2
+            )
     if len(numeric) == 1:
         (column,) = numeric
         condition = (

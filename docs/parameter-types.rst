@@ -23,7 +23,8 @@ For non-continuous parameters, the values a parameter can take are called its
      - What it is for
      - Example
    * - :class:`~optiseed.api.Continuous`
-     - Any real number between ``lower`` and ``upper``
+     - Any real number between ``lower`` and ``upper`` (linear by default, or
+       ``scale="log"`` for a log scale)
      - ``Continuous("rate", 0.0, 1.0)``
    * - :class:`~optiseed.api.Integer`
      - Whole numbers from ``lower`` to ``upper`` (inclusive)
@@ -57,11 +58,45 @@ Build a mixed space with :meth:`Space.from_parameters
    ['Continuous', 'Integer', 'Discrete', 'Categorical', 'Boolean']
 
 Calling ``Space(bounds, names)`` is shorthand for
-:meth:`~optiseed.api.Space.from_parameters` with one
+:meth:`~optiseed.api.Space.from_parameters` with one linear
 :class:`~optiseed.api.Continuous` parameter per dimension (and default names
-``("x0", "x1", ...)`` when ``names`` is omitted). Both constructors store the
-ordered tuple on ``space.parameters``, and two spaces compare equal only when
-their parameters—including kinds and level order—match.
+``("x0", "x1", ...)`` when ``names`` is omitted); use
+:meth:`~optiseed.api.Space.from_parameters` whenever a parameter uses a log
+scale. Both constructors store the ordered tuple on ``space.parameters``, and
+two spaces compare equal only when their parameters—including kinds, scales, and
+level order—match.
+
+Log-scale continuous parameters
+-------------------------------
+
+Use ``Continuous(name, lower, upper, scale="log")`` for positive values whose
+range spans several orders of magnitude (``lower > 0`` is required; the default
+is ``scale="linear"``). For example, over a Reynolds number from ``1e4`` to
+``1e8``, a linear scale puts almost every point in the top decade (``1e7`` to
+``1e8``), while a log scale gives each power of ten about the same share of
+points:
+
+.. doctest::
+
+   >>> import numpy as np
+   >>> import optiseed
+   >>> linear_space = optiseed.Space.from_parameters((optiseed.Continuous("Re", 1e4, 1e8),))
+   >>> log_space = optiseed.Space.from_parameters((optiseed.Continuous("Re", 1e4, 1e8, scale="log"),))
+   >>> linear_pts = optiseed.sample(8, linear_space, "lhs", seed=0).points[:, 0]
+   >>> log_pts = optiseed.sample(8, log_space, "lhs", seed=0).points[:, 0]
+   >>> np.histogram(np.log10(linear_pts), bins=[4, 5, 6, 7, 8])[0].tolist()
+   [0, 0, 0, 8]
+   >>> np.histogram(np.log10(log_pts), bins=[4, 5, 6, 7, 8])[0].tolist()
+   [2, 2, 2, 2]
+
+Internally, ``optiseed`` maps a log-scale parameter to 0–1 normalized
+coordinates with :math:`u = (\log x - \log \text{lower}) / (\log \text{upper} - \log \text{lower})`.
+Every sampling method, quality metric, :func:`~optiseed.api.select`,
+:func:`~optiseed.api.augment`, :func:`~optiseed.api.feasible_candidates`, and
+:func:`~optiseed.api.evaluate_points` uses that coordinate, while returned
+points, constraints, CSV files, and typed records stay in original values. Only
+:class:`~optiseed.api.Continuous` supports a log scale;
+:class:`~optiseed.api.Integer` and :class:`~optiseed.api.Discrete` do not.
 
 Points array and typed records
 ------------------------------
@@ -139,8 +174,10 @@ Saving and loading
 :func:`~optiseed.api.save_space` work for mixed spaces just like they do for
 continuous ones. Saved CSV and design JSON files store human-readable integers,
 category labels, and ``true`` / ``false`` values instead of numeric codes, and
-reload back to the same arrays and spaces. Continuous-only spaces keep the same
-file formats as before; see :doc:`reproducibility` for the file format details.
+reload back to the same arrays and spaces. Linear continuous-only spaces keep
+the same file formats as before; mixed spaces and spaces with log-scale
+parameters use schema version 2 (see :doc:`reproducibility` for file format
+details and compatibility).
 
 .. doctest::
 

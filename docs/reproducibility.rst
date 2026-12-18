@@ -94,11 +94,15 @@ Saved file formats
      - :func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space`
      - Search space definition only, reusable across Python and the GUI.
 
-Continuous-only spaces use schema version 1 for design JSON and an unversioned
-bounds/names format for space JSON, even when built with
-:meth:`~optiseed.api.Space.from_parameters`. Mixed spaces (see
-:doc:`parameter-types`) use schema version 2 with typed parameter definitions
-and typed point values.
+Linear continuous-only spaces use schema version 1 for design JSON and an
+unversioned bounds/names format for space JSON, even when built with
+:meth:`~optiseed.api.Space.from_parameters`. Mixed spaces and spaces with any
+log-scale parameter (see :doc:`parameter-types`) use schema version 2 with typed
+parameter definitions and typed point values. Log-scale continuous parameters
+write ``"scale": "log"`` while linear parameters omit ``"scale"``, so files
+without log-scale parameters are unchanged. Older versions of ``optiseed``
+refuse to read files that contain a log-scale parameter rather than misreading
+them as linear.
 
 Working with external CSV files
 -------------------------------

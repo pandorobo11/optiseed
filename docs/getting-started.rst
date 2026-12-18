@@ -161,10 +161,10 @@ workflows that match your task:
 
 - **Picking a method**: :doc:`methods/choosing` walks through a decision guide
   and compares all five methods.
-- **Integer, discrete, categorical, and boolean parameters**:
-  :doc:`parameter-types` explains how to build mixed spaces with
-  :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>` and work
-  with typed records and files.
+- **Log-scale continuous, integer, discrete, categorical, and boolean parameters**:
+  :doc:`parameter-types` explains how to use log scales and build mixed spaces
+  with :meth:`Space.from_parameters <optiseed.api.Space.from_parameters>`, and
+  how to work with typed records and files.
 - **Adding points to existing results**: :doc:`augment` places new points
   around results you already have.
 - **Choosing from a grid or candidate pool**: :doc:`select` picks space-filling

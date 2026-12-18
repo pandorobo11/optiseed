@@ -292,6 +292,7 @@ def test_pasted_rows_fill_the_table_and_download_as_space_json(
     _paste_bounds(
         page,
         "rate\tcontinuous\t0\t1\t\n"
+        "Re\tcontinuous-log\t1e4\t1e8\t\n"
         "depth\tinteger\t1\t4\t\n"
         "step\tdiscrete\t\t\t0, 0.5, 2\n"
         # A spreadsheet copies the cell '"a, b", 低, c' with TSV quoting.
@@ -302,6 +303,7 @@ def test_pasted_rows_fill_the_table_and_download_as_space_json(
     expected = api.Space.from_parameters(
         (
             api.Continuous("rate", 0, 1),
+            api.Continuous("Re", 1e4, 1e8, scale="log"),
             api.Integer("depth", 1, 4),
             api.Discrete("step", (0, 0.5, 2)),
             api.Categorical("solver", ("a, b", "低", "c")),

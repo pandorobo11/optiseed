@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from itertools import pairwise
 from numbers import Integral, Rational, Real
+from typing import Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -65,20 +66,34 @@ class Continuous:
         Dimension name, subject to the CSV rules of Space.
     lower, upper : float
         Increasing finite endpoints with finite difference.
+    scale : {"linear", "log"}, optional
+        Sampling and distance scale. The default is linear. A log scale
+        requires a positive lower bound and gives equal weight to each decade.
+        Bounds and returned values stay in the original units.
 
     Examples
     --------
     >>> Continuous("rate", 0, 1).upper
     1.0
+    >>> Continuous("Re", 1e4, 1e8, scale="log").scale
+    'log'
     """
 
     name: str
     lower: float
     upper: float
+    scale: Literal["linear", "log"] = "linear"
 
     def __post_init__(self) -> None:
         _validate_names((self.name,), 1)
         lower, upper = _number(self.name, self.lower), _number(self.name, self.upper)
+        if not isinstance(self.scale, str) or self.scale not in ("linear", "log"):
+            raise ValueError(f"expected scale 'linear' or 'log', got {self.scale!r}")
+        if self.scale == "log" and lower <= 0:
+            raise ValueError(
+                f"expected a positive lower bound for log scale on "
+                f"{self.name!r}, got {lower}"
+            )
         if not 0 < upper - lower < float("inf"):
             raise ValueError(
                 f"expected positive finite width for {self.name!r}, "
@@ -231,6 +246,20 @@ Parameter = Continuous | Integer | Discrete | Categorical | Boolean
 RecordValue = float | int | str | bool
 
 
+def _log_unit(p: Continuous, x: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """Normalize original values along a logarithmic axis."""
+    lo, hi = p.lower, p.upper
+    # Nearby endpoints can have identical rounded logarithms.
+    unit: npt.NDArray[np.float64]
+    if hi - lo <= lo:
+        unit = np.log1p((x - lo) / lo) / np.log1p((hi - lo) / lo)
+    else:
+        unit = (np.log(x) - np.log(lo)) / (np.log(hi) - np.log(lo))
+    unit[x == hi] = 1.0
+    unit[x == lo] = 0.0
+    return unit
+
+
 def _bounds(parameter: Parameter) -> tuple[float, float]:
     if isinstance(parameter, Continuous | Integer):
         return parameter.lower, parameter.upper
@@ -313,8 +342,8 @@ class Space:
     ----------
     parameters : tuple
         Columns in declaration order. The bounds constructor creates a
-        Continuous parameter for every column. Use ``from_parameters`` for
-        other kinds. Integer and Discrete coordinates are actual values,
+        linear Continuous parameter for every column. Use ``from_parameters`` for
+        log scales or other kinds. Integer and Discrete coordinates are actual values,
         Categorical coordinates are zero-based indices and Boolean uses 0/1.
 
     Raises
@@ -327,7 +356,7 @@ class Space:
     Instances are immutable: ``bounds`` is a private read-only copy, so
     neither assignment to its elements nor changes to the caller's array
     affect the space. Two spaces are equal when their ordered parameters,
-    including kinds and levels, are equal. Spaces are unhashable.
+    including kinds, scales and levels, are equal. Spaces are unhashable.
 
     Examples
     --------
@@ -342,8 +371,9 @@ class Space:
 
     bounds: npt.NDArray[np.float64]
     names: tuple[str, ...] = ()
-    parameters: tuple[Parameter, ...] = field(init=False, repr=False)
-    # dataclasses.replace forwards init fields, including this private one.
+    parameters: tuple[Parameter, ...] = field(init=False)
+    # Keep the original field name for pickles. dataclasses.replace forwards
+    # these declarations whenever bounds alone lose a kind or a log scale.
     _mixed_parameters: tuple[Parameter, ...] = field(
         default=(), kw_only=True, repr=False
     )
@@ -382,13 +412,18 @@ class Space:
             np.array([_bounds(p) for p in params], dtype=np.float64),
             tuple(p.name for p in params),
             _mixed_parameters=params
-            if any(not isinstance(p, Continuous) for p in params)
+            if any(not isinstance(p, Continuous) or p.scale == "log" for p in params)
             else (),
         )
 
     @property
-    def _mixed(self) -> bool:
+    def _uses_parameters(self) -> bool:
+        """Whether bounds and names alone would lose parameter information."""
         return bool(self._mixed_parameters)
+
+    @property
+    def _mixed(self) -> bool:
+        return any(not isinstance(p, Continuous) for p in self._mixed_parameters)
 
     def _validate_points(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
         array = validate_points(
@@ -415,11 +450,11 @@ class Space:
 
     def __post_init__(self) -> None:
         bounds = as_float_array(self.bounds, "bounds")
-        if self._mixed and not np.array_equal(
+        if self._uses_parameters and not np.array_equal(
             bounds, [_bounds(p) for p in self._mixed_parameters]
         ):
             raise ValueError(
-                "expected bounds matching the mixed space parameters, got different "
+                "expected bounds matching the space parameters, got different "
                 "bounds. Use Space.from_parameters to change them"
             )
         if bounds.ndim != 2 or bounds.shape[1] != 2 or bounds.shape[0] < 1:
@@ -446,7 +481,7 @@ class Space:
         bounds.setflags(write=False)
         object.__setattr__(self, "bounds", bounds)
         object.__setattr__(self, "names", _validate_names(self.names, len(bounds)))
-        if self._mixed:
+        if self._uses_parameters:
             parameters = tuple(
                 p if p.name == name else replace(p, name=name)
                 for p, name in zip(self._mixed_parameters, self.names, strict=True)
@@ -600,6 +635,22 @@ class Space:
             rows.append(row)
         return self._validate_points(rows)
 
+    def _normalize_numeric(
+        self, array: npt.NDArray[np.float64]
+    ) -> npt.NDArray[np.float64]:
+        """Scale numeric gaps before applying generation bins or nominal codes."""
+        lower, upper = self.bounds.T
+        if not self._uses_parameters:
+            unit: npt.NDArray[np.float64] = (array - lower) / (upper - lower)
+            return unit
+        unit = np.empty_like(array)
+        for i, p in enumerate(self._mixed_parameters):
+            if isinstance(p, Continuous) and p.scale == "log":
+                unit[:, i] = _log_unit(p, array[:, i])
+            else:
+                unit[:, i] = (array[:, i] - lower[i]) / (upper[i] - lower[i])
+        return unit
+
     def to_unit_cube(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
         """Map points from this space to the unit cube ``[0, 1]^n_dim``.
 
@@ -612,6 +663,7 @@ class Space:
         -------
         numpy.ndarray
             New ``float64`` array of the same shape with values in ``[0, 1]``.
+            Log columns use the fraction of the logarithmic interval.
             Non-continuous levels map to equal-width bin centers.
 
         Raises
@@ -623,13 +675,16 @@ class Space:
         --------
         >>> Space([[-5.0, 5.0]]).to_unit_cube([[0.0], [5.0]]).tolist()
         [[0.5], [1.0]]
+        >>> space = Space.from_parameters([Continuous("Re", 1e4, 1e8, scale="log")])
+        >>> space.to_unit_cube([[1e6]]).round(12).tolist()
+        [[0.5]]
         """
         return self._to_unit_cube(self._validate_points(points))
 
     def _to_unit_cube(self, array: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
         """Normalize already validated values and codes."""
         lower = self.bounds[:, 0]
-        unit = (array - lower) / (self.bounds[:, 1] - lower)
+        unit = self._normalize_numeric(array)
         if self._mixed:
             for i, p in enumerate(self.parameters):
                 if not isinstance(p, Continuous):
@@ -653,6 +708,7 @@ class Space:
         -------
         numpy.ndarray
             New ``float64`` array of the same shape within ``bounds``.
+            Log columns interpolate geometrically.
             Results are clipped to the bounds so that rounding never produces
             a value outside them. Non-continuous columns use equal-width
             bins in level order, with 1 in the final bin.
@@ -667,25 +723,48 @@ class Space:
         --------
         >>> Space([[100.0, 200.0]]).from_unit_cube([[0.25]]).tolist()
         [[125.0]]
+        >>> space = Space.from_parameters([Continuous("Re", 1e4, 1e8, scale="log")])
+        >>> space.from_unit_cube([[0.5]]).round().tolist()
+        [[1000000.0]]
         """
         array = validate_points(points, unit_bounds(self.n_dim))
         lower = self.bounds[:, 0]
         upper = self.bounds[:, 1]
-        scaled = np.clip(lower + array * (upper - lower), lower, upper)
-        # lower + 1 * (upper - lower) can lose the upper endpoint to
-        # cancellation (e.g. bounds [-1e16, 1]); map 1 to upper exactly.
-        result = np.where(array == 1.0, upper, scaled)
-        if self._mixed:
-            for i, p in enumerate(self.parameters):
-                if not isinstance(p, Continuous):
-                    m = _count(p)
-                    j = np.minimum(np.floor(m * array[:, i]).astype(np.int64), m - 1)
-                    result[:, i] = (
-                        np.asarray(p.levels)[j]
-                        if isinstance(p, Discrete)
-                        else lower[i] + j
-                    )
+        # Map 1 exactly even when lower + (upper - lower) loses the
+        # upper endpoint to cancellation (e.g. bounds [-1e16, 1]).
+        if not self._uses_parameters:
+            scaled = np.clip(lower + array * (upper - lower), lower, upper)
+            return np.where(array == 1.0, upper, scaled)
+        result = np.empty_like(array)
+        for i, p in enumerate(self.parameters):
+            if isinstance(p, Continuous) and p.scale == "log":
+                u = array[:, i]
+                lo, hi = p.lower, p.upper
+                with np.errstate(over="ignore", under="ignore"):
+                    if hi - lo <= lo:
+                        x = lo + lo * np.expm1(u * np.log1p((hi - lo) / lo))
+                    else:
+                        x = np.exp(np.log(lo) + u * (np.log(hi) - np.log(lo)))
+                result[:, i] = np.clip(x, lo, hi)
+                result[u == 0, i] = lo
+                result[u == 1, i] = hi
+            elif not isinstance(p, Continuous):
+                m = _count(p)
+                j = np.minimum(np.floor(m * array[:, i]).astype(np.int64), m - 1)
+                result[:, i] = (
+                    np.asarray(p.levels)[j] if isinstance(p, Discrete) else lower[i] + j
+                )
+            else:
+                u = array[:, i]
+                lo, hi = p.lower, p.upper
+                result[:, i] = np.clip(lo + u * (hi - lo), lo, hi)
+                result[u == 1, i] = hi
         return result
+
+    def __repr__(self) -> str:
+        if any(isinstance(p, Continuous) and p.scale == "log" for p in self.parameters):
+            return f"Space.from_parameters({self.parameters!r})"
+        return f"Space(bounds={self.bounds!r}, names={self.names!r})"
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Space):

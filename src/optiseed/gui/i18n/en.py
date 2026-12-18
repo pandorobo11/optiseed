@@ -32,16 +32,19 @@ MESSAGES: Final[dict[str, str]] = {
         "One row per parameter. To paste from a spreadsheet, copy tab-separated "
         "rows with 5 columns (name, kind, lower, upper, levels) and no header "
         "row, and paste them into the first name cell; rows are added as "
-        "needed. kind accepts only the five kinds, and lower and upper only "
+        "needed. kind accepts only the six kinds, and lower and upper only "
         "ASCII numbers. You can also load or save a space JSON file below."
     ),
     "sidebar.bounds.name.help": (
         "Optional; give a name on every row or on none. Start a paste here."
     ),
     "sidebar.bounds.kind.help": (
-        "continuous and integer use lower and upper; discrete and categorical "
-        "use levels; boolean needs only a name. Switching kind clears unused "
-        "cells; invalid pasted values are ignored."
+        "continuous, continuous-log and integer use lower and upper; discrete "
+        "and categorical use levels; boolean needs only a name. Use "
+        "continuous-log for positive values whose range spans several orders "
+        "of magnitude (such as 1e-4 to 1e-1): each power of ten then gets "
+        "about the same share of points. Switching kind clears unused cells; "
+        "invalid pasted values are ignored."
     ),
     "sidebar.bounds.number.help": (
         "ASCII number such as -1.5 or 1e3. Full-width digits and other "

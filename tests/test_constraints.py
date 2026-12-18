@@ -455,3 +455,42 @@ def test_overflow_in_row_scaling_uses_full_box() -> None:
     pool = api.feasible_candidates(SPACE, "1e308 * a < 0", 16, seed=42)
     raw = api.sample(64, SPACE, "sobol", seed=42).points
     np.testing.assert_array_equal(pool.points, raw[raw[:, 0] < 0][:16])
+
+
+def test_log_sampling_box() -> None:
+    space = api.Space.from_parameters([api.Continuous("Re", 1e4, 1e8, scale="log")])
+    pool = api.feasible_candidates(space, "Re <= 1e6", 4096, seed=42)
+    assert pool.n_evaluated == 4096
+    re = pool.points[:, 0]
+    u = np.log10(re / 1e4) / 2
+    assert 0 <= u.min() < 0.001 and 0.999 < u.max() <= 1
+    assert abs(np.count_nonzero(re < 1e5) - 2048) <= 2
+    assert kstest(u, "uniform").statistic < 0.001
+
+
+def test_log_and_linear_sampling_box() -> None:
+    space = api.Space.from_parameters(
+        [api.Continuous("Re", 1e4, 1e8, scale="log"), api.Continuous("y", 0, 1)]
+    )
+    text = "1e5 <= Re\nRe + 9e5*y <= 1e7"
+    pool = api.feasible_candidates(space, text, 8192, seed=42)
+    assert pool.n_evaluated <= 9216
+    re, y = pool.points.T
+    assert api.parse_constraint(text, space)(pool.points).all()
+    assert re.min() < 1.01e5 and re.max() > 9.8e6
+    assert y.min() < 0.001 and y.max() > 0.999
+    # At fixed y the log interval ends at log10(1e7 - 9e5*y).
+    length = np.log10(100 - 9 * y)
+    u = np.log10(re / 1e5) / length
+    assert kstest(u, "uniform").statistic < 0.005
+    assert abs(np.mean(re < 1e6) - np.mean(1 / length)) < 0.005
+
+
+def test_linear_sampling_box_replay() -> None:
+    # Fixed-seed reference from main (48082cb), including LP padding.
+    pool = api.feasible_candidates(
+        api.Space(np.array([[0.0, 1.0]])), "x0 <= 0.5", 3, seed=42
+    )
+    np.testing.assert_array_equal(
+        pool.points[:, 0], [0.10259904824505732, 0.491325581028316, 0.2527820308958063]
+    )

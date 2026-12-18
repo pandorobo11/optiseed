@@ -25,7 +25,7 @@ from optiseed.core.constraint import (
 )
 from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
-from optiseed.core.space import Continuous, Space
+from optiseed.core.space import Continuous, Space, _log_unit
 from optiseed.core.validation import validate_positive_int
 from optiseed.strategies._hit_and_run import _batches, _supported
 
@@ -40,8 +40,8 @@ def _sampling_box(constraint: ConstraintExpression) -> tuple[_Box | None, str]:
     if not len(b):
         return None, ""
     lower, upper = space.bounds.T
-    # Use unit variables and scale each row so HiGHS tolerances are
-    # independent of the declared units. Unused columns need no solves.
+    # Use linear unit variables even for log axes to preserve affine rows.
+    # Scale rows to make HiGHS tolerances independent of declared units.
     with np.errstate(all="ignore"):
         matrix = a * (upper - lower)
         rhs = b - a @ lower
@@ -100,6 +100,15 @@ def _sampling_box(constraint: ConstraintExpression) -> tuple[_Box | None, str]:
             else:
                 hi[k] = min(1, -bound)
         objective[k] = 0
+        if parameter.scale == "log" and (lo[k] > 0 or hi[k] < 1):
+            # The LP is affine in original units. Map its padded endpoints
+            # monotonically into Sobol coordinates, allowing for rounding
+            # both in reconstruction and in the logarithms.
+            x = lower[k] + np.array([lo[k], hi[k]]) * (upper[k] - lower[k])
+            x = np.nextafter(x, [lower[k], upper[k]])
+            unit = _log_unit(parameter, np.clip(x, lower[k], upper[k]))
+            lo[k] = max(0.0, unit[0] - 1e-12)
+            hi[k] = min(1.0, unit[1] + 1e-12)
     if np.any(lo >= hi) or (not lo.any() and np.all(hi == 1)):
         return None, ""
     return (lo, hi - lo), ""
@@ -122,7 +131,8 @@ def feasible_candidates(
     repeated mixed rows. Statistics include every row of the final batch.
 
     Linear inequalities in parsed expressions can tighten the Sobol'
-    sampling box along continuous axes. The original predicate still tests
+    sampling box along continuous axes. Log axes retain logarithmic
+    spacing inside the tightened bounds. The original predicate still tests
     every candidate. If any linear solve fails, sampling uses the declared
     bounds, as it always does for callables. A solver report of infeasibility
     adds a hint only if sampling exhausts the evaluation budget without

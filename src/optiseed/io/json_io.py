@@ -122,8 +122,8 @@ def write_space(space: Space, path: str | PathLike[str]) -> None:
 
     Notes
     -----
-    Mixed spaces use schema version 2 with a parameters list.
-    A continuous space has the keys ``"bounds"`` (a list of ``[lower, upper]`` pairs)
+    Mixed spaces and spaces with log scales use version 2 with a parameters list.
+    A linear space has the keys ``"bounds"`` (a list of ``[lower, upper]`` pairs)
     and ``"names"``, the same layout as the ``"space"`` entry of a design file.
 
     Examples
@@ -140,7 +140,7 @@ def write_space(space: Space, path: str | PathLike[str]) -> None:
         raise ValueError(f"expected a Space, got {type(space).__name__}")
     data = (
         {"schema_version": MIXED_SCHEMA_VERSION, "parameters": _parameter_data(space)}
-        if space._mixed
+        if space._uses_parameters
         else {"bounds": space.bounds.tolist(), "names": list(space.names)}
     )
     text = json.dumps(data, indent=2, allow_nan=False)

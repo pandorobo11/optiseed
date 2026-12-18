@@ -53,9 +53,10 @@ class FeasibleCandidates:
     seed : int
         Effective seed for Sobol' scrambling, level mapping or finite draws.
     n_evaluated : int
-        Total candidate points tested, including the complete final batch.
+        Candidates tested, including the complete final batch, drawn in
+        a tightened box when linear constraints allow it.
     n_accepted : int
-        Total passing rows before deduplication and truncation.
+        Passing rows among these candidates before deduplication and truncation.
     constraint_text : str or None
         Original constraint expression, or ``None`` if a Python callable was
         passed.
@@ -105,6 +106,7 @@ class FeasibleCandidates:
         Returns
         -------
         float
-            ``n_accepted / n_evaluated``.
+            ``n_accepted / n_evaluated`` in the actual sampling box, which
+            linear constraints may have tightened within the declared bounds.
         """
         return self.n_accepted / self.n_evaluated

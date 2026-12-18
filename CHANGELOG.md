@@ -50,6 +50,15 @@ uses Semantic Versioning, including during the pre-1.0 period.
   for linear inequalities, the meaning of `feasible_fraction`, and the
   fallback to full bounds when a linear solve fails.
 
+### Fixed
+
+- GUI: histograms, the strata table, and the comparison panels count a point
+  that lies exactly on a bin edge in the bin above it for linear continuous
+  columns with bounds that are not round numbers (such as `[-3.3, 7.9]`),
+  and for integer and discrete levels on an edge. The shown edges of integer
+  and discrete columns are exact (`-6`, not `-6.000000000000001`). Generated
+  points are unchanged.
+
 ## [0.4.1] - 2026-12-17
 
 The manual reads more like a reference again: each technical term is

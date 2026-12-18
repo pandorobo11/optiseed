@@ -9,11 +9,13 @@ Dimension names may contain characters that Vega-Lite parses in field names
 (``.``, ``:``, ``[``, spaces), so the data uses fixed field names ``d0``,
 ``d1``, ... (by dimension index) and shows the names only as axis titles.
 
-Histograms are binned here, in Python, from unit-cube coordinates: Vega's own
-bin transform can put a value that lies just inside a bin into the previous
-one through floating-point rounding of the bin edges, which would hide the
+Histograms are binned here, in Python: Vega's own bin transform can put a
+value that lies just inside a bin into the previous one through
+floating-point rounding of the bin edges, which would hide the
 one-point-per-stratum structure of a Latin hypercube. The specifications
-therefore carry pre-aggregated bars with explicit edges and counts.
+therefore carry pre-aggregated bars with explicit edges and counts, and
+every point is compared with the edges shown, so a point on an edge falls
+into the bin above it.
 
 A continuous dimension on a log scale (``Continuous(..., scale="log")``) is
 drawn on a log axis (Vega-Lite ``"scale": {"type": "log"}``) in real
@@ -63,6 +65,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Any, Final, Protocol
 
 import numpy as np
@@ -1052,11 +1055,12 @@ def histogram_records(
 
     The bounds are split into ``n_bins`` equal bins (equal in the
     log-normalized coordinate for a continuous dimension on a log scale, so
-    the real edges grow geometrically). A point with unit-cube
-    coordinate ``u`` falls into bin ``min(floor(u * n_bins), n_bins - 1)``,
-    so the last bin is closed. On a log scale the real value is compared
-    with the real edges instead, so a point on a shown edge falls into the
-    bin above it whatever the rounding of the log normalization. Each
+    the real edges grow geometrically). Each bar counts the points in
+    ``[start, end)`` of its shown edges, and the last bin is closed. A
+    continuous dimension compares its real values with its real edges, the
+    unit-cube edges mapped by :meth:`optiseed.api.Space.from_unit_cube`, in
+    both coordinates, so a point on an edge falls into the bin above it
+    whatever the rounding of the normalization. Each
     non-empty (bin, role) pair gives one bar;
     bars of the same bin are stacked in order of first appearance of the role.
 
@@ -1099,16 +1103,8 @@ def histogram_records(
     if n_bins < 1:
         raise ValueError(f"expected a positive number of bins, got {n_bins}")
     all_roles = _roles(design, roles)
-    lo, hi = _domains(design, unit_cube)[dimension]
     bins = _bin_indices(design, dimension, n_bins, unit_cube=unit_cube)
-    if not unit_cube and dimension in _log_dimensions(design.space):
-        edges = _log_edges(design.space, dimension, n_bins)
-    else:
-        # Interpolate without multiplying (hi - lo) by b first, which overflows
-        # for large finite bounds such as [0, 1e308].
-        edges = [lo * (1 - b / n_bins) + hi * (b / n_bins) for b in range(n_bins)] + [
-            hi
-        ]
+    edges = _bin_edges(design.space, dimension, n_bins, unit_cube=unit_cube)
     role_array = np.asarray(all_roles, dtype=object)
     base = np.zeros(n_bins, dtype=np.int64)
     records: list[dict[str, float | int | str]] = []
@@ -1753,24 +1749,53 @@ def _roles(design: PointSet, roles: Sequence[str] | None) -> list[str]:
 def _bin_indices(
     design: PointSet, dimension: int, n_bins: int, *, unit_cube: bool = True
 ) -> npt.NDArray[np.intp]:
-    parameter = design.space.parameters[dimension]
-    if dimension in _log_dimensions(design.space):
-        # Compare real values with the real edges shown to users: normalizing
-        # a value back to the log coordinate can round a point that lies on
-        # an edge (such as unit coordinate 0.75) just below it. The strata of
-        # a continuous dimension are the same in both coordinates.
-        edges = np.asarray(_log_edges(design.space, dimension, n_bins))
-        values = np.asarray(design.points, dtype=np.float64)[:, dimension]
-        bins = np.searchsorted(edges, values, side="right") - 1
-        return np.clip(bins, 0, n_bins - 1).astype(np.intp)
-    if unit_cube or isinstance(parameter, api.Continuous):
-        unit = design.space.to_unit_cube(design.points)[:, dimension]
+    """Return the bin of every point among ``n_bins`` equal bins of a dimension.
+
+    Every point is compared with the edges of :func:`_bin_edges` shown to
+    users: a point on an edge falls into the bin above it, and the last bin
+    is closed. A continuous dimension compares its real values with its real
+    edges in both coordinates (its strata are the same in both), because
+    these edges come from the mapping that generates the points, whereas
+    normalizing a value back to the unit cube can round a point on an edge
+    (such as unit coordinate 0.75) just below it. Recomputing a coordinate as
+    ``(x - lo) / (hi - lo)`` and flooring it misplaces integer and discrete
+    levels on an edge in the same way.
+    """
+    continuous = isinstance(design.space.parameters[dimension], api.Continuous)
+    if unit_cube and not continuous:
+        # Integer and discrete levels at the centers of their unit-cube bins.
+        values = design.space.to_unit_cube(design.points)[:, dimension]
     else:
-        # Integer and discrete levels at their real positions on the axis.
-        lo, hi = (float(bound) for bound in design.space.bounds[dimension])
-        unit = (np.asarray(design.points)[:, dimension] - lo) / (hi - lo)
-    bins = np.floor(unit * n_bins).astype(np.intp)
-    return np.clip(bins, 0, n_bins - 1)
+        values = np.asarray(design.points, dtype=np.float64)[:, dimension]
+    edges = _bin_edges(
+        design.space, dimension, n_bins, unit_cube=unit_cube and not continuous
+    )
+    bins = np.searchsorted(np.asarray(edges), values, side="right") - 1
+    return np.clip(bins, 0, n_bins - 1).astype(np.intp)
+
+
+def _bin_edges(
+    space: api.Space, dimension: int, n_bins: int, *, unit_cube: bool
+) -> list[float]:
+    """Return the ``n_bins + 1`` edges of the equal bins of a dimension.
+
+    Unit-cube edges are ``b / n_bins``. The real edges of a continuous
+    dimension come from :meth:`optiseed.api.Space.from_unit_cube`, the mapping
+    that generates the points (geometric on a log scale), so the bounds are
+    exact and a point generated on a unit-cube edge lies on the real edge.
+    The real edges of an integer or discrete dimension are the exact equal
+    divisions of its bounds, correctly rounded; they never overflow, even for
+    large finite bounds such as ``[0, 1e308]``.
+    """
+    if unit_cube:
+        return [b / n_bins for b in range(n_bins + 1)]
+    if isinstance(space.parameters[dimension], api.Continuous):
+        unit = np.zeros((n_bins + 1, space.n_dim), dtype=np.float64)
+        unit[:, dimension] = np.arange(n_bins + 1) / n_bins
+        edges: list[float] = space.from_unit_cube(unit)[:, dimension].tolist()
+        return edges
+    lo, hi = (Fraction(float(bound)) for bound in space.bounds[dimension])
+    return [float(lo + (hi - lo) * b / n_bins) for b in range(n_bins + 1)]
 
 
 def _log_dimensions(space: api.Space) -> set[int]:
@@ -1780,18 +1805,6 @@ def _log_dimensions(space: api.Space) -> set[int]:
         for d, p in enumerate(space.parameters)
         if isinstance(p, api.Continuous) and p.scale == "log"
     }
-
-
-def _log_edges(space: api.Space, dimension: int, n_bins: int) -> list[float]:
-    """Return the real edges of ``n_bins`` equal unit-cube bins of a log dimension.
-
-    The edges come from :meth:`optiseed.api.Space.from_unit_cube`, the inverse
-    of the mapping that bins the points, so the bounds are exact.
-    """
-    unit = np.zeros((n_bins + 1, space.n_dim), dtype=np.float64)
-    unit[:, dimension] = np.arange(n_bins + 1) / n_bins
-    edges: list[float] = space.from_unit_cube(unit)[:, dimension].tolist()
-    return edges
 
 
 def _scale(domain: tuple[float, float], log: bool) -> Spec:

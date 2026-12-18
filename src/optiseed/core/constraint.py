@@ -88,15 +88,34 @@ class _Affine:
     # None identifies a column-free subtree evaluated just like the predicate.
     scale: float | None
     terms: _Points
+    boundary: _Operation | None = None
 
-    def reduced(self) -> _Points:
-        # Each term traverses at most _MAX_DEPTH rounded operations on
-        # each side. Bound their accumulated error component by component
-        # so a large offset cannot erase a genuine small coefficient.
+    def usable(self, space: Space, *, equality: bool) -> bool:
+        # Only column coefficients accumulate cancellation uncertainty.
+        # Constant subexpressions already have the predicate's float value.
+        coefficients = np.abs(self.values[:-1])
         error = 4 * _MAX_DEPTH * np.finfo(float).eps * self.terms
-        return np.where(
-            np.isfinite(error) & (np.abs(self.values) <= error), 0.0, self.values
-        )
+        if np.any(coefficients > error):
+            # Never rotate a plane by zeroing just one uncertain residual.
+            return not np.any((coefficients != 0) & (coefficients <= error))
+
+        # No reliable direction. Only diagnose contradictions that exceed
+        # even the largest possible residual and predicate tolerance.
+        offset = float(self.values[-1])
+        with np.errstate(over="ignore"):
+            variation = coefficients @ np.abs(space.bounds).max(axis=1)
+            if (abs(offset) if equality else offset) > variation + 2e-12 * max(
+                1, self.magnitude
+            ):
+                if equality:
+                    raise ValueError(
+                        "expected consistent linear equalities, got incompatible rows"
+                    )
+                raise ValueError(
+                    "expected feasible linear constraints, got no solution "
+                    "inside the bounds"
+                )
+        return False
 
     @property
     def magnitude(self) -> float:
@@ -194,7 +213,8 @@ class _Line:
             return rows
         if not isinstance(node, ast.Compare) or type(node.ops[0]) not in _COMPARE:
             return None
-        left = self.affine(node.left)
+        previous = node.left
+        left = self.affine(previous)
         for op, expr in zip(node.ops, node.comparators, strict=True):
             right = self.affine(expr)
             if left is None or right is None:
@@ -205,8 +225,19 @@ class _Line:
             if not _safe_scale(row, left.magnitude + right.magnitude):
                 return None
             rows.append(
-                _Affine(row, left.magnitude + right.magnitude, left.terms + right.terms)
+                _Affine(
+                    row,
+                    left.magnitude + right.magnitude,
+                    left.terms + right.terms,
+                    _chain(
+                        [_COMPARE[type(op)]],
+                        [self.build(previous, False), self.build(expr, False)],
+                    )
+                    if isinstance(op, (ast.LtE, ast.GtE))
+                    else None,
+                )
             )
+            previous = expr
             left = right
         return rows
 
@@ -241,7 +272,7 @@ class _Line:
                 return _Affine(
                     values,
                     None if constant else a.magnitude * b.magnitude,
-                    a.terms[-1] * b.terms if a.scale is None else b.terms[-1] * a.terms,
+                    a.magnitude * b.terms if a.scale is None else b.magnitude * a.terms,
                 )
             if isinstance(node.op, ast.Div) and b.scale is None and y[-1] != 0:
                 return _Affine(
@@ -255,7 +286,7 @@ class _Line:
         if index is not None:
             result[index] = 1
             return _Affine(
-                result, float(np.abs(self.space.bounds[index]).max()), result
+                result, float(np.abs(self.space.bounds[index]).max()), result[:-1]
             )
         elif isinstance(node, ast.Constant):
             result[-1] = float(cast(int | float, node.value))
@@ -263,7 +294,7 @@ class _Line:
             result[-1] = _CONSTANTS[self.name(node)]
         else:
             return None
-        return _Affine(result, None, np.abs(result))
+        return _Affine(result, None, result[:-1])
 
     def offset(self, node: ast.expr) -> int:
         # AST columns count UTF-8 bytes, while diagnostics count characters.
@@ -492,13 +523,19 @@ class ConstraintExpression:
     def _equality_rows(self) -> tuple[_Points, _Points]:
         """Return A, b for numeric A x == b in original column order."""
         rows = np.asarray(
-            [r.reduced() for r in self._equalities], dtype=np.float64
+            [r.values for r in self._equalities if r.usable(self.space, equality=True)],
+            dtype=np.float64,
         ).reshape(-1, self.space.n_dim + 1)
         return rows[:, :-1], -rows[:, -1]
 
+    def _walk_rows(self) -> tuple[_Affine, ...]:
+        return tuple(r for r in self._rows if r.usable(self.space, equality=False))
+
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""
-        rows = np.asarray([r.reduced() for r in self._rows], dtype=np.float64).reshape(
+        # Preserve the original padded LP (including small residuals) for
+        # reproducible rejection pools. Only the walk needs exact planes.
+        rows = np.asarray([r.values for r in self._rows], dtype=np.float64).reshape(
             -1, self.space.n_dim + 1
         )
         rhs = -rows[:, -1]

@@ -96,10 +96,8 @@ Sampling method and linear equalities
 :func:`~optiseed.api.feasible_candidates` generates candidates:
 
 - ``"auto"`` (default): tries ``"rejection"`` first, so fixed-seed pools stay
-  unchanged whenever rejection collects enough points (except for expressions
-  with numerically redundant linear rows, such as cancelling constants like
-  ``x0 + 0.1 + 0.2 <= x0 + 0.3``, which are dropped before narrowing). If
-  rejection uses up ``max_candidates`` on a supported space and text
+  unchanged whenever rejection collects enough points. If rejection uses up
+  ``max_candidates`` on a supported space and text
   constraint, the accepted points are kept and ``"hit-and-run"`` fills the rest
   with its own ``max_candidates`` limit (so up to twice ``max_candidates``
   points may be tested). When the constraint includes any numeric linear

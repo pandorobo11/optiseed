@@ -25,8 +25,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   GUI quality reports.
 - `feasible_candidates` accepts affine numeric equalities on separate lines
   and supports hit-and-run on linear-scale continuous spaces. Relative to
-  the tightened rejection sampler below, fixed-seed pools can change when
-  using hit-and-run or correcting decimal cancellation in linear rows.
+  the tightened rejection sampler below, fixed-seed pools are unchanged
+  whenever rejection collects enough points.
   The default `auto` switches only for equalities or after rejection
   exhausts its budget. Each phase may test up to
   `max_candidates` points. The result records the samplers used and counts
@@ -34,7 +34,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
   Hit-and-run rescales the region using a log barrier and starts chains
   at distinct interior points to improve mixing in thin or tilted regions.
   Equality reconstruction in original units avoids loss of precision across
-  wide bounds. All candidates still pass the original constraint predicate.
+  wide bounds. Hit-and-run preserves folded constants and repairs roundoff
+  at inclusive boundaries on equality slices. All returned candidates pass
+  the original constraint predicate.
 - GUI: the Constraints & Select tab offers the sampling method under
   **Search limit** (automatic by default), accepts linear equalities such as
   `a + b + c == 1`, and names the method that produced the pool. With a

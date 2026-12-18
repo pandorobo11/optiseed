@@ -1,5 +1,6 @@
 """Affine slices, random chords, and automatic sampler selection."""
 
+import hashlib
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -244,6 +245,9 @@ def test_marginals_across_seeds(
         (api.Space(np.array([[-100000, 100000], [0, 1]])), "x0==0.1", 32),
         (UNIT, "x0+x1==1\nx0+x1>=1", 128),
         (UNIT, "x0+x1==1\nx0==x1\nx0>=0.5", 1),
+        (UNIT, "x0+x1==1\nx0==0.8\nx1>=0.2", 1),
+        (UNIT, "x0+x1==0.3\nx0==0.1\n0.2<=x1<=0.2", 1),
+        (UNIT, "x0+x1==0.4\nx0==0.3\nx1<=0.1", 1),
         (UNIT, "x0+x1==1\n2*x0+2*x1==2\nx0+x1<=1", 128),
     ],
 )
@@ -269,9 +273,8 @@ def test_decimal_cancellation(text: str) -> None:
     pool = api.feasible_candidates(UNIT, expr, 256, seed=0, config=WALK)
     assert expr(pool.points).all()
     assert np.ptp(pool.points[:, 0]) > 0.9
-    a, b = expr._linear_rows(relax_roundoff=True)
-    assert not a.any()
-    assert (b >= 0).all()
+    assert not expr._walk_rows()
+    assert not len(expr._equality_rows()[1])
 
 
 def test_cancellation_preserves_significant_terms() -> None:
@@ -302,3 +305,87 @@ def test_evaluate_equality_requires_reference_points() -> None:
         api.evaluate(api.sample(10, UNIT, "lhs", seed=0), constraint=expr.text)
     report = api.evaluate_points(points, space=UNIT, reference_points=[[0.5, 0.5]])
     assert report.covering_radius == pytest.approx(np.sqrt(0.5))
+
+
+_TIMESTAMP = "(1700000000.00001 - 1700000000)*1000000"
+_LIMIT = 10.013580322265625
+_WIDE = api.Space(np.array([[0, 20], [0, 1]]))
+
+
+@pytest.mark.parametrize(
+    ("space", "text", "digest"),
+    [
+        (
+            UNIT,
+            "0.3*x0+x1<=0.1*x0+0.2*x0+0.25",
+            "7ccc8e8dd5f6d000f9a949f64e5d53c777cb2027c1d23ade783d9986073b92f3",
+        ),
+        (
+            UNIT,
+            "x0+0.1+0.2<=x0+0.3",
+            "0c39a6bf2580fa028580270a50f2d583656a03ed1d2cc348ae5ba5163b2f2e5d",
+        ),
+        (
+            _WIDE,
+            f"x0 <= {_TIMESTAMP}",
+            "b28308d9888618d02daa3558b2b14cf68ca14ff020e142eff32b95e868b7e699",
+        ),
+    ],
+)
+def test_rejection_matches_main(space: api.Space, text: str, digest: str) -> None:
+    # All 128 rows from e5913fd, in little-endian float64 order.
+    pool = api.feasible_candidates(
+        space, text, 128, seed=42, config=api.FeasibleConfig(1024)
+    )
+    assert pool.sampler == "rejection"
+    assert hashlib.sha256(pool.points.astype("<f8").tobytes()).hexdigest() == digest
+
+
+@pytest.mark.parametrize(
+    ("space", "text", "column", "width"),
+    [
+        (api.Space(np.array([[0, 1]] * 3)), "x0+x1==1\nx0==0.8\nx1>=0.2", 2, 1),
+        (UNIT, "x0+x1==0.9\nx0+x1>=0.9", 1, 0.9),
+        (_WIDE, f"x0 <= {_TIMESTAMP}", 0, _LIMIT),
+        (_WIDE, f"x0 == {_TIMESTAMP}", 1, 1),
+    ],
+)
+def test_roundoff_uniform_marginals(
+    space: api.Space, text: str, column: int, width: float
+) -> None:
+    expr = api.parse_constraint(text, space)
+    for seed in range(4):
+        pool = api.feasible_candidates(
+            space, expr, 8192, seed=seed, config=api.FeasibleConfig(8192, "hit-and-run")
+        )
+        assert pool.n_accepted == pool.n_evaluated == 8192
+        assert expr(pool.points).all()
+        if text == f"x0 == {_TIMESTAMP}":
+            np.testing.assert_array_equal(pool.points[:, 0], _LIMIT)
+        x = pool.points[:, column] / width
+        assert abs(x.mean() - 0.5) < 0.018
+        assert kstest(x, "uniform").statistic < 0.03
+
+
+def test_uncertain_column_excludes_whole_walk_row() -> None:
+    expr = api.parse_constraint(
+        "0.3*x0+x1<=0.1*x0+0.2*x0+0.25\n0.3*x0+x1==0.1*x0+0.2*x0+0.25", UNIT
+    )
+    assert not expr._walk_rows()
+    assert not len(expr._equality_rows()[1])
+    assert len(expr._linear_rows(relax_roundoff=True)[1]) == 1
+    with pytest.raises(ValueError, match="no solution"):
+        api.feasible_candidates(UNIT, "x0+1<=x0", 1, config=WALK)
+    with pytest.raises(ValueError, match="got 0 from 1"):
+        api.feasible_candidates(UNIT, "x0+x1==1\nx0==0.8\nx1>0.2", 1)
+
+
+def test_large_fixed_term_cannot_move_free_axis() -> None:
+    space = api.Space(np.array([[0, 1e16], [0, 4]]))
+    pool = api.feasible_candidates(
+        space, "x0==1e16\nx0+x1>=10000000000000002", 1024, seed=0
+    )
+    # Adding x1 to 1e16 rounds to the next float only for x1 > 1.
+    # Filter the other quarter instead of shifting it two units inward.
+    assert 0.70 < pool.feasible_fraction < 0.80
+    assert (pool.points[:, 1] > 1).all()

@@ -368,7 +368,7 @@ class QualityReport:
     centered_discrepancy : float or None
         Centered L2 discrepancy as returned by
         ``scipy.stats.qmc.discrepancy(method="CD")`` (the squared definition).
-        Only defined for all-continuous designs. Mixed spaces return ``None``.
+        Only defined for all-continuous designs evaluated on the full box.
         It depends on the dimension, so do not compare across dimensions.
     min_distance : float or None
         Smallest root sum of squared differences between two points; ``None`` when
@@ -376,8 +376,8 @@ class QualityReport:
     covering_radius : float
         Lower-bound estimate of the covering radius (fill distance): the
         largest nearest-design distance among probes. Exact for finite
-        spaces of at most 16,384 rows. Other mixed spaces use 16,384 fixed
-        probes without corners and may miss rare combinations.
+        spaces of at most 16,384 rows and for explicit reference points.
+        Mixed probes omit corners and may miss rare combinations.
     projection_2d_min_distance : float or None
         Smallest pairwise distance across all two-dimensional projections;
         ``None`` when ``n_dim < 2`` or ``n_samples < 2``.
@@ -387,6 +387,15 @@ class QualityReport:
         an offset of one over its declared level count. Returns ``inf`` when
         a pair shares a continuous coordinate and ``None`` when
         ``n_samples < 2``.
+    numeric_min_distance : float or None
+        Minimum Euclidean distance over range-normalized numeric columns.
+        Requires two or more rows and both numeric and nominal columns.
+    n_infeasible : int or None
+        Number of design rows failing the constraint, or ``None`` without one.
+    region_fraction : float or None
+        Fraction of tested stream rows satisfying the constraint, including
+        the entire last batch and excluding extra corners. Exact for enumerated
+        finite spaces. Without a constraint this is ``None``.
 
     Examples
     --------
@@ -401,6 +410,9 @@ class QualityReport:
     covering_radius: float
     projection_2d_min_distance: float | None
     maxpro_criterion: float | None
+    numeric_min_distance: float | None = None
+    n_infeasible: int | None = None
+    region_fraction: float | None = None
 
 
 def _parameter_data(space: Space) -> list[dict[str, Any]]:

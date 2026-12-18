@@ -17,7 +17,8 @@ Examples
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
 from importlib import metadata
 from os import PathLike
 
@@ -25,7 +26,7 @@ import numpy as np
 import numpy.typing as npt
 import scipy
 
-from optiseed.core._mixed import check_capacity
+from optiseed.core._mixed import Points, check_capacity
 from optiseed.core.config import (
     BestCandidateConfig,
     Config,
@@ -39,7 +40,12 @@ from optiseed.core.config import (
     config_from_dict,
     config_to_dict,
 )
-from optiseed.core.constraint import ConstraintExpression, parse_constraint
+from optiseed.core.constraint import (
+    ConstraintExpression,
+    _constraint_mask,
+    _resolve_constraint,
+    parse_constraint,
+)
 from optiseed.core.design import Design, QualityReport
 from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
@@ -54,8 +60,7 @@ from optiseed.core.space import (
 )
 from optiseed.core.validation import validate_positive_int
 from optiseed.io import csv_io, json_io
-from optiseed.metrics._mixed import report
-from optiseed.metrics.covering import _covering_radius
+from optiseed.metrics import _mixed, covering
 from optiseed.metrics.discrepancy import _centered_discrepancy
 from optiseed.metrics.distance import _min_distance
 from optiseed.metrics.maxpro import _maxpro_criterion
@@ -459,39 +464,69 @@ def make_config(method: Method, /, **values: object) -> Config:
     )
 
 
-def evaluate(design: Design) -> QualityReport:
+def evaluate(
+    design: Design,
+    *,
+    constraint: str
+    | ConstraintExpression
+    | Callable[[npt.NDArray[np.float64]], npt.NDArray[np.bool_]]
+    | None = None,
+    reference_points: npt.ArrayLike | None = None,
+) -> QualityReport:
     """Compute the quality metrics of a design.
 
-    Equivalent to ``evaluate_points(design.points, space=design.space)``.
+    Passes the design points, space and region options to :func:`evaluate_points`.
 
     Parameters
     ----------
     design : Design
         Design to evaluate.
+    constraint : str, ConstraintExpression or callable, optional
+        Feasible region as in :func:`feasible_candidates`. All design rows
+        contribute to distances, including those outside the region.
+    reference_points : array_like, optional
+        Finite region of possible points, mutually exclusive with ``constraint``.
 
     Returns
     -------
     QualityReport
         Metrics using normalized numeric gaps and nominal mismatches.
-        Centered discrepancy is ``None`` if any column is non-continuous.
+        Centered discrepancy requires all-continuous columns and neither
+        region option.
 
     Raises
     ------
     ValueError
-        If ``design`` is not a :class:`Design`.
+        If the design or region is invalid or no feasible probe is found.
 
     Examples
     --------
     >>> design = sample(8, Space([[0.0, 2.0]]), "lhs", seed=0)
+    >>> evaluate(design, constraint="x0 <= 1").region_fraction
+    0.5
     >>> evaluate(design) == evaluate_points(design.points, space=design.space)
     True
     """
     if not isinstance(design, Design):
         raise ValueError(f"expected a Design, got {type(design).__name__}")
-    return evaluate_points(design.points, space=design.space)
+    return evaluate_points(
+        design.points,
+        space=design.space,
+        constraint=constraint,
+        reference_points=reference_points,
+    )
 
 
-def evaluate_points(points: npt.ArrayLike, *, space: Space) -> QualityReport:
+def evaluate_points(
+    points: npt.ArrayLike,
+    *,
+    space: Space,
+    constraint: str
+    | ConstraintExpression
+    | Callable[[npt.NDArray[np.float64]], npt.NDArray[np.bool_]]
+    | None = None,
+    reference_points: npt.ArrayLike | None = None,
+) -> QualityReport:
     """Compute the quality metrics of a point set.
 
     Parameters
@@ -501,17 +536,34 @@ def evaluate_points(points: npt.ArrayLike, *, space: Space) -> QualityReport:
         ``space``, for example from :func:`load_points`.
     space : Space
         Space defining numeric ranges and the full set of declared levels.
+    constraint : str, ConstraintExpression or callable, optional
+        Restrict covering probes as in :func:`feasible_candidates`. A callable
+        receives read-only original values and codes of shape ``(m, space.n_dim)``
+        and must return a boolean ndarray of shape ``(m,)``. Use a deterministic
+        row-wise function. Infeasible design rows are counted and retained.
+    reference_points : array_like, optional
+        Nonempty finite region of shape ``(m, space.n_dim)`` in the same space.
+        The radius is the exact maximum nearest-design distance over these
+        rows. Mutually exclusive with ``constraint``.
 
     Returns
     -------
     QualityReport
         Metrics using normalized numeric gaps and nominal mismatches.
-        Centered discrepancy is ``None`` if any column is non-continuous.
+        Centered discrepancy requires all-continuous columns and neither
+        region option.
 
     Raises
     ------
     ValueError
-        If ``space`` is not a :class:`Space` or the points are invalid for it.
+        If the space, points or region are invalid or no feasible probe is found.
+
+    Notes
+    -----
+    Constrained coverage uses the first 16,384 feasible stream probes or
+    as many as pass among 2**20 trials. Fewer probes can give a coarser
+    lower bound. Feasible corners are added for continuous boxes of at most
+    ten dimensions. Finite spaces of at most 16,384 rows are enumerated.
 
     Examples
     --------
@@ -521,19 +573,59 @@ def evaluate_points(points: npt.ArrayLike, *, space: Space) -> QualityReport:
     0.7071067811865476
     >>> report.projection_2d_min_distance
     0.7071067811865476
+    >>> evaluate_points([[0]], space=Space([[0, 10]]),
+    ...                 reference_points=[[2], [5]]).covering_radius
+    0.5
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected space to be a Space, got {type(space).__name__}")
+    if constraint is not None and reference_points is not None:
+        raise ValueError("expected constraint or reference_points, got both")
+    values = space._validate_points(points)
+    if constraint is not None:
+        predicate = _resolve_constraint(constraint, space)
+        infeasible = sum(
+            len(batch) - int(np.count_nonzero(_constraint_mask(predicate, batch)))
+            for batch in covering._batches(values)
+        )
+        stream = (
+            _mixed.probes(space, constrained=True)
+            if space._mixed
+            else covering._stream(space.n_dim, covering.MAX_TESTED_PROBES)
+        )
+        probes = covering._ProbeFilter(space, predicate)
+        result = _report(space, values, probes.filter(stream), full_box=False)
+        return replace(
+            result,
+            n_infeasible=infeasible,
+            region_fraction=probes.accepted / probes.tested,
+        )
+    if reference_points is not None:
+        references = space._validate_points(reference_points)
+        batches = covering._batches(references)
+        if not space._mixed:
+            batches = (space._to_unit_cube(batch) for batch in batches)
+        return _report(space, values, batches, full_box=False)
+    batches = (
+        _mixed.probes(space) if space._mixed else covering._probe_batches(space.n_dim)
+    )
+    return _report(space, values, batches, full_box=True)
+
+
+def _report(
+    space: Space, values: Points, batches: Iterator[Points], *, full_box: bool
+) -> QualityReport:
+    """Consume probes in mixed original coordinates or continuous unit coordinates."""
     if space._mixed:
-        return report(space, space._validate_points(points))
-    unit = space.to_unit_cube(points)
+        return _mixed.report(space, values, batches)
+    unit = space._to_unit_cube(values)
     distance = _min_distance(unit)
     return QualityReport(
         n_samples=int(unit.shape[0]),
         n_dim=int(unit.shape[1]),
-        centered_discrepancy=_centered_discrepancy(unit),
+        centered_discrepancy=_centered_discrepancy(unit) if full_box else None,
         min_distance=distance,
-        covering_radius=_covering_radius(unit),
+        covering_radius=covering._covering_radius(unit, batches),
         projection_2d_min_distance=(
             distance if unit.shape[1] == 2 else _projection_2d_min_distance(unit)
         ),

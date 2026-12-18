@@ -624,7 +624,10 @@ class Space:
         >>> Space([[-5.0, 5.0]]).to_unit_cube([[0.0], [5.0]]).tolist()
         [[0.5], [1.0]]
         """
-        array = self._validate_points(points)
+        return self._to_unit_cube(self._validate_points(points))
+
+    def _to_unit_cube(self, array: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        """Normalize already validated values and codes."""
         lower = self.bounds[:, 0]
         unit = (array - lower) / (self.bounds[:, 1] - lower)
         if self._mixed:

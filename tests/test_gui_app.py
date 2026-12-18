@@ -260,6 +260,17 @@ def test_page_shows_report_plot_and_downloads() -> None:
     assert len(_generate_tab(app).dataframe) == 3
     assert len(_generate_tab(app).get("download_button")) == 2
     assert len(_generate_tab(app).info) == 0
+    # A continuous space hides the mixed-only metric and the region fields.
+    report = _generate_tab(app).dataframe[-1].value
+    assert list(report.iloc[:, 0]) == [
+        "n_samples",
+        "n_dim",
+        "centered_discrepancy",
+        "min_distance",
+        "covering_radius",
+        "projection_2d_min_distance",
+        "maxpro_criterion",
+    ]
 
     # Scatter-plot matrix and nearest-neighbor histogram.
     assert len(_chart_specs(app)) == 2

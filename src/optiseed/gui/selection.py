@@ -31,7 +31,7 @@ from __future__ import annotations
 import dataclasses
 import typing
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -51,6 +51,18 @@ CRITERION_HELP: Final[dict[str, str]] = {
     "maxpro": ("Spreads points evenly across every combination of parameters."),
 }
 """One-line description of each selection criterion."""
+
+Region = Literal["space", "constraint", "candidates", "pool"]
+"""Region over which :func:`run_select` evaluates the combined points.
+
+``"space"``: the whole search space (the default evaluation);
+``"constraint"``: the part of the space satisfying the constraint of a
+generated pool; ``"candidates"``: the uploaded candidates that pass the
+constraint (the finite set of points that could be chosen); ``"pool"``: the
+generated candidates, when the constrained region is too small for the fixed
+probe points of :func:`optiseed.api.evaluate_points` (none of them satisfies
+the constraint).
+"""
 
 
 def _same_filter(
@@ -264,30 +276,43 @@ class SelectResult:
     n_candidates : int
         Number of selectable candidates (generated, or uploaded and passing
         the constraint).
-    report : QualityReport
-        Report of :func:`optiseed.api.evaluate_points` for ``combined``.
+    report : QualityReport or None
+        Report of :func:`optiseed.api.evaluate_points` for ``combined``,
+        evaluated over ``region``, or ``None`` if the evaluation failed (see
+        ``evaluation_error``); the selection is kept either way.
     pool : FeasibleCandidates or None, default None
         The generated candidate pool, or ``None`` for uploaded candidates.
     n_uploaded : int or None, default None
         Number of uploaded candidates before the constraint filtered them,
         or ``None`` without a filter.
+    region : {"space", "constraint", "candidates", "pool"}, default "space"
+        Region of the evaluation (see :data:`Region`).
+    n_infeasible : int or None, default None
+        Number of combined points violating the constraint when ``region``
+        is ``"pool"`` (the report has no ``n_infeasible`` then), else
+        ``None``.
+    evaluation_error : str, default ""
+        Message of the error that left ``report`` as ``None``.
 
     Examples
     --------
     >>> request = SelectRequest(np.array([[0.0], [0.5], [1.0]]), 2,
     ...                         api.Space([[0.0, 1.0]]), api.SelectConfig())
     >>> result = run_select(request)
-    >>> result.unselected.tolist(), result.report.n_samples
-    ([[1.0]], 2)
+    >>> result.unselected.tolist(), result.report.n_samples, result.region
+    ([[1.0]], 2, 'candidates')
     """
 
     selection: api.Selection
     combined: SelectedPoints
     unselected: npt.NDArray[np.float64]
     n_candidates: int
-    report: api.QualityReport
+    report: api.QualityReport | None
     pool: api.FeasibleCandidates | None = None
     n_uploaded: int | None = None
+    region: Region = "space"
+    n_infeasible: int | None = None
+    evaluation_error: str = ""
 
 
 def build_select_request(
@@ -460,8 +485,70 @@ def _file_rows(request: SelectRequest, selection: api.Selection) -> api.Selectio
     )
 
 
+@dataclass(frozen=True)
+class _Evaluation:
+    """Outcome of :func:`_evaluate` (see :class:`SelectResult`)."""
+
+    report: api.QualityReport | None
+    region: Region
+    n_infeasible: int | None = None
+    error: str = ""
+
+
+def _evaluate(
+    request: SelectRequest,
+    combined: npt.NDArray[np.float64],
+    points: npt.NDArray[np.float64],
+) -> _Evaluation:
+    """Evaluate the combined points over the region the selection chose from.
+
+    The evaluation never discards the selection: when the fixed probe points
+    find no feasible point of a generated pool's constraint, the covering
+    radius is measured over the generated candidates (which all satisfy the
+    constraint) instead, and any other failure leaves the report out.
+    """
+    n_infeasible: int | None = None
+    if request.pool is None:
+        # Uploaded candidates: the exact covering radius over the points that
+        # could have been chosen (the candidates passing the constraint).
+        region: Region = "candidates"
+        reference: npt.NDArray[np.float64] | None = points
+    elif request.pool.constraint is None:
+        region, reference = "space", None
+    else:
+        constraint = request.pool.constraint
+        try:
+            report = api.evaluate_points(
+                combined, space=request.space, constraint=constraint
+            )
+            return _Evaluation(report, "constraint")
+        except ValueError:
+            # Too small a region for the fixed probe stream.
+            region, reference = "pool", points
+        n_infeasible = int(np.count_nonzero(~constraint(combined)))
+    try:
+        report = api.evaluate_points(
+            combined, space=request.space, reference_points=reference
+        )
+    except ValueError as error:
+        return _Evaluation(None, region, n_infeasible, str(error))
+    return _Evaluation(report, region, n_infeasible)
+
+
 def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectResult:
     """Run a request and evaluate the existing and selected points together.
+
+    The evaluation follows the candidates: a pool generated under a
+    constraint is evaluated with that ``constraint`` (the covering radius is
+    measured only where the constraint holds), uploaded candidates with
+    ``reference_points`` set to the candidates passing the constraint (the
+    covering radius is exact over them), and a pool without a constraint
+    over the whole space. Only the whole-space evaluation has a centered
+    discrepancy. If the constrained region is too small for the fixed probe
+    points (none satisfies the constraint), the pool's evaluation uses
+    ``reference_points`` set to the generated candidates (region
+    ``"pool"``). A failed evaluation never discards the selection: the
+    result then has no report and keeps the error message.
 
     Parameters
     ----------
@@ -493,6 +580,8 @@ def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectR
     >>> result = run_select(request)
     >>> result.selection.points.tolist(), result.combined.roles()
     ([[1.0]], ['existing', 'selected'])
+    >>> result.region, result.report.covering_radius
+    ('candidates', 0.0)
     """
     selection, points, pool = _select(request, cached_pool)
     unselected = np.ones(points.shape[0], dtype=bool)
@@ -508,14 +597,18 @@ def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectR
         request.space,
         selection.n_existing,
     )
+    evaluation = _evaluate(request, combined.points, points)
     return SelectResult(
         selection=selection,
         combined=combined,
         unselected=_frozen(points[unselected]),
         n_candidates=int(points.shape[0]),
-        report=api.evaluate_points(combined.points, space=request.space),
+        report=evaluation.report,
         pool=pool,
         n_uploaded=None if request.filtered is None else request.filtered.n_uploaded,
+        region=evaluation.region,
+        n_infeasible=evaluation.n_infeasible,
+        evaluation_error=evaluation.error,
     )
 
 

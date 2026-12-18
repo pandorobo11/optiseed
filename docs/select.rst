@@ -60,6 +60,11 @@ score existing and selected points together, stack them and call
    >>> report.n_samples
    8
 
+When only a finite candidate list or a constrained region is allowed, pass
+``reference_points=feasible`` (for an exact covering radius over those
+candidates) or ``constraint=...`` (to measure coverage only inside the feasible
+region); see :ref:`evaluating-constrained-points`.
+
 Selection criteria
 ------------------
 

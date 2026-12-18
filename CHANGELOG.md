@@ -7,6 +7,20 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- `evaluate` and `evaluate_points` accept `constraint` to measure coverage
+  within a feasible region and report the number of infeasible rows and the
+  feasible fraction. Pass `reference_points` for exact coverage of a finite
+  set. Both options leave centered discrepancy undefined.
+- `QualityReport.numeric_min_distance` measures spacing across numeric
+  columns when a design also has categorical or boolean columns. Fixed-seed
+  sampling outputs are unchanged.
+- GUI: the Constraints & Select tab measures quality inside the constraints
+  for a generated pool and over the uploaded candidates, and shows how many
+  evaluated points violate the constraints. Mixed spaces show and compare
+  `numeric_min_distance`.
+- Manual documentation (English and Japanese) for evaluating points under
+  constraints or over reference points, `numeric_min_distance`, and the updated
+  GUI quality reports.
 - `feasible_candidates` accepts affine numeric equalities on separate lines
   and supports hit-and-run on linear-scale continuous spaces. Relative to
   the tightened rejection sampler below, fixed-seed pools stay unchanged

@@ -251,6 +251,10 @@ def test_generated_design_shows_records_charts_and_downloads(
     values = dict(zip(report["metric"], report["value"], strict=True))
     assert values["centered_discrepancy"] == "not applicable"
     assert values["min_distance"] == repr(api.evaluate(design).min_distance)
+    assert values["numeric_min_distance"] == repr(
+        api.evaluate(design).numeric_min_distance
+    )
+    assert "n_infeasible" not in values and "region_fraction" not in values
     captions = [caption.value for caption in tab.caption]
     assert (
         "Not applicable: `centered_discrepancy` is defined only for spaces whose "
@@ -735,7 +739,9 @@ def test_value_entered_after_a_kind_switch_is_reported() -> None:
             2,
             [
                 "Not applicable with fewer than two dimensions: "
-                "`projection_2d_min_distance`."
+                "`projection_2d_min_distance`.",
+                "Not applicable: `numeric_min_distance` needs both numeric and "
+                "categorical or boolean parameters.",
             ],
         ),
         (
@@ -745,6 +751,8 @@ def test_value_entered_after_a_kind_switch_is_reported() -> None:
                 "`projection_2d_min_distance`.",
                 "Not applicable with fewer than two points: `min_distance`, "
                 "`maxpro_criterion`.",
+                "Not applicable: `numeric_min_distance` needs both numeric and "
+                "categorical or boolean parameters.",
             ],
         ),
     ],
@@ -781,6 +789,10 @@ def test_metrics_of_a_single_boolean_say_why_they_are_not_applicable(
     assert (
         "対象外: `projection_2d_min_distance` には 2 次元以上が必要です。" in captions
     )
+    assert (
+        "対象外: `numeric_min_distance` には、数値のパラメータとカテゴリ・真偽値の"
+        "パラメータの両方が必要です。"
+    ) in captions
 
 
 def test_point_editor_converts_integers_to_fractional_levels() -> None:

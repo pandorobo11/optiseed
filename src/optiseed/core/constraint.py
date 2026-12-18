@@ -540,3 +540,42 @@ def parse_constraint(text: str, space: Space) -> ConstraintExpression:
     [False, True, False]
     """
     return ConstraintExpression(text, space)
+
+
+type _Predicate = Callable[[_Points], _Mask]
+
+
+def _resolve_constraint(
+    constraint: str | ConstraintExpression | _Predicate, space: Space
+) -> ConstraintExpression | _Predicate:
+    """Bind text to the space and reject expressions bound elsewhere."""
+    if isinstance(constraint, str):
+        constraint = parse_constraint(constraint, space)
+    if isinstance(constraint, ConstraintExpression):
+        if constraint.space != space:
+            raise ValueError(
+                "expected constraint for the same space, got different names or bounds"
+            )
+    elif not callable(constraint):
+        raise ValueError(
+            f"expected constraint text or callable, got {type(constraint).__name__}"
+        )
+    return constraint
+
+
+def _constraint_mask(constraint: _Predicate, batch: _Points) -> _Mask:
+    """Apply a predicate to an owned batch and require one decision per row."""
+    size = len(batch)
+    batch.setflags(write=False)
+    mask = constraint(batch)
+    # A masked array would pass as an ndarray, but its masked entries
+    # (such as the square root of a negative number) are not decisions.
+    if not isinstance(mask, np.ndarray) or isinstance(mask, np.ma.MaskedArray):
+        raise ValueError(
+            f"expected boolean array of shape ({size},), got {type(mask).__name__}"
+        )
+    if mask.shape != (size,) or mask.dtype != np.bool_:
+        raise ValueError(
+            f"expected boolean array of shape ({size},), got {mask.dtype} {mask.shape}"
+        )
+    return mask

@@ -450,7 +450,14 @@ def test_report_table_marks_inapplicable_metrics() -> None:
     report = api.evaluate(design)
     assert report.centered_discrepancy is None
     inapplicable = state.inapplicable_metrics(SPACE)
-    table = state.report_table(report, inapplicable=inapplicable, not_applicable="—")
+    assert state.hidden_metrics(SPACE) == ()
+    table = state.report_table(
+        report,
+        inapplicable=inapplicable,
+        not_applicable="—",
+        hidden=state.hidden_metrics(SPACE),
+    )
+    assert report.numeric_min_distance is not None
     assert dict(zip(table["metric"], table["value"], strict=True)) == {
         "n_samples": "12",
         "n_dim": "5",
@@ -459,6 +466,7 @@ def test_report_table_marks_inapplicable_metrics() -> None:
         "covering_radius": repr(report.covering_radius),
         "projection_2d_min_distance": repr(report.projection_2d_min_distance),
         "maxpro_criterion": repr(report.maxpro_criterion),
+        "numeric_min_distance": repr(report.numeric_min_distance),
     }
 
 
@@ -822,6 +830,50 @@ def test_metrics_table_marks_inapplicable_metrics() -> None:
     assert [line.split(",")[column] for line in csv[1:]] == ["", ""]
 
 
+def test_numeric_min_distance_is_compared_in_mixed_spaces() -> None:
+    request = comparison.build_comparison(
+        n_samples=8,
+        space=SPACE,
+        methods=["sobol", "lhs"],
+        config_values={},
+        seed_text="1",
+    )
+    result = comparison.run_comparison(request, {})
+    assert comparison.hidden_metrics(result) == ()
+    reports = [method.report for method in result.results]
+    assert all(report.numeric_min_distance is not None for report in reports)
+    table = comparison.metrics_table(result)
+    column = table["numeric_min_distance ↑"]
+    best = max(range(2), key=lambda i: reports[i].numeric_min_distance or 0.0)
+    assert column[best].endswith(comparison.BEST_MARK)
+    assert column[best].startswith(f"{reports[best].numeric_min_distance:.6g}")
+    for focus in ("All metrics", "Coverage"):
+        assert "numeric_min_distance" in comparison.assess(result, focus).metrics
+    for focus in ("Projection", "Uniformity"):
+        assessment = comparison.assess(result, focus)
+        assert "numeric_min_distance" not in assessment.metrics
+    header = comparison.metrics_csv(result).decode().splitlines()[0].split(",")
+    assert "numeric_min_distance" in header
+    assert not set(state.REGION_FIELDS) & set(header)
+
+
+def test_numeric_min_distance_with_one_point_is_not_applicable() -> None:
+    request = comparison.build_comparison(
+        n_samples=1,
+        space=SPACE,
+        methods=["sobol"],
+        config_values={},
+        seed_text="1",
+    )
+    result = comparison.run_comparison(request, {})
+    assert comparison.inapplicable_metrics(result)["numeric_min_distance"] == (
+        "samples"
+    )
+    table = comparison.metrics_table(result, not_applicable="—")
+    assert table["numeric_min_distance ↑"] == ["—"]
+    assert comparison.assess(result, "Coverage").excluded == ()
+
+
 # --- review regressions -------------------------------------------------------------
 
 
@@ -896,22 +948,34 @@ def test_inapplicable_metrics_follow_kinds_dimensions_and_samples() -> None:
     assert state.inapplicable_metrics(flag, 2) == {
         "centered_discrepancy": "kinds",
         "projection_2d_min_distance": "dimensions",
+        "numeric_min_distance": "columns",
     }
     assert state.inapplicable_metrics(flag, 1) == {
         "centered_discrepancy": "kinds",
         "min_distance": "samples",
         "projection_2d_min_distance": "dimensions",
         "maxpro_criterion": "samples",
+        "numeric_min_distance": "columns",
     }
     assert state.inapplicable_metrics(SPACE, 1) == {
         "centered_discrepancy": "kinds",
         "min_distance": "samples",
         "projection_2d_min_distance": "samples",
         "maxpro_criterion": "samples",
+        "numeric_min_distance": "samples",
     }
     assert state.inapplicable_metrics(SPACE, 12) == {"centered_discrepancy": "kinds"}
     # Continuous spaces keep showing their undefined metrics as None.
     assert state.inapplicable_metrics(api.Space(np.array([[0.0, 1.0]])), 1) == {}
+    # All-numeric mixed spaces hide numeric_min_distance instead.
+    numeric = api.Space.from_parameters((api.Integer("n", 0, 3),))
+    assert state.inapplicable_metrics(numeric, 1) == {
+        "centered_discrepancy": "kinds",
+        "min_distance": "samples",
+        "projection_2d_min_distance": "dimensions",
+        "maxpro_criterion": "samples",
+    }
+    assert state.hidden_metrics(numeric) == ("numeric_min_distance",)
     design = api.sample(2, flag, "sobol", seed=0)
     report = api.evaluate(design)
     table = state.report_table(
@@ -933,7 +997,9 @@ def test_comparison_of_one_boolean_dimension_has_no_undefined_metrics() -> None:
     assert comparison.inapplicable_metrics(result) == {
         "centered_discrepancy": "kinds",
         "projection_2d_min_distance": "dimensions",
+        "numeric_min_distance": "columns",
     }
+    assert comparison.hidden_metrics(result) == ()
     for focus in comparison.FOCUS_METRICS:
         assert comparison.assess(result, focus).excluded == ()
     table = comparison.metrics_table(result, comparison.assess(result))

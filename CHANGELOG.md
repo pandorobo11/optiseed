@@ -5,6 +5,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Changed
+
+- `feasible_candidates` uses linear inequalities in parsed constraints to
+  narrow continuous sampling bounds before filtering Sobol' points. Small
+  regions can now fit within the evaluation budget. `feasible_fraction`
+  reports acceptance among the candidates actually tested in that box.
+  Fixed-seed pools change when linear constraints tighten the box. They
+  stay unchanged for callables, expressions without usable linear rows,
+  unchanged bounds, and fully finite spaces.
+
 ## [0.4.1] - 2026-12-17
 
 The manual reads more like a reference again: each technical term is

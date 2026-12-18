@@ -80,6 +80,19 @@ def _chain(ops: list[np.ufunc], operands: list[_Operation]) -> _Operation:
     return run
 
 
+@dataclass(frozen=True)
+class _Affine:
+    """Coefficients including offset, and absolute scale before cancellation."""
+
+    values: _Points
+    # None identifies a column-free subtree evaluated just like the predicate.
+    scale: float | None
+
+    @property
+    def magnitude(self) -> float:
+        return abs(float(self.values[-1])) if self.scale is None else self.scale
+
+
 class _Line:
     def __init__(self, number: int, source: str, space: Space) -> None:
         self.number = number
@@ -128,14 +141,80 @@ class _Line:
             f"line {self.number}, column {self.indent + offset + 1}: {message}"
         )
 
-    def parse(self) -> _Operation:
+    def parse(self) -> tuple[_Operation, list[_Affine]]:
         try:
             root = ast.parse(self.source, mode="eval").body
         except SyntaxError as exc:
             self.error(max(0, (exc.offset or 1) - 1), f"invalid syntax: {exc.msg}")
         except (ValueError, RecursionError, OverflowError):
             self.error(0, "invalid or excessively nested expression")
-        return self.build(root, boolean=True)
+        condition = self.build(root, boolean=True)
+        with np.errstate(all="ignore"):
+            rows = self.linear_rows(root)
+        return condition, rows or []
+
+    def linear_rows(self, node: ast.expr) -> list[_Affine] | None:
+        """Extract complete conjunctions only, with the constant in the last slot."""
+        rows: list[_Affine] = []
+        if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And):
+            for clause in node.values:
+                part = self.linear_rows(clause)
+                if part is None:
+                    return None
+                rows.extend(part)
+            return rows
+        if not isinstance(node, ast.Compare) or type(node.ops[0]) not in _COMPARE:
+            return None
+        left = self.affine(node.left)
+        for op, expr in zip(node.ops, node.comparators, strict=True):
+            right = self.affine(expr)
+            if left is None or right is None:
+                return None
+            row = left.values - right.values
+            if isinstance(op, (ast.Gt, ast.GtE)):
+                row = -row
+            if not np.isfinite(row).all():
+                return None
+            rows.append(_Affine(row, left.magnitude + right.magnitude))
+            left = right
+        return rows
+
+    def affine(self, node: ast.expr) -> _Affine | None:
+        """Reduce a validated arithmetic subtree to coefficients and an offset."""
+        if isinstance(node, ast.UnaryOp):
+            operand = self.affine(node.operand)
+            if operand is None or isinstance(node.op, ast.UAdd):
+                return operand
+            return _Affine(-operand.values, operand.scale)
+        if isinstance(node, ast.BinOp):
+            a, b = self.affine(node.left), self.affine(node.right)
+            if a is None or b is None:
+                return None
+            x, y = a.values, b.values
+            constant = a.scale is None and b.scale is None
+            if isinstance(node.op, (ast.Add, ast.Sub)):
+                values = x + y if isinstance(node.op, ast.Add) else x - y
+                return _Affine(values, None if constant else a.magnitude + b.magnitude)
+            if isinstance(node.op, ast.Mult) and (a.scale is None or b.scale is None):
+                values = y * float(x[-1]) if a.scale is None else x * float(y[-1])
+                return _Affine(values, None if constant else a.magnitude * b.magnitude)
+            if isinstance(node.op, ast.Div) and b.scale is None and y[-1] != 0:
+                return _Affine(
+                    x / float(y[-1]), None if constant else a.magnitude / b.magnitude
+                )
+            return None
+        result = np.zeros(self.space.n_dim + 1)
+        index = self.column(node)
+        if index is not None:
+            result[index] = 1
+            return _Affine(result, float(np.abs(self.space.bounds[index]).max()))
+        elif isinstance(node, ast.Constant):
+            result[-1] = float(cast(int | float, node.value))
+        elif isinstance(node, ast.Name):
+            result[-1] = _CONSTANTS[self.name(node)]
+        else:
+            return None
+        return _Affine(result, None)
 
     def offset(self, node: ast.expr) -> int:
         # AST columns count UTF-8 bytes, while diagnostics count characters.
@@ -289,6 +368,7 @@ class ConstraintExpression:
 
     text: str
     space: Space
+    _rows: tuple[_Affine, ...] = field(init=False, repr=False, compare=False)
     _conditions: tuple[_Operation, ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -299,15 +379,39 @@ class ConstraintExpression:
                 f"line 1, column 1: expected text of at most {_MAX_LENGTH} characters"
             )
         conditions = []
+        rows = []
         for number, source in enumerate(
             self.text.replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1
         ):
             line = _Line(number, source, self.space)
             if line.source.strip():
-                conditions.append(line.parse())
+                condition, extracted = line.parse()
+                conditions.append(condition)
+                rows.extend(extracted)
         if not conditions:
             raise ValueError("line 1, column 1: expected a condition, got empty input")
         object.__setattr__(self, "_conditions", tuple(conditions))
+        for row in rows:
+            row.values.setflags(write=False)
+        object.__setattr__(self, "_rows", tuple(rows))
+
+    def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
+        """Return A, b for A x <= b in original column order, relaxing strictness."""
+        rows = np.asarray([r.values for r in self._rows], dtype=np.float64).reshape(
+            -1, self.space.n_dim + 1
+        )
+        rhs = -rows[:, -1]
+        if relax_roundoff:
+            # Allow for rounding in both the predicate and affine reduction,
+            # including cancellation such as x + 1e16 <= 1e16.
+            with np.errstate(over="ignore"):
+                rhs += (
+                    4
+                    * _MAX_DEPTH
+                    * np.finfo(float).eps
+                    * np.array([r.magnitude for r in self._rows])
+                )
+        return rows[:, :-1], rhs
 
     def __call__(self, points: npt.ArrayLike) -> _Mask:
         """Return a boolean mask for a batch of real coordinates.

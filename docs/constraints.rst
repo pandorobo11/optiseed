@@ -56,9 +56,10 @@ Pool size and search limit
   candidates. The pool stays uniform over the feasible region. Non-linear lines
   (functions, powers, products of parameters, ``or``, categorical or boolean
   conditions) and Python callables do not narrow the range and are filtered by
-  testing candidates as usual. If the linear inequalities cannot all hold inside
-  the bounds, :func:`~optiseed.api.feasible_candidates` raises
-  :class:`ValueError` immediately instead of using up the search limit.
+  testing candidates as usual. If the linear inequalities appear to have no
+  solution inside the bounds, the search range is not narrowed; when the search
+  limit is then used up, the error message says that the linear lines appear to
+  have no solution.
 - **Tested points and feasible fraction:** ``pool.n_evaluated``,
   ``pool.n_accepted``, and ``pool.feasible_fraction`` count only the candidates
   actually tested. When linear inequalities narrow the search range,

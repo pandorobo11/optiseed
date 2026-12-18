@@ -39,10 +39,10 @@ Try one or more of the following:
   GUI.
 - **Relax the constraint** if the feasible region is too narrow or empty.
 
-If the error reports that the linear constraints have no solution inside the
-bounds, or that a finite space of non-continuous parameters is exhausted,
-raising ``max_candidates`` will not help; relax the constraint (or lower the
-requested count in a finite space) instead. See :doc:`constraints`.
+If the error says that the linear constraint lines appear to have no solution
+inside the bounds, or that a finite space of non-continuous parameters is
+exhausted, raising ``max_candidates`` will not help; relax the constraint (or
+lower the requested count in a finite space) instead. See :doc:`constraints`.
 
 MaxPro is slow on a large design—how can I speed it up?
 -------------------------------------------------------

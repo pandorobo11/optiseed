@@ -47,8 +47,8 @@ msgstr "**候補プールのサイズを減らす:** Python では ``n_feasible`
 msgid "**Relax the constraint** if the feasible region is too narrow or empty."
 msgstr "**制約を緩める:** 制約を満たす範囲が狭すぎる、または空になっている場合は制約を見直します。"
 
-msgid "If the error reports that the linear constraints have no solution inside the bounds, or that a finite space of non-continuous parameters is exhausted, raising ``max_candidates`` will not help; relax the constraint (or lower the requested count in a finite space) instead. See :doc:`constraints`."
-msgstr "線形制約に範囲内の解がない旨（linear constraints have no solution inside the bounds）や、連続値以外のパラメータからなる有限空間を使い切った旨（finite space is exhausted）のエラーが出た場合は、 ``max_candidates`` を増やしても解決しません。制約を緩めてください（有限空間の場合は要求する点数を減らす方法もあります）。詳しくは :doc:`constraints` を参照してください。"
+msgid "If the error says that the linear constraint lines appear to have no solution inside the bounds, or that a finite space of non-continuous parameters is exhausted, raising ``max_candidates`` will not help; relax the constraint (or lower the requested count in a finite space) instead. See :doc:`constraints`."
+msgstr "線形制約の行に範囲内の解がないようだという旨（The linear constraint lines appear to have no solution inside the bounds）や、連続値以外のパラメータからなる有限空間を使い切った旨（finite space is exhausted）のエラーが出た場合は、 ``max_candidates`` を増やしても解決しません。制約を緩めてください（有限空間の場合は要求する点数を減らす方法もあります）。詳しくは :doc:`constraints` を参照してください。"
 
 msgid "MaxPro is slow on a large design—how can I speed it up?"
 msgstr "点数が多いと MaxPro が遅くなります。高速化する方法はありますか？"

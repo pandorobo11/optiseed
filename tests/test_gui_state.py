@@ -577,6 +577,7 @@ def test_points_table_columns() -> None:
 def test_report_table_lists_every_metric() -> None:
     report = api.evaluate(_design())
     table = state.report_table(report)
+    # Region descriptors are not metrics and never appear.
     assert table["metric"] == [
         "n_samples",
         "n_dim",
@@ -585,9 +586,19 @@ def test_report_table_lists_every_metric() -> None:
         "covering_radius",
         "projection_2d_min_distance",
         "maxpro_criterion",
+        "numeric_min_distance",
     ]
     assert table["value"][0] == "4"
     assert table["value"][3] == repr(report.min_distance)
+    hidden = state.hidden_metrics(_design().space)
+    assert hidden == ("numeric_min_distance",)
+    assert state.report_table(report, hidden=hidden)["metric"] == table["metric"][:-1]
+    constrained = api.evaluate(_design(), constraint="a >= -5")
+    assert constrained.n_infeasible == 0
+    assert (
+        state.report_table(constrained, hidden=hidden)["metric"]
+        == (table["metric"][:-1])
+    )
 
 
 def test_report_table_shows_undefined_metrics_as_none() -> None:
@@ -595,7 +606,7 @@ def test_report_table_shows_undefined_metrics_as_none() -> None:
     values = state.report_table(report)["value"]
     assert values[3] == "None"
     assert values[4] == repr(report.covering_radius)
-    assert values[5:] == ["None", "None"]
+    assert values[5:] == ["None", "None", "None"]
 
 
 def test_design_json_matches_save_design(tmp_path: Path) -> None:

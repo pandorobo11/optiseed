@@ -50,7 +50,12 @@ def test_run_select_matches_api(criterion: str) -> None:
     mask = np.ones(9, dtype=bool)
     mask[expected.indices] = False
     assert np.array_equal(result.unselected, GRID[mask])
-    assert result.report == api.evaluate_points(result.combined.points, space=SPACE)
+    # Uploaded candidates are the finite region of the evaluation.
+    assert result.region == "candidates"
+    assert result.report == api.evaluate_points(
+        result.combined.points, space=SPACE, reference_points=GRID
+    )
+    assert result.report.centered_discrepancy is None
 
 
 def test_run_select_without_existing() -> None:

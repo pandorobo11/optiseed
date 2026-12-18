@@ -1857,17 +1857,28 @@ def _show_design(design: api.Design) -> None:
     )
 
 
-def _report(report: api.QualityReport, space: api.Space, *, key: str) -> None:
-    """Show a quality report; metrics not defined for the space say why."""
+def _report(
+    report: api.QualityReport,
+    space: api.Space,
+    *,
+    key: str,
+    region: bool = False,
+) -> None:
+    """Show a quality report; metrics not defined for the space say why.
+
+    With ``region`` (an evaluation inside a constrained region or over
+    candidates), the centered discrepancy is marked not applicable.
+    """
     import streamlit as st
 
-    inapplicable = state.inapplicable_metrics(space, report.n_samples)
+    inapplicable = state.inapplicable_metrics(space, report.n_samples, region=region)
     st.dataframe(
         _table(
             state.report_table(
                 report,
                 inapplicable=inapplicable,
                 not_applicable=t("metrics.not_applicable"),
+                hidden=state.hidden_metrics(space),
             ),
             REPORT_COLUMNS,
         ),
@@ -1963,6 +1974,35 @@ def _show_augmented(result: augmentation.AugmentResult) -> None:
     )
 
 
+def _select_region(result: selection.SelectResult) -> None:
+    """Say over which region the Select tab's quality report was evaluated.
+
+    A constrained evaluation also shows the region's estimated share of the
+    space and how many evaluated points violate the constraint; those
+    describe the region, not the quality of the points.
+    """
+    import streamlit as st
+
+    report = result.report
+    if result.region == "candidates":
+        st.caption(t("select.region.candidates", n=result.n_candidates))
+    elif result.region == "constraint":
+        st.caption(t("select.region.constraint"))
+        fraction = report.region_fraction
+        if fraction is not None:  # always set by a constrained evaluation
+            st.caption(t("select.region.fraction", percent=f"{100 * fraction:.3g}"))
+        if report.n_infeasible:
+            st.caption(
+                t(
+                    "select.region.infeasible",
+                    n_infeasible=report.n_infeasible,
+                    n=report.n_samples,
+                )
+            )
+        else:
+            st.caption(t("select.region.feasible"))
+
+
 def _show_selection(result: selection.SelectResult) -> None:
     import streamlit as st
 
@@ -2025,7 +2065,13 @@ def _show_selection(result: selection.SelectResult) -> None:
     st.subheader(t("common.quality"))
     if chosen.n_existing:
         st.caption(t("select.quality"))
-    _report(result.report, chosen.space, key=f"{SELECT_PLOT_PREFIX}report")
+    _select_region(result)
+    _report(
+        result.report,
+        chosen.space,
+        key=f"{SELECT_PLOT_PREFIX}report",
+        region=result.region != "space",
+    )
 
     columns = st.columns(2 + bool(chosen.n_existing) + (pool is not None))
     columns[0].download_button(

@@ -31,7 +31,7 @@ from __future__ import annotations
 import dataclasses
 import typing
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -51,6 +51,15 @@ CRITERION_HELP: Final[dict[str, str]] = {
     "maxpro": ("Spreads points evenly across every combination of parameters."),
 }
 """One-line description of each selection criterion."""
+
+Region = Literal["space", "constraint", "candidates"]
+"""Region over which :func:`run_select` evaluates the combined points.
+
+``"space"``: the whole search space (the default evaluation);
+``"constraint"``: the part of the space satisfying the constraint of a
+generated pool; ``"candidates"``: the uploaded candidates that pass the
+constraint (the finite set of points that could be chosen).
+"""
 
 
 def _same_filter(
@@ -265,20 +274,23 @@ class SelectResult:
         Number of selectable candidates (generated, or uploaded and passing
         the constraint).
     report : QualityReport
-        Report of :func:`optiseed.api.evaluate_points` for ``combined``.
+        Report of :func:`optiseed.api.evaluate_points` for ``combined``,
+        evaluated over ``region``.
     pool : FeasibleCandidates or None, default None
         The generated candidate pool, or ``None`` for uploaded candidates.
     n_uploaded : int or None, default None
         Number of uploaded candidates before the constraint filtered them,
         or ``None`` without a filter.
+    region : {"space", "constraint", "candidates"}, default "space"
+        Region of the evaluation (see :data:`Region`).
 
     Examples
     --------
     >>> request = SelectRequest(np.array([[0.0], [0.5], [1.0]]), 2,
     ...                         api.Space([[0.0, 1.0]]), api.SelectConfig())
     >>> result = run_select(request)
-    >>> result.unselected.tolist(), result.report.n_samples
-    ([[1.0]], 2)
+    >>> result.unselected.tolist(), result.report.n_samples, result.region
+    ([[1.0]], 2, 'candidates')
     """
 
     selection: api.Selection
@@ -288,6 +300,7 @@ class SelectResult:
     report: api.QualityReport
     pool: api.FeasibleCandidates | None = None
     n_uploaded: int | None = None
+    region: Region = "space"
 
 
 def build_select_request(
@@ -460,8 +473,37 @@ def _file_rows(request: SelectRequest, selection: api.Selection) -> api.Selectio
     )
 
 
+def _evaluate(
+    request: SelectRequest,
+    combined: npt.NDArray[np.float64],
+    points: npt.NDArray[np.float64],
+) -> tuple[api.QualityReport, Region]:
+    """Evaluate the combined points over the region the selection chose from."""
+    if request.pool is None:
+        # Uploaded candidates: the exact covering radius over the points that
+        # could have been chosen (the candidates passing the constraint).
+        report = api.evaluate_points(
+            combined, space=request.space, reference_points=points
+        )
+        return report, "candidates"
+    if request.pool.constraint is not None:
+        report = api.evaluate_points(
+            combined, space=request.space, constraint=request.pool.constraint
+        )
+        return report, "constraint"
+    return api.evaluate_points(combined, space=request.space), "space"
+
+
 def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectResult:
     """Run a request and evaluate the existing and selected points together.
+
+    The evaluation follows the candidates: a pool generated under a
+    constraint is evaluated with that ``constraint`` (the covering radius is
+    measured only where the constraint holds), uploaded candidates with
+    ``reference_points`` set to the candidates passing the constraint (the
+    covering radius is exact over them), and a pool without a constraint
+    over the whole space. Only the whole-space evaluation has a centered
+    discrepancy.
 
     Parameters
     ----------
@@ -493,6 +535,8 @@ def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectR
     >>> result = run_select(request)
     >>> result.selection.points.tolist(), result.combined.roles()
     ([[1.0]], ['existing', 'selected'])
+    >>> result.region, result.report.covering_radius
+    ('candidates', 0.0)
     """
     selection, points, pool = _select(request, cached_pool)
     unselected = np.ones(points.shape[0], dtype=bool)
@@ -508,14 +552,16 @@ def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectR
         request.space,
         selection.n_existing,
     )
+    report, region = _evaluate(request, combined.points, points)
     return SelectResult(
         selection=selection,
         combined=combined,
         unselected=_frozen(points[unselected]),
         n_candidates=int(points.shape[0]),
-        report=api.evaluate_points(combined.points, space=request.space),
+        report=report,
         pool=pool,
         n_uploaded=None if request.filtered is None else request.filtered.n_uploaded,
+        region=region,
     )
 
 

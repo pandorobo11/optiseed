@@ -156,6 +156,15 @@ def test_generate_is_the_default_source_and_samples_the_whole_space(
         f"{N_SELECT} of {10 * N_SELECT} generated candidates selected"
         in (subheaders[0])
     )
+    # Without a constraint the whole space is evaluated, as before.
+    assert result.region == "space"
+    assert result.report == api.evaluate_points(result.selection.points, space=SPACE)
+    assert result.report.centered_discrepancy is not None
+    assert result.report.region_fraction is None
+    assert not any("Measured" in caption for caption in _captions(app))
+    report = _tab(app).dataframe[-1].value
+    assert "not applicable" not in list(report["value"])
+    assert "n_infeasible" not in list(report["metric"])
 
 
 def test_generate_inside_constraints_matches_library() -> None:
@@ -223,6 +232,81 @@ def test_existing_points_with_generated_pool() -> None:
     assert result.selection == expected
     assert result.selection.n_existing == 2
     assert len(_downloads(app)) == 4
+
+
+def test_constrained_pool_is_evaluated_inside_the_constraint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+    original = api.evaluate_points
+
+    def counting(*args: Any, **kwargs: Any) -> api.QualityReport:
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(api, "evaluate_points", counting)
+    app = _app()
+    _constrain(app, CONSTRAINT)
+    app.file_uploader(key="select:existing:upload").upload(
+        "existing.csv", state.array_csv(EXISTING, SPACE), "text/csv"
+    ).run()
+    result = _select(app)
+    assert len(calls) == 1
+    combined = result.combined.points
+    expected = original(combined, space=SPACE, constraint=CONSTRAINT)
+    assert result.region == "constraint"
+    assert result.report == expected
+    # The second existing point (1 + 120 / 50 > 3) violates the constraint.
+    assert expected.n_infeasible == 1
+    assert expected.region_fraction is not None
+    assert expected.centered_discrepancy is None
+    captions = _captions(app)
+    assert (
+        "Measured inside the region that satisfies the constraints: the "
+        "covering radius looks for empty gaps only there."
+    ) in captions
+    percent = f"{100 * expected.region_fraction:.3g}"
+    assert (
+        f"About {percent}% of the search space satisfies the constraints (estimate)."
+    ) in captions
+    assert (
+        f"1 of the {N_SELECT + 2} evaluated points do not satisfy the constraints. "
+        "Selected points always do; existing points are used as given."
+    ) in captions
+    report = _tab(app).dataframe[-1].value
+    values = dict(zip(report["metric"], report["value"], strict=True))
+    assert values["centered_discrepancy"] == "not applicable"
+    assert values["covering_radius"] == repr(expected.covering_radius)
+    # Region descriptors are captions, not rows of the metric table.
+    assert not set(state.REGION_FIELDS) & set(values)
+    assert "numeric_min_distance" not in values
+    # Reruns, such as a language change, reuse the stored report.
+    app.radio(key="language").set_value("ja").run()
+    assert not app.exception
+    assert len(calls) == 1
+    captions = [caption.value for caption in app.tabs[3].caption]
+    assert (
+        "制約を満たす範囲の中で品質を測っています。被覆半径は、その範囲の中の"
+        "空白だけを対象にします。"
+    ) in captions
+    fraction = f"探索空間のおよそ {percent}% が制約を満たします（推定値）。"  # noqa: RUF001
+    assert fraction in captions
+    assert (
+        f"評価した {N_SELECT + 2} 点のうち 1 点が制約を満たしていません。"
+        "選択した点は必ず制約を満たします。既存の点はそのまま使います。"
+    ) in captions
+    assert any(
+        caption.startswith("対象外: `centered_discrepancy` は点を探索空間全体と")
+        for caption in captions
+    )
+
+
+def test_feasible_existing_points_are_reported_as_feasible() -> None:
+    app = _app()
+    _constrain(app, CONSTRAINT)
+    result = _select(app)
+    assert result.report.n_infeasible == 0
+    assert "All evaluated points satisfy the constraints." in _captions(app)
 
 
 def test_blank_seed_draws_and_shows_a_seed() -> None:
@@ -355,6 +439,15 @@ def test_uploaded_candidates_filtered_by_constraint(
     assert result.pool is None
     table = _tab(app).dataframe[1].value
     assert list(table["index"]) == rows.tolist()
+    # The candidates passing the constraint are the evaluated region.
+    assert result.region == "candidates"
+    assert result.report == api.evaluate_points(
+        result.selection.points, space=SPACE, reference_points=GRID[mask]
+    )
+    assert (
+        f"Measured over the {int(mask.sum())} candidate(s): the covering radius "
+        "is the largest distance from a candidate to its nearest point (exact)."
+    ) in _captions(app)
     downloads = _downloads(app)
     assert "Download candidate pool (CSV)" not in downloads
     assert (

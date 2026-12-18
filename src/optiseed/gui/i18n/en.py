@@ -212,6 +212,15 @@ MESSAGES: Final[dict[str, str]] = {
         "Not applicable: {metrics} is defined only for spaces whose dimensions "
         "are all continuous."
     ),
+    "metrics.not_applicable.columns": (
+        "Not applicable: {metrics} needs both numeric and categorical or "
+        "boolean parameters."
+    ),
+    "metrics.not_applicable.region": (
+        "Not applicable: {metrics} compares the points with the whole search "
+        "space, so it is not shown when the quality is measured inside the "
+        "constraints or over the candidates."
+    ),
     "metrics.not_applicable.dimensions": (
         "Not applicable with fewer than two dimensions: {metrics}."
     ),
@@ -522,6 +531,23 @@ MESSAGES: Final[dict[str, str]] = {
         "intervals, and distances include only existing and selected points."
     ),
     "select.quality": "Quality of the existing and selected points together.",
+    "select.region.constraint": (
+        "Measured inside the region that satisfies the constraints: the "
+        "covering radius looks for empty gaps only there."
+    ),
+    "select.region.candidates": (
+        "Measured over the {n} candidate(s): the covering radius is the largest "
+        "distance from a candidate to its nearest point (exact)."
+    ),
+    "select.region.fraction": (
+        "About {percent}% of the search space satisfies the constraints (estimate)."
+    ),
+    "select.region.infeasible": (
+        "{n_infeasible} of the {n} evaluated points do not satisfy the "
+        "constraints. Selected points always do; existing points are used as "
+        "given."
+    ),
+    "select.region.feasible": "All evaluated points satisfy the constraints.",
     "select.download.selected": "Download selected points (CSV)",
     "select.download.indices": "Download selected indices (CSV)",
     "select.download.all": "Download existing and selected points (CSV)",

@@ -14,6 +14,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - `QualityReport.numeric_min_distance` measures spacing across numeric
   columns when a design also has categorical or boolean columns. Fixed-seed
   sampling outputs are unchanged.
+- GUI: the Constraints & Select tab measures quality inside the constraints
+  for a generated pool and over the uploaded candidates, and shows how many
+  evaluated points violate the constraints. Mixed spaces show and compare
+  `numeric_min_distance`.
 
 ## [0.4.1] - 2026-12-17
 

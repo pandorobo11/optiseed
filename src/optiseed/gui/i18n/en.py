@@ -539,6 +539,14 @@ MESSAGES: Final[dict[str, str]] = {
         "Measured over the {n} candidate(s): the covering radius is the largest "
         "distance from a candidate to its nearest point (exact)."
     ),
+    "select.region.pool": (
+        "The region that satisfies the constraints is too small for the usual "
+        "covering-radius check: none of the about one million fixed points it "
+        "tests satisfies the constraints, so the share of the search space "
+        "that satisfies them could not be estimated. The covering radius is "
+        "measured over the {n} generated candidate(s) instead, which all "
+        "satisfy the constraints."
+    ),
     "select.region.fraction": (
         "About {percent}% of the search space satisfies the constraints (estimate)."
     ),
@@ -548,6 +556,10 @@ MESSAGES: Final[dict[str, str]] = {
         "given."
     ),
     "select.region.feasible": "All evaluated points satisfy the constraints.",
+    "select.quality.failed": (
+        "The quality report could not be computed: {message} The selection "
+        "above is kept."
+    ),
     "select.download.selected": "Download selected points (CSV)",
     "select.download.indices": "Download selected indices (CSV)",
     "select.download.all": "Download existing and selected points (CSV)",

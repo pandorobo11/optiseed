@@ -318,7 +318,9 @@ point-count input.
   When candidates were generated with constraints, quality is measured inside
   the region that satisfies the constraints, with captions showing the estimated
   share of the space that satisfies them and whether any evaluated points do not
-  satisfy them. When candidates were uploaded, quality is measured over the
+  satisfy them. If that region is too small to estimate its share, a caption
+  says so and the covering radius is measured over the generated candidates
+  instead. When candidates were uploaded, quality is measured over the
   uploaded candidates (after any constraint filter), giving an exact covering
   radius over them. In both cases ``centered_discrepancy`` is marked **not
   applicable** because it compares the points with the whole search space.

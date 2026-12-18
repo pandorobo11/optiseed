@@ -1979,28 +1979,34 @@ def _select_region(result: selection.SelectResult) -> None:
 
     A constrained evaluation also shows the region's estimated share of the
     space and how many evaluated points violate the constraint; those
-    describe the region, not the quality of the points.
+    describe the region, not the quality of the points. A region too small
+    for the fixed probe points has no estimated share.
     """
     import streamlit as st
 
     report = result.report
+    n_infeasible = result.n_infeasible
     if result.region == "candidates":
         st.caption(t("select.region.candidates", n=result.n_candidates))
+    elif result.region == "pool":
+        st.caption(t("select.region.pool", n=result.n_candidates))
     elif result.region == "constraint":
         st.caption(t("select.region.constraint"))
-        fraction = report.region_fraction
-        if fraction is not None:  # always set by a constrained evaluation
-            st.caption(t("select.region.fraction", percent=f"{100 * fraction:.3g}"))
-        if report.n_infeasible:
-            st.caption(
-                t(
-                    "select.region.infeasible",
-                    n_infeasible=report.n_infeasible,
-                    n=report.n_samples,
-                )
+        if report is not None:  # always set when the constrained evaluation ran
+            n_infeasible = report.n_infeasible
+            fraction = report.region_fraction
+            if fraction is not None:  # always set by a constrained evaluation
+                st.caption(t("select.region.fraction", percent=f"{100 * fraction:.3g}"))
+    if n_infeasible:
+        st.caption(
+            t(
+                "select.region.infeasible",
+                n_infeasible=n_infeasible,
+                n=result.combined.n_samples,
             )
-        else:
-            st.caption(t("select.region.feasible"))
+        )
+    elif n_infeasible is not None:
+        st.caption(t("select.region.feasible"))
 
 
 def _show_selection(result: selection.SelectResult) -> None:
@@ -2066,12 +2072,15 @@ def _show_selection(result: selection.SelectResult) -> None:
     if chosen.n_existing:
         st.caption(t("select.quality"))
     _select_region(result)
-    _report(
-        result.report,
-        chosen.space,
-        key=f"{SELECT_PLOT_PREFIX}report",
-        region=result.region != "space",
-    )
+    if result.report is None:
+        st.warning(t("select.quality.failed", message=result.evaluation_error))
+    else:
+        _report(
+            result.report,
+            chosen.space,
+            key=f"{SELECT_PLOT_PREFIX}report",
+            region=result.region != "space",
+        )
 
     columns = st.columns(2 + bool(chosen.n_existing) + (pool is not None))
     columns[0].download_button(

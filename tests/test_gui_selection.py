@@ -500,3 +500,66 @@ def test_points_digest() -> None:
         GRID.reshape(3, 6)
     )
     assert candidates.points_digest(GRID.T) == candidates.points_digest(GRID.T.copy())
+
+
+def _failing_evaluation(
+    monkeypatch: pytest.MonkeyPatch, *, fallback_fails: bool
+) -> list[dict[str, object]]:
+    """Make constrained evaluations (and optionally all others) raise."""
+    original = api.evaluate_points
+    calls: list[dict[str, object]] = []
+
+    def evaluate(points: object, **kwargs: object) -> api.QualityReport:
+        calls.append(kwargs)
+        if kwargs.get("constraint") is not None or fallback_fails:
+            raise ValueError("expected at least one feasible probe, got none.")
+        return original(points, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(api, "evaluate_points", evaluate)
+    return calls
+
+
+def test_region_without_feasible_probes_falls_back_to_the_pool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _failing_evaluation(monkeypatch, fallback_fails=False)
+    existing = np.array([[2.0, 2.0], [0.0, 0.0]])  # the first violates a + b <= 2
+    request = _request(candidates=None, pool=_pool(), existing=existing)
+    result = selection.run_select(request)
+    assert len(calls) == 2
+    assert result.pool is not None
+    assert result.region == "pool"
+    assert result.n_infeasible == 1
+    assert result.evaluation_error == ""
+    expected = api.evaluate_points(
+        result.combined.points, space=SPACE, reference_points=result.pool.points
+    )
+    assert result.report == expected
+    assert result.selection == api.select(
+        result.pool.points, 3, space=SPACE, existing=existing
+    )
+
+
+def test_failed_fallback_keeps_the_selection(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _failing_evaluation(monkeypatch, fallback_fails=True)
+    result = selection.run_select(_request(candidates=None, pool=_pool()))
+    assert len(calls) == 2
+    assert result.report is None
+    assert result.region == "pool"
+    assert result.n_infeasible == 0
+    assert result.evaluation_error == "expected at least one feasible probe, got none."
+    assert result.pool is not None
+    assert result.selection == api.select(result.pool.points, 3, space=SPACE)
+    assert result.unselected.shape == (9, 2)
+
+
+def test_failed_unconstrained_evaluation_keeps_the_selection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _failing_evaluation(monkeypatch, fallback_fails=True)
+    result = selection.run_select(_request())
+    assert result.report is None
+    assert result.region == "candidates"
+    assert result.n_infeasible is None
+    assert result.evaluation_error.startswith("expected at least one")
+    assert result.selection == api.select(GRID, 3, space=SPACE)

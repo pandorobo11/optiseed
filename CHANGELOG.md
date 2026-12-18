@@ -18,6 +18,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
   for a generated pool and over the uploaded candidates, and shows how many
   evaluated points violate the constraints. Mixed spaces show and compare
   `numeric_min_distance`.
+- Manual documentation (English and Japanese) for evaluating points under
+  constraints or over reference points, `numeric_min_distance`, and the updated
+  GUI quality reports.
 
 ## [0.4.1] - 2026-12-17
 

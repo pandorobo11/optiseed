@@ -131,6 +131,52 @@ boolean mask:
    [[20.0, 1.0], [60.0, 3.0]]
    >>> chosen = optiseed.select(allowed, 1, space=space)
 
+.. _evaluating-constrained-points:
+
+Evaluating constrained points
+-----------------------------
+
+Evaluating constrained points over the whole search space is misleading:
+``covering_radius`` is dominated by the disallowed part of the space, and a
+design that ignores the constraint can look better. Pass either ``constraint``
+or ``reference_points`` to :func:`~optiseed.api.evaluate_points` (or
+:func:`~optiseed.api.evaluate`)—the two options are mutually exclusive:
+
+- **Pass** ``constraint`` (a text expression,
+  :class:`~optiseed.api.ConstraintExpression`, or callable, as in
+  :func:`~optiseed.api.feasible_candidates`) when points may lie anywhere in the
+  feasible region. ``covering_radius`` is estimated only inside that region,
+  ``region_fraction`` reports the estimated share of the search space that
+  satisfies the constraint, and ``n_infeasible`` counts how many evaluated
+  points violate it (for example, existing points measured before the constraint
+  was known).
+- **Pass** ``reference_points`` when only a finite list of experiments is
+  possible (such as a fixed grid, a supplier catalog, or a candidate pool).
+  ``covering_radius`` is then the exact largest distance from any reference
+  point to its nearest evaluated point.
+
+With either option, ``centered_discrepancy`` is ``None`` because it compares the
+points with the whole search space. ``min_distance``,
+``projection_2d_min_distance``, ``maxpro_criterion``, and
+``numeric_min_distance`` are unchanged (see :doc:`methods/metrics`).
+
+.. doctest::
+
+   >>> report = optiseed.evaluate_points(
+   ...     initial.points, space=space, constraint="x1 + 10*x2 <= 100"
+   ... )
+   >>> report.centered_discrepancy is None
+   True
+   >>> report.n_infeasible, round(report.region_fraction, 3)
+   (0, 0.812)
+   >>> round(report.covering_radius, 3)
+   0.324
+   >>> ref_report = optiseed.evaluate_points(
+   ...     initial.points, space=space, reference_points=pool.points
+   ... )
+   >>> round(ref_report.covering_radius, 3)
+   0.279
+
 GUI
 ---
 

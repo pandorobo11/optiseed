@@ -14,14 +14,14 @@ msgstr ""
 msgid "Quality metrics"
 msgstr "品質指標"
 
-msgid ":func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points` return a :class:`~optiseed.api.QualityReport` with five space-filling metrics. For continuous-only spaces, before computing any metric ``optiseed`` scales each dimension from its bounds to 0–1 normalized coordinates (called the unit cube in :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`), so the results do not depend on the units or scales of your parameters. Mixed spaces use per-column normalized differences instead (see :ref:`metrics-mixed-spaces` below)."
-msgstr ":func:`~optiseed.api.evaluate` と :func:`~optiseed.api.evaluate_points` は、5 つの空間充填品質指標をまとめた :class:`~optiseed.api.QualityReport` を返します。連続値のみの探索空間では、指標を計算する前に :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>` で各次元をその範囲から 0〜1 に正規化した座標へスケーリングするため、結果はパラメータの単位や大きさに左右されません。混合空間では、代わりに列ごとの正規化した差を使います（後述の :ref:`metrics-mixed-spaces` を参照）。"
+msgid ":func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points` return a :class:`~optiseed.api.QualityReport` with five core space-filling metrics, plus ``numeric_min_distance`` for spaces that mix numeric with categorical or boolean parameters, and region fields (``n_infeasible`` and ``region_fraction``) when evaluating under a constraint. For continuous-only spaces, before computing any metric ``optiseed`` scales each dimension from its bounds to 0–1 normalized coordinates (called the unit cube in :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`), so the results do not depend on the units or scales of your parameters. Mixed spaces use per-column normalized differences instead (see :ref:`metrics-mixed-spaces` below)."
+msgstr ":func:`~optiseed.api.evaluate` および :func:`~optiseed.api.evaluate_points` は、5 つの基本的な空間充填指標に加え、数値とカテゴリ・真偽値のパラメータが混在する空間向けの ``numeric_min_distance`` 、および制約下での評価時に範囲に関する項目（ ``n_infeasible`` と ``region_fraction`` ）を含む :class:`~optiseed.api.QualityReport` を返します。連続値のみの空間では、指標を計算する前に ``optiseed`` が各次元をその範囲から 0〜1 に正規化した座標（ :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>` では unit cube と呼ばれます）へ変換するため、結果はパラメータの単位やスケールに依存しません。混合空間では代わりに列ごとの正規化した差を使用します（後述の :ref:`metrics-mixed-spaces` を参照）。"
 
 msgid "Centered discrepancy (``centered_discrepancy``)"
 msgstr "中心化乖離度（ ``centered_discrepancy`` ）"
 
-msgid "Measures how far the points are from perfectly uniform across all dimensions and subspaces (Hickernell, 1998). **Lower is better.** Computed with ``scipy.stats.qmc.discrepancy(points, method=\"CD\")``. Returns ``None`` for mixed spaces (shown as **not applicable** in the GUI), because categorical and boolean columns have no numeric order and discrete columns are not compared against a continuous uniform distribution."
-msgstr "すべての次元と部分空間にわたり、点群が完全な一様分布からどれだけずれているかを測ります（Hickernell, 1998）。 **小さいほど良い指標です。** ``scipy.stats.qmc.discrepancy(points, method=\"CD\")`` で計算します。カテゴリ・真偽値の列には数値の大小がなく、離散値の列も連続の一様分布とは比べないため、混合空間では ``None`` を返します（GUI では **対象外** と表示されます）。"
+msgid "Measures how far the points are from perfectly uniform across all dimensions and subspaces (Hickernell, 1998). **Lower is better.** Computed with ``scipy.stats.qmc.discrepancy(points, method=\"CD\")``. Returns ``None`` for mixed spaces—because categorical and boolean columns have no numeric order and discrete columns are not compared against a continuous uniform distribution—and whenever ``constraint`` or ``reference_points`` is given, because it compares the points with the whole search space (shown as **not applicable** in the GUI)."
+msgstr "すべての次元と座標軸の組み合わせからなる部分空間にわたって、一様からのずれの大きさを測ります（Hickernell, 1998）。 **小さいほど良い指標です。** ``scipy.stats.qmc.discrepancy(points, method=\"CD\")`` で計算します。混合空間ではカテゴリ・真偽値の列に数値的な順序がなく、離散値の列も連続一様分布とは比較しないため ``None`` を返します。また、 ``constraint`` または ``reference_points`` を指定した場合も、点を探索空間全体と比べる指標のため ``None`` になります（GUI では **対象外** と表示されます）。"
 
 msgid "SciPy's ``\"CD\"`` returns the *squared* centered L2 discrepancy, and its scale depends on the number of dimensions. Only compare ``centered_discrepancy`` between point sets with the same dimension."
 msgstr "SciPy の ``\"CD\"`` は *二乗された* 中心化 L2 乖離度を返し、値のスケールは次元数によって変わります。 ``centered_discrepancy`` は必ず同じ次元数の点群どうしで比べてください。"
@@ -48,8 +48,8 @@ msgstr "直感的には、0〜1 に正規化した探索空間の中に中心を
 msgid "``optiseed`` computes a deterministic lower-bound estimate of the covering radius by checking distances from a fixed set of probe points in 0–1 normalized coordinates. The estimate is accurate in low dimensions (and exact whenever the farthest spot is a corner in low dimensions), but becomes less accurate as the number of dimensions grows because any finite probe set covers a high-dimensional space more sparsely. Only compare ``covering_radius`` between point sets of the same dimension."
 msgstr "``optiseed`` は、0〜1 に正規化した座標に置いた固定のプローブ点からの距離を調べることで、被覆半径の決定論的な下界推定値を計算します。低次元では高精度で、最遠点が角にある場合は厳密値と一致します。一方、高次元になるほど有限個のプローブ点では空間のカバーが疎になるため、精度が下がります。 ``covering_radius`` は必ず同じ次元数の点群どうしで比べてください。"
 
-msgid "Because the estimate is a deterministic lower bound based on fixed probe points, the true covering radius is always at least the reported value."
-msgstr "この推定値は固定プローブ点に基づく決定論的な下界であるため、真の被覆半径は常に報告値以上になります。"
+msgid "Because the estimate is a deterministic lower bound based on fixed probe points, the true covering radius is always at least the reported value. When ``constraint`` or ``reference_points`` is passed, ``covering_radius`` measures gaps only inside the feasible region or over the given reference points (see :ref:`metrics-constrained-regions` below)."
+msgstr "固定のプローブ点に基づく決定論的な下界推定値であるため、真の被覆半径は常に報告された値以上になります。 ``constraint`` または ``reference_points`` を渡した場合、 ``covering_radius`` は制約を満たす範囲の中、または指定した参照点に対してのみ空白の大きさを測ります（後述の :ref:`metrics-constrained-regions` を参照）。"
 
 msgid "Minimum distance over 2-D projections (``projection_2d_min_distance``)"
 msgstr "2 次元射影での最小距離（ ``projection_2d_min_distance`` ）"
@@ -62,6 +62,12 @@ msgstr "MaxPro 基準（ ``maxpro_criterion`` ）"
 
 msgid "A measure of how well points stay spread out across every combination of parameters (the criterion :math:`\\psi` from :doc:`maxpro`). **Lower is better.** In continuous-only spaces, returns ``inf`` if any two points share an exact coordinate in any dimension (in mixed spaces, only shared continuous coordinates produce ``inf``; see :ref:`metrics-mixed-spaces` below), and ``None`` for a single point."
 msgstr "どのパラメータの組み合わせで見ても点が重ならず広がっているかを測る指標（ :doc:`maxpro` の基準 :math:`\\psi` ）です。 **小さいほど良い指標です。** 連続値のみの空間では、いずれかの次元で 2 点がまったく同じ座標値を持つと ``inf`` になります（混合空間では連続値の座標が一致したときだけ ``inf`` になります。後述の :ref:`metrics-mixed-spaces` を参照）。点が 1 つしかないときは ``None`` を返します。"
+
+msgid "Numeric minimum distance (``numeric_min_distance``)"
+msgstr "数値パラメータでの最小距離（ ``numeric_min_distance`` ）"
+
+msgid "For mixed spaces that have both numeric (``Continuous``, ``Integer``, ``Discrete``) and categorical or boolean parameters, the smallest Euclidean distance between any two points using the normalized numeric columns alone. **Higher is better.** Because the mixed ``min_distance`` adds ``1`` for every label mismatch, two points with the same numeric values but different labels look far apart; ``numeric_min_distance`` reveals such numeric repeats. Returns ``None`` when the space does not have both numeric and categorical or boolean parameters, or when there is only a single point."
+msgstr "数値パラメータ（ ``Continuous`` 、 ``Integer`` 、 ``Discrete`` ）とカテゴリ・真偽値パラメータの両方を含む混合空間において、正規化した数値列だけを使って計算した 2 点間の最小ユークリッド距離です。 **大きいほど良い指標です。** 混合空間の ``min_distance`` ではラベルが異なるたびに ``1`` が加算されるため、数値は同じでもラベルが異なる 2 点が遠く離れて見えます。 ``numeric_min_distance`` を使うと、こうした数値の重複を確認できます。数値パラメータとカテゴリ・真偽値パラメータの両方を持たない空間、または点が 1 つしかない場合は ``None`` を返します。"
 
 msgid "Example"
 msgstr "使用例"
@@ -90,6 +96,9 @@ msgstr "``centered_discrepancy`` は常に ``None`` になります（GUI では
 msgid "``min_distance`` and ``projection_2d_min_distance`` use :math:`D_{ij}` (over all columns and over every column pair, respectively)."
 msgstr "``min_distance`` と ``projection_2d_min_distance`` は :math:`D_{ij}` を使用します（それぞれ全列およびすべての 2 列の組について計算します）。"
 
+msgid "``numeric_min_distance`` uses only the numeric columns when the space also contains categorical or boolean columns (``None`` otherwise, or for a single point)."
+msgstr "``numeric_min_distance`` は、探索空間にカテゴリ・真偽値の列も含まれるときに数値列だけを使って計算します（それ以外の場合、または点が 1 つしかない場合は ``None`` ）。"
+
 msgid "``covering_radius`` is the largest nearest-neighbor mixed distance :math:`D` from the probe points. When every column is non-continuous and there are at most ``16384`` total combinations, ``optiseed`` checks every combination for an exact covering radius; otherwise it uses 16,384 probe points (a deterministic lower bound)."
 msgstr "``covering_radius`` はプローブ点から最も近い点までの混合距離 :math:`D` の最大値です。すべての列が連続値以外で組み合わせの総数が ``16384`` 以下の場合は全組み合わせを調べて厳密な被覆半径を求め、それ以外の場合は 16,384 個のプローブ点を使います（決定論的な下界）。"
 
@@ -105,6 +114,27 @@ msgstr ""
 
 msgid "with :math:`a_k = 0` for :class:`~optiseed.api.Continuous`, :math:`a_k = 1 / m_k` for :class:`~optiseed.api.Integer` and :class:`~optiseed.api.Discrete` (:math:`m_k` declared levels), and :math:`a_k = 1 / L_k` for :class:`~optiseed.api.Categorical` (:math:`L_k` declared labels) and :class:`~optiseed.api.Boolean` (:math:`L_k = 2`). Sharing a continuous coordinate still produces ``inf``, whereas sharing an integer, discrete, categorical, or boolean level incurs a finite penalty based on the number of levels."
 msgstr "ここで、 :class:`~optiseed.api.Continuous` では :math:`a_k = 0` 、 :class:`~optiseed.api.Integer` と :class:`~optiseed.api.Discrete` では :math:`a_k = 1 / m_k` （ :math:`m_k` は宣言された水準数）、 :class:`~optiseed.api.Categorical` （ :math:`L_k` 個の宣言ラベル）と :class:`~optiseed.api.Boolean` （ :math:`L_k = 2` ）では :math:`a_k = 1 / L_k` です。連続値の座標が一致すると従来どおり ``inf`` になりますが、整数・離散値・カテゴリ・真偽値の水準が一致した場合は水準数に基づく有限のペナルティが与えられます。"
+
+msgid "Constrained regions and reference points"
+msgstr "制約を満たす範囲と参照点"
+
+msgid "Pass ``constraint`` or ``reference_points`` to :func:`~optiseed.api.evaluate` or :func:`~optiseed.api.evaluate_points` when only part of the search space is allowed (see :ref:`evaluating-constrained-points`). The two options are mutually exclusive:"
+msgstr "探索空間の一部だけが許容される場合は、 :func:`~optiseed.api.evaluate` または :func:`~optiseed.api.evaluate_points` に ``constraint`` または ``reference_points`` を渡します（ :ref:`evaluating-constrained-points` を参照）。この 2 つのオプションは同時に指定できません。"
+
+msgid "**With** ``constraint`` (a text expression, :class:`~optiseed.api.ConstraintExpression`, or callable): ``optiseed`` filters its probe points to the feasible region (using up to 16,384 feasible probes from up to ``2**20`` tested probes, plus feasible corners for continuous boxes of at most 10 dimensions; finite spaces of at most 16,384 combinations are enumerated exactly). ``covering_radius`` is measured only inside that region, and ``centered_discrepancy`` is ``None``. Two extra fields describe the region:"
+msgstr "``constraint`` **を指定した場合** （制約式、 :class:`~optiseed.api.ConstraintExpression` 、または呼び出し可能オブジェクト）: ``optiseed`` はプローブ点を制約を満たす範囲に絞り込みます（最大 ``2**20`` 個のプローブ点を調べて制約を満たすプローブ点を最大 16,384 個使用し、10 次元以下の連続空間では制約を満たす角も加えます。組み合わせの総数が 16,384 以下の有限空間は全組み合わせを厳密に列挙します）。 ``covering_radius`` はその範囲の中だけで測定され、 ``centered_discrepancy`` は ``None`` になります。範囲を表す 2 つの項目が追加で設定されます。"
+
+msgid "``n_infeasible``: how many evaluated points violate the constraint (all evaluated points still contribute to distances)."
+msgstr "``n_infeasible``: 評価した点のうち制約を満たさない点の数（距離の計算には評価したすべての点が使われます）。"
+
+msgid "``region_fraction``: the estimated share of the search space that satisfies the constraint (exact for enumerated finite spaces)."
+msgstr "``region_fraction``: 探索空間のうち制約を満たす割合の推定値（全組み合わせを列挙した有限空間では厳密な値）。"
+
+msgid "**With** ``reference_points`` (a finite array of points in ``space``): ``covering_radius`` is the exact largest distance from any reference point to its nearest evaluated point, ``centered_discrepancy`` is ``None``, and ``n_infeasible`` and ``region_fraction`` are ``None``."
+msgstr "``reference_points`` **を指定した場合** （ ``space`` 内の有限個の点の配列）: ``covering_radius`` は各参照点から最も近い評価点までの距離の最大値（厳密な値）になり、 ``centered_discrepancy`` 、 ``n_infeasible`` 、 ``region_fraction`` はいずれも ``None`` になります。"
+
+msgid "Without ``constraint``, both ``n_infeasible`` and ``region_fraction`` are ``None``. With either option, ``min_distance``, ``projection_2d_min_distance``, ``maxpro_criterion``, and ``numeric_min_distance`` are unchanged because they depend only on distances between the evaluated points."
+msgstr "``constraint`` を指定しない場合、 ``n_infeasible`` と ``region_fraction`` はどちらも ``None`` です。どちらのオプションを指定しても、 ``min_distance`` 、 ``projection_2d_min_distance`` 、 ``maxpro_criterion`` 、 ``numeric_min_distance`` は評価した点どうしの距離だけに依存するため変わりません。"
 
 msgid "References"
 msgstr "参考文献"

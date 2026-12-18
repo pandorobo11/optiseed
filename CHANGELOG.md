@@ -13,10 +13,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
   reports acceptance among the candidates actually tested in that box.
   Fixed-seed pools change when linear constraints tighten the box. They
   stay unchanged for callables, expressions without usable linear rows,
-  unchanged bounds, and fully finite spaces.
+  unchanged bounds, and fully finite spaces. If any linear solve fails,
+  sampling uses the full bounds. If the solver reports infeasibility and
+  sampling exhausts the budget, the error includes a hint about the linear
+  constraints.
 - The English and Japanese manuals document automatic search-range narrowing
-  for linear inequalities, the meaning of `feasible_fraction`, and immediate
-  errors for impossible linear constraints.
+  for linear inequalities, the meaning of `feasible_fraction`, and the
+  fallback to full bounds when a linear solve fails.
 
 ## [0.4.1] - 2026-12-17
 

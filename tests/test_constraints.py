@@ -275,11 +275,14 @@ def test_affine_rows_in_original_coordinates() -> None:
         "a/b < 1",
         "a/0 < 1",
         "a < 1e999",
+        "1e-200 * (1e-120 * a) * 1e300 <= 0",
+        "1e-200 * (1e-200 * a) <= 0",
+        "1e-200 * a <= 1e200 * b",
         "a + sin(b) < 1",
         "a * (b - b) < 2",
     ],
 )
-def test_skip_whole_non_linear_line(line: str) -> None:
+def test_skip_whole_unusable_line(line: str) -> None:
     a, b = api.parse_constraint(f"{line}\nb > 1", SPACE)._linear_rows()
     np.testing.assert_array_equal(a, [[0, -1]])
     np.testing.assert_array_equal(b, [-1])
@@ -368,9 +371,48 @@ def test_mixed_relaxation() -> None:
 @pytest.mark.parametrize("text", ["a > 5", "a+b<=2\na+b>=3", "2 < 1"])
 def test_linear_infeasible(text: str) -> None:
     with pytest.raises(
-        ValueError, match="linear constraints have no solution inside the bounds"
+        ValueError,
+        match=r"got 0 from 32 candidates.*appear to have no solution inside the bounds",
     ):
-        api.feasible_candidates(SPACE, text, 1, seed=0)
+        api.feasible_candidates(SPACE, text, 1, seed=0, config=api.FeasibleConfig(32))
+
+
+def test_presolve_infeasibility_does_not_reject_feasible_pool() -> None:
+    space = api.Space.from_parameters(
+        (
+            api.Integer("x0", 0, 2),
+            api.Integer("x1", 0, 2),
+            api.Continuous("z", 0, 1),
+        )
+    )
+    expr = api.parse_constraint("x1 <= 1 + 2e-9*(x0-1)\nx0 <= x1\nx0+x1 >= 2", space)
+    assert expr([[1, 1, 0.5]])[0]
+    pool = api.feasible_candidates(space, expr, 10, seed=42)
+    full = api.feasible_candidates(space, lambda x: expr(x), 10, seed=42)
+    np.testing.assert_array_equal(pool.points, full.points)
+    assert pool.n_evaluated == full.n_evaluated
+    assert pool.n_accepted == full.n_accepted
+
+
+def test_mixed_infeasible_hint_after_budget_exhaustion() -> None:
+    space = api.Space.from_parameters(
+        (api.Integer("n", 0, 2), api.Continuous("z", 0, 1))
+    )
+    with pytest.raises(
+        ValueError, match=r"evaluated 32.*budget exhausted.*appear to have no solution"
+    ):
+        api.feasible_candidates(
+            space, "n > 3", 1, seed=42, config=api.FeasibleConfig(32)
+        )
+
+
+def test_subnormal_coefficient_preserves_full_box() -> None:
+    space = api.Space(np.array([[0.0, 1.0]]))
+    expr = api.parse_constraint("1e-323*x0 <= 0", space)
+    assert expr([[0.1]])[0]
+    pool = api.feasible_candidates(space, expr, 10, seed=42)
+    full = api.feasible_candidates(space, lambda x: expr(x), 10, seed=42)
+    np.testing.assert_array_equal(pool.points, full.points)
 
 
 def test_cancellation_does_not_cut_off_feasible_points() -> None:

@@ -24,14 +24,15 @@ from optiseed.core.space import Continuous, Space
 from optiseed.core.validation import validate_positive_int
 
 type _Array = npt.NDArray[np.float64]
+type _Box = tuple[_Array, _Array]
 
 
-def _sampling_box(constraint: ConstraintExpression) -> tuple[_Array, _Array] | None:
-    """Bound continuous coordinates in unit space, relaxing numeric levels."""
+def _sampling_box(constraint: ConstraintExpression) -> tuple[_Box | None, str]:
+    """Return optional unit bounds and a hint for budget exhaustion."""
     space = constraint.space
     a, b = constraint._linear_rows(relax_roundoff=True)
     if not len(b):
-        return None
+        return None, ""
     lower, upper = space.bounds.T
     # Use unit variables and scale each row so HiGHS tolerances are
     # independent of the declared units. Unused columns need no solves.
@@ -43,7 +44,7 @@ def _sampling_box(constraint: ConstraintExpression) -> tuple[_Array, _Array] | N
         matrix /= scale[:, None]
         rhs /= scale
     if not (np.isfinite(matrix).all() and np.isfinite(rhs).all()):
-        return None
+        return None, ""
     # HiGHS can drop tiny coefficients. Relax them explicitly using
     # min(a_j * u_j) = min(a_j, 0) for u_j in [0, 1].
     tiny = np.abs(matrix) <= 1e-9
@@ -71,13 +72,16 @@ def _sampling_box(constraint: ConstraintExpression) -> tuple[_Array, _Array] | N
                     "dual_feasibility_tolerance": 1e-9,
                 },
             )
-            if result.status == 2:
-                raise ValueError(
-                    "expected feasible points, got none: linear constraints "
-                    "have no solution inside the bounds"
-                )
+            # Presolve can report infeasibility even for a feasible system.
+            # Discard all partial bounds and let the predicate decide.
             if not result.success:
-                return None
+                hint = (
+                    " The linear constraint lines appear to have no solution "
+                    "inside the bounds."
+                    if result.status == 2
+                    else ""
+                )
+                return None, hint
             checked = True
             # For y <= 0, y @ rhs + min((c - y @ A) @ u) is a lower
             # bound even with imperfect dual feasibility. Pad outwards by
@@ -91,8 +95,8 @@ def _sampling_box(constraint: ConstraintExpression) -> tuple[_Array, _Array] | N
                 hi[k] = min(1, -bound)
         objective[k] = 0
     if np.any(lo >= hi) or (not lo.any() and np.all(hi == 1)):
-        return None
-    return lo, hi - lo
+        return None, ""
+    return (lo, hi - lo), ""
 
 
 def feasible_candidates(
@@ -113,7 +117,9 @@ def feasible_candidates(
 
     Linear inequalities in parsed expressions can tighten the Sobol'
     sampling box along continuous axes. The original predicate still tests
-    every candidate. Callables always use the declared bounds.
+    every candidate. If any linear solve fails, sampling uses the declared
+    bounds, as it always does for callables. A solver report of infeasibility
+    adds a hint only if sampling exhausts the evaluation budget.
 
     Parameters
     ----------
@@ -143,8 +149,7 @@ def feasible_candidates(
     Raises
     ------
     ValueError
-        If any input is invalid, the linear relaxation is infeasible, or
-        the evaluation budget is reached before
+        If any input is invalid or the evaluation budget is reached before
         ``n_feasible`` feasible points are found.
 
     Examples
@@ -185,10 +190,10 @@ def feasible_candidates(
     effective = resolve_seed(seed)
     rng = make_generator(effective)
     size_limit = capacity(space) if space._mixed else None
-    box = (
+    box, solver_hint = (
         _sampling_box(constraint)
         if size_limit is None and isinstance(constraint, ConstraintExpression)
-        else None
+        else (None, "")
     )
     budget = (
         min(size_limit, config.max_candidates)
@@ -261,15 +266,17 @@ def feasible_candidates(
                 "The finite space is exhausted. "
                 f"{capacity_description(space, size_limit)} {hint}"
             )
+        suffix = f".{solver_hint}" if solver_hint else ""
         raise ValueError(
             f"expected {target} feasible points, evaluated {evaluated}, "
-            f"accepted {accepted}, unique {collected}: evaluation budget exhausted"
+            f"accepted {accepted}, unique {collected}: "
+            f"evaluation budget exhausted{suffix}"
         )
     raise ValueError(
         f"expected {target} feasible points, got {accepted} from {evaluated} "
         f"candidates "
         f"(feasible fraction {accepted / evaluated:.6g}). Increase max_candidates, "
-        "reduce n_feasible or relax the constraint."
+        f"reduce n_feasible or relax the constraint.{solver_hint}"
     )
 
 

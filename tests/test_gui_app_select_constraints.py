@@ -327,11 +327,16 @@ def test_unsatisfiable_constraint_reports_the_library_error() -> None:
 def test_unsatisfiable_linear_constraint_reports_the_library_error() -> None:
     app = _app()
     _constrain(app, "width > 6")
+    app.number_input(key="select:max_candidates").set_value(256).run()
     app.button(key="select_run").click().run()
     assert not app.exception
     errors = _errors(app)
     assert len(errors) == 1
-    assert "linear constraints have no solution inside the bounds" in errors[0]
+    assert "expected 40 feasible points, got 0 from 256 candidates" in errors[0]
+    assert (
+        "linear constraint lines appear to have no solution inside the bounds"
+        in errors[0]
+    )
     assert "select_result" not in app.session_state
 
 

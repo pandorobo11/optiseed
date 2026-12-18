@@ -93,6 +93,20 @@ class _Affine:
         return abs(float(self.values[-1])) if self.scale is None else self.scale
 
 
+def _safe_scale(values: _Points, magnitude: float) -> bool:
+    # Relative roundoff padding assumes normal arithmetic. Leave room for
+    # an epsilon-sized perturbation even after scaling by the largest term.
+    absolute = np.abs(values)
+    minimum = np.finfo(float).tiny / np.finfo(float).eps
+    floor = minimum * max(1.0, float(absolute.max()))
+    return bool(
+        np.isfinite(absolute).all()
+        and np.all((absolute == 0) | (absolute >= floor))
+        and np.isfinite(magnitude)
+        and (magnitude == 0 or magnitude >= minimum)
+    )
+
+
 class _Line:
     def __init__(self, number: int, source: str, space: Space) -> None:
         self.number = number
@@ -149,8 +163,12 @@ class _Line:
         except (ValueError, RecursionError, OverflowError):
             self.error(0, "invalid or excessively nested expression")
         condition = self.build(root, boolean=True)
-        with np.errstate(all="ignore"):
-            rows = self.linear_rows(root)
+        try:
+            with np.errstate(all="ignore", under="raise"):
+                rows = self.linear_rows(root)
+        except FloatingPointError:
+            # A coefficient can underflow all the way to zero.
+            rows = None
         return condition, rows or []
 
     def linear_rows(self, node: ast.expr) -> list[_Affine] | None:
@@ -173,7 +191,7 @@ class _Line:
             row = left.values - right.values
             if isinstance(op, (ast.Gt, ast.GtE)):
                 row = -row
-            if not np.isfinite(row).all():
+            if not _safe_scale(row, left.magnitude + right.magnitude):
                 return None
             rows.append(_Affine(row, left.magnitude + right.magnitude))
             left = right
@@ -181,6 +199,12 @@ class _Line:
 
     def affine(self, node: ast.expr) -> _Affine | None:
         """Reduce a validated arithmetic subtree to coefficients and an offset."""
+        part = self._reduce(node)
+        if part is None or not _safe_scale(part.values, part.magnitude):
+            return None
+        return part
+
+    def _reduce(self, node: ast.expr) -> _Affine | None:
         if isinstance(node, ast.UnaryOp):
             operand = self.affine(node.operand)
             if operand is None or isinstance(node.op, ast.UAdd):

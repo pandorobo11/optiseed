@@ -1054,7 +1054,10 @@ def histogram_records(
     log-normalized coordinate for a continuous dimension on a log scale, so
     the real edges grow geometrically). A point with unit-cube
     coordinate ``u`` falls into bin ``min(floor(u * n_bins), n_bins - 1)``,
-    so the last bin is closed. Each non-empty (bin, role) pair gives one bar;
+    so the last bin is closed. On a log scale the real value is compared
+    with the real edges instead, so a point on a shown edge falls into the
+    bin above it whatever the rounding of the log normalization. Each
+    non-empty (bin, role) pair gives one bar;
     bars of the same bin are stacked in order of first appearance of the role.
 
     Parameters
@@ -1751,6 +1754,15 @@ def _bin_indices(
     design: PointSet, dimension: int, n_bins: int, *, unit_cube: bool = True
 ) -> npt.NDArray[np.intp]:
     parameter = design.space.parameters[dimension]
+    if dimension in _log_dimensions(design.space):
+        # Compare real values with the real edges shown to users: normalizing
+        # a value back to the log coordinate can round a point that lies on
+        # an edge (such as unit coordinate 0.75) just below it. The strata of
+        # a continuous dimension are the same in both coordinates.
+        edges = np.asarray(_log_edges(design.space, dimension, n_bins))
+        values = np.asarray(design.points, dtype=np.float64)[:, dimension]
+        bins = np.searchsorted(edges, values, side="right") - 1
+        return np.clip(bins, 0, n_bins - 1).astype(np.intp)
     if unit_cube or isinstance(parameter, api.Continuous):
         unit = design.space.to_unit_cube(design.points)[:, dimension]
     else:

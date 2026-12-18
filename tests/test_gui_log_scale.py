@@ -315,6 +315,81 @@ def test_log_histogram_edges_are_exact_for_close_bounds() -> None:
     assert np.allclose([r["start"] for r in records], expected, rtol=1e-12)
 
 
+LOG_ONLY = api.Space.from_parameters((LOG,))
+
+
+def _edge_designs() -> list[api.Design]:
+    # Unscrambled Sobol' points lie on the bin edges (unit coordinates j / 8,
+    # whose log normalization can round just below the edge, such as 0.75 to
+    # 0.7499999999999999); Latin hypercube points lie inside the strata.
+    sobol = api.SobolConfig(scramble=False)
+    return [
+        api.sample(8, LOG_ONLY, "sobol", config=sobol, seed=0),
+        api.sample(8, SPACE, "sobol", config=sobol, seed=0),
+        api.sample(8, LOG_ONLY, "lhs", seed=0),
+        api.sample(8, SPACE, "lhs", seed=0),
+    ]
+
+
+@pytest.mark.parametrize("unit_cube", [False, True])
+@pytest.mark.parametrize("n_bins", [4, 8])
+@pytest.mark.parametrize("index", range(4))
+def test_log_histogram_counts_points_on_edges_in_the_bin_above(
+    index: int, n_bins: int, unit_cube: bool
+) -> None:
+    design = _edge_designs()[index]
+    records = charts.histogram_records(design, 0, n_bins, unit_cube=unit_cube)
+    assert [r["count"] for r in records] == [8 // n_bins] * n_bins
+    # Each bar holds the points in [start, end) of the shown real edges.
+    real = charts.histogram_records(design, 0, n_bins)
+    values = design.points[:, 0]
+    for b, record in enumerate(real):
+        start, end = float(record["start"]), float(record["end"])
+        inside = (values >= start) & ((values < end) | (b == n_bins - 1))
+        assert np.count_nonzero(inside) == record["count"]
+
+
+def test_log_histogram_regression_of_the_unscrambled_sobol_edge_point() -> None:
+    design = _edge_designs()[0]
+    # Before the fix, the point at unit coordinate 0.75 (normalized back to
+    # 0.7499999999999999) fell into the third bin: [2, 2, 3, 1].
+    records = charts.histogram_records(design, 0, 4)
+    assert [r["count"] for r in records] == [2, 2, 2, 2]
+
+
+@pytest.mark.parametrize("unit_cube", [False, True])
+@pytest.mark.parametrize("index", range(4))
+def test_log_strata_table_counts_points_on_edges_in_the_stratum_above(
+    index: int, unit_cube: bool
+) -> None:
+    table = charts.strata_table(_edge_designs()[index], [0], unit_cube=unit_cube)
+    assert (table["one point"], table["empty"], table["several points"]) == (
+        [8],
+        [0],
+        [0],
+    )
+
+
+def test_log_strata_table_counts_roles_on_edges() -> None:
+    design = _edge_designs()[0]
+    roles = ["existing"] * 4 + ["new"] * 4
+    table = charts.strata_table(design, [0], roles=roles)
+    assert table["one point"] == [8]
+    assert table["with existing"] == [4] and table["with new"] == [4]
+
+
+@pytest.mark.parametrize("unit_cube", [False, True])
+def test_log_comparison_histograms_count_edges_in_the_bin_above(
+    unit_cube: bool,
+) -> None:
+    sobol = api.SobolConfig(scramble=False)
+    design = api.sample(16, LOG_ONLY, "sobol", config=sobol, seed=0)
+    spec = charts.comparison_spec([design, design], (0,), unit_cube=unit_cube)
+    for panel in spec["vconcat"][0]["hconcat"]:
+        counts = [r["count"] for r in panel["data"]["values"]]
+        assert len(set(counts)) == 1 and sum(counts) == 16
+
+
 def test_comparison_uses_log_axes() -> None:
     designs = [api.sample(8, SPACE, method, seed=0) for method in ("lhs", "sobol")]
     log_scale = {"type": "log", "domain": [1e4, 1e8], "nice": False}

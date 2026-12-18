@@ -198,7 +198,9 @@ def test_small_nonzero_feasible_fraction_not_rounded_to_zero() -> None:
     app = _app(seed="42")
     set_bounds(app, "x0, 0, 1")
     app.number_input(key="select:n").set_value(1).run()
-    _constrain(app, "x0 < 0.0001")
+    # A product of columns is not a linear row, so the sampling box stays the
+    # whole range and the acceptance fraction stays tiny.
+    _constrain(app, "x0 * x0 < 0.00000001")
     result = _select(app)
     assert result.pool is not None
     assert 0 < result.pool.feasible_fraction < 0.0005
@@ -312,6 +314,18 @@ def test_invalid_constraint_blocks_select() -> None:
 
 def test_unsatisfiable_constraint_reports_the_library_error() -> None:
     app = _app()
+    _constrain(app, "width * width > 36")
+    app.number_input(key="select:max_candidates").set_value(256).run()
+    app.button(key="select_run").click().run()
+    assert not app.exception
+    errors = _errors(app)
+    assert len(errors) == 1
+    assert "expected 40 feasible points, got 0 from 256 candidates" in errors[0]
+    assert "select_result" not in app.session_state
+
+
+def test_unsatisfiable_linear_constraint_reports_the_library_error() -> None:
+    app = _app()
     _constrain(app, "width > 6")
     app.number_input(key="select:max_candidates").set_value(256).run()
     app.button(key="select_run").click().run()
@@ -319,6 +333,10 @@ def test_unsatisfiable_constraint_reports_the_library_error() -> None:
     errors = _errors(app)
     assert len(errors) == 1
     assert "expected 40 feasible points, got 0 from 256 candidates" in errors[0]
+    assert (
+        "linear constraint lines appear to have no solution inside the bounds"
+        in errors[0]
+    )
     assert "select_result" not in app.session_state
 
 

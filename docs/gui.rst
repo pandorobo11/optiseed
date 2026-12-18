@@ -306,8 +306,9 @@ point-count input.
 **What you see in the results:**
 
 - A summary line (including the pool seed when candidates were generated, and
-  the feasible fraction when constraints were also given) and the table of
-  selected points in selection order with each point's 0-based ``index``.
+  the feasible fraction among tested candidates when constraints were also
+  given; see :doc:`constraints`) and the table of selected points in selection
+  order with each point's 0-based ``index``.
 - **Distribution**: scatter plots with selected points as red circles (and
   existing points as hollow blue squares, if any) over unselected candidates as
   faint gray dots, plus nearest-neighbor distances when there are at least two

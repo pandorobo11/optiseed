@@ -251,8 +251,8 @@ msgstr "必要に応じて **既存の点** （任意）を入力またはアッ
 msgid "Set **Number of points to select**, pick a **Criterion** (``maximin`` or ``maxpro``), and press **Select**."
 msgstr "**選択する点の数** を設定し、 **基準** （ ``maximin`` または ``maxpro`` ）を選んで **選択** を押します。"
 
-msgid "A summary line (including the pool seed when candidates were generated, and the feasible fraction when constraints were also given) and the table of selected points in selection order with each point's 0-based ``index``."
-msgstr "結果の概要（候補点を生成した場合は候補プールのシード、さらに制約を指定した場合は制約を満たした割合を含みます）と、選択した順に並び 0 始まりの ``index`` が付いた選択した点の表。"
+msgid "A summary line (including the pool seed when candidates were generated, and the feasible fraction among tested candidates when constraints were also given; see :doc:`constraints`) and the table of selected points in selection order with each point's 0-based ``index``."
+msgstr "結果の概要（候補点を生成した場合は候補プールのシード、さらに制約を指定した場合は試した候補点のうち制約を満たした割合を含みます。 :doc:`constraints` を参照）と、選択した順に並び 0 始まりの ``index`` が付いた選択した点の表。"
 
 msgid "**Distribution**: scatter plots with selected points as red circles (and existing points as hollow blue squares, if any) over unselected candidates as faint gray dots, plus nearest-neighbor distances when there are at least two existing and selected points in total."
 msgstr "**分布**: 未選択の候補点を薄い灰色の点として背景に置き、選択した点を赤い丸（既存の点がある場合は白抜きの青い四角）で重ねた散布図と、既存の点と選択した点が合わせて 2 点以上ある場合は最も近い点までの距離のヒストグラム。"

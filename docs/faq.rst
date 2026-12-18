@@ -27,6 +27,9 @@ points.
 
 Try one or more of the following:
 
+- **Use linear inequalities where possible:** for text constraints,
+  ``optiseed`` automatically narrows the search range of continuous parameters
+  using linear inequality lines.
 - **Raise the limit:** in Python, pass
   ``config=optiseed.FeasibleConfig(max_candidates=...)``; in the GUI
   **Constraints & Select** tab, open **Search limit** and increase **Maximum
@@ -36,8 +39,10 @@ Try one or more of the following:
   GUI.
 - **Relax the constraint** if the feasible region is too narrow or empty.
 
-If every parameter is non-continuous and the error reports that the finite
-space is exhausted, every combination has already been tested, so raising
+If no tested point satisfied the constraint and the error adds that the linear
+constraint lines appear to have no solution inside the bounds, check those
+lines first: they most likely contradict each other or the bounds. If the error
+reports that a finite space of non-continuous parameters is exhausted, raising
 ``max_candidates`` will not help; lower the requested count or relax the
 constraint instead. See :doc:`constraints`.
 

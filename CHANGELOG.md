@@ -14,6 +14,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
   Fixed-seed pools change when linear constraints tighten the box. They
   stay unchanged for callables, expressions without usable linear rows,
   unchanged bounds, and fully finite spaces.
+- The English and Japanese manuals document automatic search-range narrowing
+  for linear inequalities, the meaning of `feasible_fraction`, and immediate
+  errors for impossible linear constraints.
 
 ## [0.4.1] - 2026-12-17
 

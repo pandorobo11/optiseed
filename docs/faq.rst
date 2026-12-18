@@ -27,6 +27,9 @@ points.
 
 Try one or more of the following:
 
+- **Use linear inequalities where possible:** for text constraints,
+  ``optiseed`` automatically narrows the search range of continuous parameters
+  using linear inequality lines.
 - **Raise the limit:** in Python, pass
   ``config=optiseed.FeasibleConfig(max_candidates=...)``; in the GUI
   **Constraints & Select** tab, open **Search limit** and increase **Maximum
@@ -36,10 +39,10 @@ Try one or more of the following:
   GUI.
 - **Relax the constraint** if the feasible region is too narrow or empty.
 
-If every parameter is non-continuous and the error reports that the finite
-space is exhausted, every combination has already been tested, so raising
-``max_candidates`` will not help; lower the requested count or relax the
-constraint instead. See :doc:`constraints`.
+If the error reports that the linear constraints have no solution inside the
+bounds, or that a finite space of non-continuous parameters is exhausted,
+raising ``max_candidates`` will not help; relax the constraint (or lower the
+requested count in a finite space) instead. See :doc:`constraints`.
 
 MaxPro is slow on a large design—how can I speed it up?
 -------------------------------------------------------

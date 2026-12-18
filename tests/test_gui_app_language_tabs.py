@@ -384,8 +384,7 @@ def test_select_tab_generated_in_japanese() -> None:
     assert constraints.label == "制約（任意）"
     assert constraints.help.startswith("1 行に 1 条件を入力します")
     assert constraints.placeholder == (
-        "width + height <= 150\n# 1 行に 1 条件。すべての行を満たす必要があります。"
-        "数値パラメータどうしの線形の等式は == で書けます"
+        "width + height <= 150\n# 1 行に 1 条件。すべての行を満たす必要があります"
     )
     assert app.number_input(key="select:n").label == "選択する点の数"
     assert app.number_input(key="select:ratio").label == (

@@ -27,8 +27,7 @@ class FeasibleConfig:
     sampler : {"auto", "rejection", "hit-and-run"}, optional
         By default try rejection first, then fill any shortfall with a fresh
         budget for hit-and-run on linear-scale continuous spaces with text
-        constraints. Numeric equalities require hit-and-run and bypass
-        rejection. Internal chain transitions are not candidate tests.
+        constraints. Internal chain transitions are not candidate tests.
 
     Examples
     --------

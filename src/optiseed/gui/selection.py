@@ -52,7 +52,7 @@ CRITERION_HELP: Final[dict[str, str]] = {
 }
 """One-line description of each selection criterion."""
 
-Region = Literal["space", "constraint", "candidates", "pool", "equality"]
+Region = Literal["space", "constraint", "candidates", "pool"]
 """Region over which :func:`run_select` evaluates the combined points.
 
 ``"space"``: the whole search space (the default evaluation);
@@ -61,14 +61,7 @@ generated pool; ``"candidates"``: the uploaded candidates that pass the
 constraint (the finite set of points that could be chosen); ``"pool"``: the
 generated candidates, when the constrained region is too small for the fixed
 probe points of :func:`optiseed.api.evaluate_points` (none of them satisfies
-the constraint); ``"equality"``: the generated candidates, when the
-constraint has a numeric equality (its region is a lower-dimensional set,
-which :func:`optiseed.api.evaluate_points` does not probe).
-"""
-
-EQUALITY_ERROR: Final[str] = "expected a region with positive volume"
-"""Start of the error :func:`optiseed.api.evaluate_points` raises at once,
-before testing any probe point, for a ``constraint`` with a numeric equality.
+the constraint).
 """
 
 
@@ -292,11 +285,11 @@ class SelectResult:
     n_uploaded : int or None, default None
         Number of uploaded candidates before the constraint filtered them,
         or ``None`` without a filter.
-    region : {"space", "constraint", "candidates", "pool", "equality"}, default "space"
+    region : {"space", "constraint", "candidates", "pool"}, default "space"
         Region of the evaluation (see :data:`Region`).
     n_infeasible : int or None, default None
         Number of combined points violating the constraint when ``region``
-        is ``"pool"`` or ``"equality"`` (the report has no ``n_infeasible`` then), else
+        is ``"pool"`` (the report has no ``n_infeasible`` then), else
         ``None``.
     evaluation_error : str, default ""
         Message of the error that left ``report`` as ``None``.
@@ -512,10 +505,7 @@ def _evaluate(
     The evaluation never discards the selection: when the fixed probe points
     find no feasible point of a generated pool's constraint, the covering
     radius is measured over the generated candidates (which all satisfy the
-    constraint) instead, and any other failure leaves the report out. A
-    constraint with a numeric equality is rejected by the constrained
-    evaluation before any probe point is tested (see :data:`EQUALITY_ERROR`);
-    it is measured over the generated candidates too.
+    constraint) instead, and any other failure leaves the report out.
     """
     n_infeasible: int | None = None
     if request.pool is None:
@@ -532,11 +522,9 @@ def _evaluate(
                 combined, space=request.space, constraint=constraint
             )
             return _Evaluation(report, "constraint")
-        except ValueError as error:
-            # A zero-volume region (rejected at once), or too small a region
-            # for the fixed probe stream.
-            equality = str(error).startswith(EQUALITY_ERROR)
-            region, reference = ("equality" if equality else "pool"), points
+        except ValueError:
+            # Too small a region for the fixed probe stream.
+            region, reference = "pool", points
         n_infeasible = int(np.count_nonzero(~constraint(combined)))
     try:
         report = api.evaluate_points(
@@ -559,10 +547,8 @@ def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectR
     discrepancy. If the constrained region is too small for the fixed probe
     points (none satisfies the constraint), the pool's evaluation uses
     ``reference_points`` set to the generated candidates (region
-    ``"pool"``); so does a constraint with a numeric equality, whose region
-    has no volume (region ``"equality"``). A failed evaluation never
-    discards the selection: the result then has no report and keeps the
-    error message.
+    ``"pool"``). A failed evaluation never discards the selection: the
+    result then has no report and keeps the error message.
 
     Parameters
     ----------

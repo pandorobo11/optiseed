@@ -3,16 +3,13 @@
 from __future__ import annotations
 
 import ast
-import itertools
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import cached_property
 from typing import Never, cast
 
 import numpy as np
 import numpy.typing as npt
-from scipy.linalg import qr
 
 from optiseed.core.space import Boolean, Categorical, Space
 from optiseed.core.validation import as_float_array
@@ -20,7 +17,7 @@ from optiseed.core.validation import as_float_array
 type _Points = npt.NDArray[np.float64]
 type _Mask = npt.NDArray[np.bool_]
 type _Value = _Points | _Mask
-type _Operation = Callable[[_Points, _Mask, _Points | None], _Value]
+type _Operation = Callable[[_Points, _Mask], _Value]
 
 _FUNCTIONS = {
     "abs": np.absolute,
@@ -58,87 +55,25 @@ _TOKEN = re.compile(
 
 
 def _apply(op: np.ufunc, operands: list[_Operation]) -> _Operation:
-    def run(points: _Points, valid: _Mask, errors: _Points | None) -> _Value:
-        value = operands[0](points, valid, errors)
+    def run(points: _Points, valid: _Mask) -> _Value:
+        value = operands[0](points, valid)
         if len(operands) == 1:
             value = op(value)
         for operand in operands[1:]:
-            value = op(value, operand(points, valid, errors))
+            value = op(value, operand(points, valid))
         valid &= ~np.isnan(value)
         return value
 
     return run
 
 
-def _unit_rows(rows: tuple[_Points, _Points], space: Space) -> tuple[_Points, _Points]:
-    a, b = rows
-    lo, hi = space.bounds.T
-    with np.errstate(all="ignore"):
-        matrix = a * (hi - lo)
-        rhs = b - a @ lo
-        scale = np.maximum(np.max(np.abs(matrix), axis=1), np.abs(rhs))
-        scale[scale == 0] = 1
-        matrix /= scale[:, None]
-        rhs /= scale
-    if not (np.isfinite(matrix).all() and np.isfinite(rhs).all()):
-        raise ValueError(
-            "expected finite unit constraints, got overflow; rescale the expression"
-        )
-    return matrix, rhs
-
-
-@dataclass(frozen=True)
-class _Reconstruction:
-    """Independent equations and dependent columns in original units."""
-
-    a: _Points
-    b: _Points
-    columns: npt.NDArray[np.intp]
-
-    @cached_property
-    def propagation(self) -> _Points:
-        # A free-coordinate dot product of length m, one subtraction,
-        # then rank-r LU factorization and two triangular solves (r each).
-        # gamma(k) models accumulated rounding, ignoring pivot growth.
-        # This estimates typical error, not a bound for ill-conditioned LU.
-        r = len(self.columns)
-        free = self.a.copy()
-        free[:, self.columns] = 0
-        k = np.count_nonzero(free, axis=1) + 1 + 3 * r
-        ku = k * (np.finfo(float).eps / 2)
-        return np.asarray(
-            np.abs(np.linalg.inv(self.a[:, self.columns])) * (ku / (1 - ku)),
-            dtype=float,
-        )
-
-    def errors(self, points: _Points) -> _Points:
-        # Perturb each equation by its own absolute term sum, then
-        # propagate through the pivot block. Free coordinates are inputs.
-        residual = np.abs(self.b) + np.abs(points) @ np.abs(self.a).T
-        errors = np.zeros_like(points)
-        errors[:, self.columns] = residual @ self.propagation.T
-        return errors
-
-
-def _chain(
-    ops: list[np.ufunc], operands: list[_Operation], coefficients: list[_Points | None]
-) -> _Operation:
-    def run(points: _Points, valid: _Mask, errors: _Points | None) -> _Mask:
-        left = operands[0](points, valid, errors)
+def _chain(ops: list[np.ufunc], operands: list[_Operation]) -> _Operation:
+    def run(points: _Points, valid: _Mask) -> _Mask:
+        left = operands[0](points, valid)
         result = np.ones(len(points), dtype=bool)
-        for op, operand, row in zip(ops, operands[1:], coefficients, strict=True):
-            right = operand(points, valid, errors)
-            if errors is not None and op in (np.less_equal, np.greater_equal, np.equal):
-                # One epsilon per evaluated operand, even for nonlinear
-                # comparisons. Only affine rows propagate solve errors.
-                eps = np.finfo(float).eps
-                limit = eps * np.abs(left) + eps * np.abs(right)
-                if row is not None:
-                    limit = limit + errors @ row
-                close = (np.abs(left - right) <= limit) & np.isfinite(limit)
-                result &= close if op is np.equal else op(left, right) | close
-            else:
-                result &= op(left, right)
+        for op, operand in zip(ops, operands[1:], strict=True):
+            right = operand(points, valid)
+            result &= op(left, right)
             left = right
         return result
 
@@ -152,9 +87,10 @@ class _Affine:
     values: _Points
     # None identifies a column-free subtree evaluated just like the predicate.
     scale: float | None
+    # Absolute coefficient sums before cancellation, used only by the walk.
     terms: _Points
 
-    def reliable_row(self) -> _Points | None:
+    def walk_row(self, space: Space) -> _Points | None:
         coefficients = np.abs(self.values[:-1])
         error = 4 * _MAX_DEPTH * np.finfo(float).eps * self.terms
         reliable = coefficients > error
@@ -163,24 +99,15 @@ class _Affine:
             values[:-1][~reliable] = 0
             return values
 
-        return None
-
-    def walk_row(self, space: Space, *, equality: bool) -> _Points | None:
-        if (row := self.reliable_row()) is not None:
-            return row
-        coefficients = np.abs(self.values[:-1])
         # No reliable direction. Only diagnose contradictions that exceed
         # the possible variation plus conservative reduction padding.
         offset = float(self.values[-1])
         with np.errstate(over="ignore"):
             variation = coefficients @ np.abs(space.bounds).max(axis=1)
             if (
-                abs(offset) if equality else offset
-            ) > variation + 4 * _MAX_DEPTH * np.finfo(float).eps * self.magnitude:
-                if equality:
-                    raise ValueError(
-                        "expected consistent linear equalities, got incompatible rows"
-                    )
+                offset
+                > variation + 4 * _MAX_DEPTH * np.finfo(float).eps * self.magnitude
+            ):
                 raise ValueError(
                     "expected feasible linear constraints, got no solution "
                     "inside the bounds"
@@ -208,7 +135,6 @@ def _safe_scale(values: _Points, magnitude: float) -> bool:
 
 class _Line:
     def __init__(self, number: int, source: str, space: Space) -> None:
-        self.eq_row: _Affine | None = None
         self.number = number
         self.space = space
         self.names = names = space.names
@@ -331,16 +257,25 @@ class _Line:
                 )
             if isinstance(node.op, ast.Mult) and (a.scale is None or b.scale is None):
                 values = y * float(x[-1]) if a.scale is None else x * float(y[-1])
+                # Underflow in auxiliary sums must not discard a valid LP row.
+                with np.errstate(under="ignore"):
+                    terms = (
+                        a.magnitude * b.terms
+                        if a.scale is None
+                        else b.magnitude * a.terms
+                    )
                 return _Affine(
                     values,
                     None if constant else a.magnitude * b.magnitude,
-                    a.magnitude * b.terms if a.scale is None else b.magnitude * a.terms,
+                    terms,
                 )
             if isinstance(node.op, ast.Div) and b.scale is None and y[-1] != 0:
+                with np.errstate(under="ignore"):
+                    terms = a.terms / abs(float(y[-1]))
                 return _Affine(
                     x / float(y[-1]),
                     None if constant else a.magnitude / b.magnitude,
-                    a.terms / abs(float(y[-1])),
+                    terms,
                 )
             return None
         result = np.zeros(self.space.n_dim + 1)
@@ -403,49 +338,12 @@ class _Line:
             return index
         return None
 
-    def comparison_coefficients(self, nodes: list[ast.expr]) -> list[_Points | None]:
-        with np.errstate(all="ignore"):
-            parts = [self.affine(node) for node in nodes]
-            return [
-                np.abs(a.values[:-1] - b.values[:-1])
-                if a is not None and b is not None
-                else None
-                for a, b in itertools.pairwise(parts)
-            ]
-
-    def equality(self, node: ast.Compare, depth: int) -> _Operation:
+    def equality(self, node: ast.Compare) -> _Operation:
         column, literal = node.left, node.comparators[0]
         if isinstance(column, ast.Constant):
             column, literal = literal, column
         index = self.column(column)
         pos = self.offset(node)
-        if isinstance(node.ops[0], ast.Eq) and (
-            index is None
-            or not isinstance(self.space.parameters[index], (Boolean, Categorical))
-        ):
-            left = self.build(node.left, False, depth + 1)
-            right = self.build(node.comparators[0], False, depth + 1)
-            try:
-                with np.errstate(all="ignore", under="raise"):
-                    a, b = self.affine(node.left), self.affine(node.comparators[0])
-                    if not depth and a is not None and b is not None:
-                        row = _Affine(
-                            a.values - b.values,
-                            a.magnitude + b.magnitude,
-                            a.terms + b.terms,
-                        )
-                        if _safe_scale(row.values, row.magnitude):
-                            self.eq_row = row
-            except FloatingPointError:
-                pass
-            if self.eq_row is None:
-                self.error(
-                    pos,
-                    "expected an affine numeric equality on its own line, "
-                    "got a nested or unsupported comparison; try abs(lhs - rhs) <= tol",
-                )
-
-            return _chain([np.equal], [left, right], [np.abs(self.eq_row.values[:-1])])
         if index is None or not isinstance(literal, ast.Constant):
             self.error(pos, "expected a nominal column and literal")
         p = self.space.parameters[index]
@@ -460,7 +358,7 @@ class _Line:
                 pos, "expected a category label or boolean literal for its column"
             )
         op = np.equal if isinstance(node.ops[0], ast.Eq) else np.not_equal
-        return lambda points, valid, errors: op(points[:, index], code)
+        return lambda points, valid: op(points[:, index], code)
 
     def build(self, node: ast.expr, boolean: bool, depth: int = 0) -> _Operation:
         pos = self.offset(node)
@@ -476,22 +374,20 @@ class _Line:
         if boolean:
             index = self.column(node)
             if index is not None and isinstance(self.space.parameters[index], Boolean):
-                return lambda points, valid, errors: points[:, index] == 1
+                return lambda points, valid: points[:, index] == 1
             if isinstance(node, ast.BoolOp):
                 op = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
                 return _apply(op, [child(v, True) for v in node.values])
             if isinstance(node, ast.Compare):
                 if len(node.ops) == 1 and isinstance(node.ops[0], (ast.Eq, ast.NotEq)):
-                    return self.equality(node, depth)
+                    return self.equality(node)
                 if any(type(op) not in _COMPARE for op in node.ops):
                     self.error(
                         pos, "expected <, <=, > or >=, got unsupported comparison"
                     )
-                nodes = [node.left, *node.comparators]
                 return _chain(
                     [_COMPARE[type(op)] for op in node.ops],
-                    [child(v) for v in nodes],
-                    self.comparison_coefficients(nodes),
+                    [child(v) for v in [node.left, *node.comparators]],
                 )
             self.error(pos, f"expected a boolean condition, got {type(node).__name__}")
 
@@ -513,19 +409,19 @@ class _Line:
                 number = float(cast(int | float, node.value))
             except OverflowError:
                 self.error(pos, "expected a real number, got oversized integer")
-            return lambda points, valid, errors: np.asarray(number)
+            return lambda points, valid: np.asarray(number)
         if (
             isinstance(node, ast.Name)
             and pos not in self.quoted
             and self.name(node) in _CONSTANTS
         ):
             number = _CONSTANTS[self.name(node)]
-            return lambda points, valid, errors: np.asarray(number)
+            return lambda points, valid: np.asarray(number)
         index = self.column(node)
         if index is not None:
             if isinstance(self.space.parameters[index], (Boolean, Categorical)):
                 self.error(pos, "expected numeric column, got nominal column")
-            return lambda points, valid, errors: points[:, index]
+            return lambda points, valid: points[:, index]
         self.error(pos, f"expected arithmetic, got unsupported {type(node).__name__}")
 
 
@@ -550,7 +446,6 @@ class ConstraintExpression:
     text: str
     space: Space
     _rows: tuple[_Affine, ...] = field(init=False, repr=False, compare=False)
-    _equalities: tuple[_Affine, ...] = field(init=False, repr=False, compare=False)
     _conditions: tuple[_Operation, ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -560,7 +455,6 @@ class ConstraintExpression:
             raise ValueError(
                 f"line 1, column 1: expected text of at most {_MAX_LENGTH} characters"
             )
-        equalities = []
         conditions = []
         rows = []
         for number, source in enumerate(
@@ -571,52 +465,24 @@ class ConstraintExpression:
                 condition, extracted = line.parse()
                 conditions.append(condition)
                 rows.extend(extracted)
-                if line.eq_row is not None:
-                    line.eq_row.values.setflags(write=False)
-                    equalities.append(line.eq_row)
         if not conditions:
             raise ValueError("line 1, column 1: expected a condition, got empty input")
         object.__setattr__(self, "_conditions", tuple(conditions))
-        object.__setattr__(self, "_equalities", tuple(equalities))
         for row in rows:
             row.values.setflags(write=False)
+            row.terms.setflags(write=False)
         object.__setattr__(self, "_rows", tuple(rows))
 
-    @cached_property
-    def _reconstruction(self) -> _Reconstruction | None:
-        # Use the same scaled pivots for the walk and for arbitrary input
-        # points. A cancelled identity needs only local comparison error.
-        rows = [v for r in self._equalities if (v := r.reliable_row()) is not None]
-        if not rows:
-            return None
-        matrix = np.asarray(rows)
-        a, b = matrix[:, :-1], -matrix[:, -1]
-        normalized, _ = _unit_rows((a, b), self.space)
-        rank = np.linalg.matrix_rank(normalized)
-        independent = qr(normalized.T, pivoting=True, mode="economic")[2][:rank]
-        columns = qr(normalized[independent], pivoting=True, mode="economic")[2][:rank]
-        return _Reconstruction(a[independent], b[independent], columns.astype(np.intp))
-
-    def _equality_rows(self) -> tuple[_Points, _Points]:
-        """Return A, b for numeric A x == b in original column order."""
-        return self._walk_rows(equality=True)
-
-    def _walk_rows(self, *, equality: bool = False) -> tuple[_Points, _Points]:
-        source = self._equalities if equality else self._rows
+    def _walk_rows(self) -> tuple[_Points, _Points]:
+        """Drop unreliable directions for the walk only, preserving LP rows."""
         rows = np.asarray(
-            [
-                v
-                for r in source
-                if (v := r.walk_row(self.space, equality=equality)) is not None
-            ],
+            [v for r in self._rows if (v := r.walk_row(self.space)) is not None],
             dtype=np.float64,
         ).reshape(-1, self.space.n_dim + 1)
         return rows[:, :-1], -rows[:, -1]
 
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""
-        # Preserve the original padded LP (including small residuals) for
-        # reproducible rejection pools. Only the walk needs exact planes.
         rows = np.asarray([r.values for r in self._rows], dtype=np.float64).reshape(
             -1, self.space.n_dim + 1
         )
@@ -653,14 +519,8 @@ class ConstraintExpression:
             )
         valid = ~np.isnan(array).any(axis=1)
         with np.errstate(all="ignore"):
-            errors = None
-            if self._equalities:
-                system = self._reconstruction
-                errors = (
-                    np.zeros_like(array) if system is None else system.errors(array)
-                )
             for condition in self._conditions:
-                valid &= cast(_Mask, condition(array, valid, errors))
+                valid &= cast(_Mask, condition(array, valid))
         return valid
 
 
@@ -670,11 +530,7 @@ def parse_constraint(text: str, space: Space) -> ConstraintExpression:
     Parameters
     ----------
     text : str
-        Combine conditions across lines with AND. Numeric inequalities allow
-        logic. Each numeric equality must occupy a whole line and have
-        affine sides. Only expressions with numeric equalities allow small
-        reconstruction and arithmetic errors in ``==``, ``<=`` and ``>=``.
-        Strict comparisons are always exact. Compare
+        Numeric inequalities, combined across lines with AND. Compare
         categorical columns with declared string labels using ``==`` or ``!=``.
         Boolean columns support logic and comparisons with ``True`` or
         ``False``. Arithmetic on nominal codes is rejected.
@@ -707,8 +563,7 @@ def _resolve_constraint(
     if isinstance(constraint, ConstraintExpression):
         if constraint.space != space:
             raise ValueError(
-                "expected constraint for the same space, got different "
-                "parameter definitions"
+                "expected constraint for the same space, got different names or bounds"
             )
     elif not callable(constraint):
         raise ValueError(

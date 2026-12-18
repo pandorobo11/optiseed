@@ -79,14 +79,11 @@ SYNTAX_HELP: Final[str] = (
     "`x[1]`, ... . Operators: `+`, `-`, `*`, `/`, `**`, `<`, `<=`, `>`, "
     "`>=` (chains like `0 <= a - b <= 3`), `and`, `or`, `not`, `()`. "
     "Functions: `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `min`, "
-    "`max`; constants `pi`, `e`; `#` for comments. A whole line may be a "
-    "linear equality between numeric parameters, such as `a + b + c == 1`."
+    "`max`; constants `pi`, `e`; `#` for comments."
 )
 """Short description of the constraint syntax, shown as the text area's help."""
 
-PLACEHOLDER_COMMENT: Final[str] = (
-    "one condition per line; every line must hold; == for numeric linear equalities"
-)
+PLACEHOLDER_COMMENT: Final[str] = "one condition per line; every line must hold"
 """Comment line of :func:`constraint_placeholder` (English)."""
 
 _RESERVED: Final[frozenset[str]] = frozenset(
@@ -157,10 +154,10 @@ def constraint_placeholder(
     >>> space = api.Space([[20.0, 80.0], [1.0, 5.0]], ("temperature", "pressure"))
     >>> print(constraint_placeholder(space))
     temperature + pressure <= 53
-    # one condition per line; every line must hold; == for numeric linear equalities
+    # one condition per line; every line must hold
     >>> print(constraint_placeholder(api.Space([[0.0, 1.0]], ("a b",))))
     `a b` <= 0.5
-    # one condition per line; every line must hold; == for numeric linear equalities
+    # one condition per line; every line must hold
     >>> print(constraint_placeholder(api.Space.from_parameters(
     ...     (api.Continuous("Re", 1e4, 1e8, scale="log"),)), comment="..."))
     Re <= 1e+06
@@ -451,7 +448,7 @@ def build_pool_request(
     ValueError: expected at most max_candidates (100) candidates, got 200; \
 raise the budget or lower the number of candidates per selected point
     >>> space = api.Space([[0.0, 1.0], [0.0, 1.0]], ("a", "b"))
-    >>> build_pool_request(space=space, constraint_text="a + b == 1", n_select=2,
+    >>> build_pool_request(space=space, constraint_text="a + b <= 1", n_select=2,
     ...                    ratio=10, seed_text="0", sampler="hit-and-run").sampler
     'hit-and-run'
     >>> build_pool_request(space=space, constraint_text="", n_select=2,

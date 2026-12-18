@@ -1,4 +1,4 @@
-"""Random chords in an affine slice of the unit cube."""
+"""Random chords in a polytope inside the unit cube."""
 
 from __future__ import annotations
 
@@ -6,10 +6,9 @@ from collections.abc import Iterator
 
 import numpy as np
 import numpy.typing as npt
-from scipy.linalg import null_space
 from scipy.optimize import linprog
 
-from optiseed.core.constraint import ConstraintExpression, _unit_rows
+from optiseed.core.constraint import ConstraintExpression
 from optiseed.core.space import Continuous, Space
 
 type _Array = npt.NDArray[np.float64]
@@ -21,7 +20,7 @@ def _supported(space: Space) -> bool:
     )
 
 
-def _center(a: _Array, b: _Array, basis: _Array) -> _Array:
+def _center(a: _Array, b: _Array) -> _Array:
     """Maximize signed inradius for unit-normal rows, retrying without presolve."""
     d = a.shape[1]
     # A negative radius keeps even inconsistent systems solvable. Never
@@ -39,55 +38,49 @@ def _center(a: _Array, b: _Array, basis: _Array) -> _Array:
             center = np.asarray(result.x[:-1], dtype=float)
             if np.all(a @ center < b):
                 return center
-            # Any feasible projected z has norm <= sqrt(original dimension)
-            # (the least-squares offset is orthogonal to the null space).
-            # Nonnegative weights thus give a checkable infeasibility bound.
+            # Feasible unit coordinates have norm at most sqrt(d).
+            # Nonnegative weights give a checkable infeasibility bound.
             w = np.maximum(-result.ineqlin.marginals, 0)
-            if w @ b + np.sqrt(len(basis)) * np.linalg.norm(w @ a) < -1e-10:
+            if w @ b + np.sqrt(d) * np.linalg.norm(w @ a) < -1e-10:
                 raise ValueError(
                     "expected feasible linear constraints, got no solution inside "
                     "the bounds"
                 )
-    # A projected cube midpoint sometimes works even when both solves
-    # fail. The minimum-norm origin has zero projection onto the basis.
-    midpoint = 0.5 * basis.sum(axis=0)
+    midpoint = np.full(d, 0.5)
     if np.all(a @ midpoint < b):
         return midpoint
     raise ValueError(
         "expected a positive-radius interior, got a degenerate region or "
-        "numerical failure; specify equalities explicitly"
+        "numerical failure"
     )
 
 
-def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array, _Array, _Array]:
-    space = expr.space
-    d = space.n_dim
-    eq, rhs = _unit_rows(expr._equality_rows(), space)
-    identity = np.eye(d)
-    origin, basis = np.zeros(d), identity
-    if len(rhs):
-        origin = np.linalg.lstsq(eq, rhs, rcond=None)[0]
-        basis = null_space(eq)
-        if np.any(np.abs(eq @ origin - rhs) > 1e-10):
-            raise ValueError(
-                "expected consistent linear equalities, got incompatible rows"
-            )
-    a, b = _unit_rows(expr._walk_rows(), space)
-    a = np.vstack((a, identity, -identity))
-    b = np.concatenate((b, np.ones(d), np.zeros(d))) - a @ origin
-    projected = a @ basis
-    norms = np.linalg.norm(projected, axis=1)
-    # A row parallel to the equality normals is constant on the slice.
-    active = norms > 32 * np.finfo(float).eps * d * np.linalg.norm(a, axis=1)
-    if np.any(b[~active] < -1e-10):
+def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array]:
+    """Normalize linear inequalities and box faces in unit coordinates."""
+    a, b = expr._walk_rows()
+    lo, hi = expr.space.bounds.T
+    with np.errstate(all="ignore"):
+        b = b - a @ lo
+        a = a * (hi - lo)
+        scale = np.maximum(np.max(np.abs(a), axis=1), np.abs(b))
+        scale[scale == 0] = 1
+        a /= scale[:, None]
+        b /= scale
+    if not (np.isfinite(a).all() and np.isfinite(b).all()):
+        raise ValueError(
+            "expected finite unit constraints, got overflow; rescale the expression"
+        )
+    norms = np.linalg.norm(a, axis=1)
+    active = norms > 0
+    if np.any(b[~active] < 0):
         raise ValueError(
             "expected feasible linear constraints, got no solution inside the bounds"
         )
+    d = expr.space.n_dim
+    identity = np.eye(d)
     return (
-        origin,
-        basis,
-        projected[active] / norms[active, None],
-        b[active] / norms[active],
+        np.vstack((a[active] / norms[active, None], identity, -identity)),
+        np.concatenate((b[active] / norms[active], np.ones(d), np.zeros(d))),
     )
 
 
@@ -111,37 +104,14 @@ def _round(a: _Array, b: _Array, center: _Array) -> tuple[_Array, _Array]:
     return center, transform
 
 
-def _restore(expr: ConstraintExpression, unit: _Array) -> _Array:
-    """Recompute dependent coordinates directly in original units."""
-    points = expr.space.from_unit_cube(np.clip(unit, 0, 1))
-    system = expr._reconstruction
-    if system is None:
-        return points
-    points[:, system.columns] = 0
-    target = system.b[:, None] - system.a @ points.T
-    points[:, system.columns] = np.linalg.solve(system.a[:, system.columns], target).T
-    np.clip(points, *expr.space.bounds.T, out=points)
-    return points
-
-
 def _batches(
-    expr: ConstraintExpression, rng: np.random.Generator, budget: int, need: int
+    expr: ConstraintExpression, rng: np.random.Generator, budget: int
 ) -> Iterator[_Array]:
     """Interleave up to 64 chains, testing only thinned states."""
-    origin, basis, a, b = _geometry(expr)
-    d = basis.shape[1]
-    if not d:
-        point = _restore(expr, origin[None, :])
-        if need > 1:
-            raise ValueError(
-                f"expected {need} feasible points, got a single point "
-                "fixed by equalities"
-            )
-        yield point
-        return
-
+    a, b = _geometry(expr)
+    d = expr.space.n_dim
     chains = min(64, budget)
-    center, transform = _round(a, b, _center(a, b, basis))
+    center, transform = _round(a, b, _center(a, b))
     b = b - a @ center
     a = a @ transform
     # Independent interior starts in the rounded unit ball. Every row
@@ -162,6 +132,6 @@ def _batches(
             high = np.where(slope > 0, t, np.inf).min(axis=1)
             z += rng.uniform(low, high)[:, None] * direction
         burn = 0
-        unit = origin + (center + z[:budget] @ transform.T) @ basis.T
-        yield _restore(expr, unit)
+        unit = center + z[:budget] @ transform.T
+        yield expr.space.from_unit_cube(np.clip(unit, 0, 1))
         budget -= len(unit)

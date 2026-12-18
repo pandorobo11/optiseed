@@ -140,13 +140,11 @@ def feasible_candidates(
 
     On linear-scale continuous spaces with parsed constraints, automatic
     sampling keeps the rejection prefix and fills any shortfall by hit-and-run.
-    Numeric equalities go directly to hit-and-run. In the free dimension
-    ``k``, the log barrier near its minimum sets the scale of the walk.
-    Up to 64 chains start at random interior points, discard ``10*k**2``
-    transitions and take every ``4*k``-th state thereafter. The target is
-    uniform on the affine slice subject to the constraints. Finite chains
-    may be correlated and incompletely mixed. Equalities fixing all variables
-    allow only one candidate.
+    In dimension ``d``, the log barrier near its minimum sets the scale of
+    the walk. Up to 64 chains start at random interior points, discard
+    ``10*d**2`` transitions and take every ``4*d``-th state thereafter.
+    The target is uniform on the feasible region. Finite chains may be
+    correlated and incompletely mixed.
 
     Parameters
     ----------
@@ -185,9 +183,6 @@ def feasible_candidates(
     >>> pool = feasible_candidates(space, "x0 + x1 <= 1", 40, seed=0)
     >>> select(pool.points, 4, space=space).points.shape
     (4, 2)
-    >>> mixture = feasible_candidates(space, "x0 + x1 == 1", 8, seed=0)
-    >>> mixture.sampler
-    'hit-and-run'
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected Space, got {type(space).__name__}")
@@ -206,25 +201,20 @@ def feasible_candidates(
         )
 
     expression = constraint if isinstance(constraint, ConstraintExpression) else None
-    equality = expression is not None and bool(expression._equalities)
-    direct = equality or config.sampler == "hit-and-run"
+    direct = config.sampler == "hit-and-run"
     supported = expression is not None and _supported(space)
     if direct and not supported:
         raise ValueError(
             "expected text constraints and linear-scale continuous columns "
-            "for hit-and-run or numeric equalities, got a callable or unsupported space"
+            "for hit-and-run, got a callable or unsupported space"
         )
-    if equality and config.sampler == "rejection":
-        raise ValueError("expected hit-and-run for numeric equalities, got rejection")
 
     effective = resolve_seed(seed)
     rng = make_generator(effective)
     size_limit = capacity(space) if space._mixed else None
     box, solver_hint = (
-        _sampling_box(constraint)
-        if not direct
-        and size_limit is None
-        and isinstance(constraint, ConstraintExpression)
+        _sampling_box(expression)
+        if not direct and size_limit is None and expression is not None
         else (None, "")
     )
     budget = (
@@ -281,7 +271,7 @@ def feasible_candidates(
     rejection_accepted = accepted
     if supported and config.sampler != "rejection":
         assert expression is not None
-        draws = _batches(expression, rng, budget, target - collected)
+        draws = _batches(expression, rng, budget)
         try:
             first = next(draws)
         except ValueError as exc:

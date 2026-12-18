@@ -190,3 +190,115 @@ def test_midpoint_after_solver_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     pool = api.feasible_candidates(UNIT, "x0 + x1 == 1", 20, seed=0)
     np.testing.assert_allclose(pool.points.sum(axis=1), 1)
+
+
+@pytest.mark.parametrize(
+    ("dimension", "text", "sampler", "power"),
+    [
+        (3, "x0+x1+x2==1\nx0<=0.001", "auto", 2),
+        (2, "0<=x0-x1<=0.001", "auto", 2),
+        (2, "0<=x0-x1<=0.001", "hit-and-run", 2),
+        (4, "x0<=0.001\nx0+x1+x2+x3<=1", "hit-and-run", 4),
+        (2, "x0+x1<=1", "hit-and-run", 2),
+        (3, "x0+x1+x2==1", "auto", 2),
+    ],
+)
+def test_marginals_across_seeds(
+    dimension: int, text: str, sampler: Any, power: int
+) -> None:
+    space = api.Space(np.array([[0, 1]] * dimension))
+    # The strip becomes a truncated simplex in (x0-x1, x1).
+    # Subtract the translated simplex above the cut from the full one.
+    width = 0.001 if "0.001" in text else 1.0
+    volume = 1 - (1 - width) ** power
+    mean = (1 - (1 - width) ** (power + 1)) / ((power + 1) * volume)
+
+    def cdf(x: np.ndarray) -> np.ndarray:
+        return np.asarray(
+            1 - ((1 - x) ** power - np.maximum(1 - width - x, 0) ** power) / volume
+        )
+
+    for seed in range(4):
+        pool = api.feasible_candidates(
+            space, text, 128, seed=seed, config=api.FeasibleConfig(1024, sampler)
+        )
+        assert pool.sampler == (
+            "both" if dimension == 2 and sampler == "auto" else "hit-and-run"
+        )
+        x = pool.points[:, -1]
+        assert abs(x.mean() - mean) < 0.1
+        assert kstest(x, cdf).statistic < 0.2
+        # The short coordinate has the full simplex marginal conditioned
+        # on lying below the cut. Its conditional CDF should be uniform.
+        short = pool.points[:, 0]
+        if "x0-x1" in text:
+            short = short - x
+        quantiles = (1 - (1 - short) ** power) / volume
+        assert abs(quantiles.mean() - 0.5) < 0.1
+        assert kstest(quantiles, "uniform").statistic < 0.2
+
+
+@pytest.mark.parametrize(
+    ("space", "text", "count"),
+    [
+        (api.Space(np.array([[-100000, 100000], [0, 1]])), "x0==0.1", 32),
+        (UNIT, "x0+x1==1\nx0+x1>=1", 128),
+        (UNIT, "x0+x1==1\nx0==x1\nx0>=0.5", 1),
+        (UNIT, "x0+x1==1\n2*x0+2*x1==2\nx0+x1<=1", 128),
+    ],
+)
+def test_original_unit_reconstruction(space: api.Space, text: str, count: int) -> None:
+    expr = api.parse_constraint(text, space)
+    pool = api.feasible_candidates(
+        space, expr, count, seed=0, config=api.FeasibleConfig(1024)
+    )
+    assert expr(pool.points).all()
+    assert pool.n_accepted == pool.n_evaluated
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "x0+0.1+0.2==x0+0.3",
+        "0.1*x0+0.2*x0==0.3*x0",
+        "0.1*x0+0.2*x0>=0.3*x0",
+    ],
+)
+def test_decimal_cancellation(text: str) -> None:
+    expr = api.parse_constraint(text, UNIT)
+    pool = api.feasible_candidates(UNIT, expr, 256, seed=0, config=WALK)
+    assert expr(pool.points).all()
+    assert np.ptp(pool.points[:, 0]) > 0.9
+    a, b = expr._linear_rows(relax_roundoff=True)
+    assert not a.any()
+    assert (b >= 0).all()
+
+
+def test_cancellation_preserves_significant_terms() -> None:
+    with pytest.raises(ValueError, match="incompatible"):
+        api.feasible_candidates(UNIT, "0.1*x0+0.2*x0==0.3*x0+0.01", 1)
+    pool = api.feasible_candidates(UNIT, "1e-16*x0+x1==x1+5e-17", 32)
+    np.testing.assert_array_equal(pool.points[:, 0], 0.5)
+
+
+def test_log_scale_excluded() -> None:
+    space = api.Space.from_parameters((api.Continuous("x0", 1, 10, scale="log"),))
+    for text, config in [("x0>1", WALK), ("x0==2", api.FeasibleConfig())]:
+        with pytest.raises(ValueError, match="linear-scale"):
+            api.feasible_candidates(space, text, 1, config=config)
+    with pytest.raises(ValueError, match="got 0 from 32 candidates"):
+        api.feasible_candidates(space, "x0**2<0", 1, config=api.FeasibleConfig(32))
+    linear = api.Space(np.array([[1, 10]]))
+    with pytest.raises(ValueError, match="different parameter definitions"):
+        api.feasible_candidates(space, api.parse_constraint("x0>1", linear), 1)
+
+
+def test_evaluate_equality_requires_reference_points() -> None:
+    expr = api.parse_constraint("x0+x1==1", UNIT)
+    points = [[0, 1], [1, 0]]
+    with pytest.raises(ValueError, match=r"zero volume.*reference_points"):
+        api.evaluate_points(points, space=UNIT, constraint=expr)
+    with pytest.raises(ValueError, match=r"zero volume.*reference_points"):
+        api.evaluate(api.sample(10, UNIT, "lhs", seed=0), constraint=expr.text)
+    report = api.evaluate_points(points, space=UNIT, reference_points=[[0.5, 0.5]])
+    assert report.covering_radius == pytest.approx(np.sqrt(0.5))

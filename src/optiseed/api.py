@@ -484,6 +484,7 @@ def evaluate(
     constraint : str, ConstraintExpression or callable, optional
         Feasible region as in :func:`feasible_candidates`. All design rows
         contribute to distances, including those outside the region.
+        For numeric equalities, use ``reference_points`` instead.
     reference_points : array_like, optional
         Finite region of possible points, mutually exclusive with ``constraint``.
 
@@ -541,6 +542,8 @@ def evaluate_points(
         receives read-only original values and codes of shape ``(m, space.n_dim)``
         and must return a boolean ndarray of shape ``(m,)``. Use a deterministic
         row-wise function. Infeasible design rows are counted and retained.
+        Text and parsed numeric equalities raise ValueError. Use a feasible
+        pool as ``reference_points`` for such slices.
     reference_points : array_like, optional
         Nonempty finite region of shape ``(m, space.n_dim)`` in the same space.
         The radius is the exact maximum nearest-design distance over these
@@ -584,6 +587,12 @@ def evaluate_points(
     values = space._validate_points(points)
     if constraint is not None:
         predicate = _resolve_constraint(constraint, space)
+        if isinstance(predicate, ConstraintExpression) and predicate._equalities:
+            raise ValueError(
+                "expected a region with positive volume, got a numeric equality "
+                "which can define a zero volume region; pass reference_points "
+                "such as the generated feasible pool"
+            )
         infeasible = sum(
             len(batch) - int(np.count_nonzero(_constraint_mask(predicate, batch)))
             for batch in covering._batches(values)

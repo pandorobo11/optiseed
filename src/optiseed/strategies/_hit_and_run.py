@@ -6,7 +6,7 @@ from collections.abc import Iterator
 
 import numpy as np
 import numpy.typing as npt
-from scipy.linalg import null_space
+from scipy.linalg import null_space, qr
 from scipy.optimize import linprog
 
 from optiseed.core.constraint import ConstraintExpression
@@ -17,8 +17,7 @@ type _Array = npt.NDArray[np.float64]
 
 def _supported(space: Space) -> bool:
     return all(
-        isinstance(p, Continuous) and getattr(p, "scale", "linear") == "linear"
-        for p in space.parameters
+        isinstance(p, Continuous) and p.scale == "linear" for p in space.parameters
     )
 
 
@@ -109,6 +108,44 @@ def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array, _Array, _Arra
     )
 
 
+def _round(a: _Array, b: _Array, center: _Array) -> tuple[_Array, _Array]:
+    """Approximate the analytic center and inverse square root of barrier curvature."""
+    # For -sum(log(slack)), H = M.T @ M where M = A / slack.
+    # SVD avoids squaring the condition number on narrow oblique slices.
+    # Damped Newton steps stay inside since ||M step||_inf <= ||M step||_2.
+    for iteration in range(48):
+        scaled = a / (b - a @ center)[:, None]
+        u, singular, vt = np.linalg.svd(scaled, full_matrices=False)
+        transform = vt.T / singular
+        gradient = u.sum(axis=0)
+        decrement = np.linalg.norm(gradient)
+        if decrement < 1e-7 or iteration == 47:
+            break
+        trial = center - transform @ gradient / (1 + decrement)
+        if not np.all(a @ trial < b):
+            break
+        center = trial
+    return center, transform
+
+
+def _restore(expr: ConstraintExpression, unit: _Array, rank: int) -> _Array:
+    """Recompute dependent coordinates directly in original units."""
+    points = expr.space.from_unit_cube(np.clip(unit, 0, 1))
+    if not rank:
+        return points
+    a, b = expr._equality_rows()
+    normalized, _ = _unit((a, b), expr.space)
+    # Choose independent equations and well-scaled pivots in unit space,
+    # then avoid subtracting a large lower bound from a small target.
+    rows = qr(normalized.T, pivoting=True, mode="economic")[2][:rank]
+    columns = qr(normalized[rows], pivoting=True, mode="economic")[2][:rank]
+    system = a[rows]
+    points[:, columns] = 0
+    target = b[rows, None] - system @ points.T
+    points[:, columns] = np.linalg.solve(system[:, columns], target).T
+    return np.clip(points, *expr.space.bounds.T)
+
+
 def _batches(
     expr: ConstraintExpression, rng: np.random.Generator, budget: int, need: int
 ) -> Iterator[_Array]:
@@ -116,7 +153,7 @@ def _batches(
     origin, basis, a, b = _geometry(expr)
     d = basis.shape[1]
     if not d:
-        point = expr.space.from_unit_cube(np.clip(origin[None, :], 0, 1))
+        point = _restore(expr, origin[None, :], expr.space.n_dim)
         if need > 1:
             raise ValueError(
                 f"expected {need} feasible points, got a single point "
@@ -126,7 +163,13 @@ def _batches(
         return
 
     chains = min(64, budget)
-    z = np.tile(_center(a, b, basis), (chains, 1))
+    center, transform = _round(a, b, _center(a, b, basis))
+    b = b - a @ center
+    a = a @ transform
+    # Independent interior starts in the rounded unit ball. Every row
+    # of the slack-scaled transformed matrix has norm at most one.
+    z = rng.standard_normal((chains, d))
+    z *= rng.uniform(0, 0.9, (chains, 1)) / np.linalg.norm(z, axis=1, keepdims=True)
     burn = 10 * d**2
     while budget:
         # An isotropic Gaussian gives a uniform direction. Its length
@@ -141,6 +184,6 @@ def _batches(
             high = np.where(slope > 0, t, np.inf).min(axis=1)
             z += rng.uniform(low, high)[:, None] * direction
         burn = 0
-        unit = origin + z[:budget] @ basis.T
-        yield expr.space.from_unit_cube(np.clip(unit, 0, 1))
+        unit = origin + (center + z[:budget] @ transform.T) @ basis.T
+        yield _restore(expr, unit, expr.space.n_dim - d)
         budget -= len(unit)

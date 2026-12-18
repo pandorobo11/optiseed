@@ -87,6 +87,16 @@ class _Affine:
     values: _Points
     # None identifies a column-free subtree evaluated just like the predicate.
     scale: float | None
+    terms: _Points
+
+    def reduced(self) -> _Points:
+        # Each term traverses at most _MAX_DEPTH rounded operations on
+        # each side. Bound their accumulated error component by component
+        # so a large offset cannot erase a genuine small coefficient.
+        error = 4 * _MAX_DEPTH * np.finfo(float).eps * self.terms
+        return np.where(
+            np.isfinite(error) & (np.abs(self.values) <= error), 0.0, self.values
+        )
 
     @property
     def magnitude(self) -> float:
@@ -194,7 +204,9 @@ class _Line:
                 row = -row
             if not _safe_scale(row, left.magnitude + right.magnitude):
                 return None
-            rows.append(_Affine(row, left.magnitude + right.magnitude))
+            rows.append(
+                _Affine(row, left.magnitude + right.magnitude, left.terms + right.terms)
+            )
             left = right
         return rows
 
@@ -210,7 +222,7 @@ class _Line:
             operand = self.affine(node.operand)
             if operand is None or isinstance(node.op, ast.UAdd):
                 return operand
-            return _Affine(-operand.values, operand.scale)
+            return _Affine(-operand.values, operand.scale, operand.terms)
         if isinstance(node, ast.BinOp):
             a, b = self.affine(node.left), self.affine(node.right)
             if a is None or b is None:
@@ -219,27 +231,39 @@ class _Line:
             constant = a.scale is None and b.scale is None
             if isinstance(node.op, (ast.Add, ast.Sub)):
                 values = x + y if isinstance(node.op, ast.Add) else x - y
-                return _Affine(values, None if constant else a.magnitude + b.magnitude)
+                return _Affine(
+                    values,
+                    None if constant else a.magnitude + b.magnitude,
+                    a.terms + b.terms,
+                )
             if isinstance(node.op, ast.Mult) and (a.scale is None or b.scale is None):
                 values = y * float(x[-1]) if a.scale is None else x * float(y[-1])
-                return _Affine(values, None if constant else a.magnitude * b.magnitude)
+                return _Affine(
+                    values,
+                    None if constant else a.magnitude * b.magnitude,
+                    a.terms[-1] * b.terms if a.scale is None else b.terms[-1] * a.terms,
+                )
             if isinstance(node.op, ast.Div) and b.scale is None and y[-1] != 0:
                 return _Affine(
-                    x / float(y[-1]), None if constant else a.magnitude / b.magnitude
+                    x / float(y[-1]),
+                    None if constant else a.magnitude / b.magnitude,
+                    a.terms / abs(float(y[-1])),
                 )
             return None
         result = np.zeros(self.space.n_dim + 1)
         index = self.column(node)
         if index is not None:
             result[index] = 1
-            return _Affine(result, float(np.abs(self.space.bounds[index]).max()))
+            return _Affine(
+                result, float(np.abs(self.space.bounds[index]).max()), result
+            )
         elif isinstance(node, ast.Constant):
             result[-1] = float(cast(int | float, node.value))
         elif isinstance(node, ast.Name):
             result[-1] = _CONSTANTS[self.name(node)]
         else:
             return None
-        return _Affine(result, None)
+        return _Affine(result, None, np.abs(result))
 
     def offset(self, node: ast.expr) -> int:
         # AST columns count UTF-8 bytes, while diagnostics count characters.
@@ -302,7 +326,11 @@ class _Line:
                 with np.errstate(all="ignore", under="raise"):
                     a, b = self.affine(node.left), self.affine(node.comparators[0])
                     if not depth and a is not None and b is not None:
-                        row = _Affine(a.values - b.values, a.magnitude + b.magnitude)
+                        row = _Affine(
+                            a.values - b.values,
+                            a.magnitude + b.magnitude,
+                            a.terms + b.terms,
+                        )
                         if _safe_scale(row.values, row.magnitude):
                             self.eq_row = row
             except FloatingPointError:
@@ -464,13 +492,13 @@ class ConstraintExpression:
     def _equality_rows(self) -> tuple[_Points, _Points]:
         """Return A, b for numeric A x == b in original column order."""
         rows = np.asarray(
-            [r.values for r in self._equalities], dtype=np.float64
+            [r.reduced() for r in self._equalities], dtype=np.float64
         ).reshape(-1, self.space.n_dim + 1)
         return rows[:, :-1], -rows[:, -1]
 
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""
-        rows = np.asarray([r.values for r in self._rows], dtype=np.float64).reshape(
+        rows = np.asarray([r.reduced() for r in self._rows], dtype=np.float64).reshape(
             -1, self.space.n_dim + 1
         )
         rhs = -rows[:, -1]
@@ -554,7 +582,8 @@ def _resolve_constraint(
     if isinstance(constraint, ConstraintExpression):
         if constraint.space != space:
             raise ValueError(
-                "expected constraint for the same space, got different names or bounds"
+                "expected constraint for the same space, got different "
+                "parameter definitions"
             )
     elif not callable(constraint):
         raise ValueError(

@@ -141,7 +141,8 @@ def feasible_candidates(
     On linear-scale continuous spaces with parsed constraints, automatic
     sampling keeps the rejection prefix and fills any shortfall by hit-and-run.
     Numeric equalities go directly to hit-and-run. In the free dimension
-    ``k``, up to 64 chains start at the Chebyshev center, discard ``10*k**2``
+    ``k``, the log barrier near its minimum sets the scale of the walk.
+    Up to 64 chains start at random interior points, discard ``10*k**2``
     transitions and take every ``4*k``-th state thereafter. The target is
     uniform on the affine slice subject to the constraints. Finite chains
     may be correlated and incompletely mixed. Equalities fixing all variables

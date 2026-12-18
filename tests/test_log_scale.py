@@ -194,9 +194,7 @@ def test_log_transform_skips_linear_arithmetic() -> None:
 
 
 def test_constrained_evaluation_measures_log_columns_in_log_coordinates() -> None:
-    space = api.Space.from_parameters(
-        (api.Continuous("Re", 1e4, 1e8, scale="log"),)
-    )
+    space = api.Space.from_parameters((api.Continuous("Re", 1e4, 1e8, scale="log"),))
     report = api.evaluate_points([[1e4], [1e5]], space=space, constraint="Re <= 1e6")
     # Half of the log range satisfies the constraint, and the farthest feasible
     # point (1e6) is one decade, a quarter of the log range, from 1e5.

@@ -5,6 +5,16 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+### Added
+
+- `feasible_candidates` accepts affine numeric equalities on separate lines
+  and supports hit-and-run on linear-scale continuous spaces. Relative to
+  the tightened rejection sampler below, fixed-seed pools stay unchanged
+  unless hit-and-run is used. The default `auto` switches only for equalities
+  or after rejection exhausts its budget. Each phase may test up to
+  `max_candidates` points. The result records the samplers used and counts
+  all tested candidates across phases.
+
 ### Changed
 
 - `feasible_candidates` uses linear inequalities in parsed constraints to

@@ -109,6 +109,7 @@ def _safe_scale(values: _Points, magnitude: float) -> bool:
 
 class _Line:
     def __init__(self, number: int, source: str, space: Space) -> None:
+        self.eq_row: _Affine | None = None
         self.number = number
         self.space = space
         self.names = names = space.names
@@ -285,12 +286,47 @@ class _Line:
             return index
         return None
 
-    def equality(self, node: ast.Compare) -> _Operation:
+    def equality(self, node: ast.Compare, depth: int) -> _Operation:
         column, literal = node.left, node.comparators[0]
         if isinstance(column, ast.Constant):
             column, literal = literal, column
         index = self.column(column)
         pos = self.offset(node)
+        if isinstance(node.ops[0], ast.Eq) and (
+            index is None
+            or not isinstance(self.space.parameters[index], (Boolean, Categorical))
+        ):
+            left = self.build(node.left, False, depth + 1)
+            right = self.build(node.comparators[0], False, depth + 1)
+            try:
+                with np.errstate(all="ignore", under="raise"):
+                    a, b = self.affine(node.left), self.affine(node.comparators[0])
+                    if not depth and a is not None and b is not None:
+                        row = _Affine(a.values - b.values, a.magnitude + b.magnitude)
+                        if _safe_scale(row.values, row.magnitude):
+                            self.eq_row = row
+            except FloatingPointError:
+                pass
+            if self.eq_row is None:
+                self.error(
+                    pos,
+                    "expected an affine numeric equality on its own line, "
+                    "got a nested or unsupported comparison; try abs(lhs - rhs) <= tol",
+                )
+
+            coefficients = np.abs(self.eq_row.values[:-1])
+
+            def close(points: _Points, valid: _Mask) -> _Mask:
+                lhs, rhs = left(points, valid), right(points, valid)
+                scale = np.maximum(1.0, np.maximum(np.abs(lhs), np.abs(rhs)))
+                # Include term magnitudes before cancellation, e.g. x+y == 0.
+                scale = np.maximum(scale, np.abs(points) @ coefficients)
+                return np.asarray(
+                    (np.abs(lhs - rhs) <= 1e-12 * scale) & np.isfinite(scale),
+                    dtype=bool,
+                )
+
+            return close
         if index is None or not isinstance(literal, ast.Constant):
             self.error(pos, "expected a nominal column and literal")
         p = self.space.parameters[index]
@@ -327,7 +363,7 @@ class _Line:
                 return _apply(op, [child(v, True) for v in node.values])
             if isinstance(node, ast.Compare):
                 if len(node.ops) == 1 and isinstance(node.ops[0], (ast.Eq, ast.NotEq)):
-                    return self.equality(node)
+                    return self.equality(node, depth)
                 if any(type(op) not in _COMPARE for op in node.ops):
                     self.error(
                         pos, "expected <, <=, > or >=, got unsupported comparison"
@@ -393,6 +429,7 @@ class ConstraintExpression:
     text: str
     space: Space
     _rows: tuple[_Affine, ...] = field(init=False, repr=False, compare=False)
+    _equalities: tuple[_Affine, ...] = field(init=False, repr=False, compare=False)
     _conditions: tuple[_Operation, ...] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -402,6 +439,7 @@ class ConstraintExpression:
             raise ValueError(
                 f"line 1, column 1: expected text of at most {_MAX_LENGTH} characters"
             )
+        equalities = []
         conditions = []
         rows = []
         for number, source in enumerate(
@@ -412,12 +450,23 @@ class ConstraintExpression:
                 condition, extracted = line.parse()
                 conditions.append(condition)
                 rows.extend(extracted)
+                if line.eq_row is not None:
+                    line.eq_row.values.setflags(write=False)
+                    equalities.append(line.eq_row)
         if not conditions:
             raise ValueError("line 1, column 1: expected a condition, got empty input")
         object.__setattr__(self, "_conditions", tuple(conditions))
+        object.__setattr__(self, "_equalities", tuple(equalities))
         for row in rows:
             row.values.setflags(write=False)
         object.__setattr__(self, "_rows", tuple(rows))
+
+    def _equality_rows(self) -> tuple[_Points, _Points]:
+        """Return A, b for numeric A x == b in original column order."""
+        rows = np.asarray(
+            [r.values for r in self._equalities], dtype=np.float64
+        ).reshape(-1, self.space.n_dim + 1)
+        return rows[:, :-1], -rows[:, -1]
 
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""
@@ -468,7 +517,11 @@ def parse_constraint(text: str, space: Space) -> ConstraintExpression:
     Parameters
     ----------
     text : str
-        Numeric inequalities, combined across lines with AND. Compare
+        Combine conditions across lines with AND. Numeric inequalities allow
+        logic. Each numeric equality must occupy a whole line and have
+        affine sides. Finite sides match within an absolute difference of
+        ``1e-12 * max(1, abs(lhs), abs(rhs), sum(abs(a_i*x_i)))``
+        for the reduced row ``a @ x == b``. Compare
         categorical columns with declared string labels using ``==`` or ``!=``.
         Boolean columns support logic and comparisons with ``True`` or
         ``False``. Arithmetic on nominal codes is rejected.

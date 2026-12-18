@@ -17,6 +17,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - GUI: the Constraints & Select tab offers the sampling method under
   **Search limit** (automatic by default), accepts linear equalities such as
   `a + b + c == 1`, and names the method that produced the pool.
+- Manual (English and Japanese): document linear numeric equalities, the
+  `sampler` option (`auto`, `rejection`, `hit-and-run`), and the GUI
+  **Sampling method** controls.
 
 ### Changed
 

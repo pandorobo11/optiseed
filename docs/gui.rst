@@ -279,21 +279,24 @@ point-count input.
    - **Generate in the space** (default): generates a pool of feasible
      candidates in the sidebar space using the sidebar seed. Adjust
      **Candidates per selected point** (default ``10``), or open **Search
-     limit** to raise **Maximum points to test** if only a small part of the
-     space satisfies your constraints (see :doc:`faq` if generation runs out of
-     budget or exhausts a finite space).
+     limit** to raise **Maximum points to test** or choose the **Sampling
+     method** (**Automatic** by default, **Test random points (rejection)**, or
+     **Walk inside the constraints (hit-and-run)**; ignored when no constraints
+     are entered). With **Automatic**, each method may test up to **Maximum
+     points to test** candidates (see :doc:`constraints` and :doc:`faq`).
    - **Upload CSV or JSON**: upload candidates with **Load candidates (CSV) or
      result (JSON)** from a points CSV or saved design JSON. Rows are numbered
      from ``0`` in file order.
 
 2. Optionally enter **Constraints (optional)**, one condition per line (all
-   must hold; click **Constraint syntax** for the full grammar in
-   :doc:`constraints`). Invalid expressions show an error immediately and
-   disable **Select** until fixed. When **Generate in the space** has no
-   constraints, the tab displays a note suggesting **Generate** (or **Add
-   points** if you have existing points), since those tabs can place points
-   anywhere in the space and optimize new points together with ``maxpro``
-   rather than picking from a fixed pool (see :doc:`methods/choosing`).
+   must hold, including linear equalities such as ``a + b + c == 1``; click
+   **Constraint syntax** for the full grammar in :doc:`constraints`). Invalid
+   expressions show an error immediately and disable **Select** until fixed.
+   When **Generate in the space** has no constraints, the tab displays a note
+   suggesting **Generate** (or **Add points** if you have existing points),
+   since those tabs can place points anywhere in the space and optimize new
+   points together with ``maxpro`` rather than picking from a fixed pool (see
+   :doc:`methods/choosing`).
 3. Optionally enter or upload **Existing points** (optional) so new selections
    stay away from points you already have.
 4. Set **Number of points to select**, pick a **Criterion** (``maximin`` or
@@ -302,9 +305,10 @@ point-count input.
 **What you see in the results:**
 
 - A summary line (including the pool seed when candidates were generated, and
-  the feasible fraction among tested candidates when constraints were also
-  given; see :doc:`constraints`) and the table of selected points in selection
-  order with each point's 0-based ``index``.
+  when constraints were given, the sampling method(s) that produced the pool
+  and the feasible fraction among all tested candidates; see :doc:`constraints`)
+  and the table of selected points in selection order with each point's 0-based
+  ``index``.
 - **Distribution**: scatter plots with selected points as red circles (and
   existing points as hollow blue squares, if any) over unselected candidates as
   faint gray dots, plus nearest-neighbor distances when there are at least two

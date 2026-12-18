@@ -27,9 +27,16 @@ points.
 
 Try one or more of the following:
 
-- **Use linear inequalities where possible:** for text constraints,
-  ``optiseed`` automatically narrows the search range of continuous parameters
-  using linear inequality lines.
+- **Use linear inequalities or equalities where possible:** for text
+  constraints, ``optiseed`` automatically narrows the search range of
+  continuous parameters using linear inequality lines. When every parameter is
+  continuous, the default ``"auto"`` sampling method also switches to
+  ``"hit-and-run"`` if testing random points runs out of budget, and uses
+  ``"hit-and-run"`` directly for linear equalities.
+- **Check the sampling method:** if you chose ``"rejection"``
+  (**Test random points (rejection)** in the GUI), switch back to ``"auto"``
+  (**Automatic**) or try ``"hit-and-run"`` (**Walk inside the constraints
+  (hit-and-run)**) when all parameters are continuous and the region is narrow.
 - **Raise the limit:** in Python, pass
   ``config=optiseed.FeasibleConfig(max_candidates=...)``; in the GUI
   **Constraints & Select** tab, open **Search limit** and increase **Maximum

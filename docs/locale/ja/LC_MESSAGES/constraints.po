@@ -41,17 +41,41 @@ msgstr "**候補プールのサイズ:** ``n`` 点を選択する場合は、ま
 msgid "**Linear inequalities narrow the search:** For text constraints, :func:`~optiseed.api.feasible_candidates` reads linear inequality lines (such as ``x1 + 10*x2 <= 100`` or ``0 <= x1 - x2 <= 3``) and automatically narrows the search range of continuous parameters before generating and filtering candidates. The pool stays uniform over the feasible region. Non-linear lines (functions, powers, products of parameters, ``or``, categorical or boolean conditions) and Python callables do not narrow the range and are filtered by testing candidates as usual. If the linear inequalities appear to have no solution inside the bounds, the search range is not narrowed; when the search limit is then used up without any point satisfying the constraint, the error message says that the linear lines appear to have no solution."
 msgstr "**線形不等式による探索範囲の自動縮小:** 制約式では、 :func:`~optiseed.api.feasible_candidates` が線形不等式の行（ ``x1 + 10*x2 <= 100`` や ``0 <= x1 - x2 <= 3`` など）を読み取り、連続値パラメータの探索範囲を自動で狭めてから候補点を生成・選別します。候補プールは制約を満たす範囲全体で一様性を保ちます。非線形の行（関数、べき乗、パラメータどうしの積、 ``or`` 、カテゴリ・真偽値の条件）や Python 関数では範囲は狭まらず、従来どおり候補点を試して選別します。線形不等式をすべて同時に満たす解が範囲内にないと判定された場合は探索範囲を狭めず、その後、制約を満たす点が 1 つも見つからないまま探索の上限を使い切ると、線形の行に解がないようだという旨をエラーメッセージに添えます。"
 
-msgid "**Tested points and feasible fraction:** ``pool.n_evaluated``, ``pool.n_accepted``, and ``pool.feasible_fraction`` count only the candidates actually tested. When linear inequalities narrow the search range, ``feasible_fraction`` is the accepted share of those tested candidates rather than of the whole search space."
-msgstr "**試した点の数と制約を満たした割合:** ``pool.n_evaluated`` 、 ``pool.n_accepted`` 、および ``pool.feasible_fraction`` は、実際に試した候補点のみを数えます。線形不等式によって探索範囲が狭まった場合、 ``feasible_fraction`` は探索空間全体に対する割合ではなく、その狭まった範囲で試した候補点のうち制約を満たした割合を示します。"
+msgid "**Tested points and feasible fraction:** ``pool.n_evaluated``, ``pool.n_accepted``, and ``pool.feasible_fraction`` count only the candidates actually tested (across both phases when ``\"auto\"`` uses both rejection and hit-and-run). When linear inequalities narrow the search range, ``feasible_fraction`` is the accepted share of those tested candidates rather than of the whole search space."
+msgstr "**試した点の数と制約を満たした割合:** ``pool.n_evaluated`` 、 ``pool.n_accepted`` 、および ``pool.feasible_fraction`` は、実際に試した候補点のみを数えます（ ``\"auto\"`` で rejection と hit-and-run の両方を使った場合は、両方の段階を合算します）。線形不等式によって探索範囲が狭まった場合、 ``feasible_fraction`` は探索空間全体に対する割合ではなく、その狭まった範囲で試した候補点のうち制約を満たした割合を示します。"
 
-msgid "**Too few feasible points:** By default, :func:`~optiseed.api.feasible_candidates` tests up to ``2**20`` candidates before raising :class:`ValueError`. If only a small part of the search space satisfies your constraints, write restrictions as linear inequalities where possible, raise ``max_candidates`` (for example, ``config=optiseed.FeasibleConfig(max_candidates=2**22)``), lower the pool size, or relax the constraint."
-msgstr "**制約を満たす点が足りない場合:** デフォルトでは、 :func:`~optiseed.api.feasible_candidates` は最大 ``2**20`` 個の候補点を試して足りなければ :class:`ValueError` を送出します。探索空間のうち制約を満たす範囲がごく狭い場合は、可能な範囲で条件を線形不等式として書く、 ``max_candidates`` を増やす（例: ``config=optiseed.FeasibleConfig(max_candidates=2**22)`` ）、候補プールのサイズを減らす、または制約を緩めてください。"
+msgid "**Too few feasible points:** By default, :func:`~optiseed.api.feasible_candidates` tests up to ``2**20`` candidates per phase before raising :class:`ValueError`. For text constraints in a continuous space, the default ``sampler=\"auto\"`` switches to ``\"hit-and-run\"`` if rejection uses up its limit. If it still cannot collect enough points, write restrictions as linear inequalities or equalities where possible, try ``FeasibleConfig(sampler=\"hit-and-run\")`` directly on narrow linear regions, raise ``max_candidates`` (for example, ``config=optiseed.FeasibleConfig(max_candidates=2**22)``), lower the pool size, or relax the constraint."
+msgstr "**制約を満たす点が足りない場合:** デフォルトでは、 :func:`~optiseed.api.feasible_candidates` は各段階で最大 ``2**20`` 個の候補点を試して足りなければ :class:`ValueError` を送出します。連続値の探索空間の制約式では、デフォルトの ``sampler=\"auto\"`` は rejection が上限を使い切ると ``\"hit-and-run\"`` に切り替わります。それでも十分な点が集まらない場合は、可能な範囲で条件を線形不等式や線形等式として書く、狭い線形の範囲で ``FeasibleConfig(sampler=\"hit-and-run\")`` を直接試す、 ``max_candidates`` を増やす（例: ``config=optiseed.FeasibleConfig(max_candidates=2**22)`` ）、候補プールのサイズを減らす、または制約を緩めてください。"
 
 msgid "**All non-continuous parameters:** When every parameter is non-continuous, the space has a finite number of combinations. Once all combinations have been tried, raising ``max_candidates`` does not help—lower the requested count or relax the constraint instead."
 msgstr "**すべて連続値以外のパラメータの場合:** すべてのパラメータが連続値以外だと、探索空間の組み合わせの総数は有限になります。すべての組み合わせを試し終えた後は ``max_candidates`` を増やしても解決しないため、要求する点数を減らすか制約を緩めてください。"
 
 msgid "**Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates` records the seed used in ``pool.seed``. Passing that seed back with the same inputs reproduces the same candidate pool (see :doc:`reproducibility`)."
 msgstr "**再現性:** 返される :class:`~optiseed.api.FeasibleCandidates` の ``pool.seed`` には、使用したシードが記録されます。同じ入力とそのシードを再び渡せば、同じ候補プールを再現できます（ :doc:`reproducibility` を参照）。"
+
+msgid "Sampling method and linear equalities"
+msgstr "サンプリング方法と線形等式"
+
+msgid ":class:`~optiseed.api.FeasibleConfig` accepts a ``sampler`` option (``\"auto\"``, ``\"rejection\"``, or ``\"hit-and-run\"``) that controls how :func:`~optiseed.api.feasible_candidates` generates candidates:"
+msgstr ":class:`~optiseed.api.FeasibleConfig` には ``sampler`` オプション（ ``\"auto\"`` 、 ``\"rejection\"`` 、または ``\"hit-and-run\"`` ）があり、 :func:`~optiseed.api.feasible_candidates` が候補点を生成する方法を選べます。"
+
+msgid "``\"auto\"`` (default): tries ``\"rejection\"`` first, so fixed-seed pools stay unchanged whenever rejection collects enough points. If rejection uses up ``max_candidates``, the accepted points are kept and ``\"hit-and-run\"`` fills the rest with its own ``max_candidates`` limit (so up to twice ``max_candidates`` points may be tested). When the constraint includes any linear equality, ``\"auto\"`` goes straight to ``\"hit-and-run\"``."
+msgstr "``\"auto\"`` （デフォルト）: まず ``\"rejection\"`` を試すため、rejection で十分な点が集まる場合は同じシードの候補プールが変わりません。rejection が ``max_candidates`` を使い切った場合は、それまでに制約を満たした点を残したまま ``\"hit-and-run\"`` が独自の ``max_candidates`` の上限で残りを補います（そのため、合計で最大 ``max_candidates`` の 2 倍の点を試すことがあります）。制約に線形等式が含まれる場合は、最初から ``\"hit-and-run\"`` を使います。"
+
+msgid "``\"rejection\"``: tests Sobol' points in the narrowed box and keeps those that pass. It never switches to hit-and-run and does not accept numeric equalities."
+msgstr "``\"rejection\"``: 狭めた範囲内で Sobol' 点を試して制約を満たす点を残します。hit-and-run には切り替わらず、数値の等式も受け付けません。"
+
+msgid "``\"hit-and-run\"``: walks a Markov chain inside the linear inequalities and equalities, then filters each step by any remaining non-linear lines."
+msgstr "``\"hit-and-run\"``: 線形不等式と線形等式の内側をマルコフ連鎖で移動し、残りの非線形の行で各ステップを選別します。"
+
+msgid "**Scope and uniformity:** ``\"hit-and-run\"`` works only for text constraints in spaces where every parameter is a linear-scale :class:`~optiseed.api.Continuous` parameter (requesting ``\"hit-and-run\"`` or numeric equalities otherwise raises :class:`ValueError`). Because consecutive points along a Markov chain are correlated, a hit-and-run pool is close to uniform rather than strictly uniform; this is fine for picking well-spaced points with :func:`~optiseed.api.select`."
+msgstr "**適用範囲と一様性:** ``\"hit-and-run\"`` が使えるのは、すべてのパラメータが線形スケールの :class:`~optiseed.api.Continuous` である探索空間と制約式の組み合わせだけです（それ以外で ``\"hit-and-run\"`` や数値の等式を指定すると :class:`ValueError` になります）。マルコフ連鎖の連続する点どうしには相関があるため、hit-and-run の候補プールは厳密な一様ではなく一様に近い分布になります。 :func:`~optiseed.api.select` で広がりの良い点を選ぶ用途には十分です。"
+
+msgid "``pool.sampler`` records which method produced the pool: ``\"rejection\"``, ``\"hit-and-run\"``, or ``\"both\"`` (when ``\"auto\"`` used both phases)."
+msgstr "``pool.sampler`` には候補プールを生成した方法が ``\"rejection\"`` 、 ``\"hit-and-run\"`` 、または ``\"both\"`` （ ``\"auto\"`` が両方の段階を使った場合）として記録されます。"
+
+msgid "Linear equalities are useful for mixture designs where components sum to a fixed total:"
+msgstr "成分の合計が一定になる配合条件などでは、線形等式が役立ちます。"
 
 msgid "Mixed parameter constraints"
 msgstr "混合パラメータの制約"
@@ -116,6 +140,12 @@ msgstr "数値比較（連鎖を含む）"
 msgid "``0 <= x1 - x2 <= 3``, ``x1 > 0``, ``x2 < 5``, ``x2 >= 1``"
 msgstr "``0 <= x1 - x2 <= 3``, ``x1 > 0``, ``x2 < 5``, ``x2 >= 1``"
 
+msgid "Linear numeric equality (whole line)"
+msgstr "数値の線形等式（1 行全体）"
+
+msgid "``a + b + c == 1``, ``x1 - 2*x2 == 0``"
+msgstr "``a + b + c == 1``, ``x1 - 2*x2 == 0``"
+
 msgid "Categorical label equality and inequality"
 msgstr "カテゴリラベルの等値・不等値比較"
 
@@ -149,8 +179,8 @@ msgstr "``min(x1, x2)``, ``max(x1, x2, 0)``"
 msgid "**Naming dimensions:** Use Python-style dimension names directly. Wrap names that contain spaces, punctuation, or clash with keywords, constants, or functions in backticks (double any literal backtick inside). For example, ``pi`` is the mathematical constant, while :code:`\\`pi\\`` refers to a dimension named ``pi``. Positional ``x[i]`` always selects dimension ``i`` (using an integer literal), while bare ``x`` refers to a dimension named ``x``."
 msgstr "**次元名の指定:** Python の識別子と同じ形式の次元名はそのまま書けます。空白や記号を含む名前や、予約語・定数・関数名と重なる名前はバッククォートで囲みます（名前の中のバッククォートは 2 つ重ねます）。たとえば ``pi`` は円周率ですが、 :code:`\\`pi\\`` は ``pi`` という名前の次元を指します。位置指定の ``x[i]`` は常に ``i`` 番目の次元（整数リテラルで指定）を指し、単体の ``x`` は ``x`` という名前の次元を指します。"
 
-msgid "**Equality constraints on numeric columns:** Exact equality (``==``) is not supported on numeric columns (``Continuous``, ``Integer``, ``Discrete``) because continuous points almost never hit an exact number. Instead, write a tolerance band such as ``abs(x1 - 10*x2) <= 0.5`` (or use inequalities such as ``depth <= 3``)."
-msgstr "**数値列の等号制約:** 連続値の点がちょうど同じ数値に一致することはほとんどないため、数値列（ ``Continuous`` 、 ``Integer`` 、 ``Discrete`` ）では厳密な等号（ ``==`` ）を使えません。代わりに ``abs(x1 - 10*x2) <= 0.5`` のように許容幅を書くか、 ``depth <= 3`` のような不等式を使ってください。"
+msgid "**Equality constraints on numeric columns:** A whole line may be a linear equality between numeric columns, such as ``a + b + c == 1`` or ``x1 == 2*x2 + 1``. Equalities are checked within a small floating-point tolerance; generating candidates with numeric equalities requires every parameter to be continuous (see :ref:`sampling-method`). Non-linear equalities (such as ``x1**2 + x2**2 == 1``) and equalities combined with ``and``, ``or``, or ``not`` raise :class:`ValueError`—write a tolerance band such as ``abs(x1**2 + x2**2 - 1) <= 0.05`` instead."
+msgstr "**数値列の等号制約:** ``a + b + c == 1`` や ``x1 == 2*x2 + 1`` のような数値列どうしの線形等式は、1 行全体を 1 つの等式にすれば書けます。等式は小さな浮動小数点の許容誤差の範囲で判定されます。数値の等式を含む条件で候補点を生成するには、すべてのパラメータが連続値である必要があります（ :ref:`sampling-method` を参照）。非線形の等式（ ``x1**2 + x2**2 == 1`` など）や、 ``and`` ・ ``or`` ・ ``not`` と組み合わせた等式は :class:`ValueError` になります。代わりに ``abs(x1**2 + x2**2 - 1) <= 0.05`` のように許容幅を書いてください。"
 
 msgid "**Categorical and boolean columns:** Compare a :class:`~optiseed.api.Categorical` column against one of its declared string labels with ``==`` or ``!=``. Use a :class:`~optiseed.api.Boolean` column directly in boolean logic (``flag``, ``not flag``) or compare it with ``True`` / ``False`` using ``==`` or ``!=``. Arithmetic and ordering comparisons on categorical or boolean columns (such as ``solver < \"b\"``, ``flag + 1``, ``flag == 1``), unknown labels, and comparisons between two categorical or boolean columns raise :class:`ValueError`."
 msgstr "**カテゴリ・真偽値の列:** :class:`~optiseed.api.Categorical` の列は、宣言した文字列ラベルと ``==`` または ``!=`` で比較します。 :class:`~optiseed.api.Boolean` の列は論理式でそのまま使うか（ ``flag`` 、 ``not flag`` ）、 ``True`` / ``False`` と ``==`` や ``!=`` で比較します。カテゴリ・真偽値の列に対する算術演算や大小比較（ ``solver < \"b\"`` 、 ``flag + 1`` 、 ``flag == 1`` など）、未定義のラベル、カテゴリ・真偽値の列どうしの比較は :class:`ValueError` になります。"

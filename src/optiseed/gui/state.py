@@ -55,10 +55,13 @@ DEFAULT_N_DIM: Final[int] = 2
 BOUNDS_COLUMNS: Final[tuple[str, ...]] = ("name", "kind", "lower", "upper", "levels")
 """Columns of the bounds table, in display order."""
 
-ParameterKind = Literal["continuous", "integer", "discrete", "categorical", "boolean"]
+ParameterKind = Literal[
+    "continuous", "continuous-log", "integer", "discrete", "categorical", "boolean"
+]
 """Kind of a parameter in the bounds table.
 
-These ids are the same in every language of the page.
+These ids are the same in every language of the page. ``"continuous-log"``
+is a continuous parameter on a log scale (``Continuous(..., scale="log")``).
 """
 
 PARAMETER_KINDS: Final[tuple[ParameterKind, ...]] = typing.get_args(ParameterKind)
@@ -66,6 +69,7 @@ PARAMETER_KINDS: Final[tuple[ParameterKind, ...]] = typing.get_args(ParameterKin
 
 KIND_COLUMNS: Final[Mapping[ParameterKind, tuple[str, ...]]] = {
     "continuous": ("lower", "upper"),
+    "continuous-log": ("lower", "upper"),
     "integer": ("lower", "upper"),
     "discrete": ("levels",),
     "categorical": ("levels",),
@@ -213,9 +217,10 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
         missing column counts as empty). An empty cell is ``None``, NaN or
         blank text. Rows whose cells other than ``kind`` are all empty are
         skipped unless their kind is another than ``"continuous"``. An
-        empty ``kind`` means ``"continuous"``. Continuous and
-        integer rows use ``lower`` and ``upper`` (integral values for
-        integer rows); discrete and categorical rows use ``levels``,
+        empty ``kind`` means ``"continuous"``. Continuous, continuous-log
+        and integer rows use ``lower`` and ``upper`` (integral values for
+        integer rows, a positive lower bound for continuous-log rows);
+        discrete and categorical rows use ``levels``,
         comma-separated numbers or text labels (see :func:`cell_levels`);
         boolean rows use only the name.
         Either every remaining row has a name or none has; without names,
@@ -228,6 +233,7 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
     Space
         The validated space, one dimension per non-empty row. Without
         other kinds than ``"continuous"``, it is the space of the bounds;
+        a ``"continuous-log"`` row gives ``Continuous(..., scale="log")``;
         otherwise :meth:`optiseed.api.Space.from_parameters` builds and
         validates it.
 
@@ -236,7 +242,8 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
     ValueError
         If there is an unknown column or kind, columns of different lengths,
         no non-empty row, an empty, non-finite or (for an integer row)
-        fractional bound, a lower bound that is not below the upper bound,
+        fractional bound, a lower bound that is not below the upper bound
+        or (for a continuous-log row) not positive,
         invalid levels, a value in a column that the row's kind does not
         use, names on only some rows, duplicate names, or a parameter that
         :mod:`optiseed.api` rejects. Row numbers in messages start at 1 and
@@ -265,6 +272,9 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
     Traceback (most recent call last):
     ...
     ValueError: row 1: expected an integer for lower, got 0.5
+    >>> parse_bounds_rows({"name": ["Re"], "kind": ["continuous-log"],
+    ...                    "lower": [1e4], "upper": [1e8]}).parameters
+    (Continuous(name='Re', lower=10000.0, upper=100000000.0, scale='log'),)
     """
     unknown = sorted(set(rows) - set(BOUNDS_COLUMNS))
     if unknown:
@@ -301,9 +311,14 @@ def parse_bounds_rows(rows: Mapping[str, Sequence[object]]) -> api.Space:
                     f"parameter, got {cells[column]!r}"
                 )
         value: object = None
-        if kind in ("continuous", "integer"):
+        if kind in ("continuous", "continuous-log", "integer"):
             low = cell_number(cells["lower"], number, "lower")
             high = cell_number(cells["upper"], number, "upper")
+            if kind == "continuous-log" and not low > 0:
+                raise ValueError(
+                    f"row {number}: expected a positive lower bound for a "
+                    f"continuous-log parameter, got lower={low!r}"
+                )
             if not low < high:
                 raise ValueError(
                     f"row {number}: expected lower < upper, got lower={low!r} >= "
@@ -362,6 +377,8 @@ def _parameter(kind: ParameterKind, name: str, value: object) -> Parameter:
         low, high = typing.cast(tuple[int, int], value)
         return api.Integer(name, low, high)
     lower, upper = typing.cast(tuple[float, float], value)
+    if kind == "continuous-log":
+        return api.Continuous(name, lower, upper, scale="log")
     return api.Continuous(name, lower, upper)
 
 
@@ -398,8 +415,8 @@ def cell_kind(cell: object, row: int) -> ParameterKind:
     >>> cell_kind("Integer", 3)
     Traceback (most recent call last):
     ...
-    ValueError: row 3: expected kind to be one of ['continuous', 'integer', \
-'discrete', 'categorical', 'boolean'], got 'Integer'
+    ValueError: row 3: expected kind to be one of ['continuous', 'continuous-log', \
+'integer', 'discrete', 'categorical', 'boolean'], got 'Integer'
     """
     if is_empty_cell(cell):
         return PARAMETER_KINDS[0]
@@ -787,6 +804,8 @@ def parameter_kind(parameter: Parameter) -> ParameterKind:
     --------
     >>> parameter_kind(api.Integer("n", 1, 3))
     'integer'
+    >>> parameter_kind(api.Continuous("Re", 1e4, 1e8, scale="log"))
+    'continuous-log'
     """
     if isinstance(parameter, api.Integer):
         return "integer"
@@ -796,6 +815,8 @@ def parameter_kind(parameter: Parameter) -> ParameterKind:
         return "categorical"
     if isinstance(parameter, api.Boolean):
         return "boolean"
+    if parameter.scale == "log":
+        return "continuous-log"
     return "continuous"
 
 
@@ -823,17 +844,44 @@ def is_mixed(space: api.Space) -> bool:
     return any(not isinstance(p, api.Continuous) for p in space.parameters)
 
 
+def has_log_scale(space: api.Space) -> bool:
+    """Return whether a space has a continuous parameter on a log scale.
+
+    Parameters
+    ----------
+    space : Space
+        A search space.
+
+    Returns
+    -------
+    bool
+        ``True`` if any parameter is ``Continuous(..., scale="log")``.
+
+    Examples
+    --------
+    >>> has_log_scale(api.Space([[1.0, 10.0]]))
+    False
+    >>> has_log_scale(api.Space.from_parameters(
+    ...     (api.Continuous("Re", 1e4, 1e8, scale="log"),)))
+    True
+    """
+    return any(
+        isinstance(p, api.Continuous) and p.scale == "log" for p in space.parameters
+    )
+
+
 def is_design_current(
     design: api.Design, space: api.Space | None, *, mixed_input: bool = False
 ) -> bool:
     """Return whether a generated design still matches the current space.
 
-    A design of a continuous-only space stays current while the space
-    stays continuous-only (or invalid with continuous rows only), as the
-    Generate tab always did. A design of a mixed space, or a current mixed
-    space, must equal the design's space parameter for parameter: a changed
-    kind or level order makes the design stale. Invalid inputs that declare
-    a non-continuous kind (``mixed_input``) make every design stale.
+    A design of a linear continuous-only space stays current while the
+    space stays linear and continuous-only (or invalid with continuous rows
+    only), as the Generate tab always did. A design of a mixed space or of a
+    space with a log scale, or such a current space, must equal the design's
+    space parameter for parameter: a changed kind, scale or level order
+    makes the design stale. Invalid inputs that declare a kind other than
+    ``continuous`` (``mixed_input``) make every design stale.
 
     Parameters
     ----------
@@ -842,7 +890,7 @@ def is_design_current(
     space : Space or None
         The space of the current inputs, or ``None`` if they are invalid.
     mixed_input : bool, default False
-        Whether the current inputs declare a non-continuous kind (see
+        Whether the current inputs declare a kind other than ``continuous`` (see
         :meth:`BoundsInput.declares_mixed`). It matters only while ``space``
         is ``None``.
 
@@ -863,14 +911,22 @@ def is_design_current(
     True
     >>> is_design_current(design, None, mixed_input=True)
     False
+    >>> log = api.Space.from_parameters((api.Continuous("x0", 1, 2, scale="log"),))
+    >>> is_design_current(design, log)
+    False
     """
     if space is not None and space == design.space:
         return True
-    if is_mixed(design.space):
+    if _needs_parameters(design.space):
         return False
     if space is None:
         return not mixed_input
-    return not is_mixed(space)
+    return not _needs_parameters(space)
+
+
+def _needs_parameters(space: api.Space) -> bool:
+    """Whether names and bounds alone do not describe ``space``."""
+    return is_mixed(space) or has_log_scale(space)
 
 
 def is_nominal(parameter: Parameter) -> bool:
@@ -1443,16 +1499,17 @@ class BoundsInput:
         return parse_bounds_rows(self.rows)
 
     def declares_mixed(self) -> bool:
-        """Return whether a row of the table declares a non-continuous kind.
+        """Return whether a row of the table declares a kind other than continuous.
 
         The kinds are read even while the table is invalid, so that the GUI
-        can tell an invalid mixed space from an invalid continuous one.
+        can tell an invalid mixed or log-scale space from an invalid linear
+        continuous one.
 
         Returns
         -------
         bool
             ``True`` if a row's ``kind`` cell is neither empty nor
-            ``"continuous"``.
+            ``"continuous"`` (``"continuous-log"`` counts).
 
         Examples
         --------
@@ -2169,8 +2226,8 @@ def space_json(space: api.Space) -> bytes:
     -------
     bytes
         UTF-8 JSON in the format read by :func:`optiseed.api.load_space`
-        (schema version 2 for a space with other kinds than continuous),
-        for a download button.
+        (schema version 2 for a space with other kinds than continuous or
+        with a log scale), for a download button.
 
     Examples
     --------

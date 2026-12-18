@@ -26,8 +26,8 @@ msgstr "画面は英語と日本語に対応しています。サイドバー上
 msgid "or set the ``OPTISEED_GUI_LANGUAGE`` environment variable to ``en`` or ``ja``. Otherwise the page follows your browser's language (Japanese for a Japanese browser, English for any other)."
 msgstr "または環境変数 ``OPTISEED_GUI_LANGUAGE`` に ``en`` か ``ja`` を設定します。どちらも指定しない場合は、ブラウザの言語に従います（日本語のブラウザでは日本語、それ以外では英語）。"
 
-msgid "Method names, quality metric names, parameter names, the **Parameters** table column headers (``name``, ``kind``, ``lower``, ``upper``, ``levels``) and kind values (``continuous``, ``integer``, ``discrete``, ``categorical``, ``boolean``), the ``index`` and ``role`` columns, downloaded files, and library error messages always stay in English."
-msgstr "手法名、品質指標名、パラメータ名、 **パラメータ** 表の列見出し（ ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` ）と種類の値（ ``continuous`` 、 ``integer`` 、 ``discrete`` 、 ``categorical`` 、 ``boolean`` ）、 ``index`` 列と ``role`` 列、ダウンロードされるファイル、ライブラリのエラーメッセージは常に英語のままです。"
+msgid "Method names, quality metric names, parameter names, the **Parameters** table column headers (``name``, ``kind``, ``lower``, ``upper``, ``levels``) and kind values (``continuous``, ``continuous-log``, ``integer``, ``discrete``, ``categorical``, ``boolean``), the ``index`` and ``role`` columns, downloaded files, and library error messages always stay in English."
+msgstr "手法名、品質指標名、パラメータ名、 **パラメータ** 表の列見出し（ ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` ）と種類の値（ ``continuous`` 、 ``continuous-log`` 、 ``integer`` 、 ``discrete`` 、 ``categorical`` 、 ``boolean`` ）、 ``index`` 列と ``role`` 列、ダウンロードされるファイル、ライブラリのエラーメッセージは常に英語のままです。"
 
 msgid "Screen layout"
 msgstr "画面の構成"
@@ -74,11 +74,11 @@ msgstr "パラメータの入力"
 msgid "Define your search space in the sidebar **Parameters** table with one row per parameter and five columns: ``name``, ``kind``, ``lower``, ``upper``, and ``levels``. You can add or delete rows directly in the editor; blank rows are ignored."
 msgstr "サイドバーの **パラメータ** 表に、1 行が 1 パラメータになるように入力して探索空間を定義します。列は ``name`` 、 ``kind`` 、 ``lower`` 、 ``upper`` 、 ``levels`` の 5 つです。エディタ上で直接行を追加・削除でき、空行は無視されます。"
 
-msgid "Each row has one of five parameter kinds (``kind`` defaults to ``continuous``; see :doc:`parameter-types`):"
-msgstr "各行では 5 つのパラメータの種類のいずれかを指定します（ ``kind`` のデフォルトは ``continuous`` です。詳しくは :doc:`parameter-types` を参照）。"
+msgid "Each row has one of six parameter kinds (``kind`` defaults to ``continuous``; see :doc:`parameter-types`):"
+msgstr "各行では 6 つのパラメータの種類のいずれかを指定します（ ``kind`` のデフォルトは ``continuous`` です。詳しくは :doc:`parameter-types` を参照）。"
 
-msgid "``continuous`` and ``integer`` use ``lower`` and ``upper`` (whole numbers for ``integer``)."
-msgstr "``continuous`` （連続値）と ``integer`` （整数）は ``lower`` と ``upper`` を使います（ ``integer`` では整数値を指定します）。"
+msgid "``continuous``, ``continuous-log``, and ``integer`` use ``lower`` and ``upper`` (``lower > 0`` for ``continuous-log``; whole numbers for ``integer``). Use ``continuous-log`` for positive values whose range spans several orders of magnitude."
+msgstr "``continuous`` （連続値）、 ``continuous-log`` （対数スケールの連続値）、 ``integer`` （整数）は ``lower`` と ``upper`` を使います（ ``continuous-log`` では ``lower > 0`` 、 ``integer`` では整数値を指定します）。 ``continuous-log`` は、範囲が何桁にもわたる正の値に使います。"
 
 msgid "``discrete`` and ``categorical`` use ``levels``, entered as comma-separated values, for example ``0, 1, 3`` for ``discrete`` or ``low, high`` for ``categorical``."
 msgstr "``discrete`` （離散値）と ``categorical`` （カテゴリ）は ``levels`` にカンマ区切りで入力します（例: ``discrete`` は ``0, 1, 3`` 、 ``categorical`` は ``low, high`` ）。"
@@ -110,8 +110,8 @@ msgstr "**表計算ソフトからの貼り付け:** 多数のパラメータを
 msgid "If pasted values shift columns or disappear, see :ref:`gui-details-and-rules` below and :doc:`faq`."
 msgstr "貼り付けた値がずれたり消えたりした場合は、ページ後半の :ref:`gui-details-and-rules` と :doc:`faq` を参照してください。"
 
-msgid "**Validation:** while the table does not yet define a valid search space, a caption below it explains why (``The table is not a valid space yet: ...``), **Download space (JSON)** is disabled, and the tabs prompt you to fix the parameters in the sidebar first. One exception: on **Generate**, points generated from a table of only continuous parameters stay visible while you edit it (see :ref:`gui-details-and-rules`)."
-msgstr "**入力チェック:** 表がまだ有効な探索空間になっていない間は、表の下に理由を示す注記（ ``表はまだ有効な探索空間ではありません: ...`` ）が表示され、 **探索空間（JSON）をダウンロード** が無効になり、各タブでもサイドバーのパラメータを先に修正するよう案内が表示されます。ただし **生成** タブでは、連続値のパラメータだけの表から生成した点は、表を編集している間も表示されたままになります（ :ref:`gui-details-and-rules` を参照）。"
+msgid "**Validation:** while the table does not yet define a valid search space, a caption below it explains why (``The table is not a valid space yet: ...``), **Download space (JSON)** is disabled, and the tabs prompt you to fix the parameters in the sidebar first. One exception: on **Generate**, points generated from a table of only linear ``continuous`` parameters stay visible while you edit it (see :ref:`gui-details-and-rules`)."
+msgstr "**入力チェック:** 表がまだ有効な探索空間になっていない間は、表の下に理由を示す注記（ ``表はまだ有効な探索空間ではありません: ...`` ）が表示され、 **探索空間（JSON）をダウンロード** が無効になり、各タブでもサイドバーのパラメータを先に修正するよう案内が表示されます。ただし **生成** タブでは、線形の ``continuous`` パラメータだけの表から生成した点は、表を編集している間も表示されたままになります（ :ref:`gui-details-and-rules` を参照）。"
 
 msgid "Generate"
 msgstr "生成"
@@ -140,8 +140,8 @@ msgstr "**結果に表示される内容:**"
 msgid "**Seed used** (reuse it to reproduce the exact same points later; see :doc:`reproducibility`), the active **Method options**, and a table of generated points (showing category labels and ``True`` / ``False`` for mixed spaces)."
 msgstr "**使用したシード** （後からまったく同じ点を再現するために使います。 :doc:`reproducibility` を参照）、適用された **手法の設定** 、および生成した点の表（混合空間ではカテゴリのラベルや ``True`` / ``False`` を表示します）。"
 
-msgid "**Distribution**: a scatter-plot matrix (pairwise scatter plots below the diagonal, and per-dimension histograms—or bar charts per level for categorical and boolean parameters—on the diagonal) that you can switch between **Original** and **0–1 normalized** coordinates, plus a histogram of nearest-neighbor distances (shown for two or more points). When there are more than six dimensions, pick up to six in **Dimensions**. For very large point sets, scatter plots show a representative subset for responsiveness, while histograms, any interval coverage table, and quality metrics always use all points."
-msgstr "**分布**: 散布図行列（下三角に次元ペアごとの散布図、対角に各次元のヒストグラム、またはカテゴリ・真偽値パラメータの水準ごとの棒グラフ）と、最も近い点までの距離のヒストグラム（2 点以上で表示）が表示されます。座標は **元の値** と **0〜1 に正規化** で切り替えられます。7 次元以上のときは **次元** から最大 6 次元を選んで表示します。点数が多い場合は、応答性のため散布図には代表的な一部の点を表示しますが、ヒストグラム、区間の埋まり具合の表、品質指標は常にすべての点を使います。"
+msgid "**Distribution**: a scatter-plot matrix (pairwise scatter plots below the diagonal, and per-dimension histograms—or bar charts per level for categorical and boolean parameters—on the diagonal) that you can switch between **Original** and **0–1 normalized** coordinates, plus a histogram of nearest-neighbor distances (shown for two or more points). In **Original** coordinates, ``continuous-log`` parameters use log axes and histograms with equal-width bins in the log-normalized coordinate. When there are more than six dimensions, pick up to six in **Dimensions**. For very large point sets, scatter plots show a representative subset for responsiveness, while histograms, any interval coverage table, and quality metrics always use all points."
+msgstr "**分布**: 散布図行列（下三角に次元ペアごとの散布図、対角に各次元のヒストグラム、またはカテゴリ・真偽値パラメータの水準ごとの棒グラフ）と、最も近い点までの距離のヒストグラム（2 点以上で表示）が表示されます。座標は **元の値** と **0〜1 に正規化** で切り替えられます。 **元の値** では、 ``continuous-log`` パラメータは対数軸で描かれ、ヒストグラムは対数スケールで 0〜1 に正規化した座標で等幅のビンに分けられます。7 次元以上のときは **次元** から最大 6 次元を選んで表示します。点数が多い場合は、応答性のため散布図には代表的な一部の点を表示しますが、ヒストグラム、区間の埋まり具合の表、品質指標は常にすべての点を使います。"
 
 msgid "**Quality**: the quality report (:func:`~optiseed.api.evaluate`). With a single point, ``min_distance``, ``projection_2d_min_distance``, and ``maxpro_criterion`` are undefined, and with a single dimension ``projection_2d_min_distance`` is undefined. In a mixed space, undefined metrics (always including ``centered_discrepancy``) appear as **not applicable** with the reason; in a space of only continuous parameters they appear as ``None``. Spaces with categorical or boolean parameters also list ``numeric_min_distance`` (hidden when there are no categorical or boolean parameters, and marked **not applicable** when there are no numeric parameters or fewer than two points)."
 msgstr "**品質**: 品質レポート（ :func:`~optiseed.api.evaluate` ）です。点が 1 つだけのときは ``min_distance`` 、 ``projection_2d_min_distance`` 、 ``maxpro_criterion`` が、次元が 1 つだけのときは ``projection_2d_min_distance`` が定義されません。混合空間では、定義されない指標（ ``centered_discrepancy`` は常に含まれます）は理由とともに **対象外** と表示されます。連続値パラメータのみの空間では ``None`` と表示されます。カテゴリ・真偽値パラメータを含む空間では ``numeric_min_distance`` も表示されます（カテゴリ・真偽値パラメータがない場合は非表示になり、数値パラメータがない場合や点が 1 つだけの場合は **対象外** と表示されます）。"
@@ -314,8 +314,8 @@ msgstr "ファイルから読み込んだ探索空間の水準もこの形式で
 msgid "ASCII numbers"
 msgstr "半角数値のルール"
 
-msgid "Numeric cells in ``lower``, ``upper``, and ``discrete`` ``levels`` require ASCII digits and a standard ASCII minus sign (``-``), such as ``-1.5`` or ``1e3``. Full-width digits and the Unicode minus sign (``−``) are not accepted: in ``lower`` and ``upper``, the table editor ignores non-ASCII pasted values; in ``levels``, they are rejected as invalid numbers. For ``integer`` parameters, ``lower`` and ``upper`` must be whole numbers, and ``lower < upper`` must hold for both ``continuous`` and ``integer``. **Seed** also requires ASCII decimal digits from ``0`` to ``2**63 - 1`` (or blank)."
-msgstr "``lower`` 、 ``upper`` 、および ``discrete`` の ``levels`` に入力する数値には、 ``-1.5`` や ``1e3`` のような半角数字と半角マイナス記号（ ``-`` ）が必要です。全角数字や Unicode のマイナス記号（ ``−`` ）は使えません。 ``lower`` と ``upper`` では半角以外の貼り付け値がテーブルエディタに無視され、 ``levels`` では不正な数値としてエラーになります。 ``integer`` パラメータでは ``lower`` と ``upper`` は整数である必要があり、 ``continuous`` と ``integer`` のどちらでも ``lower < upper`` を満たす必要があります。 **シード** も ``0`` から ``2**63 - 1`` までの半角数字（または空欄）のみを受け付けます。"
+msgid "Numeric cells in ``lower``, ``upper``, and ``discrete`` ``levels`` require ASCII digits and a standard ASCII minus sign (``-``), such as ``-1.5`` or ``1e3``. Full-width digits and the Unicode minus sign (``−``) are not accepted: in ``lower`` and ``upper``, the table editor ignores non-ASCII pasted values; in ``levels``, they are rejected as invalid numbers. For ``integer`` parameters, ``lower`` and ``upper`` must be whole numbers; ``lower < upper`` must hold for ``continuous``, ``continuous-log``, and ``integer``, with ``lower > 0`` for ``continuous-log``. **Seed** also requires ASCII decimal digits from ``0`` to ``2**63 - 1`` (or blank)."
+msgstr "``lower`` 、 ``upper`` 、および ``discrete`` の ``levels`` に入力する数値には、 ``-1.5`` や ``1e3`` のような半角数字と半角マイナス記号（ ``-`` ）が必要です。全角数字や Unicode のマイナス記号（ ``−`` ）は使えません。 ``lower`` と ``upper`` では半角以外の貼り付け値がテーブルエディタに無視され、 ``levels`` では不正な数値としてエラーになります。 ``integer`` パラメータでは ``lower`` と ``upper`` は整数である必要があり、 ``continuous`` ・ ``continuous-log`` ・ ``integer`` のいずれでも ``lower < upper`` を満たす必要があります（ ``continuous-log`` ではさらに ``lower > 0`` が必要です）。 **シード** も ``0`` から ``2**63 - 1`` までの半角数字（または空欄）のみを受け付けます。"
 
 msgid "JSON arrays are not accepted"
 msgstr "JSON 配列は使えません"
@@ -338,8 +338,8 @@ msgstr "文字列全体、および ``;`` ・タブ・改行の直後の部分�
 msgid "Misaligned pastes"
 msgstr "貼り付け時の列ずれ"
 
-msgid "Only the five parameter kinds are accepted in ``kind``, and only ASCII numbers in ``lower`` and ``upper``. Pasted values that do not fit their column are silently ignored by the table editor."
-msgstr "``kind`` が受け付けるのは 5 つの種類だけで、 ``lower`` と ``upper`` は半角の数値だけを受け付けます。列に合わない値を貼り付けても、テーブルエディタによってエラーなしで無視されます。"
+msgid "Only the six parameter kinds are accepted in ``kind``, and only ASCII numbers in ``lower`` and ``upper``. Pasted values that do not fit their column are silently ignored by the table editor."
+msgstr "``kind`` が受け付けるのは 6 つの種類だけで、 ``lower`` と ``upper`` は半角の数値だけを受け付けます。列に合わない値を貼り付けても、テーブルエディタによってエラーなしで無視されます。"
 
 msgid "If any row's ``name`` is a plain ASCII number (such as ``0`` or ``-1.5``) or ``name`` (in any case), a warning appears below the table listing the affected row numbers so you can spot a paste that started in the wrong column, had too few columns, or included a header row."
 msgstr "いずれかの行の ``name`` が半角の数値（ ``0`` や ``-1.5`` など）または ``name`` （大文字・小文字を区別しない）になっている場合、該当する行番号を示した警告が表の下に表示され、貼り付け開始列の誤り・列数不足・見出し行の混入に気付けます。"
@@ -353,8 +353,8 @@ msgstr "入力を変更したときに結果が非表示になる条件"
 msgid "On **Compare methods**, **Add points**, and **Constraints & Select**, changing any input that affects the calculation (such as parameters, point count, method, method options, seed, existing points, candidates, or constraints) hides the previous results until you press the tab's button again (or restore the previous inputs). Changing display-only controls such as **Focus**, **Coordinates**, or **Dimensions** updates the view immediately."
 msgstr "**手法の比較** 、 **点の追加** 、 **制約・候補から選択** の各タブでは、計算に影響する入力（パラメータ、点の数、手法、手法の設定、シード、既存の点、候補点、制約など）を変更すると、もう一度そのタブのボタンを押す（または入力を元に戻す）まで前回の結果が非表示になります。 **重視する指標** 、 **座標** 、 **次元** といった表示だけの項目を変更した場合は、すぐに画面に反映されます。"
 
-msgid "On **Generate**, points generated from a table of only continuous parameters stay visible, with their downloads, while you edit the continuous bounds, even while the table is temporarily invalid. They still belong to the bounds they were generated with, so press **Generate** again to use the edited table. Editing a mixed space (including changing a parameter's kind or level order), or adding a non-continuous kind, hides the previous result; restoring the previous table shows it again without pressing **Generate**."
-msgstr "**生成** タブでは、連続値のパラメータだけの表から生成した点は、連続値の範囲を編集している間も（表が一時的に無効な間も）ダウンロードとともに表示されたままです。表示されている点は生成したときの範囲のものなので、編集後の表を使うにはもう一度 **生成** を押してください。混合空間を編集したとき（パラメータの種類や水準の順序の変更を含む）や、連続値以外の種類を加えたときは前回の結果が非表示になり、前の表に戻すと **生成** を押さなくても再び表示されます。"
+msgid "On **Generate**, points generated from a table of only linear ``continuous`` parameters stay visible, with their downloads, while you edit the continuous bounds, even while the table is temporarily invalid. They still belong to the bounds they were generated with, so press **Generate** again to use the edited table. Editing a mixed space or a space with a ``continuous-log`` parameter (including changing a parameter's kind—such as switching between ``continuous`` and ``continuous-log``—or level order), or adding any kind other than ``continuous``, hides the previous result; restoring the previous table shows it again without pressing **Generate**."
+msgstr "**生成** タブでは、線形の ``continuous`` パラメータだけの表から生成した点は、連続値の範囲を編集している間も（表が一時的に無効な間も）ダウンロードとともに表示されたままです。表示されている点は生成したときの範囲のものなので、編集後の表を使うにはもう一度 **生成** を押してください。混合空間や ``continuous-log`` パラメータを含む探索空間を編集したとき（ ``continuous`` と ``continuous-log`` の切り替えなどパラメータの種類の変更や、水準の順序の変更を含む）や、 ``continuous`` 以外の種類を加えたときは前回の結果が非表示になり、前の表に戻すと **生成** を押さなくても再び表示されます。"
 
 msgid "Pressing any tab's action button when inputs are invalid or execution fails clears the previous result and shows the error message instead."
 msgstr "入力が無効なまま、または実行が失敗する状態でいずれかのタブの実行ボタンを押すと、前回の結果は消去され、代わりにエラーメッセージが表示されます。"

@@ -38,8 +38,8 @@ msgstr "パラメータの種類"
 msgid "Each parameter in a search space has one of five kinds (see :doc:`parameter-types`):"
 msgstr "探索空間の各パラメータは、次の 5 種類のいずれかです（ :doc:`parameter-types` を参照）。"
 
-msgid "**Continuous**: any real number between a lower and upper limit."
-msgstr "**連続値**: 下限と上限の間の任意の実数です。"
+msgid "**Continuous**: any real number between a lower and upper limit (linear by default, or on a log scale for positive ranges spanning several orders of magnitude)."
+msgstr "**連続値**: 下限と上限の間の任意の実数です（デフォルトは線形ですが、何桁にもわたる正の範囲には対数スケールも使えます）。"
 
 msgid "**Integer**: whole numbers between a lower and upper limit."
 msgstr "**整数**: 下限と上限の間の整数です。"

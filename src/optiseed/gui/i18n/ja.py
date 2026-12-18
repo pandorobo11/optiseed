@@ -31,7 +31,7 @@ MESSAGES: Final[dict[str, str]] = {
         "1 行が 1 パラメータです。表計算ソフトから貼り付けるときは、5 列"
         "（name, kind, lower, upper, levels）のタブ区切りの行を見出し行なしで"
         "コピーし、最初の name セルに貼り付けます。行は必要に応じて追加されます。"
-        "kind は 5 種類だけ、lower と upper は半角数字だけを受け付けます。"
+        "kind は 6 種類だけ、lower と upper は半角数字だけを受け付けます。"
         "下のメニューから探索空間（JSON）の読み込み・保存もできます。"
     ),
     "sidebar.bounds.name.help": (
@@ -39,8 +39,10 @@ MESSAGES: Final[dict[str, str]] = {
         "貼り付けはこの列から始めます。"
     ),
     "sidebar.bounds.kind.help": (
-        "continuous と integer は lower・upper、discrete と categorical は "
-        "levels を使います。boolean は名前だけで定義できます。kind を変えると"
+        "continuous・continuous-log・integer は lower・upper、discrete と "
+        "categorical は levels を使います。boolean は名前だけで定義できます。"
+        "continuous-log は、範囲が何桁にもわたる正の値（1e-4 から 1e-1 など）"
+        "に使います。10 倍ごとの区間にほぼ同じ割合で点が置かれます。kind を変えると"
         "使わないセルは消去され、未対応の貼り付け値は無視されます。"
     ),
     "sidebar.bounds.number.help": (

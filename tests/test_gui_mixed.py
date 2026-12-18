@@ -122,7 +122,8 @@ def test_rows_with_only_a_default_kind_are_skipped() -> None:
         ({"kind": "continuous", "lower": 0.0, "upper": 1.0, "levels": "0, 1"},
          "^row 1: expected levels to be empty for a continuous parameter"),
         ({"kind": "Integer", "lower": 0, "upper": 1},
-         r"^row 1: expected kind to be one of \['continuous', 'integer', "),
+         r"^row 1: expected kind to be one of \['continuous', 'continuous-log', "
+         r"'integer', "),
     ],
 )  # fmt: skip
 def test_invalid_typed_rows_name_row_and_column(
@@ -414,6 +415,7 @@ def test_switching_kind_reports_malformed_edits() -> None:
 def test_parameter_kinds_are_language_independent_ids() -> None:
     assert state.PARAMETER_KINDS == (
         "continuous",
+        "continuous-log",
         "integer",
         "discrete",
         "categorical",

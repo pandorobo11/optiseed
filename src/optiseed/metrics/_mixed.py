@@ -46,8 +46,7 @@ class Geometry:
         self.block = max(1, _BLOCK_ELEMENTS // space.n_dim)
 
     def encode(self, points: Points) -> Points:
-        lo, hi = self.space.bounds.T
-        values = np.ascontiguousarray((points - lo) / (hi - lo))
+        values = np.ascontiguousarray(self.space._normalize_numeric(points))
         values[:, self.nominal] = points[:, self.nominal]
         return values
 

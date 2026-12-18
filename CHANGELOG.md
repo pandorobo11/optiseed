@@ -26,7 +26,7 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - `feasible_candidates` accepts affine numeric equalities on separate lines
   and supports hit-and-run on linear-scale continuous spaces. Relative to
   the tightened rejection sampler below, fixed-seed pools are unchanged
-  when rejection collects enough points that still pass the predicate.
+  whenever rejection collects enough points.
   The default `auto` switches only for equalities or after rejection
   exhausts its budget. Each phase may test up to
   `max_candidates` points. The result records the samplers used and counts
@@ -57,11 +57,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
-- Parsed numeric `<=`, `>=` and `==` comparisons tolerate floating-point
-  roundoff relative to operand magnitudes and affine parameter ranges,
-  including for uploaded CSV candidates. Strict comparisons remain exact.
-  Rejection retains its exact filter as well. Negating an inclusive comparison
-  can now exclude points just beyond the boundary.
+- Numeric comparisons retain exact floating-point semantics unless the
+  expression contains a numeric linear equality. In that case, `==`, `<=`
+  and `>=` allow small arithmetic and reconstruction errors at each point.
+  Strict comparisons remain exact.
 
 - `feasible_candidates` uses linear inequalities in parsed constraints to
   narrow continuous sampling bounds before filtering Sobol' points.

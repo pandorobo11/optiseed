@@ -3,7 +3,7 @@
 import hashlib
 from dataclasses import replace
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pytest
@@ -23,9 +23,9 @@ def test_equality_rows_and_tolerance() -> None:
     np.testing.assert_array_equal(a, [[2, -0.5]])
     np.testing.assert_array_equal(b, [1])
     assert len(expr._linear_rows()[1]) == 1
-    assert expr([[0.5, 1e-13], [0.5, 1e-10]]).tolist() == [True, False]
+    assert expr([[0.5, 1e-15], [0.5, 1e-10]]).tolist() == [True, False]
     same = api.parse_constraint("x0 == x1", UNIT)
-    assert same([[1e8, 1e8 + 1e-6], [1e8, 1e8 + 1e-3], [np.inf, np.inf]]).tolist() == [
+    assert same([[1e8, 1e8 + 1e-8], [1e8, 1e8 + 1e-3], [np.inf, np.inf]]).tolist() == [
         True,
         False,
         False,
@@ -370,6 +370,12 @@ def test_rejection_matches_main(space: api.Space, text: str, digest: str) -> Non
     ("space", "text", "column", "width"),
     [
         (
+            api.Space(np.array([[0, 1], [0, 0.001], [0, 1]])),
+            "x0+x1==1\nx0==0.99999\nx1>=0.00001",
+            2,
+            1,
+        ),
+        (
             api.Space(np.array([[0, 1]] * 3)),
             "x0+x1==1\nx0==0.8\nx1>=0.2 and x2*x2<=0.9",
             2,
@@ -431,23 +437,77 @@ def test_uncertain_column_preserves_reliable_direction() -> None:
 
 @pytest.mark.parametrize("op", ["<=", ">=", "==", "<", ">"])
 def test_comparison_limit(op: str) -> None:
-    # At 0.5 the two operands and the unit column contribute 2 in total.
-    eps = np.finfo(float).eps
     sign = -1 if op.startswith(">") else 1
-    points = [[0.5 + sign * k * eps, 0] for k in (-1, 0, 255, 257)]
+    points = [[1 + sign * k * np.spacing(1.0), 0] for k in (-1, 0, 1, 8)]
+    # The scalar pivot gets gamma(4) * (1 + |x0|) plus local arithmetic.
+    expr = api.parse_constraint(f"x0 == 1\nx0 {op} 1", UNIT)
     inclusive = op in ("<=", ">=", "==")
-    assert api.parse_constraint(f"x0 {op} 0.5", UNIT)(points).tolist() == [
+    assert expr(points).tolist() == [True, inclusive, inclusive, False]
+    if op != "==":
+        exact = api.parse_constraint(f"x0 {op} 1", UNIT)
+        assert exact(points).tolist() == [True, inclusive, False, False]
+
+
+def test_local_and_propagated_error() -> None:
+    space = api.Space(np.array([[0, 1], [0, 0.001], [0, 1e9]]))
+    expr = api.parse_constraint("x0+x1==1\nx0==0.99999\nx1>=0.00001", space)
+    y = 1 - 0.99999
+    assert y < 0.00001
+    assert expr([[0.99999, y, 0], [0.99999, y - 1e-14, 0]]).tolist() == [True, False]
+    # The nonlinear upper edge gets only local arithmetic error, even
+    # though the lower edge can use the uncertainty in the pivot.
+    chain = api.parse_constraint("x0==1\n1<=x0<=x2*x2", space)
+    eps = np.finfo(float).eps
+    assert chain([[1 + k * eps, 0, 1] for k in (-4, 1, 4)]).tolist() == [
         True,
-        inclusive,
-        inclusive,
+        True,
         False,
     ]
+    assert not api.parse_constraint("x0==0.1", api.Space(np.array([[0, 1e9]])))(
+        [[0.1 + 1e-12]]
+    ).item()
 
 
-def test_adjacent_comparison_scales() -> None:
-    eps = np.finfo(float).eps
-    expr = api.parse_constraint("0.5 <= x0 <= x1*x1", UNIT)
-    # Lower edge has S=1, upper edge is nonlinear with S=0.
-    points = [[0.5 + k * eps, np.sqrt(0.5)] for k in (-257, -255, 127, 129)]
-    assert expr(points).tolist() == [False, True, True, False]
-    assert api.parse_constraint("x0-x0+x1==0", UNIT)([[1, 200 * eps]]).item()
+def test_decimal_negation_and_finite_rejection() -> None:
+    discrete = api.Discrete("x0", (0.1, 0.2, 0.3))
+    space = api.Space.from_parameters((discrete, api.Continuous("y", 0, 1)))
+    text = "not (x0+0.2<=0.3)"
+    pool = api.feasible_candidates(space, text, 128, seed=42)
+    assert pool.n_accepted == pool.n_evaluated == 1024
+    assert hashlib.sha256(pool.points.astype("<f8").tobytes()).hexdigest() == (
+        "4f3fac64fb0910a456a8bf485ffd133f20145083cd6e29d5b176badce8900ee1"
+    )
+    finite = api.Space.from_parameters((discrete,))
+    expr = api.parse_constraint("x0+0.2<=0.3", finite)
+    assert not expr([[0.1]]).item()
+    with pytest.raises(ValueError, match="evaluated 3, accepted 0"):
+        api.feasible_candidates(finite, expr, 1)
+
+
+@pytest.mark.parametrize("sampler", ["auto", "hit-and-run"])
+def test_timestamp_final_filter(sampler: Literal["auto", "hit-and-run"]) -> None:
+    space = api.Space(np.array([[1700000000, 1700000000.000010], [0, 1]]))
+    for seed in SEEDS:
+        pool = api.feasible_candidates(
+            space,
+            "x0<=1700000000.000005 and x1*x1<=1",
+            (768 if sampler == "auto" else 384),
+            seed=seed,
+            config=api.FeasibleConfig(1024, sampler),
+        )
+        assert np.all(pool.points[:, 0] <= 1700000000.000005)
+
+
+def test_redundant_simplex_boundary() -> None:
+    space = api.Space(np.array([[0, 1]] * 3))
+    for seed in SEEDS:
+        pool = api.feasible_candidates(
+            space,
+            "x0+x1+x2==1\nx2>=1-x0-x1",
+            16384,
+            seed=seed,
+        )
+        assert pool.n_accepted == pool.n_evaluated == 16384
+        x = pool.points[:, 2]
+        assert abs(x.mean() - 1 / 3) < 0.015
+        assert kstest(x, "beta", args=(1, 2)).statistic < 0.025

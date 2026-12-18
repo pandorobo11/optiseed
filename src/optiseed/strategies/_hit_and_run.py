@@ -6,10 +6,10 @@ from collections.abc import Iterator
 
 import numpy as np
 import numpy.typing as npt
-from scipy.linalg import null_space, qr
+from scipy.linalg import null_space
 from scipy.optimize import linprog
 
-from optiseed.core.constraint import ConstraintExpression
+from optiseed.core.constraint import ConstraintExpression, _unit_rows
 from optiseed.core.space import Continuous, Space
 
 type _Array = npt.NDArray[np.float64]
@@ -19,23 +19,6 @@ def _supported(space: Space) -> bool:
     return all(
         isinstance(p, Continuous) and p.scale == "linear" for p in space.parameters
     )
-
-
-def _unit(rows: tuple[_Array, _Array], space: Space) -> tuple[_Array, _Array]:
-    a, b = rows
-    lo, hi = space.bounds.T
-    with np.errstate(all="ignore"):
-        matrix = a * (hi - lo)
-        rhs = b - a @ lo
-        scale = np.maximum(np.max(np.abs(matrix), axis=1), np.abs(rhs))
-        scale[scale == 0] = 1
-        matrix /= scale[:, None]
-        rhs /= scale
-    if not (np.isfinite(matrix).all() and np.isfinite(rhs).all()):
-        raise ValueError(
-            "expected finite unit constraints, got overflow; rescale the expression"
-        )
-    return matrix, rhs
 
 
 def _center(a: _Array, b: _Array, basis: _Array) -> _Array:
@@ -79,7 +62,7 @@ def _center(a: _Array, b: _Array, basis: _Array) -> _Array:
 def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array, _Array, _Array]:
     space = expr.space
     d = space.n_dim
-    eq, rhs = _unit(expr._equality_rows(), space)
+    eq, rhs = _unit_rows(expr._equality_rows(), space)
     identity = np.eye(d)
     origin, basis = np.zeros(d), identity
     if len(rhs):
@@ -89,7 +72,7 @@ def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array, _Array, _Arra
             raise ValueError(
                 "expected consistent linear equalities, got incompatible rows"
             )
-    a, b = _unit(expr._walk_rows(), space)
+    a, b = _unit_rows(expr._walk_rows(), space)
     a = np.vstack((a, identity, -identity))
     b = np.concatenate((b, np.ones(d), np.zeros(d))) - a @ origin
     projected = a @ basis
@@ -128,21 +111,15 @@ def _round(a: _Array, b: _Array, center: _Array) -> tuple[_Array, _Array]:
     return center, transform
 
 
-def _restore(expr: ConstraintExpression, unit: _Array, rank: int) -> _Array:
+def _restore(expr: ConstraintExpression, unit: _Array) -> _Array:
     """Recompute dependent coordinates directly in original units."""
     points = expr.space.from_unit_cube(np.clip(unit, 0, 1))
-    if not rank:
+    system = expr._reconstruction
+    if system is None:
         return points
-    a, b = expr._equality_rows()
-    normalized, _ = _unit((a, b), expr.space)
-    # Choose independent equations and well-scaled pivots in unit space,
-    # then avoid subtracting a large lower bound from a small target.
-    rows = qr(normalized.T, pivoting=True, mode="economic")[2][:rank]
-    columns = qr(normalized[rows], pivoting=True, mode="economic")[2][:rank]
-    system = a[rows]
-    points[:, columns] = 0
-    target = b[rows, None] - system @ points.T
-    points[:, columns] = np.linalg.solve(system[:, columns], target).T
+    points[:, system.columns] = 0
+    target = system.b[:, None] - system.a @ points.T
+    points[:, system.columns] = np.linalg.solve(system.a[:, system.columns], target).T
     np.clip(points, *expr.space.bounds.T, out=points)
     return points
 
@@ -154,7 +131,7 @@ def _batches(
     origin, basis, a, b = _geometry(expr)
     d = basis.shape[1]
     if not d:
-        point = _restore(expr, origin[None, :], expr.space.n_dim)
+        point = _restore(expr, origin[None, :])
         if need > 1:
             raise ValueError(
                 f"expected {need} feasible points, got a single point "
@@ -186,5 +163,5 @@ def _batches(
             z += rng.uniform(low, high)[:, None] * direction
         burn = 0
         unit = origin + (center + z[:budget] @ transform.T) @ basis.T
-        yield _restore(expr, unit, expr.space.n_dim - d)
+        yield _restore(expr, unit)
         budget -= len(unit)

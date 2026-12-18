@@ -307,14 +307,10 @@ follow standard Python operator precedence.
   dimension named ``pi``. Positional ``x[i]`` always selects dimension ``i``
   (using an integer literal), while bare ``x`` refers to a dimension named
   ``x``.
-- **Numeric comparisons:** The operators ``<=``, ``>=``, and ``==`` allow a
-  small floating-point tolerance based on the magnitudes of both sides and,
-  for affine expressions, the parameter ranges. This also accommodates
-  roundoff in uploaded CSV candidates. The operators ``<`` and ``>`` are
-  exact. To preserve the candidate sequence, rejection sampling also requires
-  comparisons to pass without the tolerance.
-  For a narrow range far from zero, the tolerance can span the entire range.
-  Use elapsed time in place of absolute timestamps in such cases.
+- **Numeric comparisons:** Comparisons use exact floating-point values.
+  Only when the constraint includes a numeric linear equality do ``==``,
+  ``<=``, and ``>=`` allow a small error for arithmetic and reconstruction
+  of dependent coordinates.
 - **Equality constraints on numeric columns:** A whole line may be a linear
   equality between numeric columns, such as ``a + b + c == 1`` or
   ``x1 == 2*x2 + 1``. Equalities are checked within a small floating-point

@@ -420,6 +420,14 @@ def test_parse_constraint_and_blank_text() -> None:
         candidates.parse_constraint("a <= 1\nb <=", SPACE)
 
 
+def test_filter_uploaded_timestamps() -> None:
+    space = api.Space(np.array([[1700000000.0, 1700000000.000010]]))
+    points = np.linspace(1700000000.0, 1700000000.000010, 43)[:, None]
+    expr = api.parse_constraint("x0 <= 1700000000.000005", space)
+    filtered = candidates.filter_candidates(points, expr)
+    np.testing.assert_array_equal(filtered.rows, np.arange(22))
+
+
 def test_filter_candidates() -> None:
     filtered = candidates.filter_candidates(GRID, CONSTRAINT)
     mask = GRID.sum(axis=1) <= 2

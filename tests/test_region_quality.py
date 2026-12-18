@@ -178,19 +178,28 @@ def test_constrained_radius_uses_tested_values_for_large_offsets() -> None:
     # measured where the predicate accepted the probes, so it cannot exceed the
     # exact radius 0.5 of the feasible half of the range.
     space = api.Space(np.array([[1700000000.0, 1700000000.000010]]))
-    # Use the next float as an exclusive cutoff to include the midpoint.
-    midpoint = 1700000000.000005
-    cutoff = float(np.nextafter(midpoint, np.inf))
     report = api.evaluate_points(
-        [[1700000000]], space=space, constraint=f"x0 < {cutoff}"
+        [[1700000000]], space=space, constraint="x0 <= 1700000000.000005"
     )
     assert report.covering_radius <= 0.5
     assert report.covering_radius > 0.45
 
 
-def test_inclusive_tolerance_can_cover_a_narrow_timestamp_range() -> None:
+def test_inclusive_region_matches_exact_float_comparisons() -> None:
     space = api.Space(np.array([[1700000000.0, 1700000000.000010]]))
-    report = api.evaluate_points(
-        [[1700000000]], space=space, constraint="x0 <= 1700000000.000005"
-    )
-    assert report.covering_radius == report.region_fraction == 1.0
+    cutoff = "x0 <= 1700000000.000005"
+    points = np.linspace(space.bounds[0, 0], space.bounds[0, 1], 43)[:, None]
+    for text, count, fraction in [
+        (cutoff, 22, 0.51190185546875),
+        (f"not ({cutoff})", 21, 0.4881036931818182),
+    ]:
+        expr = api.parse_constraint(text, space)
+        assert expr(points).sum() == count
+        report = api.evaluate_points(points[:1], space=space, constraint=expr)
+        assert report.region_fraction == pytest.approx(fraction)
+
+    log = api.Space.from_parameters((api.Continuous("x0", 1e-9, 1e9, scale="log"),))
+    expr = api.parse_constraint("x0<=1e-8", log)
+    assert not expr([[1e-5]]).item()
+    report = api.evaluate_points([[1e-9]], space=log, constraint=expr)
+    assert report.region_fraction == pytest.approx(0.055552551903114186)

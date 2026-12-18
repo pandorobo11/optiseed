@@ -74,6 +74,21 @@ msgstr "手元の候補点を絞り込む"
 msgid "If you already have a candidate set (for example, a fixed grid or a CSV of available experiments), compile a text constraint with :func:`~optiseed.api.parse_constraint` and call it on your array to get a boolean mask:"
 msgstr "すでに候補点のリスト（固定の格子や実験候補の CSV など）が手元にある場合は、 :func:`~optiseed.api.parse_constraint` で制約式をコンパイルして配列に適用すると、真偽値マスクを得られます。"
 
+msgid "Evaluating constrained points"
+msgstr "制約を満たす点の評価"
+
+msgid "Evaluating constrained points over the whole search space is misleading: ``covering_radius`` is dominated by the disallowed part of the space, and a design that ignores the constraint can look better. Pass either ``constraint`` or ``reference_points`` to :func:`~optiseed.api.evaluate_points` (or :func:`~optiseed.api.evaluate`)—the two options are mutually exclusive:"
+msgstr "制約を満たす点を探索空間全体に対して評価すると、許容されない領域が ``covering_radius`` を支配してしまい、制約を無視した点群の方が良く見えてしまうことがあります。 :func:`~optiseed.api.evaluate_points` （または :func:`~optiseed.api.evaluate` ）に ``constraint`` または ``reference_points`` のいずれかを渡してください（両方は同時に指定できません）。"
+
+msgid "**Pass** ``constraint`` (a text expression, :class:`~optiseed.api.ConstraintExpression`, or callable, as in :func:`~optiseed.api.feasible_candidates`) when points may lie anywhere in the feasible region. ``covering_radius`` is estimated only inside that region, ``region_fraction`` reports the estimated share of the search space that satisfies the constraint, and ``n_infeasible`` counts how many evaluated points violate it (for example, existing points measured before the constraint was known)."
+msgstr "**制約を満たす範囲のどこにでも点を置ける場合** は、 :func:`~optiseed.api.feasible_candidates` と同じ形式で ``constraint`` （制約式、 :class:`~optiseed.api.ConstraintExpression` 、または呼び出し可能オブジェクト）を渡します。 ``covering_radius`` は制約を満たす範囲の中だけで推定され、 ``region_fraction`` に探索空間のうち制約を満たす割合（推定値）が、 ``n_infeasible`` に評価した点のうち制約を満たさない点の数（たとえば制約が分かる前に測定した既存の点など）が入ります。"
+
+msgid "**Pass** ``reference_points`` when only a finite list of experiments is possible (such as a fixed grid, a supplier catalog, or a candidate pool). ``covering_radius`` is then the exact largest distance from any reference point to its nearest evaluated point."
+msgstr "**実施可能な実験が有限個のリストに限られる場合** （固定の格子、サプライヤーのカタログ、候補プールなど）は ``reference_points`` を渡します。このとき ``covering_radius`` は、各参照点から最も近い評価点までの距離の最大値（厳密な値）になります。"
+
+msgid "With either option, ``centered_discrepancy`` is ``None`` because it compares the points with the whole search space. ``min_distance``, ``projection_2d_min_distance``, ``maxpro_criterion``, and ``numeric_min_distance`` are unchanged (see :doc:`methods/metrics`)."
+msgstr "どちらのオプションを指定した場合も、 ``centered_discrepancy`` は点を探索空間全体と比べる指標のため ``None`` になります。 ``min_distance`` 、 ``projection_2d_min_distance`` 、 ``maxpro_criterion`` 、 ``numeric_min_distance`` は変わりません（ :doc:`methods/metrics` を参照）。"
+
 msgid "GUI"
 msgstr "GUI"
 

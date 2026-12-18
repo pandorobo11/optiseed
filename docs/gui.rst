@@ -167,7 +167,10 @@ It produces the exact same points as the Python API for the same inputs.
   ``projection_2d_min_distance`` is undefined. In a mixed space, undefined
   metrics (always including ``centered_discrepancy``) appear as **not
   applicable** with the reason; in a space of only continuous parameters they
-  appear as ``None``.
+  appear as ``None``. Spaces with categorical or boolean parameters also list
+  ``numeric_min_distance`` (hidden when there are no categorical or boolean
+  parameters, and marked **not applicable** when there are no numeric parameters
+  or fewer than two points).
 
 **Downloads:** **Download result (JSON)** (design JSON,
 :func:`~optiseed.api.save_design`) and **Download points (CSV)**
@@ -206,7 +209,10 @@ distributions.
   per metric and best average rank, and ``✓`` marks **Pareto-optimal** methods
   (no other compared method is at least as good on every chosen metric and
   better on at least one). With multiple repeats, cells show
-  ``mean ± standard deviation``. Inapplicable metrics are excluded from
+  ``mean ± standard deviation``. For spaces with categorical or boolean
+  parameters, the table also includes ``numeric_min_distance`` (counted under
+  **All metrics** and **Coverage**; hidden when there are no categorical or
+  boolean parameters). Inapplicable metrics are excluded from
   rankings and Pareto checks, and timing is shown for reference only.
 - **Distribution**: side-by-side scatter plots on shared axes (or histograms
   when ``x`` and ``y`` are the same dimension or the space is 1-D). With
@@ -310,6 +316,15 @@ point-count input.
   faint gray dots, plus nearest-neighbor distances when there are at least two
   existing and selected points in total.
 - **Quality**: the quality report (including existing points when provided).
+  When candidates were generated with constraints, quality is measured inside
+  the region that satisfies the constraints, with captions showing the estimated
+  share of the space that satisfies them and whether any evaluated points do not
+  satisfy them. If that region is too small to estimate its share, a caption
+  says so and the covering radius is measured over the generated candidates
+  instead. When candidates were uploaded, quality is measured over the
+  uploaded candidates (after any constraint filter), giving an exact covering
+  radius over them. In both cases ``centered_discrepancy`` is marked **not
+  applicable** because it compares the points with the whole search space.
 
 **Downloads:** **Download selected points (CSV)**, **Download selected indices
 (CSV)**, **Download existing and selected points (CSV)** (when existing points

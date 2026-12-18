@@ -159,7 +159,9 @@ class Geometry:
         return (total - math.log(count)) / d, grad[start:, self.continuous]
 
 
-def probes(space: Space) -> Iterator[Points]:
+def probes(space: Space, *, constrained: bool = False) -> Iterator[Points]:
+    """Enumerate small products or stream original values and codes."""
+    count = covering.MAX_TESTED_PROBES if constrained else covering.PROBE_COUNT
     size = capacity(space)
     rows = covering._batch_rows(space.n_dim)
     if size is not None and size <= covering.PROBE_COUNT:
@@ -172,27 +174,32 @@ def probes(space: Space) -> Iterator[Points]:
         if space.n_dim <= covering.SOBOL_MAX_DIM
         else None
     )
-    for i in range(0, covering.PROBE_COUNT, rows):
-        n = min(rows, covering.PROBE_COUNT - i)
+    for i in range(0, count, rows):
+        n = min(rows, count - i)
         if engine is None:
             yield from_grid(space, rng.random((n, space.n_dim)), 53, rng)
         else:
             yield from_grid(space, engine.random(n), 30, rng)
 
 
-def report(space: Space, points: Points) -> QualityReport:
+def report(space: Space, points: Points, batches: Iterator[Points]) -> QualityReport:
+    """Measure validated rows against batches of original values and codes."""
     geometry = Geometry(space)
     values = geometry.encode(points)
     n, d = values.shape
     radius = max(
         float(geometry.scores(geometry.encode(batch), values, False)[0].max())
-        for batch in probes(space)
+        for batch in batches
     )
-    nearest = projection = math.inf
+    nearest = projection = numeric = math.inf
     total = -math.inf
     for _, _, gaps in geometry.pairs(values, 0):
         squares = gaps**2
         nearest = min(nearest, float(squares.sum(axis=1).min()))
+        if geometry.split:
+            numeric = min(
+                numeric, float(squares[:, ~geometry.nominal].sum(axis=1).min())
+            )
         if d >= 2:
             # For each pair of rows only its two smallest gaps can win.
             projection = min(
@@ -212,4 +219,5 @@ def report(space: Space, points: Points) -> QualityReport:
         math.sqrt(radius),
         math.sqrt(projection) if n >= 2 and d >= 2 else None,
         psi,
+        numeric_min_distance=math.sqrt(numeric) if geometry.split and n >= 2 else None,
     )

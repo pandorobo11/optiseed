@@ -46,7 +46,9 @@ def _clock(step: float = 0.5) -> Any:
 
 def test_every_metric_has_a_direction_in_report_order() -> None:
     fields = [field.name for field in dataclasses.fields(api.QualityReport)]
-    assert comparison.metric_names() == tuple(fields[2:])
+    # The region descriptors close the report and are not metrics.
+    assert fields[-2:] == list(state.REGION_FIELDS)
+    assert comparison.metric_names() == tuple(fields[2:-2])
     assert tuple(comparison.METRIC_DIRECTIONS) == comparison.metric_names()
 
 
@@ -57,8 +59,15 @@ def test_metric_directions() -> None:
         "covering_radius": "lower",
         "projection_2d_min_distance": "higher",
         "maxpro_criterion": "lower",
+        "numeric_min_distance": "higher",
     }
     assert comparison.metric_header("maxpro_criterion") == "maxpro_criterion ↓"
+    assert comparison.metric_header("numeric_min_distance") == (
+        "numeric_min_distance ↑"
+    )
+    for field in state.REGION_FIELDS:
+        with pytest.raises(ValueError, match=f"got '{field}'"):
+            comparison.metric_header(field)
     assert comparison.metric_header("projection_2d_min_distance") == (
         "projection_2d_min_distance ↑"
     )
@@ -342,6 +351,41 @@ def _comparison_with_reports(*reports: api.QualityReport) -> comparison.Comparis
             for index, report in enumerate(reports)
         ),
     )
+
+
+def test_continuous_comparison_hides_numeric_min_distance() -> None:
+    result = _comparison_with_reports(_report(), _report(min_distance=0.4))
+    assert comparison.hidden_metrics(result) == ("numeric_min_distance",)
+    table = comparison.metrics_table(result, comparison.assess(result))
+    assert not any(header.startswith("numeric_min_distance") for header in table)
+    for focus in comparison.FOCUS_METRICS:
+        assessment = comparison.assess(result, focus)
+        assert "numeric_min_distance" not in assessment.metrics
+        assert "numeric_min_distance" not in assessment.excluded
+    # The CSV columns do not depend on the space: the hidden metric is empty.
+    rows = list(csv.reader(io.StringIO(comparison.metrics_csv(result).decode())))
+    column = rows[0].index("numeric_min_distance")
+    assert [row[column] for row in rows[1:]] == ["", ""]
+
+
+def test_region_descriptors_are_never_compared() -> None:
+    region = {"n_infeasible": 2, "region_fraction": 0.5}
+    result = _comparison_with_reports(_report(**region), _report(**region))
+    assert not set(state.REGION_FIELDS) & set(comparison.metric_names())
+    for focus, metrics in comparison.FOCUS_METRICS.items():
+        assert not set(state.REGION_FIELDS) & set(metrics), focus
+    table = comparison.metrics_table(result, comparison.assess(result))
+    assert not any(
+        header.startswith(field) for header in table for field in state.REGION_FIELDS
+    )
+    for data in (
+        comparison.metrics_csv(result),
+        comparison.summary_csv(result),
+    ):
+        header = data.decode().splitlines()[0]
+        assert "n_infeasible" not in header
+        assert "region_fraction" not in header
+    assert set(comparison.summarize(result)[0].means) == set(comparison.metric_names())
 
 
 def test_metrics_csv_writes_raw_values_and_empty_cells() -> None:
@@ -635,7 +679,7 @@ def test_mean_ranks_average_ties() -> None:
 def test_focus_metrics() -> None:
     assert comparison.FOCUS_METRICS == {
         "All metrics": comparison.metric_names(),
-        "Coverage": ("min_distance", "covering_radius"),
+        "Coverage": ("min_distance", "covering_radius", "numeric_min_distance"),
         "Projection": ("projection_2d_min_distance", "maxpro_criterion"),
         "Uniformity": ("centered_discrepancy",),
     }

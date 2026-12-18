@@ -63,11 +63,12 @@ METRIC_DIRECTIONS: Final[Mapping[str, Direction]] = {
     "covering_radius": "lower",
     "projection_2d_min_distance": "higher",
     "maxpro_criterion": "lower",
+    "numeric_min_distance": "higher",
 }
 """Better direction of every :class:`~optiseed.api.QualityReport` metric.
 
-The keys are the report's fields except ``n_samples`` and ``n_dim``, in
-report order.
+The keys are the report's fields except ``n_samples``, ``n_dim`` and the
+region fields (:data:`optiseed.gui.state.REGION_FIELDS`), in report order.
 """
 
 DIRECTION_ARROWS: Final[Mapping[Direction, str]] = {"lower": "↓", "higher": "↑"}
@@ -107,12 +108,19 @@ FOCUS_METRICS: Final[Mapping[str, tuple[str, ...]]] = {
         "covering_radius",
         "projection_2d_min_distance",
         "maxpro_criterion",
+        "numeric_min_distance",
     ),
-    "Coverage": ("min_distance", "covering_radius"),
+    "Coverage": ("min_distance", "covering_radius", "numeric_min_distance"),
     "Projection": ("projection_2d_min_distance", "maxpro_criterion"),
     "Uniformity": ("centered_discrepancy",),
 }
-"""Metrics used by :func:`assess` for each focus, in report order."""
+"""Metrics used by :func:`assess` for each focus, in report order.
+
+``numeric_min_distance`` is a spacing metric like ``min_distance``, so it
+belongs to ``"Coverage"``; it is assessed only for spaces that mix numeric
+with categorical or boolean dimensions (see
+:func:`optiseed.gui.state.hidden_metrics`).
+"""
 
 DEFAULT_FOCUS: Final[str] = "All metrics"
 """Focus of :func:`assess` unless another is chosen."""
@@ -288,8 +296,8 @@ def metric_names() -> tuple[str, ...]:
     Returns
     -------
     tuple of str
-        Every report field except ``n_samples`` and ``n_dim``, in report
-        order.
+        Every report field except ``n_samples``, ``n_dim`` and the region
+        fields (:data:`optiseed.gui.state.REGION_FIELDS`), in report order.
 
     Examples
     --------
@@ -299,7 +307,7 @@ def metric_names() -> tuple[str, ...]:
     return tuple(
         field.name
         for field in dataclasses.fields(api.QualityReport)
-        if field.name not in ("n_samples", "n_dim")
+        if field.name not in ("n_samples", "n_dim", *state.REGION_FIELDS)
     )
 
 
@@ -1061,7 +1069,8 @@ def assess(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> Assessment:
     (:func:`summarize`) is defined for every method are assessed; the others
     are listed in :attr:`Assessment.excluded`, except metrics that are not
     applicable to the compared space
-    (:func:`optiseed.gui.state.inapplicable_metrics`), which are left out of
+    (:func:`optiseed.gui.state.inapplicable_metrics`) or hidden for it
+    (:func:`optiseed.gui.state.hidden_metrics`), which are left out of
     both. The time is never assessed.
     The assessment is relative to the compared methods only.
 
@@ -1102,8 +1111,8 @@ def assess(comparison: Comparison, focus: str = DEFAULT_FOCUS) -> Assessment:
             f"expected focus to be one of {', '.join(FOCUS_METRICS)}, got {focus!r}"
         )
     summaries = summarize(comparison)
-    inapplicable = inapplicable_metrics(comparison)
-    applicable = [m for m in FOCUS_METRICS[focus] if m not in inapplicable]
+    skipped = {*inapplicable_metrics(comparison), *hidden_metrics(comparison)}
+    applicable = [m for m in FOCUS_METRICS[focus] if m not in skipped]
     metrics = tuple(
         metric
         for metric in applicable
@@ -1144,6 +1153,23 @@ def inapplicable_metrics(comparison: Comparison) -> dict[str, str]:
     return state.inapplicable_metrics(design.space, design.points.shape[0])
 
 
+def hidden_metrics(comparison: Comparison) -> tuple[str, ...]:
+    """Return the metrics left out of the comparison of a space.
+
+    Parameters
+    ----------
+    comparison : Comparison
+        Results of :func:`run_comparison`.
+
+    Returns
+    -------
+    tuple of str
+        Metrics of :func:`optiseed.gui.state.hidden_metrics` for the
+        compared space.
+    """
+    return state.hidden_metrics(comparison.results[0].design.space)
+
+
 def _defined(value: float | None) -> float:
     if value is None:  # pragma: no cover - filtered by the caller
         raise ValueError("expected a defined metric value, got None")
@@ -1164,7 +1190,9 @@ def metrics_table(
     standard deviation with two significant digits). Undefined metrics are
     shown as ``None``, and metrics that are not applicable to the compared
     space (:func:`optiseed.gui.state.inapplicable_metrics`) as
-    ``not_applicable``; the best mean of each metric (:func:`best_indices`) is
+    ``not_applicable``; metrics hidden for the space
+    (:func:`optiseed.gui.state.hidden_metrics`) have no column. The best
+    mean of each metric (:func:`best_indices`) is
     followed by :data:`BEST_MARK`. With an ``assessment`` that assessed at
     least one metric, the columns :data:`MEAN_RANK_COLUMN` (the best mean rank
     marked) and :data:`PARETO_COLUMN` (:data:`PARETO_MARK` for methods on the
@@ -1218,7 +1246,10 @@ def metrics_table(
         ]
     repeated = comparison.n_repeats > 1
     inapplicable = inapplicable_metrics(comparison)
+    hidden = hidden_metrics(comparison)
     for metric in metric_names():
+        if metric in hidden:
+            continue
         if metric in inapplicable:
             table[metric_header(metric)] = [not_applicable] * len(summaries)
             continue
@@ -1254,8 +1285,11 @@ def metrics_csv(comparison: Comparison) -> bytes:
     :func:`metric_names` under its plain name, and
     :data:`METRICS_CSV_TIME_COLUMN`. Floats are written with :func:`repr`, so
     they read back exactly (an infinite metric as ``inf`` or ``-inf``); an
-    undefined (``None`` or NaN) metric is an empty cell. Unlike
-    :func:`metrics_table`, there are no arrows, best marks, means or rounding.
+    undefined (``None`` or NaN) metric is an empty cell. The metric columns
+    are the same for every space, so a metric hidden from
+    :func:`metrics_table` (:func:`optiseed.gui.state.hidden_metrics`) is an
+    empty column. Unlike :func:`metrics_table`, there are no arrows, best
+    marks, means or rounding.
 
     Parameters
     ----------
@@ -1277,9 +1311,9 @@ def metrics_csv(comparison: Comparison) -> bytes:
     >>> header.split(",")[:5]
     ['method', 'repeat', 'n_samples', 'seed', 'centered_discrepancy']
     >>> header.split(",")[-2:]
-    ['maxpro_criterion', 'time_s']
+    ['numeric_min_distance', 'time_s']
     >>> row
-    'sobol,1,2,0,0.1,0.5,0.25,,0.3333333333333333,0.0125'
+    'sobol,1,2,0,0.1,0.5,0.25,,0.3333333333333333,,0.0125'
     """
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")

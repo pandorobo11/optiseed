@@ -101,7 +101,9 @@ Evaluating quality
 ------------------
 
 :func:`~optiseed.api.evaluate` returns a :class:`~optiseed.api.QualityReport`
-with five space-filling metrics (see :doc:`methods/metrics`). When every parameter
+with five core space-filling metrics, plus ``numeric_min_distance`` for spaces
+that mix numeric with categorical or boolean parameters (see
+:doc:`methods/metrics`). When every parameter
 is continuous, ``optiseed`` first scales each one from its bounds to 0–1
 normalized coordinates so parameters with very different ranges count equally.
 Search spaces with other parameter kinds are measured a little differently (see

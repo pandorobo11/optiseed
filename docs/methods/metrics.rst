@@ -2,7 +2,10 @@ Quality metrics
 ===============
 
 :func:`~optiseed.api.evaluate` and :func:`~optiseed.api.evaluate_points`
-return a :class:`~optiseed.api.QualityReport` with five space-filling metrics.
+return a :class:`~optiseed.api.QualityReport` with five core space-filling
+metrics, plus ``numeric_min_distance`` for spaces that mix numeric with
+categorical or boolean parameters, and region fields (``n_infeasible`` and
+``region_fraction``) when evaluating under a constraint.
 For continuous-only spaces, before computing any metric ``optiseed`` scales
 each dimension from its bounds to 0–1 normalized coordinates (called the unit
 cube in :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`), so the
@@ -14,9 +17,11 @@ Centered discrepancy (``centered_discrepancy``)
    Measures how far the points are from perfectly uniform across all dimensions
    and subspaces (Hickernell, 1998). **Lower is better.** Computed with
    ``scipy.stats.qmc.discrepancy(points, method="CD")``. Returns ``None`` for
-   mixed spaces (shown as **not applicable** in the GUI), because categorical
-   and boolean columns have no numeric order and discrete columns are not
-   compared against a continuous uniform distribution.
+   mixed spaces—because categorical and boolean columns have no numeric order
+   and discrete columns are not compared against a continuous uniform
+   distribution—and whenever ``constraint`` or ``reference_points`` is given,
+   because it compares the points with the whole search space (shown as **not
+   applicable** in the GUI).
 
    .. note::
 
@@ -63,6 +68,9 @@ Covering radius (``covering_radius``)
 
       Because the estimate is a deterministic lower bound based on fixed probe
       points, the true covering radius is always at least the reported value.
+      When ``constraint`` or ``reference_points`` is passed, ``covering_radius``
+      measures gaps only inside the feasible region or over the given reference
+      points (see :ref:`metrics-constrained-regions` below).
 
 Minimum distance over 2-D projections (``projection_2d_min_distance``)
    The smallest distance between any two points when looking at only two
@@ -82,6 +90,17 @@ MaxPro criterion (``maxpro_criterion``)
    below), and ``None`` for a single point.
 
    .. diagram:: metric-maxpro
+
+Numeric minimum distance (``numeric_min_distance``)
+   For mixed spaces that have both numeric (``Continuous``, ``Integer``,
+   ``Discrete``) and categorical or boolean parameters, the smallest Euclidean
+   distance between any two points using the normalized numeric columns alone.
+   **Higher is better.** Because the mixed ``min_distance`` adds ``1`` to the
+   squared distance for every label mismatch, two points with the same numeric
+   values but different labels look far apart; ``numeric_min_distance`` reveals
+   such numeric repeats.
+   Returns ``None`` when the space does not have both numeric and categorical or
+   boolean parameters, or when there is only a single point.
 
 Example
 -------
@@ -132,6 +151,9 @@ same maximum contribution of ``1``:
   the GUI).
 - ``min_distance`` and ``projection_2d_min_distance`` use :math:`D_{ij}` (over
   all columns and over every column pair, respectively).
+- ``numeric_min_distance`` uses only the numeric columns when the space also
+  contains categorical or boolean columns (``None`` otherwise, or for a single
+  point).
 - ``covering_radius`` is the largest nearest-neighbor mixed distance :math:`D`
   from the probe points. When every column is non-continuous and there are at
   most ``16384`` total combinations, ``optiseed`` checks every combination for
@@ -169,6 +191,42 @@ same maximum contribution of ``1``:
    True
    >>> round(mixed_report.min_distance, 6)
    1.732051
+   >>> mixed_report.numeric_min_distance
+   1.0
+
+.. _metrics-constrained-regions:
+
+Constrained regions and reference points
+----------------------------------------
+
+Pass ``constraint`` or ``reference_points`` to :func:`~optiseed.api.evaluate`
+or :func:`~optiseed.api.evaluate_points` when only part of the search space is
+allowed (see :ref:`evaluating-constrained-points`). The two options are mutually
+exclusive:
+
+- **With** ``constraint`` (a text expression,
+  :class:`~optiseed.api.ConstraintExpression`, or callable): ``optiseed``
+  filters its probe points to the feasible region (using up to 16,384 feasible
+  probes from up to ``2**20`` tested probes, plus feasible corners for
+  continuous boxes of at most 10 dimensions; finite spaces of at most 16,384
+  combinations are enumerated exactly). ``covering_radius`` is measured only
+  inside that region, and ``centered_discrepancy`` is ``None``. Two extra fields
+  describe the region:
+
+  - ``n_infeasible``: how many evaluated points violate the constraint (all
+    evaluated points still contribute to distances).
+  - ``region_fraction``: the estimated share of the search space that satisfies
+    the constraint (exact for enumerated finite spaces).
+
+- **With** ``reference_points`` (a finite array of points in ``space``):
+  ``covering_radius`` is the exact largest distance from any reference point to
+  its nearest evaluated point, ``centered_discrepancy`` is ``None``, and
+  ``n_infeasible`` and ``region_fraction`` are ``None``.
+
+Without ``constraint``, both ``n_infeasible`` and ``region_fraction`` are
+``None``. With either option, ``min_distance``, ``projection_2d_min_distance``,
+``maxpro_criterion``, and ``numeric_min_distance`` are unchanged because they
+depend only on distances between the evaluated points.
 
 References
 ----------

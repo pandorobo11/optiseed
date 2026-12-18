@@ -17,7 +17,11 @@ from optiseed.core._mixed import (
     format_count,
     from_grid,
 )
-from optiseed.core.constraint import ConstraintExpression, parse_constraint
+from optiseed.core.constraint import (
+    ConstraintExpression,
+    _constraint_mask,
+    _resolve_constraint,
+)
 from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
 from optiseed.core.space import Continuous, Space
@@ -168,19 +172,8 @@ def feasible_candidates(
         config = FeasibleConfig()
     if not isinstance(config, FeasibleConfig):
         raise ValueError(f"expected FeasibleConfig, got {type(config).__name__}")
-    if isinstance(constraint, str):
-        constraint = parse_constraint(constraint, space)
-    text = None
-    if isinstance(constraint, ConstraintExpression):
-        if constraint.space != space:
-            raise ValueError(
-                "expected constraint for the same space, got different names or bounds"
-            )
-        text = constraint.text
-    elif not callable(constraint):
-        raise ValueError(
-            f"expected constraint text or callable, got {type(constraint).__name__}"
-        )
+    constraint = _resolve_constraint(constraint, space)
+    text = constraint.text if isinstance(constraint, ConstraintExpression) else None
 
     if target > config.max_candidates:
         raise ValueError(
@@ -226,19 +219,7 @@ def feasible_candidates(
                 if space._mixed
                 else space.from_unit_cube(unit)
             )
-        batch.setflags(write=False)
-        mask = constraint(batch)
-        # A masked array would pass as an ndarray, but its masked entries
-        # (such as the square root of a negative number) are not decisions.
-        if not isinstance(mask, np.ndarray) or isinstance(mask, np.ma.MaskedArray):
-            raise ValueError(
-                f"expected boolean array of shape ({size},), got {type(mask).__name__}"
-            )
-        if mask.shape != (size,) or mask.dtype != np.bool_:
-            raise ValueError(
-                f"expected boolean array of shape ({size},), got "
-                f"{mask.dtype} {mask.shape}"
-            )
+        mask = _constraint_mask(constraint, batch)
         evaluated += size
         count = int(np.count_nonzero(mask))
         if count:

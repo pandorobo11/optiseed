@@ -49,10 +49,27 @@ Pool size and search limit
 - **Pool size:** Start with about ``10 * n`` feasible candidates when selecting
   ``n`` points. Much larger pools can push ``"maximin"`` selections toward the
   boundary of the feasible region and reduce uniformity.
+- **Linear inequalities narrow the search:** For text constraints,
+  :func:`~optiseed.api.feasible_candidates` reads linear inequality lines (such
+  as ``x1 + 10*x2 <= 100`` or ``0 <= x1 - x2 <= 3``) and automatically narrows
+  the search range of continuous parameters before generating and filtering
+  candidates. The pool stays uniform over the feasible region. Non-linear lines
+  (functions, powers, products of parameters, ``or``, categorical or boolean
+  conditions) and Python callables do not narrow the range and are filtered by
+  testing candidates as usual. If the linear inequalities appear to have no
+  solution inside the bounds, the search range is not narrowed; when the search
+  limit is then used up without any point satisfying the constraint, the error
+  message says that the linear lines appear to have no solution.
+- **Tested points and feasible fraction:** ``pool.n_evaluated``,
+  ``pool.n_accepted``, and ``pool.feasible_fraction`` count only the candidates
+  actually tested. When linear inequalities narrow the search range,
+  ``feasible_fraction`` is the accepted share of those tested candidates rather
+  than of the whole search space.
 - **Too few feasible points:** By default,
   :func:`~optiseed.api.feasible_candidates` tests up to ``2**20`` candidates
   before raising :class:`ValueError`. If only a small part of the search space
-  satisfies your constraints, raise ``max_candidates`` (for example,
+  satisfies your constraints, write restrictions as linear inequalities where
+  possible, raise ``max_candidates`` (for example,
   ``config=optiseed.FeasibleConfig(max_candidates=2**22)``), lower the pool
   size, or relax the constraint.
 - **All non-continuous parameters:** When every parameter is non-continuous, the

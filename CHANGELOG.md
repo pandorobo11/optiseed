@@ -22,6 +22,22 @@ uses Semantic Versioning, including during the pre-1.0 period.
   constraints or over reference points, `numeric_min_distance`, and the updated
   GUI quality reports.
 
+### Changed
+
+- `feasible_candidates` uses linear inequalities in parsed constraints to
+  narrow continuous sampling bounds before filtering Sobol' points. Small
+  regions can now fit within the evaluation budget. `feasible_fraction`
+  reports acceptance among the candidates actually tested in that box.
+  Fixed-seed pools change when linear constraints tighten the box. They
+  stay unchanged for callables, expressions without usable linear rows,
+  unchanged bounds, and fully finite spaces. If any linear solve fails,
+  sampling uses the full bounds. If the solver reports infeasibility and
+  sampling exhausts the budget without accepting any candidate, the error
+  includes a hint about the linear constraints.
+- The English and Japanese manuals document automatic search-range narrowing
+  for linear inequalities, the meaning of `feasible_fraction`, and the
+  fallback to full bounds when a linear solve fails.
+
 ## [0.4.1] - 2026-12-17
 
 The manual reads more like a reference again: each technical term is

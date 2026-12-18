@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 import numpy as np
 import numpy.typing as npt
+from scipy.optimize import linprog
 from scipy.stats import qmc
 
 from optiseed.core._mixed import (
@@ -23,8 +24,83 @@ from optiseed.core.constraint import (
 )
 from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
-from optiseed.core.space import Space
+from optiseed.core.space import Continuous, Space
 from optiseed.core.validation import validate_positive_int
+
+type _Array = npt.NDArray[np.float64]
+type _Box = tuple[_Array, _Array]
+
+
+def _sampling_box(constraint: ConstraintExpression) -> tuple[_Box | None, str]:
+    """Return optional unit bounds and a hint for budget exhaustion."""
+    space = constraint.space
+    a, b = constraint._linear_rows(relax_roundoff=True)
+    if not len(b):
+        return None, ""
+    lower, upper = space.bounds.T
+    # Use unit variables and scale each row so HiGHS tolerances are
+    # independent of the declared units. Unused columns need no solves.
+    with np.errstate(all="ignore"):
+        matrix = a * (upper - lower)
+        rhs = b - a @ lower
+        scale = np.maximum(np.max(np.abs(matrix), axis=1), np.abs(rhs))
+        scale[scale == 0] = 1
+        matrix /= scale[:, None]
+        rhs /= scale
+    if not (np.isfinite(matrix).all() and np.isfinite(rhs).all()):
+        return None, ""
+    # HiGHS can drop tiny coefficients. Relax them explicitly using
+    # min(a_j * u_j) = min(a_j, 0) for u_j in [0, 1].
+    tiny = np.abs(matrix) <= 1e-9
+    rhs -= np.where(tiny, np.minimum(matrix, 0), 0).sum(axis=1)
+    matrix[tiny] = 0
+    lo, hi = np.zeros(space.n_dim), np.ones(space.n_dim)
+    objective = np.zeros(space.n_dim)
+    # Also check feasibility when only finite coordinates occur in the rows.
+    checked = False
+    for k, parameter in enumerate(space.parameters):
+        if not isinstance(parameter, Continuous):
+            continue
+        if checked and not matrix[:, k].any():
+            continue
+        for sign in (1, -1):
+            objective[k] = sign
+            result = linprog(
+                objective,
+                A_ub=matrix,
+                b_ub=rhs,
+                bounds=(0, 1),
+                method="highs",
+                options={
+                    "primal_feasibility_tolerance": 1e-9,
+                    "dual_feasibility_tolerance": 1e-9,
+                },
+            )
+            # Presolve can report infeasibility even for a feasible system.
+            # Discard all partial bounds and let the predicate decide.
+            if not result.success:
+                hint = (
+                    " The linear constraint lines appear to have no solution "
+                    "inside the bounds."
+                    if result.status == 2
+                    else ""
+                )
+                return None, hint
+            checked = True
+            # For y <= 0, y @ rhs + min((c - y @ A) @ u) is a lower
+            # bound even with imperfect dual feasibility. Pad outwards by
+            # ten solver tolerances and clip to the original unit interval.
+            y = np.minimum(result.ineqlin.marginals, 0)
+            residual = objective - y @ matrix
+            bound = y @ rhs + np.minimum(residual, 0).sum() - 1e-8
+            if sign == 1:
+                lo[k] = max(0, bound)
+            else:
+                hi[k] = min(1, -bound)
+        objective[k] = 0
+    if np.any(lo >= hi) or (not lo.any() and np.all(hi == 1)):
+        return None, ""
+    return (lo, hi - lo), ""
 
 
 def feasible_candidates(
@@ -42,6 +118,13 @@ def feasible_candidates(
     Draws scrambled Sobol' batches or samples finite products without
     replacement. Keeps the first ``n_feasible`` passing points, skipping
     repeated mixed rows. Statistics include every row of the final batch.
+
+    Linear inequalities in parsed expressions can tighten the Sobol'
+    sampling box along continuous axes. The original predicate still tests
+    every candidate. If any linear solve fails, sampling uses the declared
+    bounds, as it always does for callables. A solver report of infeasibility
+    adds a hint only if sampling exhausts the evaluation budget without
+    accepting any candidate.
 
     Parameters
     ----------
@@ -101,6 +184,11 @@ def feasible_candidates(
     effective = resolve_seed(seed)
     rng = make_generator(effective)
     size_limit = capacity(space) if space._mixed else None
+    box, solver_hint = (
+        _sampling_box(constraint)
+        if size_limit is None and isinstance(constraint, ConstraintExpression)
+        else (None, "")
+    )
     budget = (
         min(size_limit, config.max_candidates)
         if size_limit is not None
@@ -123,6 +211,9 @@ def feasible_candidates(
         else:
             assert engine is not None
             unit = engine.random(size)
+            if box is not None:
+                offset, width = box
+                unit = offset + unit * width
             batch = (
                 from_grid(space, unit, 30, rng)
                 if space._mixed
@@ -147,6 +238,10 @@ def feasible_candidates(
                 return FeasibleCandidates(
                     np.concatenate(chunks), space, effective, evaluated, accepted, text
                 )
+    # The solver's verdict can be numerical noise; never suggest that the
+    # linear lines have no solution once any candidate satisfied them.
+    if accepted:
+        solver_hint = ""
     if space._mixed:
         if size_limit is not None and evaluated == size_limit:
             noun = "point" if target == 1 else "points"
@@ -157,15 +252,17 @@ def feasible_candidates(
                 "The finite space is exhausted. "
                 f"{capacity_description(space, size_limit)} {hint}"
             )
+        suffix = f".{solver_hint}" if solver_hint else ""
         raise ValueError(
             f"expected {target} feasible points, evaluated {evaluated}, "
-            f"accepted {accepted}, unique {collected}: evaluation budget exhausted"
+            f"accepted {accepted}, unique {collected}: "
+            f"evaluation budget exhausted{suffix}"
         )
     raise ValueError(
         f"expected {target} feasible points, got {accepted} from {evaluated} "
         f"candidates "
         f"(feasible fraction {accepted / evaluated:.6g}). Increase max_candidates, "
-        "reduce n_feasible or relax the constraint."
+        f"reduce n_feasible or relax the constraint.{solver_hint}"
     )
 
 

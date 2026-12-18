@@ -1,11 +1,13 @@
 """Expression grammar and feasibility filtering in real coordinates."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 import pytest
+from scipy.stats import ks_2samp, kstest
 
 from optiseed import api
 
@@ -142,7 +144,7 @@ def test_nan_cannot_be_hidden() -> None:
 
 
 def test_filtered_prefix_and_statistics() -> None:
-    test = api.parse_constraint("a < 0", SPACE)
+    test = api.parse_constraint("a**3 < 0", SPACE)
     pool = api.feasible_candidates(SPACE, test, 600, seed=7)
     assert pool.n_evaluated == 2048
     assert pool.seed == 7 and pool.constraint_text == test.text
@@ -181,7 +183,7 @@ def test_exact_budget() -> None:
         api.feasible_candidates(SPACE, accept, 5, config=api.FeasibleConfig(13))
     assert sizes == [8, 4, 1]
     with pytest.raises(ValueError, match="got 0 from 7"):
-        api.feasible_candidates(SPACE, "a > 5", 1, config=api.FeasibleConfig(7))
+        api.feasible_candidates(SPACE, "a**3 > 125", 1, config=api.FeasibleConfig(7))
 
 
 @pytest.mark.parametrize(
@@ -248,3 +250,206 @@ def test_name_with_line_break_needs_positional_index() -> None:
         True,
         False,
     ]
+
+
+def test_affine_rows_in_original_coordinates() -> None:
+    space = api.Space(SPACE.bounds, ("a b", "pi"))
+    expr = api.parse_constraint(
+        "-e < +(`a b` - 2) * 3 / (1 + 1) <= pi + 2 * x[1]\n"
+        "`pi` >= -x[0] and x[0] > 1\n1 < 2",
+        space,
+    )
+    a, b = expr._linear_rows()
+    np.testing.assert_array_equal(a, [[-1.5, 0], [1.5, -2], [-1, -1], [-1, 0], [0, 0]])
+    np.testing.assert_allclose(b, [np.e - 3, np.pi + 3, 0, -1, 1], rtol=1e-15)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "a < 1 or b < 2",
+        "not a < 1",
+        "a < 1 and abs(b) < 2",
+        "0 < a < b**2",
+        "a*b < 2",
+        "a/b < 1",
+        "a/0 < 1",
+        "a < 1e999",
+        "1e-200 * (1e-120 * a) * 1e300 <= 0",
+        "1e-200 * (1e-200 * a) <= 0",
+        "1e-200 * a <= 1e200 * b",
+        "a + sin(b) < 1",
+        "a * (b - b) < 2",
+    ],
+)
+def test_skip_whole_unusable_line(line: str) -> None:
+    a, b = api.parse_constraint(f"{line}\nb > 1", SPACE)._linear_rows()
+    np.testing.assert_array_equal(a, [[0, -1]])
+    np.testing.assert_array_equal(b, [-1])
+
+
+UNIT = api.Space(np.array([[0, 1], [0, 1]]))
+
+
+def test_unchanged_sobol_prefix() -> None:
+    # First three passing rows on 0.4.1, seed 42.
+    expected = [
+        [0.20519809238612652, 0.6625079745426774],
+        [0.6663575898855925, 0.06745565216988325],
+        [0.2548920400440693, 0.35129675455391407],
+    ]
+
+    def triangle(x: npt.NDArray[np.float64]) -> npt.NDArray[np.bool_]:
+        return x[:, 0] + x[:, 1] <= 1
+
+    for predicate in (triangle, "x0+x1<=1", "x0**2+x1**2<=1", "x0+x1<=1-1e-10"):
+        pool = api.feasible_candidates(UNIT, predicate, 3, seed=42)
+        np.testing.assert_array_equal(pool.points, expected)
+
+
+def test_triangle_uniformity() -> None:
+    def triangle(x: npt.NDArray[np.float64]) -> npt.NDArray[np.bool_]:
+        return x[:, 0] + x[:, 1] <= 0.25
+
+    tight = api.feasible_candidates(UNIT, "x0+x1<=0.25", 4096, seed=42)
+    full = api.feasible_candidates(UNIT, triangle, 4096, seed=42)
+    assert tight.n_evaluated * 10 < full.n_evaluated
+    assert 0.48 < tight.feasible_fraction < 0.52
+    assert triangle(tight.points).all()
+
+    # Each barycentric coordinate has CDF 2u-u². Compare KS distances,
+    # avoiding independent-sample p-values for low-discrepancy sequences.
+    def barycentric(x: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        return np.column_stack((4 * x, 1 - 4 * x.sum(axis=1)))
+
+    for u, v in zip(
+        barycentric(tight.points).T, barycentric(full.points).T, strict=True
+    ):
+        assert kstest(u, lambda z: 2 * z - z * z).statistic < 0.01
+        assert ks_2samp(u, v, method="asymp").statistic < 0.01
+
+
+def test_tiny_triangle_and_replay() -> None:
+    text = "x0+x1 <= 0.00141421356237"
+    config = api.FeasibleConfig(1024)
+    with pytest.raises(ValueError, match="got 0 from 1024"):
+        api.feasible_candidates(
+            UNIT,
+            lambda x: x.sum(axis=1) <= 0.00141421356237,
+            128,
+            seed=42,
+            config=config,
+        )
+    expr = api.parse_constraint(text, UNIT)
+    pool = api.feasible_candidates(UNIT, expr, 128, seed=42, config=config)
+    assert expr(pool.points).all() and pool.n_evaluated == 1024
+    assert pool.n_accepted == 511
+    replay = api.feasible_candidates(UNIT, text, 128, seed=42)
+    np.testing.assert_array_equal(pool.points, replay.points)
+
+
+def test_mixed_relaxation() -> None:
+    space = api.Space.from_parameters(
+        (
+            api.Categorical("color", ("red", "blue")),
+            api.Integer("n", 1, 2),
+            api.Continuous("length", -10, 10),
+            api.Discrete("d", (2.0, 3.0)),
+        )
+    )
+    expr = api.parse_constraint('n + d - 2 <= length <= 1.01\ncolor == "red"', space)
+    a, _ = expr._linear_rows()
+    np.testing.assert_array_equal(a, [[0, 1, -1, 1], [0, 0, 1, 0]])
+    pool = api.feasible_candidates(
+        space, expr, 80, seed=42, config=api.FeasibleConfig(1024)
+    )
+    assert expr(pool.points).all()
+    assert 0.1 < pool.feasible_fraction < 0.15
+    assert np.ptp(pool.points[:, 2]) > 0.009
+
+
+@pytest.mark.parametrize("text", ["a > 5", "a+b<=2\na+b>=3", "2 < 1"])
+def test_linear_infeasible(text: str) -> None:
+    with pytest.raises(
+        ValueError,
+        match=r"got 0 from 32 candidates.*appear to have no solution inside the bounds",
+    ):
+        api.feasible_candidates(SPACE, text, 1, seed=0, config=api.FeasibleConfig(32))
+
+
+def test_presolve_infeasibility_does_not_reject_feasible_pool() -> None:
+    space = api.Space.from_parameters(
+        (
+            api.Integer("x0", 0, 2),
+            api.Integer("x1", 0, 2),
+            api.Continuous("z", 0, 1),
+        )
+    )
+    expr = api.parse_constraint("x1 <= 1 + 2e-9*(x0-1)\nx0 <= x1\nx0+x1 >= 2", space)
+    assert expr([[1, 1, 0.5]])[0]
+    pool = api.feasible_candidates(space, expr, 10, seed=42)
+    full = api.feasible_candidates(space, lambda x: expr(x), 10, seed=42)
+    np.testing.assert_array_equal(pool.points, full.points)
+    assert pool.n_evaluated == full.n_evaluated
+    assert pool.n_accepted == full.n_accepted
+
+
+def test_no_infeasibility_hint_once_a_candidate_passes() -> None:
+    space = api.Space.from_parameters(
+        (
+            api.Integer("x0", 0, 2),
+            api.Integer("x1", 0, 2),
+            api.Continuous("z", 0, 1),
+        )
+    )
+    expr = api.parse_constraint("x1 <= 1 + 2e-9*(x0-1)\nx0 <= x1\nx0+x1 >= 2", space)
+    with pytest.raises(ValueError, match="budget exhausted") as info:
+        api.feasible_candidates(space, expr, 10, seed=42, config=api.FeasibleConfig(64))
+    assert "accepted 0" not in str(info.value)
+    assert "no solution" not in str(info.value)
+
+
+def test_mixed_infeasible_hint_after_budget_exhaustion() -> None:
+    space = api.Space.from_parameters(
+        (api.Integer("n", 0, 2), api.Continuous("z", 0, 1))
+    )
+    with pytest.raises(
+        ValueError, match=r"evaluated 32.*budget exhausted.*appear to have no solution"
+    ):
+        api.feasible_candidates(
+            space, "n > 3", 1, seed=42, config=api.FeasibleConfig(32)
+        )
+
+
+def test_subnormal_coefficient_preserves_full_box() -> None:
+    space = api.Space(np.array([[0.0, 1.0]]))
+    expr = api.parse_constraint("1e-323*x0 <= 0", space)
+    assert expr([[0.1]])[0]
+    pool = api.feasible_candidates(space, expr, 10, seed=42)
+    full = api.feasible_candidates(space, lambda x: expr(x), 10, seed=42)
+    np.testing.assert_array_equal(pool.points, full.points)
+
+
+def test_cancellation_does_not_cut_off_feasible_points() -> None:
+    pool = api.feasible_candidates(UNIT, "x0 + 1e16 <= 1e16", 64, seed=7)
+    np.testing.assert_array_equal(
+        pool.points, api.sample(64, UNIT, "sobol", seed=7).points
+    )
+
+
+def test_solver_numerical_failure_uses_full_box(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "optiseed.strategies.feasible.linprog",
+        lambda *args, **kwargs: SimpleNamespace(status=4, success=False),
+    )
+    pool = api.feasible_candidates(UNIT, "x0 < 0.5", 16, seed=42)
+    raw = api.sample(64, UNIT, "sobol", seed=42).points
+    np.testing.assert_array_equal(pool.points, raw[raw[:, 0] < 0.5][:16])
+
+
+def test_overflow_in_row_scaling_uses_full_box() -> None:
+    pool = api.feasible_candidates(SPACE, "1e308 * a < 0", 16, seed=42)
+    raw = api.sample(64, SPACE, "sobol", seed=42).points
+    np.testing.assert_array_equal(pool.points, raw[raw[:, 0] < 0][:16])

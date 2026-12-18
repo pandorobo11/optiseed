@@ -6,7 +6,8 @@ return a :class:`~optiseed.api.QualityReport` with five space-filling metrics.
 For continuous-only spaces, before computing any metric ``optiseed`` scales
 each dimension from its bounds to 0–1 normalized coordinates (called the unit
 cube in :meth:`Space.to_unit_cube <optiseed.api.Space.to_unit_cube>`), so the
-results do not depend on the units or scales of your parameters. Mixed spaces
+results do not depend on the units of your parameters (a log-scale parameter is
+normalized on its log scale; see :doc:`../parameter-types`). Mixed spaces
 use per-column normalized differences instead (see
 :ref:`metrics-mixed-spaces` below).
 
@@ -115,7 +116,10 @@ normalized differences :math:`\delta_{ijk}`:
   absolute difference divided by the declared range (``upper - lower``, or
   ``levels[-1] - levels[0]`` for ``Discrete``), so :math:`\delta_{ijk} \in [0, 1]`. For
   example, in ``Discrete("step", (0.1, 0.2, 1.0))``, the gap between ``0.1``
-  and ``0.2`` is :math:`1 / 9`.
+  and ``0.2`` is :math:`1 / 9`. For a log-scale ``Continuous``, the
+  difference of the logarithms is divided by ``log(upper) - log(lower)``
+  instead: in ``Continuous("x", 1, 100, scale="log")``, the gap between ``1``
+  and ``10`` is :math:`1 / 2`.
 - **Categorical and boolean columns** (:class:`~optiseed.api.Categorical`,
   :class:`~optiseed.api.Boolean`): ``0`` when two points have the same value
   and ``1`` when they differ. Because these differences depend only on

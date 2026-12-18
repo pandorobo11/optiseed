@@ -11,6 +11,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   in sampling, selection, augmentation, and quality metrics. Constraints
   and saved points use the original units. Spaces without log parameters
   keep the same fixed-seed outputs and byte-identical files.
+- GUI: the parameter table has a `continuous-log` kind for such parameters,
+  and the charts draw them on log axes with bins of equal width in log.
 
 ## [0.4.1] - 2026-12-17
 

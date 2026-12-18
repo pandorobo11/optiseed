@@ -469,8 +469,11 @@ def read_points_file(
     if name.lower().endswith(".json"):
         design = _read_upload(name, data, api.load_design)
         if design.space != space:
-            if state.is_mixed(design.space) or state.is_mixed(space):
-                # Names and bounds cannot tell kinds or level orders apart.
+            if any(
+                state.is_mixed(s) or state.has_log_scale(s)
+                for s in (design.space, space)
+            ):
+                # Names and bounds cannot tell kinds, scales or level orders apart.
                 detail = (
                     f"the design has parameters {design.space.parameters}, the "
                     f"sidebar has parameters {space.parameters}."

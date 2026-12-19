@@ -60,8 +60,11 @@ def _center(a: _Array, b: _Array) -> _Array:
 
 
 def _geometry(expr: ConstraintExpression, wide: bool = False) -> tuple[_Array, _Array]:
-    """Normalize linear inequalities and box faces in unit coordinates."""
-    a, b = expr._walk_rows()
+    """Normalize linear inequalities and box faces in unit coordinates.
+
+    ``wide`` covers every point the predicate can accept despite roundoff.
+    """
+    a, b = expr._walk_rows(relax=wide)
     band_a, band_b = expr._walk_bands(wide)
     lo, hi = expr.space.bounds.T
     with np.errstate(all="ignore"):
@@ -123,8 +126,7 @@ def _batches(
     """Walk near equalities first, then in their whole tolerance if needed.
 
     Roundoff in another line can exceed the narrow band around an equality.
-    The wide band is the predicate's own, so it misses no region that the
-    predicate accepts.
+    The second walk covers all that the predicate accepts, which filters it.
     """
     if not expr._has_equality:
         yield from _walk(expr, rng, budget)
@@ -134,11 +136,15 @@ def _batches(
     trial = min(1024, (budget + 1) // 2)
     try:
         for batch in _walk(expr, rng, budget):
-            yield batch
-            tested += len(batch)
-            found = found or bool(expr(batch).any())
+            cut = len(batch) if found else trial - tested
+            yield batch[:cut]
+            tested += len(batch[:cut])
+            found = found or bool(expr(batch[:cut]).any())
             if not found and tested >= trial:
                 break
+            if cut < len(batch):
+                yield batch[cut:]
+                tested += len(batch[cut:])
         else:
             return
     except ValueError:

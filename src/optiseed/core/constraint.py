@@ -641,20 +641,25 @@ class ConstraintExpression:
     def _continuous_equality(self) -> bool:
         return any(row.equality and row.equality.continuous for row in self._rows)
 
-    def _walk_rows(self) -> tuple[_Points, _Points]:
+    def _walk_rows(self, relax: bool = False) -> tuple[_Points, _Points]:
         """Drop unreliable directions for the walk only, preserving LP rows.
 
-        Equalities are left to :meth:`_walk_bands`.
+        Equalities are left to :meth:`_walk_bands`. ``relax`` allows for the
+        predicate's own roundoff, as the LP rows do.
         """
-        rows = np.asarray(
-            [
-                v
-                for r in self._rows
-                if r.equality is None and (v := r.walk_row(self.space)) is not None
-            ],
-            dtype=np.float64,
-        ).reshape(-1, self.space.n_dim + 1)
-        return rows[:, :-1], -rows[:, -1]
+        kept = [
+            (v, r.magnitude)
+            for r in self._rows
+            if r.equality is None and (v := r.walk_row(self.space)) is not None
+        ]
+        rows = np.asarray([v for v, _ in kept], dtype=np.float64).reshape(
+            -1, self.space.n_dim + 1
+        )
+        limits = -rows[:, -1]
+        if relax:
+            padding = 4 * _MAX_DEPTH * np.finfo(float).eps
+            limits = limits + padding * np.array([m for _, m in kept])
+        return rows[:, :-1], limits
 
     def _walk_bands(self, wide: bool) -> tuple[_Points, _Points]:
         """Return A, b for A u <= b of the equalities in unit coordinates.

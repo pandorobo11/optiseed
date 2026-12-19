@@ -399,7 +399,9 @@ def test_zero_coefficients_and_huge_literals() -> None:
         ),
     ],
 )
-def test_all_rows_share_exact_offsets(bounds: list[float], text: str) -> None:
+def test_bounds_and_conversions_of_large_offsets(
+    bounds: list[float], text: str
+) -> None:
     space = api.Space(np.array([bounds, [0, 60]]), ("start", "duration"))
     expr = api.parse_constraint(text, space)
     for seed in SEEDS:
@@ -416,3 +418,43 @@ def test_inequality_without_exact_reduction_is_still_enforced() -> None:
     pool = api.feasible_candidates(UNIT, expr, 64, seed=0)
     assert expr(pool.points).all()
     assert pool.points[:, 0].max() <= 0.5552
+
+
+def test_wide_walk_allows_for_roundoff_of_inequalities() -> None:
+    space = api.Space(np.array([[0, 0.08]] * 2))
+    text = "x0+x1==0.123\nx0+x1+1700000000<=1700000000.123"
+    expr = api.parse_constraint(text, space)
+    assert expr([[0.0615, 0.0615]]).all()
+    for seed in SEEDS:
+        pool = api.feasible_candidates(space, expr, 1024, seed=seed)
+        assert expr(pool.points).all()
+        x = (pool.points[:, 0] - 0.043) / 0.037
+        assert kstest(x, "uniform").statistic < 0.08
+
+
+@pytest.mark.parametrize("budget", [2, 63, 64, 65, 128, 129, 4096])
+def test_trials_leave_half_of_the_budget(
+    monkeypatch: pytest.MonkeyPatch, budget: int
+) -> None:
+    from optiseed.strategies import _hit_and_run
+
+    walks: list[tuple[int, bool]] = []
+    walk = _hit_and_run._walk
+
+    def record(expr: Any, rng: Any, budget: int, wide: bool = False) -> Any:
+        walks.append((budget, wide))
+        return walk(expr, rng, budget, wide)
+
+    monkeypatch.setattr(_hit_and_run, "_walk", record)
+    expr = api.parse_constraint(
+        "x0+x1==(1700000000123-1700000000000)/1000\n"
+        "max(x0+x1, 0)<=1700000000123/1000-1700000000000/1000",
+        UNIT,
+    )
+    for seed in SEEDS:
+        rng = np.random.default_rng(seed)
+        batches = list(_hit_and_run._batches(expr, rng, budget))
+        assert sum(map(len, batches)) == budget
+        assert budget < 63 or expr(np.concatenate(batches)).any()
+    trial = min(1024, (budget + 1) // 2)
+    assert walks == [(budget, False), (budget - trial, True)] * len(SEEDS)

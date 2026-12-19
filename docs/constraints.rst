@@ -178,7 +178,8 @@ is about a million times smaller is hardly constrained. Values rounded to a few
 decimals usually miss the tolerance. For these cases, write a band such as
 ``0.999 <= a + b + c <= 1.001``.
 
-An equality that involves a :class:`~optiseed.api.Continuous` parameter needs
+An equality that involves a :class:`~optiseed.api.Continuous` parameter (one that
+does not cancel out of the line) needs
 every parameter in the space to be linear-scale ``Continuous`` and ``sampler``
 to be ``"auto"`` (which goes straight to ``"hit-and-run"``) or
 ``"hit-and-run"``. Equalities of only :class:`~optiseed.api.Integer` or

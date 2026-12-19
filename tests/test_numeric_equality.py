@@ -17,12 +17,9 @@ def test_widths_and_strict_filter() -> None:
     a, b = expr._linear_rows()
     np.testing.assert_array_equal(a, [[1, -1], [-1, 1], [0, -1]])
     np.testing.assert_allclose(b, [3e-6, 3e-6, -0.5], rtol=1e-15)
-    a, b = expr._walk_rows()
-    np.testing.assert_array_equal(a, [[0, -1]])
-    np.testing.assert_array_equal(b, [-0.5])
-    a, b = expr._walk_bands()
-    np.testing.assert_array_equal(a, [[1, -1], [-1, 1]])
-    np.testing.assert_allclose(b, [3e-9, 3e-9], rtol=1e-15)
+    a, b = expr._unit_walk_rows()
+    np.testing.assert_array_equal(a, [[1, -1], [-1, 1], [0, -1]])
+    np.testing.assert_allclose(b, [3e-9, 3e-9, -0.5], rtol=1e-15)
     assert expr(
         [[0.5000029, 0.5], [0.5000031, 0.5], [0.5, np.nextafter(0.5, 0)]]
     ).tolist() == [True, False, False]
@@ -345,3 +342,43 @@ def test_zero_coefficients_and_huge_literals() -> None:
     assert not api.parse_constraint("0*x0==1", UNIT)([[0.3, 0.7]]).any()
     with pytest.raises(ValueError, match=r"line 2, column 8: .*finite"):
         api.parse_constraint("x0>0\n   x0==1e309", UNIT)
+
+
+@pytest.mark.parametrize(
+    ("bounds", "text"),
+    [
+        ([1700000000.123, 1700000060.123], "start==1700000000.123"),
+        ([1700000000.123, 1700000060.123], "start==1700000060.123"),
+        (
+            [1700000000123, 1700000060123],
+            "(start-1700000000123)/1000+duration==60\n"
+            "(start-1700000000123)/1000+duration<=60",
+        ),
+        (
+            [1700000000123, 1700000060123],
+            "start/1000+duration==1700000060.123\n"
+            "60 >= duration+(start-1700000000123)*0.001 > 59",
+        ),
+        (
+            [1700000000123, 1700000060123],
+            "0.001*start==1700000030.123\n0.001*start<=1700000030.123",
+        ),
+    ],
+)
+def test_all_rows_share_exact_offsets(bounds: list[float], text: str) -> None:
+    space = api.Space(np.array([bounds, [0, 60]]), ("start", "duration"))
+    expr = api.parse_constraint(text, space)
+    for seed in SEEDS:
+        pool = api.feasible_candidates(space, expr, 1024, seed=seed)
+        assert expr(pool.points).all()
+        assert pool.feasible_fraction > 0.4
+        assert kstest(pool.points[:, 1] / 60, "uniform").statistic < 0.08
+
+
+def test_inequality_without_exact_reduction_is_still_enforced() -> None:
+    # The divisor is zero as written but not in floating point.
+    text = "x0+x1==1\nx0/(0.1+0.2-0.3)<=1e16"
+    expr = api.parse_constraint(text, UNIT)
+    pool = api.feasible_candidates(UNIT, expr, 64, seed=0)
+    assert expr(pool.points).all()
+    assert pool.points[:, 0].max() <= 0.5552

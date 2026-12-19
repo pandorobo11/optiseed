@@ -402,8 +402,7 @@ class _Line:
                         _EQUALITY_TOLERANCE * scale, _WALK_TOLERANCE * scale, True
                     )
                 else:
-                    # Levels meet an equality up to roundoff or not at all. A
-                    # share of a wide range could admit neighboring levels.
+                    # These bound the predicate's pointwise roundoff below.
                     width = 4 * _MAX_DEPTH * np.finfo(float).eps * magnitude
                     equality = _Equality(width, width, False)
                 row = _Affine(values, magnitude, terms, equality)
@@ -411,12 +410,50 @@ class _Line:
                     self.error(pos, _EQUALITY_ERROR)
         except FloatingPointError:
             self.error(pos, _EQUALITY_ERROR)
+        if equality.continuous:
+            return (
+                lambda points, valid: (
+                    np.abs(difference(points, valid)) <= equality.predicate
+                ),
+                [row],
+            )
+        # Levels meet an equality up to roundoff or not at all. Judge it by the
+        # values combined at each point: a share of the declared range could
+        # admit neighboring levels, and folded constants hide cancellation.
+        left, right = (self.magnitudes(side) for side in sides)
+        unit = 4 * _MAX_DEPTH * np.finfo(float).eps
         return (
             lambda points, valid: (
-                np.abs(difference(points, valid)) <= equality.predicate
+                np.abs(difference(points, valid))
+                <= unit * (left(points) + right(points))
             ),
             [row],
         )
+
+    def magnitudes(self, node: ast.expr) -> Callable[[_Points], _Points]:
+        """Evaluate an affine side with absolute values and no cancellation.
+
+        Roundoff in the side is at most a small multiple of this value.
+        """
+        index = self.column(node)
+        if index is not None:
+            return lambda points: np.abs(points[:, index])
+        if isinstance(node, ast.UnaryOp):
+            return self.magnitudes(node.operand)
+        if isinstance(node, ast.BinOp):
+            a, b = self.magnitudes(node.left), self.magnitudes(node.right)
+            if isinstance(node.op, (ast.Add, ast.Sub)):
+                return lambda points: a(points) + b(points)
+            if isinstance(node.op, ast.Mult):
+                return lambda points: a(points) * b(points)
+            divisor = self.affine(node.right)
+            assert divisor is not None
+            square = float(divisor.values[-1]) ** 2
+            return lambda points: a(points) * b(points) / square
+        constant = self.affine(node)
+        assert constant is not None
+        size = abs(float(constant.values[-1]))
+        return lambda points: np.full(len(points), size)
 
     def equality(self, node: ast.Compare) -> _Operation:
         column, literal = node.left, node.comparators[0]

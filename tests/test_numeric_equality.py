@@ -211,6 +211,10 @@ def test_walk(text: str, space: api.Space, axis: int, extent: float | None) -> N
         (api.Integer("n", 0, 1_000_000_000), 10),
         (api.Discrete("n", (1.0, 10.0, 100.0, 1e6, 1e10)), 1),
         (api.Discrete("n", (0.1, 0.2, 0.3)), "0.1+0.2"),
+        (api.Discrete("n", (0.0, 0.1, 0.2)), "1000.1-1000"),
+        (api.Discrete("n", (0.0, 0.1, 0.2)), "(1000.1-1000)/(1000.1-999.1)"),
+        (api.Discrete("n", (0.0, 1e-12, 1e-9, 1e-6, 1e-3, 1.0, 1e3)), 0),
+        (api.Discrete("n", (0.0, 1e-12, 1e-9, 1e-6, 1e-3, 1.0, 1e3)), 1e-12),
     ],
 )
 def test_wide_levels_are_not_confused(parameter: Any, level: object) -> None:

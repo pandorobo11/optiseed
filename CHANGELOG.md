@@ -10,11 +10,10 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - Write affine numeric equalities such as `a + b + c == 1` on separate
   constraint lines. The predicate allows a residual of 1e-6 times the
   largest column range weighted by its absolute coefficient sum before
-  cancellation. Continuous equalities require linear-scale continuous
+  cancellation (1e-9 without continuous columns). Continuous equalities require linear-scale continuous
   spaces and use hit-and-run directly with a narrower 1e-9 band. Evaluate
   them with `reference_points`. Integer and discrete equalities support
   rejection and constrained evaluation. Existing fixed-seed pools are unchanged.
-
 - `evaluate` and `evaluate_points` accept `constraint` to measure coverage
   within a feasible region and report the number of infeasible rows and the
   feasible fraction. Pass `reference_points` for exact coverage of a finite

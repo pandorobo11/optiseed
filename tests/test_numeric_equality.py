@@ -49,13 +49,14 @@ def test_unsupported_sampling_and_probes() -> None:
         (UNIT, api.FeasibleConfig(sampler="rejection")),
     ]:
         with pytest.raises(
-            ValueError, match=r"continuous equality.*hit-and-run.*linear-scale"
+            ValueError,
+            match=r"linear-scale Continuous.*hit-and-run.*equality of continuous",
         ):
             api.feasible_candidates(space, "x[0]==1", 1, config=config)
     expr = api.parse_constraint("x0+x1==1", UNIT)
-    with pytest.raises(ValueError, match=r"reference_points="):
+    with pytest.raises(ValueError, match=r"equality of continuous.*reference_points"):
         api.evaluate_points([[0, 1]], space=UNIT, constraint=expr)
-    with pytest.raises(ValueError, match=r"reference_points="):
+    with pytest.raises(ValueError, match=r"equality of continuous.*reference_points"):
         api.evaluate(api.sample(4, UNIT, "lhs", seed=42), constraint=expr.text)
     with pytest.raises(ValueError, match=r"callable"):
         api.feasible_candidates(
@@ -195,3 +196,12 @@ def test_walk(text: str, space: api.Space, axis: int, extent: float | None) -> N
                 (points[:, 0] >= 1700000000.000004)
                 & (points[:, 0] <= 1700000000.000006)
             ).all()
+
+
+def test_wide_integer_equality_is_exact() -> None:
+    space = api.Space.from_parameters(
+        (api.Integer("n1", 0, 2_000_000), api.Integer("n2", 0, 2_000_000))
+    )
+    expr = api.parse_constraint("n1+n2==1000000", space)
+    points = [[500000, 500000], [500000, 500001], [500000, 499999]]
+    assert expr(points).tolist() == [True, False, False]

@@ -209,8 +209,13 @@ def feasible_candidates(
     if expression is not None and expression._continuous_equality:
         if not supported or config.sampler == "rejection":
             raise ValueError(
-                "a continuous equality requires hit-and-run and all linear-scale "
-                "Continuous parameters"
+                "expected linear-scale Continuous parameters and sampler 'auto' or "
+                "'hit-and-run' for an equality of continuous columns, got "
+                + (
+                    f"sampler {config.sampler!r}"
+                    if supported
+                    else "a space with other parameters"
+                )
             )
         direct = True
     if direct and not supported:

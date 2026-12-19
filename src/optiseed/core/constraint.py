@@ -21,7 +21,9 @@ type _Operation = Callable[[_Points, _Mask], _Value]
 
 # Half-widths relative to the largest pre-cancellation column contribution.
 _EQUALITY_TOLERANCE = 1e-6  # Public predicate and rejection LP.
-_WALK_TOLERANCE = 1e-9  # Concentrate generated points near the equality.
+# Concentrates generated points near an equality. Also the predicate's width
+# without continuous columns, where 1e-6 of a wide integer range can exceed 1.
+_WALK_TOLERANCE = 1e-9
 _EQUALITY_ERROR = (
     "expected an affine numeric == on its own line or a band with inequalities"
 )
@@ -96,13 +98,15 @@ class _Affine:
     scale: float | None
     # Absolute coefficient sums before cancellation.
     terms: _Points
-
+    # Set for equalities only: the largest column contribution and the
+    # predicate's half-width relative to it.
     equality_scale: float | None = None
+    tolerance: float = _EQUALITY_TOLERANCE
 
     def expand(self, tolerance: float) -> tuple[_Affine, ...]:
         if self.equality_scale is None:
             return (self,)
-        width = tolerance * self.equality_scale
+        width = min(tolerance, self.tolerance) * self.equality_scale
         upper, lower = self.values.copy(), -self.values
         upper[-1] -= width
         lower[-1] -= width
@@ -373,6 +377,14 @@ class _Line:
             for side in (node.left, node.comparators[0])
         )
 
+    def continuous(self, values: _Points) -> bool:
+        return any(
+            coefficient != 0 and isinstance(parameter, Continuous)
+            for coefficient, parameter in zip(
+                values[:-1], self.space.parameters, strict=True
+            )
+        )
+
     def numeric_equality(self, node: ast.Compare) -> tuple[_Operation, list[_Affine]]:
         sides = (node.left, node.comparators[0])
         difference = _apply(np.subtract, [self.build(side, False, 1) for side in sides])
@@ -385,14 +397,18 @@ class _Line:
                 terms = a.terms + b.terms
                 bounds = self.space.bounds
                 scale = float(np.max(terms * (bounds[:, 1] - bounds[:, 0])))
+                values = a.values - b.values
+                tolerance = _WALK_TOLERANCE
+                if self.continuous(values):
+                    tolerance = _EQUALITY_TOLERANCE
                 row = _Affine(
-                    a.values - b.values, a.magnitude + b.magnitude, terms, scale
+                    values, a.magnitude + b.magnitude, terms, scale, tolerance
                 )
                 if not _safe_scale(row.values, row.magnitude) or not np.isfinite(scale):
                     self.error(pos, _EQUALITY_ERROR)
         except FloatingPointError:
             self.error(pos, _EQUALITY_ERROR)
-        width = _EQUALITY_TOLERANCE * scale
+        width = tolerance * scale
         return lambda points, valid: np.abs(difference(points, valid)) <= width, [row]
 
     def equality(self, node: ast.Compare) -> _Operation:
@@ -537,12 +553,8 @@ class ConstraintExpression:
     @property
     def _continuous_equality(self) -> bool:
         return any(
-            coefficient != 0 and isinstance(parameter, Continuous)
+            row.equality_scale is not None and row.tolerance == _EQUALITY_TOLERANCE
             for row in self._rows
-            if row.equality_scale is not None
-            for coefficient, parameter in zip(
-                row.values[:-1], self.space.parameters, strict=True
-            )
         )
 
     def _walk_rows(self) -> tuple[_Points, _Points]:
@@ -611,7 +623,8 @@ def parse_constraint(text: str, space: Space) -> ConstraintExpression:
         Conditions combine across lines with AND. Put each affine numeric
         equality on its own line. Its absolute residual may be at most
         1e-6 times the maximum over columns of the column range times its
-        sum of absolute coefficients on both sides before cancellation.
+        sum of absolute coefficients on both sides before cancellation
+        (1e-9 times without continuous columns).
         Use inequalities for a custom band. Compare
         categorical columns with declared string labels using ``==`` or ``!=``.
         Boolean columns support logic and comparisons with ``True`` or

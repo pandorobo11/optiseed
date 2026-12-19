@@ -591,8 +591,8 @@ def evaluate_points(
             and predicate._continuous_equality
         ):
             raise ValueError(
-                "coverage probes cannot measure a continuous equality, "
-                "use reference_points= instead"
+                "expected a constraint with positive volume, got an equality of "
+                "continuous columns; pass reference_points instead"
             )
         infeasible = sum(
             len(batch) - int(np.count_nonzero(_constraint_mask(predicate, batch)))

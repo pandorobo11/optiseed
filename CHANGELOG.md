@@ -14,6 +14,7 @@ uses Semantic Versioning, including during the pre-1.0 period.
   spaces and use hit-and-run directly with a narrower 1e-9 band. Evaluate
   them with `reference_points`. Integer and discrete equalities support
   rejection and constrained evaluation. Existing fixed-seed pools are unchanged.
+  GUI: the Constraints & Select tab explains these equalities in its help.
 - `evaluate` and `evaluate_points` accept `constraint` to measure coverage
   within a feasible region and report the number of infeasible rows and the
   feasible fraction. Pass `reference_points` for exact coverage of a finite

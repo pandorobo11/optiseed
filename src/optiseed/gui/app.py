@@ -2004,8 +2004,9 @@ def _select_region(result: selection.SelectResult) -> None:
 
     A constrained evaluation also shows the region's estimated share of the
     space and how many evaluated points violate the constraint; those
-    describe the region, not the quality of the points. A region too small
-    for the fixed probe points has no estimated share.
+    describe the region, not the quality of the points. A region evaluated
+    over the generated pool (see :data:`optiseed.gui.selection.Region`) has no
+    estimated share.
     """
     import streamlit as st
 

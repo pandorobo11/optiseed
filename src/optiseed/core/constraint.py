@@ -229,7 +229,7 @@ class _Line:
             isinstance(root, ast.Compare)
             and len(root.ops) == 1
             and isinstance(root.ops[0], ast.Eq)
-            and not self.nominal_literal(root)
+            and not self.nominal(root)
         ):
             return self.numeric_equality(root)
         condition = self.build(root, boolean=True)
@@ -382,12 +382,20 @@ class _Line:
             return index
         return None
 
-    @staticmethod
-    def nominal_literal(node: ast.Compare) -> bool:
-        return any(
-            isinstance(side, ast.Constant) and isinstance(side.value, (str, bool))
-            for side in (node.left, node.comparators[0])
-        )
+    def nominal(self, node: ast.Compare) -> bool:
+        """Return whether any side is a label, a truth value or a nominal column."""
+        for side in (node.left, *node.comparators):
+            if isinstance(side, ast.Constant) and isinstance(side.value, (str, bool)):
+                return True
+            try:
+                index = self.column(side)
+            except ValueError:
+                continue  # Reported once the side itself is evaluated.
+            if index is not None and isinstance(
+                self.space.parameters[index], (Boolean, Categorical)
+            ):
+                return True
+        return False
 
     def numeric_equality(self, node: ast.Compare) -> tuple[_Operation, list[_Affine]]:
         sides = (node.left, node.comparators[0])
@@ -540,8 +548,8 @@ class _Line:
                 op = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
                 return _apply(op, [child(v, True) for v in node.values])
             if isinstance(node, ast.Compare):
-                if any(isinstance(op, ast.Eq) for op in node.ops) and (
-                    len(node.ops) != 1 or not self.nominal_literal(node)
+                if any(isinstance(op, ast.Eq) for op in node.ops) and not self.nominal(
+                    node
                 ):
                     self.error(pos, _EQUALITY_ERROR)
                 if len(node.ops) == 1 and isinstance(node.ops[0], (ast.Eq, ast.NotEq)):
@@ -637,10 +645,6 @@ class ConstraintExpression:
             row.values.setflags(write=False)
             row.terms.setflags(write=False)
         object.__setattr__(self, "_rows", tuple(rows))
-
-    @property
-    def _has_equality(self) -> bool:
-        return any(row.equality for row in self._rows)
 
     @property
     def _continuous_equality(self) -> bool:

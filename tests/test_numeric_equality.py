@@ -1,5 +1,6 @@
 """Affine equality bands in the predicate, LP, walk and coverage APIs."""
 
+import re
 from typing import Any
 
 import numpy as np
@@ -44,6 +45,30 @@ def test_widths_and_strict_filter() -> None:
 def test_invalid_equality(text: str) -> None:
     with pytest.raises(ValueError, match=r"line 2, column .*own line.*band"):
         api.parse_constraint("x0>0\n" + text, UNIT)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("flag == active", "column 1: expected a nominal column and literal"),
+        ("not (flag == active)", "column 6: expected a nominal column and literal"),
+        ("x == flag", "column 1: expected a nominal column and literal"),
+        ("flag == 1", "column 1: expected a category label or boolean literal"),
+        ("True == flag == False", "column 1: expected <, <=, > or >=, got"),
+        ("x == 1 == flag", "column 1: expected <, <=, > or >=, got"),
+        ("missing == flag", "column 1: unknown name 'missing'"),
+        ("not (x == 1)", "column 6: expected an affine numeric =="),
+        ("x == 1 == x", "column 1: expected an affine numeric =="),
+    ],
+)
+def test_only_numeric_equalities_get_the_numeric_message(
+    text: str, message: str
+) -> None:
+    space = api.Space.from_parameters(
+        (api.Boolean("flag"), api.Boolean("active"), api.Continuous("x", 0, 1))
+    )
+    with pytest.raises(ValueError, match=re.escape(message)):
+        api.parse_constraint(text, space)
 
 
 def test_unsupported_sampling_and_probes() -> None:

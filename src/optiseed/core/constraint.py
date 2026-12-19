@@ -95,6 +95,8 @@ class _Exact:
     row: list[Fraction]
     # Absolute coefficient sums before cancellation.
     terms: list[Fraction]
+    # Whether no column occurs, not even with a coefficient of zero.
+    constant: bool = False
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,8 @@ class _Equality:
     predicate: float
     walk: float
     continuous: bool
+    # Coefficients and constant in unit coordinates, for the walk.
+    unit_row: _Points
 
 
 @dataclass(frozen=True)
@@ -137,12 +141,9 @@ class _Affine:
         offset = float(self.values[-1])
         with np.errstate(over="ignore"):
             variation = coefficients @ np.abs(space.bounds).max(axis=1)
-            width = self.equality.walk if self.equality else 0.0
             if (
                 offset
-                > variation
-                + width
-                + 4 * _MAX_DEPTH * np.finfo(float).eps * self.magnitude
+                > variation + 4 * _MAX_DEPTH * np.finfo(float).eps * self.magnitude
             ):
                 raise ValueError(
                     "expected feasible linear constraints, got no solution "
@@ -402,8 +403,16 @@ class _Line:
             row = [x - y for x, y in zip(left.row, right.row, strict=True)]
             values = np.array([float(x) for x in row])
             underflow = any(x and not y for x, y in zip(row, values, strict=True))
-            if not any(terms) or underflow:
+            if (left.constant and right.constant) or underflow:
                 self.error(pos, _EQUALITY_ERROR)
+            # Moving to unit coordinates before rounding keeps large offsets
+            # from shifting the walk's narrow band.
+            low, high = ([Fraction(x) for x in side] for side in bounds.T.tolist())
+            *steps, shift = row
+            moved = [x * (v - u) for x, u, v in zip(steps, low, high, strict=True)]
+            shift += sum(x * u for x, u in zip(steps, low, strict=True))
+            unit_row = np.array([float(x) for x in (*moved, shift)])
+            unit_row.setflags(write=False)
             with np.errstate(over="raise"):
                 weights = np.array([float(x) for x in terms])
                 scale = float(np.max(weights * (bounds[:, 1] - bounds[:, 0])))
@@ -426,7 +435,7 @@ class _Line:
             widths = _EQUALITY_TOLERANCE * scale, _WALK_TOLERANCE * scale
         else:
             widths = unit * magnitude, unit * magnitude
-        equality = _Equality(*widths, continuous)
+        equality = _Equality(*widths, continuous, unit_row)
 
         def holds(points: _Points, valid: _Mask) -> _Mask:
             terms = points * coefficients
@@ -453,7 +462,7 @@ class _Line:
             side = self.exact(node.operand)
             if side is None or isinstance(node.op, ast.UAdd):
                 return side
-            return _Exact([-x for x in side.row], side.terms)
+            return _Exact([-x for x in side.row], side.terms, side.constant)
         if isinstance(node, ast.BinOp):
             a, b = self.exact(node.left), self.exact(node.right)
             if a is None or b is None:
@@ -463,22 +472,27 @@ class _Line:
                 return _Exact(
                     [x + sign * y for x, y in zip(a.row, b.row, strict=True)],
                     [x + y for x, y in zip(a.terms, b.terms, strict=True)],
+                    a.constant and b.constant,
                 )
-            if isinstance(node.op, ast.Mult) and not any(a.terms):
+            if isinstance(node.op, ast.Mult) and a.constant:
                 a, b = b, a
-            if any(b.terms) or not isinstance(node.op, (ast.Mult, ast.Div)):
+            if not b.constant or not isinstance(node.op, (ast.Mult, ast.Div)):
                 return None
             factor = b.row[-1] if isinstance(node.op, ast.Mult) else 1 / b.row[-1]
             return _Exact(
-                [x * factor for x in a.row], [x * abs(factor) for x in a.terms]
+                [x * factor for x in a.row],
+                [x * abs(factor) for x in a.terms],
+                a.constant,
             )
         if isinstance(node, ast.Constant):
+            if node.value in (np.inf, -np.inf):
+                self.error(self.offset(node), "expected a finite number, got inf")
             row[-1] = Fraction(str(node.value))
         elif isinstance(node, ast.Name):
             row[-1] = Fraction(str(_CONSTANTS[self.name(node)]))
         else:
             return None
-        return _Exact(row, row[:-1])
+        return _Exact(row, row[:-1], True)
 
     def equality(self, node: ast.Compare) -> _Operation:
         column, literal = node.left, node.comparators[0]
@@ -623,23 +637,29 @@ class ConstraintExpression:
     def _continuous_equality(self) -> bool:
         return any(row.equality and row.equality.continuous for row in self._rows)
 
-    def _walk_rows(self) -> tuple[_Points, _Points, _Points]:
+    def _walk_rows(self) -> tuple[_Points, _Points]:
         """Drop unreliable directions for the walk only, preserving LP rows.
 
-        The third array has the half-widths of equalities. Add it to the
-        limits only after removing large offsets, which would absorb it.
+        Equalities are left to :meth:`_walk_bands`.
         """
-        kept = [
-            (v, r.equality.walk if r.equality else 0.0)
-            for row in self._rows
-            for r in row.sides()
-            if (v := r.walk_row(self.space)) is not None
-        ]
-        rows = np.asarray([v for v, _ in kept], dtype=np.float64).reshape(
-            -1, self.space.n_dim + 1
-        )
-        widths = np.asarray([w for _, w in kept], dtype=np.float64)
-        return rows[:, :-1], -rows[:, -1], widths
+        rows = np.asarray(
+            [
+                v
+                for r in self._rows
+                if r.equality is None and (v := r.walk_row(self.space)) is not None
+            ],
+            dtype=np.float64,
+        ).reshape(-1, self.space.n_dim + 1)
+        return rows[:, :-1], -rows[:, -1]
+
+    def _walk_bands(self) -> tuple[_Points, _Points]:
+        """Return A, b for A u <= b of the equalities in unit coordinates."""
+        bands = [r.equality for r in self._rows if r.equality]
+        rows = np.asarray(
+            [sign * e.unit_row for e in bands for sign in (1, -1)], dtype=np.float64
+        ).reshape(-1, self.space.n_dim + 1)
+        widths = np.repeat([e.walk for e in bands], 2)
+        return rows[:, :-1], widths - rows[:, -1]
 
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""

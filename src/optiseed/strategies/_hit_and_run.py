@@ -61,11 +61,12 @@ def _center(a: _Array, b: _Array) -> _Array:
 
 def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array]:
     """Normalize linear inequalities and box faces in unit coordinates."""
-    a, b, widths = expr._walk_rows()
+    a, b = expr._walk_rows()
+    band_a, band_b = expr._walk_bands()
     lo, hi = expr.space.bounds.T
     with np.errstate(all="ignore"):
-        b = b - a @ lo + widths
-        a = a * (hi - lo)
+        b = np.concatenate((b - a @ lo, band_b))
+        a = np.vstack((a * (hi - lo), band_a))
         scale = np.maximum(np.max(np.abs(a), axis=1), np.abs(b))
         scale[scale == 0] = 1
         a /= scale[:, None]

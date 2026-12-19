@@ -167,10 +167,11 @@ own; numeric ``==`` inside a chain, ``and`` / ``or`` / ``not``, or a non-linear
 expression raises :class:`ValueError`, and numeric ``!=`` is not supported.
 
 An equality is met within a tiny tolerance: ``1e-6`` times the largest
-(coefficient size × parameter range) in the line. Generated points aim for
-``1e-9`` times, apart from floating-point rounding. Without continuous
-parameters, only floating-point rounding is allowed. Inequalities are always
-compared exactly.
+(coefficient size × parameter range) in the line. The coefficient size is the
+sum of a parameter's absolute coefficients on both sides, before terms cancel.
+Generated points aim for ``1e-9`` times, apart from floating-point rounding.
+Without continuous parameters, only floating-point rounding is allowed.
+Inequalities are always compared exactly.
 
 The parameter with the largest product sets the tolerance, so one whose product
 is about a million times smaller is hardly constrained. Values rounded to a few

@@ -17,10 +17,12 @@ def test_widths_and_strict_filter() -> None:
     a, b = expr._linear_rows()
     np.testing.assert_array_equal(a, [[1, -1], [-1, 1], [0, -1]])
     np.testing.assert_allclose(b, [3e-6, 3e-6, -0.5], rtol=1e-15)
-    a, b, widths = expr._walk_rows()
-    np.testing.assert_array_equal(a, [[1, -1], [-1, 1], [0, -1]])
-    np.testing.assert_array_equal(b, [0, 0, -0.5])
-    np.testing.assert_allclose(widths, [3e-9, 3e-9, 0], rtol=1e-15)
+    a, b = expr._walk_rows()
+    np.testing.assert_array_equal(a, [[0, -1]])
+    np.testing.assert_array_equal(b, [-0.5])
+    a, b = expr._walk_bands()
+    np.testing.assert_array_equal(a, [[1, -1], [-1, 1]])
+    np.testing.assert_allclose(b, [3e-9, 3e-9], rtol=1e-15)
     assert expr(
         [[0.5000029, 0.5], [0.5000031, 0.5], [0.5, np.nextafter(0.5, 0)]]
     ).tolist() == [True, False, False]
@@ -308,3 +310,38 @@ def test_nonfinite_values_never_satisfy_an_equality() -> None:
     for space in (levels, api.Space(np.array([[0, 1]]), ("d",))):
         expr = api.parse_constraint("d==0.5", space)
         assert not expr([[np.nan], [np.inf], [-np.inf]]).any()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "start==1700000000123",
+        "(start-1700000000123)/1000==0",
+        "start/1000==1700000000.123",
+        "start*0.001-1700000000.123==0",
+        "(start-1700000000123)/1000+free==0.25\nfree==0.25",
+        "start/1000+free==1700000060.123\nstart==1700000060123\nfree<=0",
+    ],
+)
+def test_unit_conversions_agree(text: str) -> None:
+    space = api.Space(
+        np.array([[1700000000123, 1700000060123], [0, 1]]), ("start", "free")
+    )
+    expr = api.parse_constraint(text, space)
+    target = 1700000060123 if "060123" in text else 1700000000123
+    if text.endswith("free<=0"):
+        # A pinned corner of the box has no interior within the band.
+        assert expr([[target, 0]]).all()
+        return
+    for seed in SEEDS:
+        pool = api.feasible_candidates(space, expr, 256, seed=seed)
+        assert pool.feasible_fraction == 1
+        assert np.abs(pool.points[:, 0] - target).max() < 0.07
+
+
+def test_zero_coefficients_and_huge_literals() -> None:
+    for text in ("0*x0==0", "(0.1+0.2-0.3)*x0==0", "x0-x0==0"):
+        assert api.parse_constraint(text, UNIT)([[0.3, 0.7]]).all()
+    assert not api.parse_constraint("0*x0==1", UNIT)([[0.3, 0.7]]).any()
+    with pytest.raises(ValueError, match=r"line 2, column 8: .*finite"):
+        api.parse_constraint("x0>0\n   x0==1e309", UNIT)

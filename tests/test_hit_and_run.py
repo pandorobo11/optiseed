@@ -325,7 +325,7 @@ def test_timestamp_uniform_marginals() -> None:
 
 def test_cancellation_preserves_reliable_direction() -> None:
     expr = api.parse_constraint("0.3*x0+x1<=0.1*x0+0.2*x0+0.25", UNIT)
-    a, b = expr._walk_rows()
+    a, b, _ = expr._walk_rows()
     np.testing.assert_array_equal(a, [[0, 1]])
     np.testing.assert_array_equal(b, [0.25])
     assert expr._linear_rows()[0][0, 0] != 0

@@ -1,5 +1,7 @@
 """Affine equality bands in the predicate, LP, walk and coverage APIs."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 from scipy.stats import kstest
@@ -12,9 +14,13 @@ UNIT = api.Space(np.array([[0, 1]] * 2))
 
 def test_widths_and_strict_filter() -> None:
     expr = api.parse_constraint("2*x0-x0==x1\nx1>=0.5", UNIT)
-    for (a, b), width in [(expr._linear_rows(), 3e-6), (expr._walk_rows(), 3e-9)]:
-        np.testing.assert_array_equal(a, [[1, -1], [-1, 1], [0, -1]])
-        np.testing.assert_allclose(b, [width, width, -0.5], rtol=1e-15)
+    a, b = expr._linear_rows()
+    np.testing.assert_array_equal(a, [[1, -1], [-1, 1], [0, -1]])
+    np.testing.assert_allclose(b, [3e-6, 3e-6, -0.5], rtol=1e-15)
+    a, b, widths = expr._walk_rows()
+    np.testing.assert_array_equal(a, [[1, -1], [-1, 1], [0, -1]])
+    np.testing.assert_array_equal(b, [0, 0, -0.5])
+    np.testing.assert_allclose(widths, [3e-9, 3e-9, 0], rtol=1e-15)
     assert expr(
         [[0.5000029, 0.5], [0.5000031, 0.5], [0.5, np.nextafter(0.5, 0)]]
     ).tolist() == [True, False, False]
@@ -198,10 +204,49 @@ def test_walk(text: str, space: api.Space, axis: int, extent: float | None) -> N
             ).all()
 
 
-def test_wide_integer_equality_is_exact() -> None:
-    space = api.Space.from_parameters(
-        (api.Integer("n1", 0, 2_000_000), api.Integer("n2", 0, 2_000_000))
+@pytest.mark.parametrize(
+    ("parameter", "level"),
+    [
+        (api.Integer("n", 0, 2_000_000), 1_000_000),
+        (api.Integer("n", 0, 1_000_000_000), 10),
+        (api.Discrete("n", (1.0, 10.0, 100.0, 1e6, 1e10)), 1),
+        (api.Discrete("n", (0.1, 0.2, 0.3)), "0.1+0.2"),
+    ],
+)
+def test_wide_levels_are_not_confused(parameter: Any, level: object) -> None:
+    space = api.Space.from_parameters((parameter,))
+    expr = api.parse_constraint(f"n=={level}", space)
+    levels = (
+        parameter.levels
+        if isinstance(parameter, api.Discrete)
+        else (int(str(level)) - 1, int(str(level)), int(str(level)) + 1)
     )
-    expr = api.parse_constraint("n1+n2==1000000", space)
-    points = [[500000, 500000], [500000, 500001], [500000, 499999]]
-    assert expr(points).tolist() == [True, False, False]
+    assert expr(np.array(levels, dtype=float)[:, None]).sum() == 1
+
+
+@pytest.mark.parametrize(
+    ("bounds", "text"),
+    [
+        ([[1.7e9, 1.7e9 + 60], [0, 60]], "x0+x1==1700000060"),
+        ([[1.7e9, 1.7e9 + 60], [1.7e9, 1.7e9 + 60]], "x1-x0==30"),
+        ([[1e6, 1e6 + 1], [0, 1]], "x0+x1==1000001"),
+    ],
+)
+def test_large_offsets_keep_the_band(bounds: list[list[float]], text: str) -> None:
+    space = api.Space(np.array(bounds))
+    expr = api.parse_constraint(text, space)
+    for seed in SEEDS:
+        pool = api.feasible_candidates(space, expr, 2048, seed=seed)
+        assert pool.feasible_fraction == 1
+        assert expr(pool.points).all()
+        x = space.to_unit_cube(pool.points)[:, 0]
+        x /= 0.5 if "30" in text else 1
+        assert kstest(x, "uniform").statistic < 0.06
+
+
+def test_rounded_values_explain_the_narrower_band() -> None:
+    space = api.Space(np.array([[0, 1]] * 3))
+    text = "x0+x1+x2==1\nx0==0.333333\nx1==0.333333\nx2==0.333333"
+    assert api.parse_constraint(text, space)([[1 / 3] * 3]).all()
+    with pytest.raises(ValueError, match=r"no solution.*bands such as"):
+        api.feasible_candidates(space, text, 1, seed=0)

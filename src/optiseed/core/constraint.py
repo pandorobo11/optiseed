@@ -21,9 +21,7 @@ type _Operation = Callable[[_Points, _Mask], _Value]
 
 # Half-widths relative to the largest pre-cancellation column contribution.
 _EQUALITY_TOLERANCE = 1e-6  # Public predicate and rejection LP.
-# Concentrates generated points near an equality. Also the predicate's width
-# without continuous columns, where 1e-6 of a wide integer range can exceed 1.
-_WALK_TOLERANCE = 1e-9
+_WALK_TOLERANCE = 1e-9  # Concentrates generated points near an equality.
 _EQUALITY_ERROR = (
     "expected an affine numeric == on its own line or a band with inequalities"
 )
@@ -90,6 +88,15 @@ def _chain(ops: list[np.ufunc], operands: list[_Operation]) -> _Operation:
 
 
 @dataclass(frozen=True)
+class _Equality:
+    """Half-widths of the band that stands for an equality."""
+
+    predicate: float
+    walk: float
+    continuous: bool
+
+
+@dataclass(frozen=True)
 class _Affine:
     """Coefficients including offset, and absolute scale before cancellation."""
 
@@ -98,22 +105,13 @@ class _Affine:
     scale: float | None
     # Absolute coefficient sums before cancellation.
     terms: _Points
-    # Set for equalities only: the largest column contribution and the
-    # predicate's half-width relative to it.
-    equality_scale: float | None = None
-    tolerance: float = _EQUALITY_TOLERANCE
+    equality: _Equality | None = None
 
-    def expand(self, tolerance: float) -> tuple[_Affine, ...]:
-        if self.equality_scale is None:
+    def sides(self) -> tuple[_Affine, ...]:
+        """Return an equality as two opposite inequalities, without its width."""
+        if self.equality is None:
             return (self,)
-        width = min(tolerance, self.tolerance) * self.equality_scale
-        upper, lower = self.values.copy(), -self.values
-        upper[-1] -= width
-        lower[-1] -= width
-        return (
-            _Affine(upper, self.magnitude + width, self.terms),
-            _Affine(lower, self.magnitude + width, self.terms),
-        )
+        return (self, _Affine(-self.values, self.scale, self.terms, self.equality))
 
     def walk_row(self, space: Space) -> _Points | None:
         coefficients = np.abs(self.values[:-1])
@@ -129,9 +127,12 @@ class _Affine:
         offset = float(self.values[-1])
         with np.errstate(over="ignore"):
             variation = coefficients @ np.abs(space.bounds).max(axis=1)
+            width = self.equality.walk if self.equality else 0.0
             if (
                 offset
-                > variation + 4 * _MAX_DEPTH * np.finfo(float).eps * self.magnitude
+                > variation
+                + width
+                + 4 * _MAX_DEPTH * np.finfo(float).eps * self.magnitude
             ):
                 raise ValueError(
                     "expected feasible linear constraints, got no solution "
@@ -377,14 +378,6 @@ class _Line:
             for side in (node.left, node.comparators[0])
         )
 
-    def continuous(self, values: _Points) -> bool:
-        return any(
-            coefficient != 0 and isinstance(parameter, Continuous)
-            for coefficient, parameter in zip(
-                values[:-1], self.space.parameters, strict=True
-            )
-        )
-
     def numeric_equality(self, node: ast.Compare) -> tuple[_Operation, list[_Affine]]:
         sides = (node.left, node.comparators[0])
         difference = _apply(np.subtract, [self.build(side, False, 1) for side in sides])
@@ -398,18 +391,32 @@ class _Line:
                 bounds = self.space.bounds
                 scale = float(np.max(terms * (bounds[:, 1] - bounds[:, 0])))
                 values = a.values - b.values
-                tolerance = _WALK_TOLERANCE
-                if self.continuous(values):
-                    tolerance = _EQUALITY_TOLERANCE
-                row = _Affine(
-                    values, a.magnitude + b.magnitude, terms, scale, tolerance
-                )
+                magnitude = a.magnitude + b.magnitude
+                if any(
+                    coefficient != 0 and isinstance(parameter, Continuous)
+                    for coefficient, parameter in zip(
+                        values[:-1], self.space.parameters, strict=True
+                    )
+                ):
+                    equality = _Equality(
+                        _EQUALITY_TOLERANCE * scale, _WALK_TOLERANCE * scale, True
+                    )
+                else:
+                    # Levels meet an equality up to roundoff or not at all. A
+                    # share of a wide range could admit neighboring levels.
+                    width = 4 * _MAX_DEPTH * np.finfo(float).eps * magnitude
+                    equality = _Equality(width, width, False)
+                row = _Affine(values, magnitude, terms, equality)
                 if not _safe_scale(row.values, row.magnitude) or not np.isfinite(scale):
                     self.error(pos, _EQUALITY_ERROR)
         except FloatingPointError:
             self.error(pos, _EQUALITY_ERROR)
-        width = tolerance * scale
-        return lambda points, valid: np.abs(difference(points, valid)) <= width, [row]
+        return (
+            lambda points, valid: (
+                np.abs(difference(points, valid)) <= equality.predicate
+            ),
+            [row],
+        )
 
     def equality(self, node: ast.Compare) -> _Operation:
         column, literal = node.left, node.comparators[0]
@@ -552,31 +559,35 @@ class ConstraintExpression:
 
     @property
     def _continuous_equality(self) -> bool:
-        return any(
-            row.equality_scale is not None and row.tolerance == _EQUALITY_TOLERANCE
-            for row in self._rows
-        )
+        return any(row.equality and row.equality.continuous for row in self._rows)
 
-    def _walk_rows(self) -> tuple[_Points, _Points]:
-        """Drop unreliable directions for the walk only, preserving LP rows."""
-        rows = np.asarray(
-            [
-                v
-                for row in self._rows
-                for r in row.expand(_WALK_TOLERANCE)
-                if (v := r.walk_row(self.space)) is not None
-            ],
-            dtype=np.float64,
-        ).reshape(-1, self.space.n_dim + 1)
-        return rows[:, :-1], -rows[:, -1]
+    def _walk_rows(self) -> tuple[_Points, _Points, _Points]:
+        """Drop unreliable directions for the walk only, preserving LP rows.
+
+        The third array has the half-widths of equalities. Add it to the
+        limits only after removing large offsets, which would absorb it.
+        """
+        kept = [
+            (v, r.equality.walk if r.equality else 0.0)
+            for row in self._rows
+            for r in row.sides()
+            if (v := r.walk_row(self.space)) is not None
+        ]
+        rows = np.asarray([v for v, _ in kept], dtype=np.float64).reshape(
+            -1, self.space.n_dim + 1
+        )
+        widths = np.asarray([w for _, w in kept], dtype=np.float64)
+        return rows[:, :-1], -rows[:, -1], widths
 
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""
-        expanded = [r for row in self._rows for r in row.expand(_EQUALITY_TOLERANCE)]
+        expanded = [r for row in self._rows for r in row.sides()]
         rows = np.asarray([r.values for r in expanded], dtype=np.float64).reshape(
             -1, self.space.n_dim + 1
         )
-        rhs = -rows[:, -1]
+        rhs = -rows[:, -1] + np.array(
+            [r.equality.predicate if r.equality else 0.0 for r in expanded]
+        )
         if relax_roundoff:
             # Allow for rounding in both the predicate and affine reduction,
             # including cancellation such as x + 1e16 <= 1e16.
@@ -623,8 +634,8 @@ def parse_constraint(text: str, space: Space) -> ConstraintExpression:
         Conditions combine across lines with AND. Put each affine numeric
         equality on its own line. Its absolute residual may be at most
         1e-6 times the maximum over columns of the column range times its
-        sum of absolute coefficients on both sides before cancellation
-        (1e-9 times without continuous columns).
+        sum of absolute coefficients on both sides before cancellation.
+        Without continuous columns only roundoff is allowed.
         Use inequalities for a custom band. Compare
         categorical columns with declared string labels using ``==`` or ``!=``.
         Boolean columns support logic and comparisons with ``True`` or

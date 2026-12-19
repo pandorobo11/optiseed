@@ -61,10 +61,10 @@ def _center(a: _Array, b: _Array) -> _Array:
 
 def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array]:
     """Normalize linear inequalities and box faces in unit coordinates."""
-    a, b = expr._walk_rows()
+    a, b, widths = expr._walk_rows()
     lo, hi = expr.space.bounds.T
     with np.errstate(all="ignore"):
-        b = b - a @ lo
+        b = b - a @ lo + widths
         a = a * (hi - lo)
         scale = np.maximum(np.max(np.abs(a), axis=1), np.abs(b))
         scale[scale == 0] = 1
@@ -123,7 +123,18 @@ def _batches(
     a, b = _geometry(expr)
     d = expr.space.n_dim
     chains = min(64, budget)
-    center, transform = _round(a, b, _center(a, b))
+    try:
+        start = _center(a, b)
+    except ValueError as exc:
+        if not expr._continuous_equality:
+            raise
+        # The public predicate can accept points of such a system.
+        raise ValueError(
+            f"{exc} (points are generated closer to equalities than the "
+            "constraint requires; write rounded values as bands such as "
+            "0.333 <= x0 <= 0.334)"
+        ) from None
+    center, transform = _round(a, b, start)
     b = b - a @ center
     a = a @ transform
     # Independent interior starts in the rounded unit ball. Every row

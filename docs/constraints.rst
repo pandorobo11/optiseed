@@ -167,10 +167,14 @@ own; numeric ``==`` inside a chain, ``and`` / ``or`` / ``not``, or a non-linear
 expression raises :class:`ValueError`, and numeric ``!=`` is not supported.
 
 An equality is met within a tiny tolerance: ``1e-6`` times the largest
-(coefficient size × parameter range) in the line, or ``1e-9`` times when no
-continuous parameter is involved. Generated points meet it within ``1e-9``
-times. Inequalities are always compared exactly. For a different tolerance,
-write a band such as ``0.999 <= a + b + c <= 1.001``.
+(coefficient size × parameter range) in the line. Generated points stay within
+about ``1e-9`` times. Without continuous parameters, only floating-point
+rounding is allowed. Inequalities are always compared exactly.
+
+The widest parameter in the line sets the tolerance, so a parameter whose range
+is about a million times smaller is hardly constrained. Values rounded to a few
+decimals usually miss the tolerance. For these cases, write a band such as
+``0.999 <= a + b + c <= 1.001``.
 
 An equality that involves a :class:`~optiseed.api.Continuous` parameter needs
 every parameter in the space to be linear-scale ``Continuous`` and ``sampler``

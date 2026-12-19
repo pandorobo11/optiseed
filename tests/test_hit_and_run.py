@@ -192,6 +192,38 @@ def test_marginals_across_seeds(
         assert kstest(quantiles, "uniform").statistic < 0.025
 
 
+@pytest.mark.parametrize(
+    ("dimension", "width", "sampler"),
+    [
+        (16, 1e-6, "auto"),
+        (16, 1e-6, "hit-and-run"),
+        (16, 1e-9, "hit-and-run"),
+        (32, 1e-6, "hit-and-run"),
+    ],
+)
+def test_symmetric_bands_are_centered(
+    dimension: int, width: float, sampler: Any
+) -> None:
+    # The linear program starts next to faces of the box, so the rounding needs
+    # many steps. By symmetry every coordinate has mean one half.
+    space = api.Space(np.array([[0.0, 1.0]] * dimension))
+    half = dimension / 2
+    text = f"{half - width!r} <= {'+'.join(space.names)} <= {half!r}"
+    for seed in SEEDS:
+        pool = api.feasible_candidates(
+            space, text, 512, seed=seed, config=api.FeasibleConfig(1024, sampler)
+        )
+        assert np.abs(pool.points.mean(axis=0) - 0.5).max() < 0.07
+
+
+def test_unfinished_rounding_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("optiseed.strategies._hit_and_run._MAX_STEPS", 5)
+    space = api.Space(np.array([[0.0, 1.0]] * 16))
+    text = f"7.999999 <= {'+'.join(space.names)} <= 8"
+    with pytest.raises(ValueError, match="shape can be estimated"):
+        api.feasible_candidates(space, text, 8, seed=0, config=WALK)
+
+
 def test_decimal_cancellation() -> None:
     text = "0.1*x0+0.2*x0>=0.3*x0"
     expr = api.parse_constraint(text, UNIT)

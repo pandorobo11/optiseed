@@ -13,6 +13,10 @@ from optiseed.core.space import Continuous, Space
 
 type _Array = npt.NDArray[np.float64]
 
+# A start next to a face needs steps in proportion to the log of its slack.
+# Bands of width 1e-12 in 32 dimensions take about 230.
+_MAX_STEPS = 1000
+
 
 def _supported(space: Space) -> bool:
     return all(
@@ -89,18 +93,26 @@ def _round(a: _Array, b: _Array, center: _Array) -> tuple[_Array, _Array]:
     # For -sum(log(slack)), H = M.T @ M where M = A / slack.
     # SVD avoids squaring the condition number on narrow oblique slices.
     # Damped Newton steps stay inside since ||M step||_inf <= ||M step||_2.
-    for iteration in range(48):
+    # Roundoff in the slacks of thin regions limits the attainable decrement.
+    for _ in range(_MAX_STEPS):
         scaled = a / (b - a @ center)[:, None]
         u, singular, vt = np.linalg.svd(scaled, full_matrices=False)
         transform = vt.T / singular
         gradient = u.sum(axis=0)
         decrement = np.linalg.norm(gradient)
-        if decrement < 1e-7 or iteration == 47:
+        if decrement < 1e-3:
             break
         trial = center - transform @ gradient / (1 + decrement)
         if not np.all(a @ trial < b):
             break
         center = trial
+    # Far from the center, the curvature says little about the region's shape
+    # and the walk would stay near its start.
+    if decrement > 0.25:
+        raise ValueError(
+            "expected a region whose shape can be estimated for hit-and-run, "
+            "got numerical failure; widen or rescale the constraint"
+        )
     return center, transform
 
 

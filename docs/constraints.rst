@@ -102,7 +102,8 @@ Sampling method
   with its own ``max_candidates`` limit (so up to twice ``max_candidates``
   points may be tested).
 - ``"rejection"``: tests Sobol' points in the narrowed box and keeps those that
-  pass. It never switches to hit-and-run.
+  pass. When every parameter is non-continuous, it tests the combinations in
+  random order without repeats instead. It never switches to hit-and-run.
 - ``"hit-and-run"``: walks chains inside the linear inequalities—rescaling the
   region and starting chains from different interior points so narrow,
   elongated, and tilted regions are covered evenly—then filters each step by

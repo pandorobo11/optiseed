@@ -62,8 +62,8 @@ msgstr ":class:`~optiseed.api.FeasibleConfig` には ``sampler`` オプション
 msgid "``\"auto\"`` (default): tries ``\"rejection\"`` first, so fixed-seed pools stay unchanged whenever rejection collects enough points. If rejection uses up ``max_candidates`` on a supported space and text constraint, the accepted points are kept and ``\"hit-and-run\"`` fills the rest with its own ``max_candidates`` limit (so up to twice ``max_candidates`` points may be tested)."
 msgstr "``\"auto\"`` （デフォルト）: まず ``\"rejection\"`` を試すため、rejection で十分な点が集まる場合は同じシードの候補プールが変わりません。対応する探索空間と制約式で rejection が ``max_candidates`` を使い切った場合は、それまでに制約を満たした点を残したまま ``\"hit-and-run\"`` が独自の ``max_candidates`` の上限で残りを補います（そのため、合計で最大 ``max_candidates`` の 2 倍の点を試すことがあります）。"
 
-msgid "``\"rejection\"``: tests Sobol' points in the narrowed box and keeps those that pass. It never switches to hit-and-run."
-msgstr "``\"rejection\"``: 狭めた範囲内で Sobol' 点を試して制約を満たす点を残します。hit-and-run には切り替わりません。"
+msgid "``\"rejection\"``: tests Sobol' points in the narrowed box and keeps those that pass. When every parameter is non-continuous, it tests the combinations in random order without repeats instead. It never switches to hit-and-run."
+msgstr "``\"rejection\"``: 狭めた範囲内で Sobol' 点を試して制約を満たす点を残します。すべてのパラメータが連続値以外の場合は、代わりに組み合わせを重複なしでランダムな順に試します。hit-and-run には切り替わりません。"
 
 msgid "``\"hit-and-run\"``: walks chains inside the linear inequalities—rescaling the region and starting chains from different interior points so narrow, elongated, and tilted regions are covered evenly—then filters each step by any remaining non-linear lines."
 msgstr "``\"hit-and-run\"``: 線形不等式の内側を点の列で移動し（細長く狭い範囲や傾いた範囲でも偏りなくカバーできるよう、範囲をリスケールし、異なる内部の点から複数の列を開始します）、残りの非線形の行で各ステップを選別します。"

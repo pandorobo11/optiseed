@@ -21,7 +21,9 @@ Why did constraint generation fail with too few feasible candidates?
 
 When generating points inside a constrained region, ``optiseed`` tests
 candidates up to a limit (``max_candidates``, default ``2**20``) until it
-collects the requested candidate pool. If only a small part of the search space
+collects the requested candidate pool. When the ``"auto"`` sampling method
+switches to ``"hit-and-run"``, each of the two methods has this limit, so up to
+twice as many points may be tested. If only a small part of the search space
 satisfies your constraints, it can reach that limit before collecting enough
 points.
 

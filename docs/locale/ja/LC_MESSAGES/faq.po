@@ -29,8 +29,8 @@ msgstr "点の数を減らすか、パラメータの範囲や水準のリスト
 msgid "Why did constraint generation fail with too few feasible candidates?"
 msgstr "制約付きの生成で候補点が足りずエラーになるのはなぜですか？"
 
-msgid "When generating points inside a constrained region, ``optiseed`` tests candidates up to a limit (``max_candidates``, default ``2**20``) until it collects the requested candidate pool. If only a small part of the search space satisfies your constraints, it can reach that limit before collecting enough points."
-msgstr "制約を満たす範囲に点を生成するとき、 ``optiseed`` は指定された候補プールが集まるまで、上限（ ``max_candidates`` 、デフォルトは ``2**20`` ）に達するまで候補点を試します。探索空間のうち制約を満たす範囲がごく狭い場合、必要な数が集まる前に上限に達することがあります。"
+msgid "When generating points inside a constrained region, ``optiseed`` tests candidates up to a limit (``max_candidates``, default ``2**20``) until it collects the requested candidate pool. When the ``\"auto\"`` sampling method switches to ``\"hit-and-run\"``, each of the two methods has this limit, so up to twice as many points may be tested. If only a small part of the search space satisfies your constraints, it can reach that limit before collecting enough points."
+msgstr "制約を満たす範囲に点を生成するとき、 ``optiseed`` は指定された候補プールが集まるまで、上限（ ``max_candidates`` 、デフォルトは ``2**20`` ）に達するまで候補点を試します。サンプリング方法 ``\"auto\"`` が ``\"hit-and-run\"`` に切り替わった場合は、2 つの方法がそれぞれこの上限まで試すため、合計で最大 2 倍の点を試すことがあります。探索空間のうち制約を満たす範囲がごく狭い場合、必要な数が集まる前に上限に達することがあります。"
 
 msgid "Try one or more of the following:"
 msgstr "次のいずれかを試してください。"

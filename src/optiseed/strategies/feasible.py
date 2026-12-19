@@ -143,8 +143,7 @@ def feasible_candidates(
     A nonzero continuous coefficient in a numeric equality requires direct
     hit-and-run on such a space. The walk uses a band of relative half-width
     1e-9 instead of the predicate's 1e-6 (see
-    :func:`~optiseed.api.parse_constraint`), and the predicate's if it finds
-    no point in the narrower one.
+    :func:`~optiseed.api.parse_constraint`).
     In dimension ``d``, the log barrier near its minimum sets the scale of
     the walk. Up to 64 chains start at random interior points, discard
     ``10*d**2`` transitions and take every ``4*d``-th state thereafter.

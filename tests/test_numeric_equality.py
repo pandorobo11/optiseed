@@ -20,10 +20,9 @@ def test_widths_and_strict_filter() -> None:
     a, b = expr._walk_rows()
     np.testing.assert_array_equal(a, [[0, -1]])
     np.testing.assert_array_equal(b, [-0.5])
-    for wide, width in [(False, 3e-9), (True, 3e-6)]:
-        a, b = expr._walk_bands(wide)
-        np.testing.assert_array_equal(a, [[1, -1], [-1, 1]])
-        np.testing.assert_allclose(b, [width, width], rtol=1e-15)
+    a, b = expr._walk_bands()
+    np.testing.assert_array_equal(a, [[1, -1], [-1, 1]])
+    np.testing.assert_allclose(b, [3e-9, 3e-9], rtol=1e-15)
     assert expr(
         [[0.5000029, 0.5], [0.5000031, 0.5], [0.5, np.nextafter(0.5, 0)]]
     ).tolist() == [True, False, False]
@@ -259,42 +258,55 @@ def test_large_offsets_keep_the_band(bounds: list[list[float]], text: str) -> No
         assert kstest(x, "uniform").statistic < 0.06
 
 
-def test_rounded_values() -> None:
-    space = api.Space(np.array([[0, 1]] * 3))
-    text = "x0+x1+x2==1\nx0=={0}\nx1=={0}\nx2=={0}"
-    # Only the predicate's whole tolerance contains a solution.
-    expr = api.parse_constraint(text.format("0.333333"), space)
-    for seed in SEEDS:
-        pool = api.feasible_candidates(space, expr, 64, seed=seed)
-        assert expr(pool.points).all()
-    with pytest.raises(ValueError, match=r"no solution.*bands such as"):
-        api.feasible_candidates(space, text.format("0.333"), 1, seed=0)
+@pytest.mark.parametrize(
+    ("upper", "extra"),
+    [
+        (0.333, ""),
+        (0.3333333, ""),
+        (1, "\nx0==0.333\nx1==0.333\nx2==0.333"),
+        (1, "\nx0==0.333333\nx1==0.333333\nx2==0.333333"),
+    ],
+)
+def test_rounded_values_need_a_band(upper: float, extra: str) -> None:
+    space = api.Space(np.array([[0, upper]] * 3))
+    with pytest.raises(ValueError, match="bands such as"):
+        api.feasible_candidates(space, "x0+x1+x2==1" + extra, 1, seed=0)
+    text = "0.998<=x0+x1+x2<=1.002" + extra.replace("==", ">=")
+    config = api.FeasibleConfig(sampler="hit-and-run")
+    pool = api.feasible_candidates(space, text, 64, seed=0, config=config)
+    assert api.parse_constraint(text, space)(pool.points).all()
 
 
-@pytest.mark.parametrize("budget", [1, 100, 4096])
-@pytest.mark.parametrize("side", ["x0+x1", "max(x0+x1, 0)"])
-def test_wide_band_when_roundoff_hides_the_narrow_one(side: str, budget: int) -> None:
-    # The second line's limit is 1e-7 below the first line's exact value. The
-    # walk sees that for a linear side only; otherwise it has to try first.
-    text = (
-        "x0+x1==(1700000000123-1700000000000)/1000\n"
-        f"{side}<=1700000000123/1000-1700000000000/1000"
-    )
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        # The second line's limit is 1e-7 below the first line's exact value.
+        (
+            "x0+x1==(1700000000123-1700000000000)/1000\n"
+            "x0+x1<=1700000000123/1000-1700000000000/1000",
+            "bands such as",
+        ),
+        (
+            "x0+x1==(1700000000123-1700000000000)/1000\n"
+            "max(x0+x1, 0)<=1700000000123/1000-1700000000000/1000",
+            "got 0 from 4096 candidates",
+        ),
+        ("x0+x1==0.123\nx0+x1+1700000000<=1700000000.123", None),
+    ],
+)
+def test_roundoff_of_another_line_never_admits_a_violation(
+    text: str, message: str | None
+) -> None:
     expr = api.parse_constraint(text, UNIT)
-    assert expr([[0.06, 0.0629999]]).all()
-    config = api.FeasibleConfig(budget)
-    if budget == 1 and side != "x0+x1":
-        with pytest.raises(ValueError, match="got 0 from 1 candidates"):
-            api.feasible_candidates(UNIT, expr, 1, seed=0, config=config)
-        return
-    target = max(1, budget // 16)
+    config = api.FeasibleConfig(4096)
     for seed in SEEDS:
-        pool = api.feasible_candidates(UNIT, expr, target, seed=seed, config=config)
-        assert pool.n_evaluated <= budget
-        assert expr(pool.points).all()
-        if target >= 256:
-            x = pool.points[:, 0] / 0.123
-            assert kstest(x, "uniform").statistic < 0.15
+        try:
+            pool = api.feasible_candidates(UNIT, expr, 64, seed=seed, config=config)
+        except ValueError as exc:
+            assert (message or "expected") in str(exc)
+        else:
+            assert message is None
+            assert expr(pool.points).all()
 
 
 @pytest.mark.parametrize("scale", ["linear", "log"])
@@ -385,17 +397,8 @@ def test_zero_coefficients_and_huge_literals() -> None:
         ([1700000000.123, 1700000060.123], "start==1700000060.123"),
         (
             [1700000000123, 1700000060123],
-            "(start-1700000000123)/1000+duration==60\n"
-            "(start-1700000000123)/1000+duration<=60",
-        ),
-        (
-            [1700000000123, 1700000060123],
             "start/1000+duration==1700000060.123\n"
             "60 >= duration+(start-1700000000123)*0.001 > 59",
-        ),
-        (
-            [1700000000123, 1700000060123],
-            "0.001*start==1700000030.123\n0.001*start<=1700000030.123",
         ),
     ],
 )
@@ -418,46 +421,6 @@ def test_inequality_without_exact_reduction_is_still_enforced() -> None:
     pool = api.feasible_candidates(UNIT, expr, 64, seed=0)
     assert expr(pool.points).all()
     assert pool.points[:, 0].max() <= 0.5552
-
-
-def test_wide_walk_allows_for_roundoff_of_inequalities() -> None:
-    space = api.Space(np.array([[0, 0.08]] * 2))
-    text = "x0+x1==0.123\nx0+x1+1700000000<=1700000000.123"
-    expr = api.parse_constraint(text, space)
-    assert expr([[0.0615, 0.0615]]).all()
-    for seed in SEEDS:
-        pool = api.feasible_candidates(space, expr, 1024, seed=seed)
-        assert expr(pool.points).all()
-        x = (pool.points[:, 0] - 0.043) / 0.037
-        assert kstest(x, "uniform").statistic < 0.08
-
-
-@pytest.mark.parametrize("budget", [2, 63, 64, 65, 128, 129, 4096])
-def test_trials_leave_half_of_the_budget(
-    monkeypatch: pytest.MonkeyPatch, budget: int
-) -> None:
-    from optiseed.strategies import _hit_and_run
-
-    walks: list[tuple[int, bool]] = []
-    walk = _hit_and_run._walk
-
-    def record(expr: Any, rng: Any, budget: int, wide: bool = False) -> Any:
-        walks.append((budget, wide))
-        return walk(expr, rng, budget, wide)
-
-    monkeypatch.setattr(_hit_and_run, "_walk", record)
-    expr = api.parse_constraint(
-        "x0+x1==(1700000000123-1700000000000)/1000\n"
-        "max(x0+x1, 0)<=1700000000123/1000-1700000000000/1000",
-        UNIT,
-    )
-    for seed in SEEDS:
-        rng = np.random.default_rng(seed)
-        batches = list(_hit_and_run._batches(expr, rng, budget))
-        assert sum(map(len, batches)) == budget
-        assert budget < 63 or expr(np.concatenate(batches)).any()
-    trial = min(1024, (budget + 1) // 2)
-    assert walks == [(budget, False), (budget - trial, True)] * len(SEEDS)
 
 
 @pytest.mark.parametrize("width", [100, 1000, 60000])

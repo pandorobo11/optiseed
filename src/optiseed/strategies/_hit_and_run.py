@@ -59,13 +59,10 @@ def _center(a: _Array, b: _Array) -> _Array:
     )
 
 
-def _geometry(expr: ConstraintExpression, wide: bool = False) -> tuple[_Array, _Array]:
-    """Normalize linear inequalities and box faces in unit coordinates.
-
-    ``wide`` covers every point the predicate can accept despite roundoff.
-    """
-    a, b = expr._walk_rows(relax=wide)
-    band_a, band_b = expr._walk_bands(wide)
+def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array]:
+    """Normalize linear rows and box faces in unit coordinates."""
+    a, b = expr._walk_rows()
+    band_a, band_b = expr._walk_bands()
     lo, hi = expr.space.bounds.T
     with np.errstate(all="ignore"):
         b = np.concatenate((b - a @ lo, band_b))
@@ -123,44 +120,8 @@ def _round(a: _Array, b: _Array, center: _Array) -> tuple[_Array, _Array]:
 def _batches(
     expr: ConstraintExpression, rng: np.random.Generator, budget: int
 ) -> Iterator[_Array]:
-    """Walk near equalities first, then in their whole tolerance if needed.
-
-    Roundoff in another line can exceed the narrow band around an equality.
-    The second walk covers all that the predicate accepts, which filters it.
-    """
-    if not expr._has_equality:
-        yield from _walk(expr, rng, budget)
-        return
-    tested = 0
-    found = False
-    trial = min(1024, (budget + 1) // 2)
-    try:
-        for batch in _walk(expr, rng, budget):
-            cut = len(batch) if found else trial - tested
-            yield batch[:cut]
-            tested += len(batch[:cut])
-            found = found or bool(expr(batch[:cut]).any())
-            if not found and tested >= trial:
-                break
-            if cut < len(batch):
-                yield batch[cut:]
-                tested += len(batch[cut:])
-        else:
-            return
-    except ValueError:
-        pass  # No interior in the narrow band.
-    if tested < budget:
-        yield from _walk(expr, rng, budget - tested, wide=True)
-
-
-def _walk(
-    expr: ConstraintExpression,
-    rng: np.random.Generator,
-    budget: int,
-    wide: bool = False,
-) -> Iterator[_Array]:
     """Interleave up to 64 chains, testing only thinned states."""
-    a, b = _geometry(expr, wide)
+    a, b = _geometry(expr)
     d = expr.space.n_dim
     chains = min(64, budget)
     try:

@@ -458,3 +458,31 @@ def test_trials_leave_half_of_the_budget(
         assert budget < 63 or expr(np.concatenate(batches)).any()
     trial = min(1024, (budget + 1) // 2)
     assert walks == [(budget, False), (budget - trial, True)] * len(SEEDS)
+
+
+@pytest.mark.parametrize("width", [100, 1000, 60000])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "start/1000==1700000000.123",
+        "0.001*start==1700000000.123",
+        "(start-1700000000123)/1000==0",
+        "start==1700000000123",
+        "start/1000+free==1700000000.123\nfree==0",
+    ],
+)
+def test_short_ranges_at_large_offsets(text: str, width: int) -> None:
+    target = 1700000000123
+    space = api.Space(
+        np.array([[target - width / 2, target + width / 2], [0, 1]]),
+        ("start", "free"),
+    )
+    expr = api.parse_constraint(text, space)
+    # 1e-6 of the range, in milliseconds. A wider free column scales it up.
+    tolerance = 1e-6 * max(width, 1000 if "free" in text else 0)
+    points = [[target + k * tolerance, 0] for k in (-3, -0.5, 0, 0.5, 3)]
+    assert expr(points).tolist() == [False, True, True, True, False]
+    for seed in SEEDS:
+        pool = api.feasible_candidates(space, expr, 64, seed=seed)
+        assert expr(pool.points).all()
+        assert np.abs(pool.points[:, 0] - target).max() <= 2.1 * tolerance

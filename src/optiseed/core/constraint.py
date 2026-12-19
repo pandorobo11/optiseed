@@ -436,11 +436,16 @@ class _Line:
             widths = unit * magnitude, unit * magnitude
         equality = _Equality(*widths, continuous)
 
+        origin, start = bounds[:, 0], float(unit_row[-1])
+
         def holds(points: _Points, valid: _Mask) -> _Mask:
+            if continuous:
+                # Measure from the lower bounds, as the walk does. Summing
+                # epoch-sized values would lose more than the tolerance.
+                residual = np.abs((points - origin) @ coefficients + start)
+                return np.asarray(residual <= equality.predicate)
             terms = points * coefficients
             residual = np.abs(terms.sum(axis=1) + offset)
-            if continuous:
-                return np.asarray(residual <= equality.predicate)
             size = np.abs(terms).sum(axis=1) + abs(offset)
             return np.asarray(np.isfinite(size) & (residual <= unit * size))
 

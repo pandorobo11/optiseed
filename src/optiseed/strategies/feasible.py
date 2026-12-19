@@ -7,7 +7,6 @@ from itertools import chain
 
 import numpy as np
 import numpy.typing as npt
-from scipy.optimize import linprog
 from scipy.stats import qmc
 
 from optiseed.core._mixed import (
@@ -28,6 +27,7 @@ from optiseed.core.rng import make_generator, resolve_seed
 from optiseed.core.space import Continuous, Space, _log_unit
 from optiseed.core.validation import validate_positive_int
 from optiseed.strategies._hit_and_run import _batches, _supported
+from optiseed.strategies._linprog import linprog
 
 type _Array = npt.NDArray[np.float64]
 type _Box = tuple[_Array, _Array]

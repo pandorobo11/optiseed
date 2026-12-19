@@ -482,6 +482,7 @@ def evaluate(
     design : Design
         Design to evaluate.
     constraint : str, ConstraintExpression or callable, optional
+        For continuous equalities supply ``reference_points`` instead.
         Feasible region as in :func:`feasible_candidates`. All design rows
         contribute to distances, including those outside the region.
     reference_points : array_like, optional
@@ -537,6 +538,7 @@ def evaluate_points(
     space : Space
         Space defining numeric ranges and the full set of declared levels.
     constraint : str, ConstraintExpression or callable, optional
+        For continuous equalities supply ``reference_points`` instead.
         Restrict covering probes as in :func:`feasible_candidates`. A callable
         receives read-only original values and codes of shape ``(m, space.n_dim)``
         and must return a boolean ndarray of shape ``(m,)``. Use a deterministic
@@ -584,6 +586,14 @@ def evaluate_points(
     values = space._validate_points(points)
     if constraint is not None:
         predicate = _resolve_constraint(constraint, space)
+        if (
+            isinstance(predicate, ConstraintExpression)
+            and predicate._continuous_equality
+        ):
+            raise ValueError(
+                "coverage probes cannot measure a continuous equality, "
+                "use reference_points= instead"
+            )
         infeasible = sum(
             len(batch) - int(np.count_nonzero(_constraint_mask(predicate, batch)))
             for batch in covering._batches(values)

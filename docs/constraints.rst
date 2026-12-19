@@ -156,6 +156,8 @@ where components sum to nearly a fixed total:
    >>> optiseed.select(band_pool.points, 6, space=band).points.shape
    (6, 3)
 
+.. _linear-equalities:
+
 Linear equalities
 -----------------
 
@@ -362,15 +364,8 @@ follow standard Python operator precedence.
   dimension named ``pi``. Positional ``x[i]`` always selects dimension ``i``
   (using an integer literal), while bare ``x`` refers to a dimension named
   ``x``.
-- **Linear equalities between numeric parameters:** A linear equality with
-  ``==`` (such as ``a + b + c == 1``) must be a whole line of its own. Using
-  numeric ``==`` in a chain, inside ``and`` / ``or`` / ``not``, or with a
-  non-linear expression raises :class:`ValueError`, and numeric ``!=`` is not
-  supported. An equality is met within a tiny tolerance (``1e-6`` times the
-  largest coefficient size × parameter range in the line, or ``1e-9`` times
-  when no continuous parameter is involved; generated points meet it within
-  ``1e-9`` times), while inequalities are always compared exactly. For a
-  different tolerance, write a band such as ``0.999 <= a + b + c <= 1.001``.
+- **Linear equalities between numeric parameters:** Write ``==`` as a whole line
+  of its own (see :ref:`linear-equalities`). Numeric ``!=`` is not supported.
 - **Categorical and boolean columns:** Compare a
   :class:`~optiseed.api.Categorical` column against one of its declared string
   labels with ``==`` or ``!=``. Use a :class:`~optiseed.api.Boolean` column

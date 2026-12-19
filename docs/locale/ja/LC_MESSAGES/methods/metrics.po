@@ -130,6 +130,9 @@ msgstr "``n_infeasible``: 評価した点のうち制約を満たさない点の
 msgid "``region_fraction``: the estimated share of the search space that satisfies the constraint (exact for enumerated finite spaces)."
 msgstr "``region_fraction``: 探索空間のうち制約を満たす割合の推定値（全組み合わせを列挙した有限空間では厳密な値）。"
 
+msgid "Passing ``constraint`` with a linear equality that involves a :class:`~optiseed.api.Continuous` parameter raises :class:`ValueError` because the allowed set has practically no volume; pass the candidate pool as ``reference_points`` instead. Equalities of only :class:`~optiseed.api.Integer` and :class:`~optiseed.api.Discrete` parameters can be evaluated with ``constraint``."
+msgstr ":class:`~optiseed.api.Continuous` パラメータを含む線形の等式を ``constraint`` に渡すと、制約を満たす範囲の体積がほとんどないため :class:`ValueError` になります。代わりに候補プールを ``reference_points`` に渡してください。 :class:`~optiseed.api.Integer` と :class:`~optiseed.api.Discrete` のパラメータだけの等式は ``constraint`` で評価できます。"
+
 msgid "**With** ``reference_points`` (a finite array of points in ``space``): ``covering_radius`` is the exact largest distance from any reference point to its nearest evaluated point, ``centered_discrepancy`` is ``None``, and ``n_infeasible`` and ``region_fraction`` are ``None``."
 msgstr "``reference_points`` **を指定した場合** （ ``space`` 内の有限個の点の配列）: ``covering_radius`` は各参照点から最も近い評価点までの距離の最大値（厳密な値）になり、 ``centered_discrepancy`` 、 ``n_infeasible`` 、 ``region_fraction`` はいずれも ``None`` になります。"
 

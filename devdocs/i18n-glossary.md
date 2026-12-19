@@ -142,6 +142,7 @@ forms are shown and clarified in the **Notes** column.
 | Add points / Add (GUI); `augment()` (docs) | 点の追加 / 追加 | both | GUI tab (`Add points` / `点の追加`) and action button (`Add` / `追加`). Docs name the API as `augment()`. Do not use `追加配置`. |
 | Constraints & Select / Select | 制約・候補から選択 / 選択 | both | GUI tab (`Constraints & Select` / `制約・候補から選択`); action button stays `Select` / `選択`. Docs name the API as `select()`. |
 | constraint | 制約 | both | Keep. |
+| linear equality between numeric parameters | 数値パラメータの線形の等式 | both | A constraint line such as `a + b + c == 1`. Name the numeric parameters so that it is not confused with a categorical comparison such as `solver == "a"`. |
 | Generating points under constraints | 制約を満たす点の生成 | both | Docs page title and GUI manual link (replaces `Constrained designs` / `制約付き計画`). |
 | feasible / feasible region | 制約を満たす / 制約を満たす範囲 | both | English keeps `feasible` / `feasible region`. Japanese uses `制約を満たす` / `制約を満たす範囲`; do not use `実行可能`. |
 

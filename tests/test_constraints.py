@@ -74,7 +74,7 @@ def test_unicode_diagnostic_after_quoted_name() -> None:
         "a and b",
         "a < b or 2",
         "(a<b)+1 < 2",
-        "a == b",
+        "a == b == 1",
         "a != b",
         "a is b",
         "a in b",

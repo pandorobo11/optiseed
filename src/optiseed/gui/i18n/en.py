@@ -426,12 +426,15 @@ MESSAGES: Final[dict[str, str]] = {
         "`x[1]`, ... . Operators: `+`, `-`, `*`, `/`, `**`, `<`, `<=`, `>`, "
         "`>=` (chains like `0 <= a - b <= 3`), `and`, `or`, `not`, `()`. "
         "Functions: `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `min`, "
-        "`max`; constants `pi`, `e`; `#` for comments."
+        "`max`; constants `pi`, `e`; `#` for comments. A linear equality "
+        "between numeric parameters, e.g. `a + b + c == 1`, needs its own line "
+        "and is met within a tiny tolerance. For a wider tolerance, write "
+        "`0.999 <= a + b + c <= 1.001`."
     ),
     "select.constraints.caption": (
         "One condition per line (all must hold), e.g. `a + 10*b <= 100`, "
-        "`0 <= a - b <= 3`. Wrap names with spaces in backticks; `#` starts a "
-        "comment. Hover `?` for the full syntax."
+        "`0 <= a - b <= 3`, `a + b + c == 1`. Wrap names with spaces in "
+        "backticks; `#` starts a comment. Hover `?` for the full syntax."
     ),
     "select.constraints.placeholder": "one condition per line; every line must hold",
     "select.unconstrained_hint": (
@@ -491,7 +494,11 @@ MESSAGES: Final[dict[str, str]] = {
         "**Walk inside the constraints** always uses the chain. The chain "
         "needs every parameter to be `continuous` (linear scale): "
         "`continuous-log` and other kinds are not supported, and "
-        "**Automatic** then only tests random points."
+        "**Automatic** then only tests random points. A linear equality that "
+        "involves a `continuous` or `continuous-log` parameter always needs "
+        "the chain, so every parameter must be `continuous`: **Automatic** "
+        "then uses the chain from the start, and **Test random points** gives "
+        "an error."
     ),
     "select.criterion": "Criterion",
     "select.criterion.maximin": (
@@ -569,12 +576,12 @@ MESSAGES: Final[dict[str, str]] = {
         "distance from a candidate to its nearest point (exact)."
     ),
     "select.region.pool": (
-        "The region that satisfies the constraints is too small for the usual "
-        "covering-radius check: none of the about one million fixed points it "
-        "tests satisfies the constraints, so the share of the search space "
-        "that satisfies them could not be estimated. The covering radius is "
-        "measured over the {n} generated candidate(s) instead, which all "
-        "satisfy the constraints."
+        "The region that satisfies the constraints fills too little of the "
+        "search space for the usual covering-radius check, as is always the "
+        "case with a linear equality between `continuous` parameters. The "
+        "covering radius is measured over the {n} generated candidate(s) "
+        "instead, which all satisfy the constraints. The share of the search "
+        "space that satisfies the constraints is not available."
     ),
     "select.region.fraction": (
         "About {percent}% of the search space satisfies the constraints (estimate)."

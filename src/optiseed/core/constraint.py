@@ -6,18 +6,26 @@ import ast
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Never, cast
 
 import numpy as np
 import numpy.typing as npt
 
-from optiseed.core.space import Boolean, Categorical, Space
+from optiseed.core.space import Boolean, Categorical, Continuous, Space
 from optiseed.core.validation import as_float_array
 
 type _Points = npt.NDArray[np.float64]
 type _Mask = npt.NDArray[np.bool_]
 type _Value = _Points | _Mask
 type _Operation = Callable[[_Points, _Mask], _Value]
+
+# Half-widths relative to the largest pre-cancellation column contribution.
+_EQUALITY_TOLERANCE = 1e-6  # Public predicate and rejection LP.
+_WALK_TOLERANCE = 1e-9  # Concentrates generated points near an equality.
+_EQUALITY_ERROR = (
+    "expected an affine numeric == on its own line or a band with inequalities"
+)
 
 _FUNCTIONS = {
     "abs": np.absolute,
@@ -81,14 +89,43 @@ def _chain(ops: list[np.ufunc], operands: list[_Operation]) -> _Operation:
 
 
 @dataclass(frozen=True)
+class _Exact:
+    """Exact coefficients and constant of a side of an equality."""
+
+    row: list[Fraction]
+    # Absolute coefficient sums before cancellation.
+    terms: list[Fraction]
+    # Whether no column occurs, not even with a coefficient of zero.
+    constant: bool = False
+
+
+@dataclass(frozen=True)
+class _Equality:
+    """Half-widths of the band that stands for an equality."""
+
+    predicate: float
+    walk: float
+    continuous: bool
+
+
+@dataclass(frozen=True)
 class _Affine:
     """Coefficients including offset, and absolute scale before cancellation."""
 
     values: _Points
     # None identifies a column-free subtree evaluated just like the predicate.
     scale: float | None
-    # Absolute coefficient sums before cancellation, used only by the walk.
+    # Absolute coefficient sums before cancellation.
     terms: _Points
+    equality: _Equality | None = None
+    # Exact coefficients and constant of an equality in unit coordinates.
+    unit_row: _Points | None = None
+
+    def sides(self) -> tuple[_Affine, ...]:
+        """Return an equality as two opposite inequalities, without its width."""
+        if self.equality is None:
+            return (self,)
+        return (self, _Affine(-self.values, self.scale, self.terms, self.equality))
 
     def walk_row(self, space: Space) -> _Points | None:
         coefficients = np.abs(self.values[:-1])
@@ -188,6 +225,13 @@ class _Line:
             self.error(max(0, (exc.offset or 1) - 1), f"invalid syntax: {exc.msg}")
         except (ValueError, RecursionError, OverflowError):
             self.error(0, "invalid or excessively nested expression")
+        if (
+            isinstance(root, ast.Compare)
+            and len(root.ops) == 1
+            and isinstance(root.ops[0], ast.Eq)
+            and not self.nominal(root)
+        ):
+            return self.numeric_equality(root)
         condition = self.build(root, boolean=True)
         try:
             with np.errstate(all="ignore", under="raise"):
@@ -338,6 +382,131 @@ class _Line:
             return index
         return None
 
+    def nominal(self, node: ast.Compare) -> bool:
+        """Return whether any side is a label, a truth value or a nominal column."""
+        for side in (node.left, *node.comparators):
+            if isinstance(side, ast.Constant) and isinstance(side.value, (str, bool)):
+                return True
+            try:
+                index = self.column(side)
+            except ValueError:
+                continue  # Reported once the side itself is evaluated.
+            if index is not None and isinstance(
+                self.space.parameters[index], (Boolean, Categorical)
+            ):
+                return True
+        return False
+
+    def numeric_equality(self, node: ast.Compare) -> tuple[_Operation, list[_Affine]]:
+        sides = (node.left, node.comparators[0])
+        for side in sides:
+            self.build(side, False, 1)
+        pos = self.offset(node)
+        bounds = self.space.bounds
+        try:
+            left, right = (self.exact(side) for side in sides)
+            if left is None or right is None:
+                self.error(pos, _EQUALITY_ERROR)
+            terms = [x + y for x, y in zip(left.terms, right.terms, strict=True)]
+            row = [x - y for x, y in zip(left.row, right.row, strict=True)]
+            values = np.array([float(x) for x in row])
+            underflow = any(x and not y for x, y in zip(row, values, strict=True))
+            if (left.constant and right.constant) or underflow:
+                self.error(pos, _EQUALITY_ERROR)
+            # Moving to unit coordinates before rounding keeps large offsets
+            # from shifting the walk's narrow band.
+            low, high = ([Fraction(str(x)) for x in side] for side in bounds.T.tolist())
+            *steps, shift = row
+            moved = [x * (v - u) for x, u, v in zip(steps, low, high, strict=True)]
+            shift += sum(x * u for x, u in zip(steps, low, strict=True))
+            unit_row = np.array([float(x) for x in (*moved, shift)])
+            with np.errstate(over="raise"):
+                weights = np.array([float(x) for x in terms])
+                scale = float(np.max(weights * (bounds[:, 1] - bounds[:, 0])))
+                coefficients, offset = values[:-1], float(values[-1])
+                magnitude = float(
+                    np.abs(coefficients) @ np.abs(bounds).max(axis=1) + abs(offset)
+                )
+        except ArithmeticError:
+            self.error(pos, _EQUALITY_ERROR)
+        continuous = any(
+            coefficient != 0 and isinstance(parameter, Continuous)
+            for coefficient, parameter in zip(
+                coefficients, self.space.parameters, strict=True
+            )
+        )
+        # Levels meet an equality up to roundoff of the final sum or not at
+        # all: a share of the declared range could admit neighboring levels.
+        unit = 4 * _MAX_DEPTH * np.finfo(float).eps
+        if continuous:
+            widths = _EQUALITY_TOLERANCE * scale, _WALK_TOLERANCE * scale
+        else:
+            widths = unit * magnitude, unit * magnitude
+        equality = _Equality(*widths, continuous)
+
+        origin, start = bounds[:, 0], float(unit_row[-1])
+
+        def holds(points: _Points, valid: _Mask) -> _Mask:
+            if continuous:
+                # Measure from the lower bounds, as the walk does. Summing
+                # epoch-sized values would lose more than the tolerance.
+                residual = np.abs((points - origin) @ coefficients + start)
+                return np.asarray(residual <= equality.predicate)
+            terms = points * coefficients
+            residual = np.abs(terms.sum(axis=1) + offset)
+            size = np.abs(terms).sum(axis=1) + abs(offset)
+            return np.asarray(np.isfinite(size) & (residual <= unit * size))
+
+        sums = np.abs(coefficients)
+        return holds, [_Affine(values, magnitude, sums, equality, unit_row)]
+
+    def exact(self, node: ast.expr) -> _Exact | None:
+        """Reduce an affine side with rational arithmetic, or return ``None``.
+
+        Taking the decimals as written keeps constants such as
+        ``1000.1 - 1000`` free of cancellation errors.
+        """
+        row = [Fraction(0)] * (self.space.n_dim + 1)
+        index = self.column(node)
+        if index is not None:
+            row[index] = Fraction(1)
+            return _Exact(row, row[:-1])
+        if isinstance(node, ast.UnaryOp):
+            side = self.exact(node.operand)
+            if side is None or isinstance(node.op, ast.UAdd):
+                return side
+            return _Exact([-x for x in side.row], side.terms, side.constant)
+        if isinstance(node, ast.BinOp):
+            a, b = self.exact(node.left), self.exact(node.right)
+            if a is None or b is None:
+                return None
+            if isinstance(node.op, (ast.Add, ast.Sub)):
+                sign = 1 if isinstance(node.op, ast.Add) else -1
+                return _Exact(
+                    [x + sign * y for x, y in zip(a.row, b.row, strict=True)],
+                    [x + y for x, y in zip(a.terms, b.terms, strict=True)],
+                    a.constant and b.constant,
+                )
+            if isinstance(node.op, ast.Mult) and a.constant:
+                a, b = b, a
+            if not b.constant or not isinstance(node.op, (ast.Mult, ast.Div)):
+                return None
+            factor = b.row[-1] if isinstance(node.op, ast.Mult) else 1 / b.row[-1]
+            return _Exact(
+                [x * factor for x in a.row],
+                [x * abs(factor) for x in a.terms],
+                a.constant,
+            )
+        if isinstance(node, ast.Constant):
+            if node.value in (np.inf, -np.inf):
+                self.error(self.offset(node), "expected a finite number, got inf")
+            row[-1] = Fraction(str(node.value))
+        elif isinstance(node, ast.Name):
+            row[-1] = Fraction(str(_CONSTANTS[self.name(node)]))
+        else:
+            return None
+        return _Exact(row, row[:-1], True)
+
     def equality(self, node: ast.Compare) -> _Operation:
         column, literal = node.left, node.comparators[0]
         if isinstance(column, ast.Constant):
@@ -379,6 +548,10 @@ class _Line:
                 op = np.logical_and if isinstance(node.op, ast.And) else np.logical_or
                 return _apply(op, [child(v, True) for v in node.values])
             if isinstance(node, ast.Compare):
+                if any(isinstance(op, ast.Eq) for op in node.ops) and not self.nominal(
+                    node
+                ):
+                    self.error(pos, _EQUALITY_ERROR)
                 if len(node.ops) == 1 and isinstance(node.ops[0], (ast.Eq, ast.NotEq)):
                     return self.equality(node)
                 if any(type(op) not in _COMPARE for op in node.ops):
@@ -473,20 +646,42 @@ class ConstraintExpression:
             row.terms.setflags(write=False)
         object.__setattr__(self, "_rows", tuple(rows))
 
+    @property
+    def _continuous_equality(self) -> bool:
+        return any(row.equality and row.equality.continuous for row in self._rows)
+
     def _walk_rows(self) -> tuple[_Points, _Points]:
-        """Drop unreliable directions for the walk only, preserving LP rows."""
-        rows = np.asarray(
-            [v for r in self._rows if (v := r.walk_row(self.space)) is not None],
-            dtype=np.float64,
-        ).reshape(-1, self.space.n_dim + 1)
+        """Drop unreliable directions for the walk only, preserving LP rows.
+
+        Equalities are left to :meth:`_walk_bands`.
+        """
+        kept = [
+            v
+            for r in self._rows
+            if r.equality is None and (v := r.walk_row(self.space)) is not None
+        ]
+        rows = np.asarray(kept, dtype=np.float64).reshape(-1, self.space.n_dim + 1)
         return rows[:, :-1], -rows[:, -1]
+
+    def _walk_bands(self) -> tuple[_Points, _Points]:
+        """Return A, b for A u <= b of the equalities in unit coordinates."""
+        rows, widths = [], []
+        for row in self._rows:
+            if row.equality is not None and row.unit_row is not None:
+                rows += [row.unit_row, -row.unit_row]
+                widths += [row.equality.walk] * 2
+        bands = np.asarray(rows, dtype=np.float64).reshape(-1, self.space.n_dim + 1)
+        return bands[:, :-1], np.asarray(widths, dtype=np.float64) - bands[:, -1]
 
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""
-        rows = np.asarray([r.values for r in self._rows], dtype=np.float64).reshape(
+        expanded = [r for row in self._rows for r in row.sides()]
+        rows = np.asarray([r.values for r in expanded], dtype=np.float64).reshape(
             -1, self.space.n_dim + 1
         )
-        rhs = -rows[:, -1]
+        rhs = -rows[:, -1] + np.array(
+            [r.equality.predicate if r.equality else 0.0 for r in expanded]
+        )
         if relax_roundoff:
             # Allow for rounding in both the predicate and affine reduction,
             # including cancellation such as x + 1e16 <= 1e16.
@@ -495,7 +690,7 @@ class ConstraintExpression:
                     4
                     * _MAX_DEPTH
                     * np.finfo(float).eps
-                    * np.array([r.magnitude for r in self._rows])
+                    * np.array([r.magnitude for r in expanded])
                 )
         return rows[:, :-1], rhs
 
@@ -530,7 +725,12 @@ def parse_constraint(text: str, space: Space) -> ConstraintExpression:
     Parameters
     ----------
     text : str
-        Numeric inequalities, combined across lines with AND. Compare
+        Conditions combine across lines with AND. Put each affine numeric
+        equality on its own line. Its absolute residual may be at most
+        1e-6 times the maximum over columns of the column range times its
+        sum of absolute coefficients on both sides before cancellation.
+        Without continuous columns only roundoff is allowed.
+        Use inequalities for a custom band. Compare
         categorical columns with declared string labels using ``==`` or ``!=``.
         Boolean columns support logic and comparisons with ``True`` or
         ``False``. Arithmetic on nominal codes is rejected.

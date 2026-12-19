@@ -295,17 +295,24 @@ point-count input.
      are entered). **Walk inside the constraints (hit-and-run)** and the
      **Automatic** fallback require every parameter to be ``continuous`` (linear
      scale): ``continuous-log`` and other kinds are not supported, and
-     **Automatic** then only tests random points. With **Automatic**, each
-     method may test up to **Maximum points to test** candidates (see
-     :doc:`constraints` and :doc:`faq`).
+     **Automatic** then only tests random points. A linear equality that
+     involves a ``continuous`` or ``continuous-log`` parameter always needs
+     **Walk inside the constraints (hit-and-run)**, so every parameter must be
+     ``continuous``: **Automatic** then uses it from the start (with a single
+     **Maximum points to test** limit), and **Test random points (rejection)**
+     gives an error. Otherwise, with **Automatic**, each method may test up to
+     **Maximum points to test** candidates (see :doc:`constraints` and
+     :doc:`faq`).
    - **Upload CSV or JSON**: upload candidates with **Load candidates (CSV) or
      result (JSON)** from a points CSV or saved design JSON. Rows are numbered
      from ``0`` in file order.
 
 2. Optionally enter **Constraints (optional)**, one condition per line (all
    must hold; click **Constraint syntax** for the full grammar in
-   :doc:`constraints`). Invalid expressions show an error immediately and
-   disable **Select** until fixed. When **Generate in the space** has no
+   :doc:`constraints`, or hover ``?`` for a summary). A linear equality between
+   numeric parameters (such as ``a + b + c == 1``) needs its own line and is
+   met within a tiny tolerance. Invalid expressions show an error immediately
+   and disable **Select** until fixed. When **Generate in the space** has no
    constraints, the tab displays a note suggesting **Generate** (or **Add
    points** if you have existing points), since those tabs can place points
    anywhere in the space and optimize new points together with ``maxpro``
@@ -330,9 +337,12 @@ point-count input.
   When candidates were generated with constraints, quality is measured inside
   the region that satisfies the constraints, with captions showing the estimated
   share of the space that satisfies them and whether any evaluated points do not
-  satisfy them. If that region is too small to estimate its share, a caption
-  says so and the covering radius is measured over the generated candidates
-  instead. When candidates were uploaded, quality is measured over the
+  satisfy them. If that region fills too little of the search space for the
+  usual covering-radius check—as is always the case with a linear equality
+  between ``continuous`` parameters—a caption says so, the share of the space
+  is not available, and the covering radius is measured over the generated
+  candidates instead. When candidates were uploaded, quality is measured over
+  the
   uploaded candidates (after any constraint filter), giving an exact covering
   radius over them. In both cases ``centered_discrepancy`` is marked **not
   applicable** because it compares the points with the whole search space.

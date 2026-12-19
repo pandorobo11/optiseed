@@ -59,15 +59,14 @@ def _center(a: _Array, b: _Array) -> _Array:
     )
 
 
-def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array]:
+def _geometry(expr: ConstraintExpression, wide: bool = False) -> tuple[_Array, _Array]:
     """Normalize linear inequalities and box faces in unit coordinates."""
-    exact = expr._has_equality
-    a, b = expr._unit_walk_rows() if exact else expr._walk_rows()
+    a, b = expr._walk_rows()
+    band_a, band_b = expr._walk_bands(wide)
     lo, hi = expr.space.bounds.T
     with np.errstate(all="ignore"):
-        if not exact:
-            b = b - a @ lo
-            a = a * (hi - lo)
+        b = np.concatenate((b - a @ lo, band_b))
+        a = np.vstack((a * (hi - lo), band_a))
         scale = np.maximum(np.max(np.abs(a), axis=1), np.abs(b))
         scale[scale == 0] = 1
         a /= scale[:, None]
@@ -121,8 +120,41 @@ def _round(a: _Array, b: _Array, center: _Array) -> tuple[_Array, _Array]:
 def _batches(
     expr: ConstraintExpression, rng: np.random.Generator, budget: int
 ) -> Iterator[_Array]:
+    """Walk near equalities first, then in their whole tolerance if needed.
+
+    Roundoff in another line can exceed the narrow band around an equality.
+    The wide band is the predicate's own, so it misses no region that the
+    predicate accepts.
+    """
+    if not expr._has_equality:
+        yield from _walk(expr, rng, budget)
+        return
+    tested = 0
+    found = False
+    trial = min(1024, (budget + 1) // 2)
+    try:
+        for batch in _walk(expr, rng, budget):
+            yield batch
+            tested += len(batch)
+            found = found or bool(expr(batch).any())
+            if not found and tested >= trial:
+                break
+        else:
+            return
+    except ValueError:
+        pass  # No interior in the narrow band.
+    if tested < budget:
+        yield from _walk(expr, rng, budget - tested, wide=True)
+
+
+def _walk(
+    expr: ConstraintExpression,
+    rng: np.random.Generator,
+    budget: int,
+    wide: bool = False,
+) -> Iterator[_Array]:
     """Interleave up to 64 chains, testing only thinned states."""
-    a, b = _geometry(expr)
+    a, b = _geometry(expr, wide)
     d = expr.space.n_dim
     chains = min(64, budget)
     try:
@@ -130,11 +162,9 @@ def _batches(
     except ValueError as exc:
         if not expr._continuous_equality:
             raise
-        # The public predicate can accept points of such a system.
         raise ValueError(
-            f"{exc} (points are generated closer to equalities than the "
-            "constraint requires; write rounded values as bands such as "
-            "0.333 <= x0 <= 0.334)"
+            f"{exc} (equalities allow only a tiny tolerance; write rounded "
+            "values as bands such as 0.333 <= x0 <= 0.334)"
         ) from None
     center, transform = _round(a, b, start)
     b = b - a @ center

@@ -17,9 +17,13 @@ def test_widths_and_strict_filter() -> None:
     a, b = expr._linear_rows()
     np.testing.assert_array_equal(a, [[1, -1], [-1, 1], [0, -1]])
     np.testing.assert_allclose(b, [3e-6, 3e-6, -0.5], rtol=1e-15)
-    a, b = expr._unit_walk_rows()
-    np.testing.assert_array_equal(a, [[1, -1], [-1, 1], [0, -1]])
-    np.testing.assert_allclose(b, [3e-9, 3e-9, -0.5], rtol=1e-15)
+    a, b = expr._walk_rows()
+    np.testing.assert_array_equal(a, [[0, -1]])
+    np.testing.assert_array_equal(b, [-0.5])
+    for wide, width in [(False, 3e-9), (True, 3e-6)]:
+        a, b = expr._walk_bands(wide)
+        np.testing.assert_array_equal(a, [[1, -1], [-1, 1]])
+        np.testing.assert_allclose(b, [width, width], rtol=1e-15)
     assert expr(
         [[0.5000029, 0.5], [0.5000031, 0.5], [0.5, np.nextafter(0.5, 0)]]
     ).tolist() == [True, False, False]
@@ -255,12 +259,42 @@ def test_large_offsets_keep_the_band(bounds: list[list[float]], text: str) -> No
         assert kstest(x, "uniform").statistic < 0.06
 
 
-def test_rounded_values_explain_the_narrower_band() -> None:
+def test_rounded_values() -> None:
     space = api.Space(np.array([[0, 1]] * 3))
-    text = "x0+x1+x2==1\nx0==0.333333\nx1==0.333333\nx2==0.333333"
-    assert api.parse_constraint(text, space)([[1 / 3] * 3]).all()
+    text = "x0+x1+x2==1\nx0=={0}\nx1=={0}\nx2=={0}"
+    # Only the predicate's whole tolerance contains a solution.
+    expr = api.parse_constraint(text.format("0.333333"), space)
+    for seed in SEEDS:
+        pool = api.feasible_candidates(space, expr, 64, seed=seed)
+        assert expr(pool.points).all()
     with pytest.raises(ValueError, match=r"no solution.*bands such as"):
-        api.feasible_candidates(space, text, 1, seed=0)
+        api.feasible_candidates(space, text.format("0.333"), 1, seed=0)
+
+
+@pytest.mark.parametrize("budget", [1, 100, 4096])
+@pytest.mark.parametrize("side", ["x0+x1", "max(x0+x1, 0)"])
+def test_wide_band_when_roundoff_hides_the_narrow_one(side: str, budget: int) -> None:
+    # The second line's limit is 1e-7 below the first line's exact value. The
+    # walk sees that for a linear side only; otherwise it has to try first.
+    text = (
+        "x0+x1==(1700000000123-1700000000000)/1000\n"
+        f"{side}<=1700000000123/1000-1700000000000/1000"
+    )
+    expr = api.parse_constraint(text, UNIT)
+    assert expr([[0.06, 0.0629999]]).all()
+    config = api.FeasibleConfig(budget)
+    if budget == 1 and side != "x0+x1":
+        with pytest.raises(ValueError, match="got 0 from 1 candidates"):
+            api.feasible_candidates(UNIT, expr, 1, seed=0, config=config)
+        return
+    target = max(1, budget // 16)
+    for seed in SEEDS:
+        pool = api.feasible_candidates(UNIT, expr, target, seed=seed, config=config)
+        assert pool.n_evaluated <= budget
+        assert expr(pool.points).all()
+        if target >= 256:
+            x = pool.points[:, 0] / 0.123
+            assert kstest(x, "uniform").statistic < 0.15
 
 
 @pytest.mark.parametrize("scale", ["linear", "log"])

@@ -118,8 +118,7 @@ class _Affine:
     # Absolute coefficient sums before cancellation.
     terms: _Points
     equality: _Equality | None = None
-    # Exactly reduced coefficients and constant in unit coordinates. Walks
-    # along equalities use these; None if the reduction fails.
+    # Exact coefficients and constant of an equality in unit coordinates.
     unit_row: _Points | None = None
 
     def sides(self) -> tuple[_Affine, ...]:
@@ -254,15 +253,14 @@ class _Line:
             return rows
         if not isinstance(node, ast.Compare) or type(node.ops[0]) not in _COMPARE:
             return None
-        left, left_node = self.affine(node.left), node.left
+        left = self.affine(node.left)
         for op, expr in zip(node.ops, node.comparators, strict=True):
-            pair = (left_node, expr)
             right = self.affine(expr)
             if left is None or right is None:
                 return None
             row = left.values - right.values
             if isinstance(op, (ast.Gt, ast.GtE)):
-                row, pair = -row, pair[::-1]
+                row = -row
             if not _safe_scale(row, left.magnitude + right.magnitude):
                 return None
             rows.append(
@@ -270,32 +268,10 @@ class _Line:
                     row,
                     left.magnitude + right.magnitude,
                     left.terms + right.terms,
-                    unit_row=self.unit_row(*pair),
                 )
             )
-            left, left_node = right, expr
+            left = right
         return rows
-
-    def unit_row(self, lower: ast.expr, upper: ast.expr) -> _Points | None:
-        """Return ``lower - upper`` in unit coordinates, rounded only once.
-
-        Decimals are taken as written in both the line and the bounds, so
-        large offsets cannot shift one row against another.
-        """
-        try:
-            left, right = self.exact(lower), self.exact(upper)
-            if left is None or right is None:
-                return None
-            *steps, shift = (x - y for x, y in zip(left.row, right.row, strict=True))
-            low, high = (
-                [Fraction(str(x)) for x in side]
-                for side in self.space.bounds.T.tolist()
-            )
-            shift += sum(x * u for x, u in zip(steps, low, strict=True))
-            moved = [x * (v - u) for x, u, v in zip(steps, low, high, strict=True)]
-            return np.array([float(x) for x in (*moved, shift)])
-        except ArithmeticError:
-            return None
 
     def affine(self, node: ast.expr) -> _Affine | None:
         """Reduce a validated arithmetic subtree to coefficients and an offset."""
@@ -429,6 +405,13 @@ class _Line:
             underflow = any(x and not y for x, y in zip(row, values, strict=True))
             if (left.constant and right.constant) or underflow:
                 self.error(pos, _EQUALITY_ERROR)
+            # Moving to unit coordinates before rounding keeps large offsets
+            # from shifting the walk's narrow band.
+            low, high = ([Fraction(str(x)) for x in side] for side in bounds.T.tolist())
+            *steps, shift = row
+            moved = [x * (v - u) for x, u, v in zip(steps, low, high, strict=True)]
+            shift += sum(x * u for x, u in zip(steps, low, strict=True))
+            unit_row = np.array([float(x) for x in (*moved, shift)])
             with np.errstate(over="raise"):
                 weights = np.array([float(x) for x in terms])
                 scale = float(np.max(weights * (bounds[:, 1] - bounds[:, 0])))
@@ -448,17 +431,10 @@ class _Line:
         # all: a share of the declared range could admit neighboring levels.
         unit = 4 * _MAX_DEPTH * np.finfo(float).eps
         if continuous:
-            # A band below the spacing of the combined values would leave single
-            # points, which another line may reject by its last bit.
-            spacing = 4 * np.finfo(float).eps * magnitude
-            width = _EQUALITY_TOLERANCE * scale
-            widths = width, min(max(_WALK_TOLERANCE * scale, spacing), width)
+            widths = _EQUALITY_TOLERANCE * scale, _WALK_TOLERANCE * scale
         else:
             widths = unit * magnitude, unit * magnitude
         equality = _Equality(*widths, continuous)
-        unit_row = self.unit_row(*sides)
-        if unit_row is None:
-            self.error(pos, _EQUALITY_ERROR)
 
         def holds(points: _Points, valid: _Mask) -> _Mask:
             terms = points * coefficients
@@ -666,30 +642,33 @@ class ConstraintExpression:
         return any(row.equality and row.equality.continuous for row in self._rows)
 
     def _walk_rows(self) -> tuple[_Points, _Points]:
-        """Drop unreliable directions for the walk only, preserving LP rows."""
+        """Drop unreliable directions for the walk only, preserving LP rows.
+
+        Equalities are left to :meth:`_walk_bands`.
+        """
         rows = np.asarray(
-            [v for r in self._rows if (v := r.walk_row(self.space)) is not None],
+            [
+                v
+                for r in self._rows
+                if r.equality is None and (v := r.walk_row(self.space)) is not None
+            ],
             dtype=np.float64,
         ).reshape(-1, self.space.n_dim + 1)
         return rows[:, :-1], -rows[:, -1]
 
-    def _unit_walk_rows(self) -> tuple[_Points, _Points]:
-        """Return exactly reduced A, b for A u <= b in unit coordinates.
+    def _walk_bands(self, wide: bool) -> tuple[_Points, _Points]:
+        """Return A, b for A u <= b of the equalities in unit coordinates.
 
-        For expressions with equalities, whose bands are far narrower than
-        the roundoff of large offsets. Rows without an exact reduction are
-        left to the predicate.
+        ``wide`` selects the predicate's half-widths.
         """
-        a, b = [], []
+        rows, widths = [], []
         for row in self._rows:
-            if row.unit_row is None:
-                continue
-            *coefficients, offset = row.unit_row
-            width = row.equality.walk if row.equality else 0.0
-            for sign in (1, -1) if row.equality else (1,):
-                a.append([sign * x for x in coefficients])
-                b.append(width - sign * offset)
-        return np.array(a), np.array(b)
+            if row.equality is not None and row.unit_row is not None:
+                width = row.equality.predicate if wide else row.equality.walk
+                rows += [row.unit_row, -row.unit_row]
+                widths += [width, width]
+        bands = np.asarray(rows, dtype=np.float64).reshape(-1, self.space.n_dim + 1)
+        return bands[:, :-1], np.asarray(widths, dtype=np.float64) - bands[:, -1]
 
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""

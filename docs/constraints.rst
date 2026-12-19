@@ -72,8 +72,10 @@ Pool size and search limit
   per phase before raising :class:`ValueError`. For text constraints in a space
   where every parameter is a linear-scale :class:`~optiseed.api.Continuous`
   parameter, the default ``sampler="auto"`` switches to ``"hit-and-run"`` if
-  rejection uses up its limit. If it still cannot collect enough points, write
-  restrictions as linear inequalities where possible, try
+  rejection uses up its limit (and goes straight to ``"hit-and-run"`` for a
+  linear equality involving a ``Continuous`` parameter, so only one
+  ``max_candidates`` limit applies). If it still cannot collect enough points,
+  write restrictions as linear inequalities or equalities where possible, try
   ``FeasibleConfig(sampler="hit-and-run")`` directly on narrow linear regions,
   raise ``max_candidates`` (for example,
   ``config=optiseed.FeasibleConfig(max_candidates=2**22)``), lower the pool
@@ -100,11 +102,15 @@ Sampling method
   ``max_candidates`` on a supported space and text
   constraint, the accepted points are kept and ``"hit-and-run"`` fills the rest
   with its own ``max_candidates`` limit (so up to twice ``max_candidates``
-  points may be tested).
+  points may be tested). When a linear equality involves a
+  :class:`~optiseed.api.Continuous` parameter, ``"auto"`` skips rejection and
+  goes straight to ``"hit-and-run"``, so only one ``max_candidates`` limit
+  applies.
 - ``"rejection"``: tests Sobol' points in the narrowed box and keeps those that
   pass. When every parameter is non-continuous, it tests the combinations in
   random order without repeats instead. It never switches to hit-and-run.
-- ``"hit-and-run"``: walks chains inside the linear inequalities—rescaling the
+- ``"hit-and-run"``: walks chains inside the linear inequalities and
+  equalities—rescaling the
   region and starting chains from different interior points so narrow,
   elongated, and tilted regions are covered evenly—then filters each step by
   any remaining non-linear lines.
@@ -115,8 +121,14 @@ where every parameter is a linear-scale :class:`~optiseed.api.Continuous`
 parameter. Log-scale ``Continuous`` parameters, non-continuous parameters
 (``Integer``, ``Discrete``, ``Categorical``, ``Boolean``), and Python callables
 are not supported: in those cases ``"auto"`` only tests random points
-(rejection), and requesting ``"hit-and-run"`` raises :class:`ValueError`.
-Because the chains are finite, a hit-and-run pool is approximately uniform
+(rejection), and requesting ``"hit-and-run"`` raises :class:`ValueError`. A
+linear equality that involves a ``Continuous`` parameter always requires
+hit-and-run, so every parameter must be a linear-scale ``Continuous`` parameter
+and ``sampler`` must be ``"auto"`` or ``"hit-and-run"``; requesting
+``"rejection"``, or using log-scale or other parameter kinds, raises
+:class:`ValueError`. Equalities of only ``Integer`` and ``Discrete`` parameters
+work in any space through rejection. Because the chains are finite, a
+hit-and-run pool is approximately uniform
 rather than strictly uniform; this is fine for picking well-spaced points with
 :func:`~optiseed.api.select`.
 
@@ -143,6 +155,44 @@ where components sum to nearly a fixed total:
    True
    >>> optiseed.select(band_pool.points, 6, space=band).points.shape
    (6, 3)
+
+Linear equalities
+-----------------
+
+A constraint line may be a linear equality between numeric parameters, such as
+``a + b + c == 1`` for mixtures. Write each equality as a whole line of its
+own; numeric ``==`` inside a chain, ``and`` / ``or`` / ``not``, or a non-linear
+expression raises :class:`ValueError`, and numeric ``!=`` is not supported.
+
+An equality is met within a tiny tolerance: ``1e-6`` times the largest
+(coefficient size × parameter range) in the line, or ``1e-9`` times when no
+continuous parameter is involved. Generated points meet it within ``1e-9``
+times. Inequalities are always compared exactly. For a different tolerance,
+write a band such as ``0.999 <= a + b + c <= 1.001``.
+
+An equality that involves a :class:`~optiseed.api.Continuous` parameter needs
+every parameter in the space to be linear-scale ``Continuous`` and ``sampler``
+to be ``"auto"`` (which goes straight to ``"hit-and-run"``) or
+``"hit-and-run"``. Equalities of only :class:`~optiseed.api.Integer` or
+:class:`~optiseed.api.Discrete` parameters (such as ``n1 + n2 == 5``) work in
+any space through rejection.
+
+.. doctest::
+
+   >>> mix = optiseed.Space([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]], ("a", "b", "c"))
+   >>> mix_pool = optiseed.feasible_candidates(mix, "a + b + c == 1", 60, seed=0)
+   >>> mix_pool.sampler
+   'hit-and-run'
+   >>> bool((abs(mix_pool.points.sum(axis=1) - 1.0) <= 1e-8).all())
+   True
+   >>> mix_sel = optiseed.select(mix_pool.points, 6, space=mix)
+   >>> mix_sel.points.shape
+   (6, 3)
+   >>> mix_report = optiseed.evaluate_points(
+   ...     mix_sel.points, space=mix, reference_points=mix_pool.points
+   ... )
+   >>> mix_report.n_samples
+   6
 
 Mixed parameter constraints
 ---------------------------
@@ -230,7 +280,11 @@ or ``reference_points`` to :func:`~optiseed.api.evaluate_points` (or
   ``region_fraction`` reports the estimated share of the search space that
   satisfies the constraint, and ``n_infeasible`` counts how many evaluated
   points violate it (for example, existing points measured before the constraint
-  was known).
+  was known). Passing ``constraint`` with a linear equality that involves a
+  :class:`~optiseed.api.Continuous` parameter raises :class:`ValueError`,
+  because the allowed set has practically no volume; pass the candidate pool as
+  ``reference_points`` instead. Equalities of only ``Integer`` and ``Discrete``
+  parameters can be evaluated with ``constraint``.
 - **Pass** ``reference_points`` when only a finite list of experiments is
   possible (such as a fixed grid, a supplier catalog, or a candidate pool).
   ``covering_radius`` is then the exact largest distance from any reference
@@ -288,6 +342,8 @@ follow standard Python operator precedence.
      - ``-x1 + 2*x2``, ``(+x1 - x2)**2 / 4``
    * - Numeric comparisons (including chains)
      - ``0 <= x1 - x2 <= 3``, ``x1 > 0``, ``x2 < 5``, ``x2 >= 1``
+   * - Linear equality between numeric parameters (whole line)
+     - ``a + b + c == 1``, ``x1 == 2*x2``
    * - Categorical label equality and inequality
      - ``solver == "a"``, ``solver != "c"``
    * - Boolean columns and literals
@@ -306,11 +362,15 @@ follow standard Python operator precedence.
   dimension named ``pi``. Positional ``x[i]`` always selects dimension ``i``
   (using an integer literal), while bare ``x`` refers to a dimension named
   ``x``.
-- **Equality constraints on numeric columns:** Exact equality (``==``) is not
-  supported on numeric columns (``Continuous``, ``Integer``, ``Discrete``)
-  because continuous points almost never hit an exact number. Instead, write a
-  tolerance band such as ``abs(x1 - 10*x2) <= 0.5`` (or use inequalities such as
-  ``depth <= 3``).
+- **Linear equalities between numeric parameters:** A linear equality with
+  ``==`` (such as ``a + b + c == 1``) must be a whole line of its own. Using
+  numeric ``==`` in a chain, inside ``and`` / ``or`` / ``not``, or with a
+  non-linear expression raises :class:`ValueError`, and numeric ``!=`` is not
+  supported. An equality is met within a tiny tolerance (``1e-6`` times the
+  largest coefficient size × parameter range in the line, or ``1e-9`` times
+  when no continuous parameter is involved; generated points meet it within
+  ``1e-9`` times), while inequalities are always compared exactly. For a
+  different tolerance, write a band such as ``0.999 <= a + b + c <= 1.001``.
 - **Categorical and boolean columns:** Compare a
   :class:`~optiseed.api.Categorical` column against one of its declared string
   labels with ``==`` or ``!=``. Use a :class:`~optiseed.api.Boolean` column

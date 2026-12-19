@@ -15,6 +15,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   them with `reference_points`. Integer and discrete equalities support
   rejection and constrained evaluation. Existing fixed-seed pools are unchanged.
   GUI: the Constraints & Select tab explains these equalities in its help.
+  Docs: document numeric linear equalities, tolerances, sampling rules, and
+  evaluation with `reference_points` in English and Japanese.
 - `evaluate` and `evaluate_points` accept `constraint` to measure coverage
   within a feasible region and report the number of infeasible rows and the
   feasible fraction. Pass `reference_points` for exact coverage of a finite

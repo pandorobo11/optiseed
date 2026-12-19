@@ -222,6 +222,13 @@ exclusive:
   - ``region_fraction``: the estimated share of the search space that satisfies
     the constraint (exact for enumerated finite spaces).
 
+  Passing ``constraint`` with a linear equality that involves a
+  :class:`~optiseed.api.Continuous` parameter raises :class:`ValueError`
+  because the allowed set has practically no volume; pass the candidate pool as
+  ``reference_points`` instead. Equalities of only
+  :class:`~optiseed.api.Integer` and :class:`~optiseed.api.Discrete` parameters
+  can be evaluated with ``constraint``.
+
 - **With** ``reference_points`` (a finite array of points in ``space``):
   ``covering_radius`` is the exact largest distance from any reference point to
   its nearest evaluated point, ``centered_discrepancy`` is ``None``, and

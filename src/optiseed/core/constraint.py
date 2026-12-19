@@ -89,6 +89,15 @@ def _chain(ops: list[np.ufunc], operands: list[_Operation]) -> _Operation:
 
 
 @dataclass(frozen=True)
+class _Exact:
+    """Exact coefficients and constant of a side of an equality."""
+
+    row: list[Fraction]
+    # Absolute coefficient sums before cancellation.
+    terms: list[Fraction]
+
+
+@dataclass(frozen=True)
 class _Equality:
     """Half-widths of the band that stands for an equality."""
 
@@ -384,22 +393,24 @@ class _Line:
         for side in sides:
             self.build(side, False, 1)
         pos = self.offset(node)
+        bounds = self.space.bounds
         try:
-            with np.errstate(all="raise"):
-                a, b = (self.affine(side) for side in sides)
-                if a is None or b is None or (a.scale is None and b.scale is None):
-                    self.error(pos, _EQUALITY_ERROR)
-                bounds = self.space.bounds
-                scale = float(
-                    np.max((a.terms + b.terms) * (bounds[:, 1] - bounds[:, 0]))
-                )
-                values = self.exact_row(*sides)
+            left, right = (self.exact(side) for side in sides)
+            if left is None or right is None:
+                self.error(pos, _EQUALITY_ERROR)
+            terms = [x + y for x, y in zip(left.terms, right.terms, strict=True)]
+            row = [x - y for x, y in zip(left.row, right.row, strict=True)]
+            values = np.array([float(x) for x in row])
+            underflow = any(x and not y for x, y in zip(row, values, strict=True))
+            if not any(terms) or underflow:
+                self.error(pos, _EQUALITY_ERROR)
+            with np.errstate(over="raise"):
+                weights = np.array([float(x) for x in terms])
+                scale = float(np.max(weights * (bounds[:, 1] - bounds[:, 0])))
                 coefficients, offset = values[:-1], float(values[-1])
                 magnitude = float(
                     np.abs(coefficients) @ np.abs(bounds).max(axis=1) + abs(offset)
                 )
-                if not np.isfinite([scale, magnitude]).all():
-                    self.error(pos, _EQUALITY_ERROR)
         except ArithmeticError:
             self.error(pos, _EQUALITY_ERROR)
         continuous = any(
@@ -423,48 +434,51 @@ class _Line:
             if continuous:
                 return np.asarray(residual <= equality.predicate)
             size = np.abs(terms).sum(axis=1) + abs(offset)
-            return np.asarray(residual <= unit * size)
+            return np.asarray(np.isfinite(size) & (residual <= unit * size))
 
         return holds, [_Affine(values, magnitude, np.abs(coefficients), equality)]
 
-    def exact_row(self, left: ast.expr, right: ast.expr) -> _Points:
-        """Return coefficients and constant of ``left - right``, rounded once.
+    def exact(self, node: ast.expr) -> _Exact | None:
+        """Reduce an affine side with rational arithmetic, or return ``None``.
 
-        Rational arithmetic on the decimals as written keeps constants such as
+        Taking the decimals as written keeps constants such as
         ``1000.1 - 1000`` free of cancellation errors.
         """
-        row = [x - y for x, y in zip(self.exact(left), self.exact(right), strict=True)]
-        values = np.array([float(x) for x in row])
-        if any(x and not y for x, y in zip(row, values, strict=True)):
-            raise FloatingPointError("coefficient underflow")
-        return values
-
-    def exact(self, node: ast.expr) -> list[Fraction]:
-        """Reduce a side that :meth:`affine` accepts to exact coefficients."""
         row = [Fraction(0)] * (self.space.n_dim + 1)
         index = self.column(node)
         if index is not None:
             row[index] = Fraction(1)
-        elif isinstance(node, ast.UnaryOp):
-            sign = -1 if isinstance(node.op, ast.USub) else 1
-            row = [sign * x for x in self.exact(node.operand)]
-        elif isinstance(node, ast.BinOp):
+            return _Exact(row, row[:-1])
+        if isinstance(node, ast.UnaryOp):
+            side = self.exact(node.operand)
+            if side is None or isinstance(node.op, ast.UAdd):
+                return side
+            return _Exact([-x for x in side.row], side.terms)
+        if isinstance(node, ast.BinOp):
             a, b = self.exact(node.left), self.exact(node.right)
-            if isinstance(node.op, ast.Add):
-                row = [x + y for x, y in zip(a, b, strict=True)]
-            elif isinstance(node.op, ast.Sub):
-                row = [x - y for x, y in zip(a, b, strict=True)]
-            elif isinstance(node.op, ast.Div):
-                row = [x / b[-1] for x in a]
-            elif any(a[:-1]):
-                row = [x * b[-1] for x in a]
-            else:
-                row = [a[-1] * y for y in b]
-        elif isinstance(node, ast.Constant):
+            if a is None or b is None:
+                return None
+            if isinstance(node.op, (ast.Add, ast.Sub)):
+                sign = 1 if isinstance(node.op, ast.Add) else -1
+                return _Exact(
+                    [x + sign * y for x, y in zip(a.row, b.row, strict=True)],
+                    [x + y for x, y in zip(a.terms, b.terms, strict=True)],
+                )
+            if isinstance(node.op, ast.Mult) and not any(a.terms):
+                a, b = b, a
+            if any(b.terms) or not isinstance(node.op, (ast.Mult, ast.Div)):
+                return None
+            factor = b.row[-1] if isinstance(node.op, ast.Mult) else 1 / b.row[-1]
+            return _Exact(
+                [x * factor for x in a.row], [x * abs(factor) for x in a.terms]
+            )
+        if isinstance(node, ast.Constant):
             row[-1] = Fraction(str(node.value))
+        elif isinstance(node, ast.Name):
+            row[-1] = Fraction(str(_CONSTANTS[self.name(node)]))
         else:
-            row[-1] = Fraction(str(_CONSTANTS[self.name(cast(ast.Name, node))]))
-        return row
+            return None
+        return _Exact(row, row[:-1])
 
     def equality(self, node: ast.Compare) -> _Operation:
         column, literal = node.left, node.comparators[0]

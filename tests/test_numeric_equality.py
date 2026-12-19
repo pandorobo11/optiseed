@@ -284,3 +284,27 @@ def test_extreme_constants() -> None:
     for text in ("d/(0.1+0.2-0.3)==1", "d/1e200/1e200==1"):
         with pytest.raises(ValueError, match="own line"):
             api.parse_constraint(text, space)
+
+
+def test_constant_factors_do_not_distort_the_band() -> None:
+    space = api.Space(np.array([[0, 1e9], [0, 1]]), ("rate", "phase"))
+    text = "(1700000000.001-1700000000-0.001)*rate + phase == 0.5"
+    expr = api.parse_constraint(text, space)
+    assert expr([[1e6, 0.5000009], [1e6, 0.5000011]]).tolist() == [True, False]
+    pool = api.feasible_candidates(space, expr, 64, seed=42)
+    assert np.abs(pool.points[:, 1] - 0.5).max() < 2e-9
+
+    factor = "((1700000000+0.001)-(1700000000+0.0009999))"
+    unit = api.Space(np.array([[0, 1]]), ("d",))
+    pool = api.feasible_candidates(unit, f"d*{factor}==5e-8", 64, seed=42)
+    assert np.abs(pool.points - 0.5).max() < 2e-9
+    levels = api.Space.from_parameters((api.Discrete("d", (0.0, 0.5, 1.0)),))
+    expr = api.parse_constraint(f"d/{factor}==5000000", levels)
+    assert expr([[0.0], [0.5], [1.0]]).tolist() == [False, True, False]
+
+
+def test_nonfinite_values_never_satisfy_an_equality() -> None:
+    levels = api.Space.from_parameters((api.Discrete("d", (0.0, 0.5, 1.0)),))
+    for space in (levels, api.Space(np.array([[0, 1]]), ("d",))):
+        expr = api.parse_constraint("d==0.5", space)
+        assert not expr([[np.nan], [np.inf], [-np.inf]]).any()

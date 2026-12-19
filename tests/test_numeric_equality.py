@@ -213,6 +213,14 @@ def test_walk(text: str, space: api.Space, axis: int, extent: float | None) -> N
         (api.Discrete("n", (0.1, 0.2, 0.3)), "0.1+0.2"),
         (api.Discrete("n", (0.0, 0.1, 0.2)), "1000.1-1000"),
         (api.Discrete("n", (0.0, 0.1, 0.2)), "(1000.1-1000)/(1000.1-999.1)"),
+        (
+            api.Discrete("n", (0.45, 0.49, 0.5, 0.51, 0.55)),
+            "(101325.1-101325)/(101325.2-101325)",
+        ),
+        (
+            api.Discrete("n", (0.01, 0.0199, 0.02, 0.0201)),
+            "(101325.1-101325)*(101325.2-101325)",
+        ),
         (api.Discrete("n", (0.0, 1e-12, 1e-9, 1e-6, 1e-3, 1.0, 1e3)), 0),
         (api.Discrete("n", (0.0, 1e-12, 1e-9, 1e-6, 1e-3, 1.0, 1e3)), 1e-12),
     ],
@@ -254,3 +262,25 @@ def test_rounded_values_explain_the_narrower_band() -> None:
     assert api.parse_constraint(text, space)([[1 / 3] * 3]).all()
     with pytest.raises(ValueError, match=r"no solution.*bands such as"):
         api.feasible_candidates(space, text, 1, seed=0)
+
+
+@pytest.mark.parametrize("scale", ["linear", "log"])
+def test_narrowing_keeps_points_next_to_a_folded_constant(scale: Any) -> None:
+    space = api.Space.from_parameters(
+        (api.Integer("n", 0, 2), api.Continuous("z", 0.999, 1.001, scale=scale))
+    )
+    text = "n==(1700000000.001-1700000000)*1000\nz<=n\nabs(z-1)<0.00005"
+    expr = api.parse_constraint(text, space)
+    assert expr([[1, 0.99999], [0, 0.99999]]).tolist() == [True, False]
+    pool = api.feasible_candidates(space, expr, 4, seed=0)
+    assert expr(pool.points).all()
+
+
+def test_extreme_constants() -> None:
+    space = api.Space.from_parameters((api.Discrete("d", (0.0, 0.1, 0.2)),))
+    for text in ("d/1e160==1e-161", "d/1e-170==1e169"):
+        expr = api.parse_constraint(text, space)
+        assert expr([[0.0], [0.1], [0.2]]).tolist() == [False, True, False]
+    for text in ("d/(0.1+0.2-0.3)==1", "d/1e200/1e200==1"):
+        with pytest.raises(ValueError, match="own line"):
+            api.parse_constraint(text, space)

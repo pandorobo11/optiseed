@@ -6,6 +6,7 @@ import ast
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Never, cast
 
 import numpy as np
@@ -380,80 +381,90 @@ class _Line:
 
     def numeric_equality(self, node: ast.Compare) -> tuple[_Operation, list[_Affine]]:
         sides = (node.left, node.comparators[0])
-        difference = _apply(np.subtract, [self.build(side, False, 1) for side in sides])
+        for side in sides:
+            self.build(side, False, 1)
         pos = self.offset(node)
         try:
             with np.errstate(all="raise"):
                 a, b = (self.affine(side) for side in sides)
                 if a is None or b is None or (a.scale is None and b.scale is None):
                     self.error(pos, _EQUALITY_ERROR)
-                terms = a.terms + b.terms
                 bounds = self.space.bounds
-                scale = float(np.max(terms * (bounds[:, 1] - bounds[:, 0])))
-                values = a.values - b.values
-                magnitude = a.magnitude + b.magnitude
-                if any(
-                    coefficient != 0 and isinstance(parameter, Continuous)
-                    for coefficient, parameter in zip(
-                        values[:-1], self.space.parameters, strict=True
-                    )
-                ):
-                    equality = _Equality(
-                        _EQUALITY_TOLERANCE * scale, _WALK_TOLERANCE * scale, True
-                    )
-                else:
-                    # These bound the predicate's pointwise roundoff below.
-                    width = 4 * _MAX_DEPTH * np.finfo(float).eps * magnitude
-                    equality = _Equality(width, width, False)
-                row = _Affine(values, magnitude, terms, equality)
-                if not _safe_scale(row.values, row.magnitude) or not np.isfinite(scale):
+                scale = float(
+                    np.max((a.terms + b.terms) * (bounds[:, 1] - bounds[:, 0]))
+                )
+                values = self.exact_row(*sides)
+                coefficients, offset = values[:-1], float(values[-1])
+                magnitude = float(
+                    np.abs(coefficients) @ np.abs(bounds).max(axis=1) + abs(offset)
+                )
+                if not np.isfinite([scale, magnitude]).all():
                     self.error(pos, _EQUALITY_ERROR)
-        except FloatingPointError:
+        except ArithmeticError:
             self.error(pos, _EQUALITY_ERROR)
-        if equality.continuous:
-            return (
-                lambda points, valid: (
-                    np.abs(difference(points, valid)) <= equality.predicate
-                ),
-                [row],
+        continuous = any(
+            coefficient != 0 and isinstance(parameter, Continuous)
+            for coefficient, parameter in zip(
+                coefficients, self.space.parameters, strict=True
             )
-        # Levels meet an equality up to roundoff or not at all. Judge it by the
-        # values combined at each point: a share of the declared range could
-        # admit neighboring levels, and folded constants hide cancellation.
-        left, right = (self.magnitudes(side) for side in sides)
-        unit = 4 * _MAX_DEPTH * np.finfo(float).eps
-        return (
-            lambda points, valid: (
-                np.abs(difference(points, valid))
-                <= unit * (left(points) + right(points))
-            ),
-            [row],
         )
+        # Levels meet an equality up to roundoff of the final sum or not at
+        # all: a share of the declared range could admit neighboring levels.
+        unit = 4 * _MAX_DEPTH * np.finfo(float).eps
+        if continuous:
+            widths = _EQUALITY_TOLERANCE * scale, _WALK_TOLERANCE * scale
+        else:
+            widths = unit * magnitude, unit * magnitude
+        equality = _Equality(*widths, continuous)
 
-    def magnitudes(self, node: ast.expr) -> Callable[[_Points], _Points]:
-        """Evaluate an affine side with absolute values and no cancellation.
+        def holds(points: _Points, valid: _Mask) -> _Mask:
+            terms = points * coefficients
+            residual = np.abs(terms.sum(axis=1) + offset)
+            if continuous:
+                return np.asarray(residual <= equality.predicate)
+            size = np.abs(terms).sum(axis=1) + abs(offset)
+            return np.asarray(residual <= unit * size)
 
-        Roundoff in the side is at most a small multiple of this value.
+        return holds, [_Affine(values, magnitude, np.abs(coefficients), equality)]
+
+    def exact_row(self, left: ast.expr, right: ast.expr) -> _Points:
+        """Return coefficients and constant of ``left - right``, rounded once.
+
+        Rational arithmetic on the decimals as written keeps constants such as
+        ``1000.1 - 1000`` free of cancellation errors.
         """
+        row = [x - y for x, y in zip(self.exact(left), self.exact(right), strict=True)]
+        values = np.array([float(x) for x in row])
+        if any(x and not y for x, y in zip(row, values, strict=True)):
+            raise FloatingPointError("coefficient underflow")
+        return values
+
+    def exact(self, node: ast.expr) -> list[Fraction]:
+        """Reduce a side that :meth:`affine` accepts to exact coefficients."""
+        row = [Fraction(0)] * (self.space.n_dim + 1)
         index = self.column(node)
         if index is not None:
-            return lambda points: np.abs(points[:, index])
-        if isinstance(node, ast.UnaryOp):
-            return self.magnitudes(node.operand)
-        if isinstance(node, ast.BinOp):
-            a, b = self.magnitudes(node.left), self.magnitudes(node.right)
-            if isinstance(node.op, (ast.Add, ast.Sub)):
-                return lambda points: a(points) + b(points)
-            if isinstance(node.op, ast.Mult):
-                return lambda points: a(points) * b(points)
-            divisor = self.affine(node.right)
-            assert divisor is not None
-            square = float(divisor.values[-1]) ** 2
-            return lambda points: a(points) * b(points) / square
-        constant = self.affine(node)
-        assert constant is not None
-        size = abs(float(constant.values[-1]))
-        return lambda points: np.full(len(points), size)
+            row[index] = Fraction(1)
+        elif isinstance(node, ast.UnaryOp):
+            sign = -1 if isinstance(node.op, ast.USub) else 1
+            row = [sign * x for x in self.exact(node.operand)]
+        elif isinstance(node, ast.BinOp):
+            a, b = self.exact(node.left), self.exact(node.right)
+            if isinstance(node.op, ast.Add):
+                row = [x + y for x, y in zip(a, b, strict=True)]
+            elif isinstance(node.op, ast.Sub):
+                row = [x - y for x, y in zip(a, b, strict=True)]
+            elif isinstance(node.op, ast.Div):
+                row = [x / b[-1] for x in a]
+            elif any(a[:-1]):
+                row = [x * b[-1] for x in a]
+            else:
+                row = [a[-1] * y for y in b]
+        elif isinstance(node, ast.Constant):
+            row[-1] = Fraction(str(node.value))
+        else:
+            row[-1] = Fraction(str(_CONSTANTS[self.name(cast(ast.Name, node))]))
+        return row
 
     def equality(self, node: ast.Compare) -> _Operation:
         column, literal = node.left, node.comparators[0]

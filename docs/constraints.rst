@@ -63,14 +63,19 @@ Pool size and search limit
   message says that the linear lines appear to have no solution.
 - **Tested points and feasible fraction:** ``pool.n_evaluated``,
   ``pool.n_accepted``, and ``pool.feasible_fraction`` count only the candidates
-  actually tested. When linear inequalities narrow the search range,
+  actually tested (across both phases when ``"auto"`` uses both rejection and
+  hit-and-run). When linear inequalities narrow the search range,
   ``feasible_fraction`` is the accepted share of those tested candidates rather
   than of the whole search space.
 - **Too few feasible points:** By default,
   :func:`~optiseed.api.feasible_candidates` tests up to ``2**20`` candidates
-  before raising :class:`ValueError`. If only a small part of the search space
-  satisfies your constraints, write restrictions as linear inequalities where
-  possible, raise ``max_candidates`` (for example,
+  per phase before raising :class:`ValueError`. For text constraints in a space
+  where every parameter is a linear-scale :class:`~optiseed.api.Continuous`
+  parameter, the default ``sampler="auto"`` switches to ``"hit-and-run"`` if
+  rejection uses up its limit. If it still cannot collect enough points, write
+  restrictions as linear inequalities where possible, try
+  ``FeasibleConfig(sampler="hit-and-run")`` directly on narrow linear regions,
+  raise ``max_candidates`` (for example,
   ``config=optiseed.FeasibleConfig(max_candidates=2**22)``), lower the pool
   size, or relax the constraint.
 - **All non-continuous parameters:** When every parameter is non-continuous, the
@@ -80,6 +85,64 @@ Pool size and search limit
 - **Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates`
   records the seed used in ``pool.seed``. Passing that seed back with the same
   inputs reproduces the same candidate pool (see :doc:`reproducibility`).
+
+.. _sampling-method:
+
+Sampling method
+---------------
+
+:class:`~optiseed.api.FeasibleConfig` accepts a ``sampler`` option
+(``"auto"``, ``"rejection"``, or ``"hit-and-run"``) that controls how
+:func:`~optiseed.api.feasible_candidates` generates candidates:
+
+- ``"auto"`` (default): tries ``"rejection"`` first, so fixed-seed pools stay
+  unchanged whenever rejection collects enough points. If rejection uses up
+  ``max_candidates`` on a supported space and text
+  constraint, the accepted points are kept and ``"hit-and-run"`` fills the rest
+  with its own ``max_candidates`` limit (so up to twice ``max_candidates``
+  points may be tested).
+- ``"rejection"``: tests Sobol' points in the narrowed box and keeps those that
+  pass. When every parameter is non-continuous, it tests the combinations in
+  random order without repeats instead. It never switches to hit-and-run.
+- ``"hit-and-run"``: walks chains inside the linear inequalities—rescaling the
+  region and starting chains from different interior points so narrow,
+  elongated, and tilted regions are covered evenly—then filters each step by
+  any remaining non-linear lines.
+
+**Scope and uniformity:** ``"hit-and-run"`` and the ``"auto"`` fallback require
+a text constraint (or :class:`~optiseed.api.ConstraintExpression`) in a space
+where every parameter is a linear-scale :class:`~optiseed.api.Continuous`
+parameter. Log-scale ``Continuous`` parameters, non-continuous parameters
+(``Integer``, ``Discrete``, ``Categorical``, ``Boolean``), and Python callables
+are not supported: in those cases ``"auto"`` only tests random points
+(rejection), and requesting ``"hit-and-run"`` raises :class:`ValueError`.
+Because the chains are finite, a hit-and-run pool is approximately uniform
+rather than strictly uniform; this is fine for picking well-spaced points with
+:func:`~optiseed.api.select`.
+
+``pool.sampler`` records which method produced the pool: ``"rejection"``,
+``"hit-and-run"``, or ``"both"`` (when ``"auto"`` used both phases).
+
+Hit-and-run is useful on narrow linear-inequality regions, such as a thin band
+where components sum to nearly a fixed total:
+
+.. doctest::
+
+   >>> band = optiseed.Space([[0.0, 1.0], [0.0, 1.0], [0.0, 1.0]], ("a", "b", "c"))
+   >>> band_pool = optiseed.feasible_candidates(
+   ...     band,
+   ...     "0.99 <= a + b + c <= 1",
+   ...     60,
+   ...     seed=0,
+   ...     config=optiseed.FeasibleConfig(sampler="hit-and-run"),
+   ... )
+   >>> band_pool.sampler
+   'hit-and-run'
+   >>> sums = band_pool.points.sum(axis=1)
+   >>> bool(((sums >= 0.99) & (sums <= 1.0)).all())
+   True
+   >>> optiseed.select(band_pool.points, 6, space=band).points.shape
+   (6, 3)
 
 Mixed parameter constraints
 ---------------------------

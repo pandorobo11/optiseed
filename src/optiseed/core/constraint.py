@@ -87,6 +87,32 @@ class _Affine:
     values: _Points
     # None identifies a column-free subtree evaluated just like the predicate.
     scale: float | None
+    # Absolute coefficient sums before cancellation, used only by the walk.
+    terms: _Points
+
+    def walk_row(self, space: Space) -> _Points | None:
+        coefficients = np.abs(self.values[:-1])
+        error = 4 * _MAX_DEPTH * np.finfo(float).eps * self.terms
+        reliable = coefficients > error
+        if reliable.any():
+            values = self.values.copy()
+            values[:-1][~reliable] = 0
+            return values
+
+        # No reliable direction. Only diagnose contradictions that exceed
+        # the possible variation plus conservative reduction padding.
+        offset = float(self.values[-1])
+        with np.errstate(over="ignore"):
+            variation = coefficients @ np.abs(space.bounds).max(axis=1)
+            if (
+                offset
+                > variation + 4 * _MAX_DEPTH * np.finfo(float).eps * self.magnitude
+            ):
+                raise ValueError(
+                    "expected feasible linear constraints, got no solution "
+                    "inside the bounds"
+                )
+        return None
 
     @property
     def magnitude(self) -> float:
@@ -193,7 +219,13 @@ class _Line:
                 row = -row
             if not _safe_scale(row, left.magnitude + right.magnitude):
                 return None
-            rows.append(_Affine(row, left.magnitude + right.magnitude))
+            rows.append(
+                _Affine(
+                    row,
+                    left.magnitude + right.magnitude,
+                    left.terms + right.terms,
+                )
+            )
             left = right
         return rows
 
@@ -209,7 +241,7 @@ class _Line:
             operand = self.affine(node.operand)
             if operand is None or isinstance(node.op, ast.UAdd):
                 return operand
-            return _Affine(-operand.values, operand.scale)
+            return _Affine(-operand.values, operand.scale, operand.terms)
         if isinstance(node, ast.BinOp):
             a, b = self.affine(node.left), self.affine(node.right)
             if a is None or b is None:
@@ -218,27 +250,48 @@ class _Line:
             constant = a.scale is None and b.scale is None
             if isinstance(node.op, (ast.Add, ast.Sub)):
                 values = x + y if isinstance(node.op, ast.Add) else x - y
-                return _Affine(values, None if constant else a.magnitude + b.magnitude)
+                return _Affine(
+                    values,
+                    None if constant else a.magnitude + b.magnitude,
+                    a.terms + b.terms,
+                )
             if isinstance(node.op, ast.Mult) and (a.scale is None or b.scale is None):
                 values = y * float(x[-1]) if a.scale is None else x * float(y[-1])
-                return _Affine(values, None if constant else a.magnitude * b.magnitude)
-            if isinstance(node.op, ast.Div) and b.scale is None and y[-1] != 0:
+                # Underflow in auxiliary sums must not discard a valid LP row.
+                with np.errstate(under="ignore"):
+                    terms = (
+                        a.magnitude * b.terms
+                        if a.scale is None
+                        else b.magnitude * a.terms
+                    )
                 return _Affine(
-                    x / float(y[-1]), None if constant else a.magnitude / b.magnitude
+                    values,
+                    None if constant else a.magnitude * b.magnitude,
+                    terms,
+                )
+            if isinstance(node.op, ast.Div) and b.scale is None and y[-1] != 0:
+                with np.errstate(under="ignore"):
+                    terms = a.terms / abs(float(y[-1]))
+                return _Affine(
+                    x / float(y[-1]),
+                    None if constant else a.magnitude / b.magnitude,
+                    terms,
                 )
             return None
         result = np.zeros(self.space.n_dim + 1)
         index = self.column(node)
         if index is not None:
             result[index] = 1
-            return _Affine(result, float(np.abs(self.space.bounds[index]).max()))
+            return _Affine(
+                result, float(np.abs(self.space.bounds[index]).max()), result[:-1]
+            )
         elif isinstance(node, ast.Constant):
             result[-1] = float(cast(int | float, node.value))
         elif isinstance(node, ast.Name):
             result[-1] = _CONSTANTS[self.name(node)]
         else:
             return None
-        return _Affine(result, None)
+        return _Affine(result, None, result[:-1])
 
     def offset(self, node: ast.expr) -> int:
         # AST columns count UTF-8 bytes, while diagnostics count characters.
@@ -417,7 +470,16 @@ class ConstraintExpression:
         object.__setattr__(self, "_conditions", tuple(conditions))
         for row in rows:
             row.values.setflags(write=False)
+            row.terms.setflags(write=False)
         object.__setattr__(self, "_rows", tuple(rows))
+
+    def _walk_rows(self) -> tuple[_Points, _Points]:
+        """Drop unreliable directions for the walk only, preserving LP rows."""
+        rows = np.asarray(
+            [v for r in self._rows if (v := r.walk_row(self.space)) is not None],
+            dtype=np.float64,
+        ).reshape(-1, self.space.n_dim + 1)
+        return rows[:, :-1], -rows[:, -1]
 
     def _linear_rows(self, *, relax_roundoff: bool = False) -> tuple[_Points, _Points]:
         """Return A, b for A x <= b in original column order, relaxing strictness."""

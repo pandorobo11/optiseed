@@ -463,7 +463,21 @@ MESSAGES: Final[dict[str, str]] = {
     "select.max_candidates": "試す点の最大数",
     "select.max_candidates.help": (
         "生成をあきらめるまでに試す候補点の最大数です。制約を満たす範囲が"
-        "探索空間のごく一部しかない場合は増やしてください。"
+        "探索空間のごく一部しかない場合は増やしてください。サンプリング方法が"
+        "「自動」の場合は、2 つの方法がそれぞれこの数まで点を試すことがあります。"
+    ),
+    "select.sampler": "サンプリング方法",
+    "select.sampler.auto": "自動",
+    "select.sampler.rejection": "ランダムな点を試す（rejection）",
+    "select.sampler.hit-and-run": "制約の内側を移動する（hit-and-run）",
+    "select.sampler.help": (
+        "制約がある場合にだけ使います。**自動** はまずランダムな点を試し、"
+        "制約を満たす点が少なすぎる場合は、線形の制約の内側を移動する点の列に"
+        "切り替えます。**ランダムな点を試す** は切り替えません。"
+        "**制約の内側を移動する** は常に点の列を使います。点の列を使うには、"
+        "すべてのパラメータが `continuous`（線形スケール）である必要があります。"
+        "`continuous-log` などほかの種類には対応しておらず、その場合 **自動** は"
+        "ランダムな点を試すだけです。"
     ),
     "select.criterion": "基準",
     "select.criterion.maximin": (
@@ -494,9 +508,20 @@ MESSAGES: Final[dict[str, str]] = {
     "select.subheader.uploaded": "候補点",
     "select.subheader.existing": "、既存の点 {n_existing} 点を考慮",
     "select.pool.full": "探索空間全体で候補点を {n} 個生成しました（シード {seed}）。",
-    "select.pool.constrained": (
-        "候補点を {n} 個生成しました（試した {n_evaluated} 点のうち "
-        "{n_accepted} 点が制約を満たす、{percent}%、シード {seed}）。"
+    "select.pool.rejection": (
+        "ランダムな点を試して候補点を {n} 個生成しました（試した {n_evaluated} 点"
+        "のうち {n_accepted} 点が制約を満たす、{percent}%、シード {seed}）。"
+    ),
+    "select.pool.hit-and-run": (
+        "制約の内側を移動して候補点を {n} 個生成しました（hit-and-run、試した "
+        "{n_evaluated} 点のうち {n_accepted} 点が制約を満たす、{percent}%、"
+        "シード {seed}）。"
+    ),
+    "select.pool.both": (
+        "ランダムな点を試し、制約を満たす点が少なすぎたため制約の内側を移動して"
+        "候補点を {n} 個生成しました（hit-and-run、2 つの方法で試した "
+        "{n_evaluated} 点のうち {n_accepted} 点が制約を満たす、{percent}%、"
+        "シード {seed}）。"
     ),
     "select.rows.pool": (
         "行は選択した順です。index は、選択した各点の候補プールのダウンロード"

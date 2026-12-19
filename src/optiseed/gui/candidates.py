@@ -31,7 +31,7 @@ import json
 import keyword
 import math
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -59,6 +59,19 @@ DEFAULT_MAX_CANDIDATES: Final[int] = api.FeasibleConfig().max_candidates
 
 MAX_MAX_CANDIDATES: Final[int] = 2**30
 """Largest evaluation budget accepted by :class:`optiseed.api.FeasibleConfig`."""
+
+type Sampler = Literal["auto", "rejection", "hit-and-run"]
+"""Sampling method of :class:`optiseed.api.FeasibleConfig`."""
+
+SAMPLERS: Final[tuple[Sampler, ...]] = ("auto", "rejection", "hit-and-run")
+"""Sampling method option ids of the Select tab, default first.
+
+They are the ``sampler`` values of :class:`optiseed.api.FeasibleConfig`; the
+page shows a translated label.
+"""
+
+DEFAULT_SAMPLER: Final[Sampler] = api.FeasibleConfig().sampler
+"""Default sampling method, that of :class:`optiseed.api.FeasibleConfig`."""
 
 SYNTAX_HELP: Final[str] = (
     "One condition per line (all must hold). Use sidebar names (backticks "
@@ -312,14 +325,19 @@ class PoolRequest:
     seed : int or None
         Seed, or ``None`` to let the library draw one.
     max_candidates : int
-        Evaluation budget of :class:`optiseed.api.FeasibleConfig`.
+        Evaluation budget per sampling method of
+        :class:`optiseed.api.FeasibleConfig`.
+    sampler : {"auto", "rejection", "hit-and-run"}, default "auto"
+        Sampling method of :class:`optiseed.api.FeasibleConfig`. Without a
+        constraint the whole space is sampled by the library's default
+        method, and :func:`build_pool_request` stores ``"auto"``.
 
     Examples
     --------
     >>> request = PoolRequest(api.Space([[0.0, 1.0]]), None, 3, 0, 1024)
     >>> pool = request.run()
-    >>> pool.points.shape, pool.constraint_text, pool.n_evaluated
-    ((3, 1), None, 1024)
+    >>> pool.points.shape, pool.constraint_text, pool.n_evaluated, pool.sampler
+    ((3, 1), None, 1024, 'rejection')
     """
 
     space: api.Space
@@ -327,6 +345,7 @@ class PoolRequest:
     n_feasible: int
     seed: int | None
     max_candidates: int
+    sampler: Sampler = DEFAULT_SAMPLER
 
     @property
     def constraint_text(self) -> str | None:
@@ -344,24 +363,37 @@ class PoolRequest:
 
         Without a constraint every evaluated row is accepted, so the pool is
         the first ``n_feasible`` rows of one scrambled Sobol sequence, and
-        its ``constraint_text`` is ``None``.
+        its ``constraint_text`` is ``None``; the library's default sampling
+        method is used then, whatever :attr:`sampler` says.
 
         Returns
         -------
         FeasibleCandidates
-            The pool, its effective seed and its statistics.
+            The pool, its effective seed, its statistics and the sampling
+            methods used.
 
         Raises
         ------
         ValueError
-            If too few rows pass the constraint within the budget.
+            If too few rows pass the constraint within the budget, or the
+            sampling method does not support the space or the constraint.
         """
+        if self.constraint is None:
+            return api.feasible_candidates(
+                self.space,
+                _always_feasible,
+                self.n_feasible,
+                seed=self.seed,
+                config=api.FeasibleConfig(max_candidates=self.max_candidates),
+            )
         return api.feasible_candidates(
             self.space,
-            _always_feasible if self.constraint is None else self.constraint,
+            self.constraint,
             self.n_feasible,
             seed=self.seed,
-            config=api.FeasibleConfig(max_candidates=self.max_candidates),
+            config=api.FeasibleConfig(
+                max_candidates=self.max_candidates, sampler=self.sampler
+            ),
         )
 
 
@@ -373,6 +405,7 @@ def build_pool_request(
     ratio: int,
     seed_text: str,
     max_candidates: int = DEFAULT_MAX_CANDIDATES,
+    sampler: str = DEFAULT_SAMPLER,
 ) -> PoolRequest:
     """Convert the Select tab's generation inputs into a :class:`PoolRequest`.
 
@@ -389,7 +422,11 @@ def build_pool_request(
     seed_text : str
         Seed text of the sidebar; blank lets the library draw a seed.
     max_candidates : int, default DEFAULT_MAX_CANDIDATES
-        Evaluation budget.
+        Evaluation budget per sampling method.
+    sampler : str, default DEFAULT_SAMPLER
+        Sampling method, one of :data:`SAMPLERS`. It only matters with a
+        constraint; without one the request stores ``"auto"``, so that
+        changing the method does not discard an unconstrained pool.
 
     Returns
     -------
@@ -399,8 +436,8 @@ def build_pool_request(
     Raises
     ------
     ValueError
-        If the constraint, the seed or a number is invalid, or the pool
-        would be larger than the budget.
+        If the constraint, the seed, a number or the sampling method is
+        invalid, or the pool would be larger than the budget.
 
     Examples
     --------
@@ -410,17 +447,41 @@ def build_pool_request(
     ...
     ValueError: expected at most max_candidates (100) candidates, got 200; \
 raise the budget or lower the number of candidates per selected point
+    >>> space = api.Space([[0.0, 1.0], [0.0, 1.0]], ("a", "b"))
+    >>> build_pool_request(space=space, constraint_text="a + b <= 1", n_select=2,
+    ...                    ratio=10, seed_text="0", sampler="hit-and-run").sampler
+    'hit-and-run'
+    >>> build_pool_request(space=space, constraint_text="", n_select=2,
+    ...                    ratio=10, seed_text="0", sampler="hit-and-run").sampler
+    'auto'
     """
     constraint = parse_constraint(constraint_text, space)
     size = n_feasible(ratio, n_select)
     seed = state.parse_seed(seed_text)
+    method = _sampler(sampler)
     budget = api.FeasibleConfig(max_candidates=max_candidates).max_candidates
     if size > budget:
         raise ValueError(
             f"expected at most max_candidates ({budget}) candidates, got {size}; "
             "raise the budget or lower the number of candidates per selected point"
         )
-    return PoolRequest(space, constraint, size, seed, budget)
+    return PoolRequest(
+        space,
+        constraint,
+        size,
+        seed,
+        budget,
+        DEFAULT_SAMPLER if constraint is None else method,
+    )
+
+
+def _sampler(value: str) -> Sampler:
+    for option in SAMPLERS:
+        if value == option:
+            return option
+    raise ValueError(
+        f"expected sampler 'auto', 'rejection' or 'hit-and-run', got {value!r}"
+    )
 
 
 def reuse_pool(request: PoolRequest, cached: object) -> api.FeasibleCandidates | None:

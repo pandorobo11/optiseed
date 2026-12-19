@@ -21,6 +21,22 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - Manual documentation (English and Japanese) for evaluating points under
   constraints or over reference points, `numeric_min_distance`, and the updated
   GUI quality reports.
+- `feasible_candidates` supports hit-and-run on linear-scale continuous spaces
+  for linear inequalities. Relative to the tightened rejection sampler below,
+  fixed-seed pools are unchanged whenever rejection collects enough points.
+  The default `auto` switches to hit-and-run only after rejection exhausts its
+  budget. Each phase may test up to `max_candidates` points. The result records
+  the samplers used and counts all tested candidates across phases.
+  Hit-and-run rescales the region using a log barrier and starts chains
+  at distinct interior points to improve mixing in thin or tilted regions.
+  Hit-and-run preserves folded constants and drops unreliable cancelled
+  coefficients from walk rows. All returned candidates pass the original
+  constraint predicate.
+- GUI: the Constraints & Select tab offers the sampling method under
+  **Search limit** (automatic by default) and names the method that produced
+  the pool.
+- Manual (English and Japanese): document the `sampler` option (`auto`,
+  `rejection`, `hit-and-run`) and the GUI **Sampling method** controls.
 - `Continuous("Re", 1e4, 1e8, scale="log")` gives each decade equal weight
   in sampling, selection, augmentation, and quality metrics. Constraints
   and saved points use the original units. Log columns skip linear

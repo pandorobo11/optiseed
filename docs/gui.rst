@@ -289,9 +289,15 @@ point-count input.
    - **Generate in the space** (default): generates a pool of feasible
      candidates in the sidebar space using the sidebar seed. Adjust
      **Candidates per selected point** (default ``10``), or open **Search
-     limit** to raise **Maximum points to test** if only a small part of the
-     space satisfies your constraints (see :doc:`faq` if generation runs out of
-     budget or exhausts a finite space).
+     limit** to raise **Maximum points to test** or choose the **Sampling
+     method** (**Automatic** by default, **Test random points (rejection)**, or
+     **Walk inside the constraints (hit-and-run)**; used only when constraints
+     are entered). **Walk inside the constraints (hit-and-run)** and the
+     **Automatic** fallback require every parameter to be ``continuous`` (linear
+     scale): ``continuous-log`` and other kinds are not supported, and
+     **Automatic** then only tests random points. With **Automatic**, each
+     method may test up to **Maximum points to test** candidates (see
+     :doc:`constraints` and :doc:`faq`).
    - **Upload CSV or JSON**: upload candidates with **Load candidates (CSV) or
      result (JSON)** from a points CSV or saved design JSON. Rows are numbered
      from ``0`` in file order.
@@ -312,9 +318,10 @@ point-count input.
 **What you see in the results:**
 
 - A summary line (including the pool seed when candidates were generated, and
-  the feasible fraction among tested candidates when constraints were also
-  given; see :doc:`constraints`) and the table of selected points in selection
-  order with each point's 0-based ``index``.
+  when constraints were given, the sampling method(s) that produced the pool
+  and the feasible fraction among all tested candidates; see :doc:`constraints`)
+  and the table of selected points in selection order with each point's 0-based
+  ``index``.
 - **Distribution**: scatter plots with selected points as red circles (and
   existing points as hollow blue squares, if any) over unselected candidates as
   faint gray dots, plus nearest-neighbor distances when there are at least two

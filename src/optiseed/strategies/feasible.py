@@ -1,8 +1,9 @@
-"""Filter a single scrambled Sobol sequence in bounded batches."""
+"""Filter constrained candidates in bounded batches."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from itertools import chain
 
 import numpy as np
 import numpy.typing as npt
@@ -26,6 +27,7 @@ from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
 from optiseed.core.space import Continuous, Space, _log_unit
 from optiseed.core.validation import validate_positive_int
+from optiseed.strategies._hit_and_run import _batches, _supported
 
 type _Array = npt.NDArray[np.float64]
 type _Box = tuple[_Array, _Array]
@@ -124,7 +126,7 @@ def feasible_candidates(
 ) -> FeasibleCandidates:
     """Generate feasible candidate points inside a constrained region.
 
-    Draws scrambled Sobol' batches or samples finite products without
+    Rejection draws scrambled Sobol' batches or samples finite products without
     replacement. Keeps the first ``n_feasible`` passing points, skipping
     repeated mixed rows. Statistics include every row of the final batch.
 
@@ -135,6 +137,14 @@ def feasible_candidates(
     bounds, as it always does for callables. A solver report of infeasibility
     adds a hint only if sampling exhausts the evaluation budget without
     accepting any candidate.
+
+    On linear-scale continuous spaces with parsed constraints, automatic
+    sampling keeps the rejection prefix and fills any shortfall by hit-and-run.
+    In dimension ``d``, the log barrier near its minimum sets the scale of
+    the walk. Up to 64 chains start at random interior points, discard
+    ``10*d**2`` transitions and take every ``4*d``-th state thereafter.
+    The target is uniform on the feasible region. Finite chains may be
+    correlated and incompletely mixed.
 
     Parameters
     ----------
@@ -152,8 +162,7 @@ def feasible_candidates(
         Seed for candidate generation. ``None`` draws and records a
         fresh effective seed.
     config : FeasibleConfig, optional
-        Evaluation budget; ``None`` uses ``FeasibleConfig()`` (up to ``2**20``
-        candidates).
+        Sampler and per-phase budget (default ``2**20`` candidates each).
 
     Returns
     -------
@@ -191,12 +200,21 @@ def feasible_candidates(
             f"got {target}"
         )
 
+    expression = constraint if isinstance(constraint, ConstraintExpression) else None
+    direct = config.sampler == "hit-and-run"
+    supported = expression is not None and _supported(space)
+    if direct and not supported:
+        raise ValueError(
+            "expected text constraints and linear-scale continuous columns "
+            "for hit-and-run, got a callable or unsupported space"
+        )
+
     effective = resolve_seed(seed)
     rng = make_generator(effective)
     size_limit = capacity(space) if space._mixed else None
     box, solver_hint = (
-        _sampling_box(constraint)
-        if size_limit is None and isinstance(constraint, ConstraintExpression)
+        _sampling_box(expression)
+        if not direct and size_limit is None and expression is not None
         else (None, "")
     )
     budget = (
@@ -207,12 +225,14 @@ def feasible_candidates(
     used: list[int] = []
     seen: set[tuple[float, ...]] = set()
     engine = (
-        qmc.Sobol(space.n_dim, scramble=True, rng=rng) if size_limit is None else None
+        qmc.Sobol(space.n_dim, scramble=True, rng=rng)
+        if not direct and size_limit is None
+        else None
     )
     collected = 0
     evaluated = accepted = 0
     chunks = []
-    while evaluated < budget:
+    while not direct and evaluated < budget:
         # Decompose an arbitrary remaining budget into powers of two.
         remaining = budget - evaluated
         size = 1 << min(10, remaining.bit_length() - 1)
@@ -248,6 +268,33 @@ def feasible_candidates(
                 return FeasibleCandidates(
                     np.concatenate(chunks), space, effective, evaluated, accepted, text
                 )
+    rejection_accepted = accepted
+    if supported and config.sampler != "rejection":
+        assert expression is not None
+        draws = _batches(expression, rng, budget)
+        try:
+            first = next(draws)
+        except ValueError as exc:
+            if direct:
+                raise
+            solver_hint = solver_hint or f" Hit-and-run initialization failed: {exc}."
+        else:
+            for batch in chain((first,), draws):
+                passed = batch[expression(batch)]
+                evaluated += len(batch)
+                accepted += len(passed)
+                chunks.append(passed[: target - collected])
+                collected += len(passed)
+                if collected >= target:
+                    return FeasibleCandidates(
+                        np.concatenate(chunks),
+                        space,
+                        effective,
+                        evaluated,
+                        accepted,
+                        text,
+                        "hit-and-run" if direct else "both",
+                    )
     # The solver's verdict can be numerical noise; never suggest that the
     # linear lines have no solution once any candidate satisfied them.
     if accepted:
@@ -268,8 +315,15 @@ def feasible_candidates(
             f"accepted {accepted}, unique {collected}: "
             f"evaluation budget exhausted{suffix}"
         )
+    summary = f"expected {target} feasible points, "
+    if evaluated > budget:
+        summary = (
+            f"Rejection {summary}got {rejection_accepted} from {budget} candidates. "
+            f"Hit-and-run accepted {accepted - rejection_accepted} of "
+            f"{evaluated - budget}. Overall, "
+        )
     raise ValueError(
-        f"expected {target} feasible points, got {accepted} from {evaluated} "
+        f"{summary}got {accepted} from {evaluated} "
         f"candidates "
         f"(feasible fraction {accepted / evaluated:.6g}). Increase max_candidates, "
         f"reduce n_feasible or relax the constraint.{solver_hint}"

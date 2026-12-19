@@ -29,14 +29,17 @@ msgstr "点の数を減らすか、パラメータの範囲や水準のリスト
 msgid "Why did constraint generation fail with too few feasible candidates?"
 msgstr "制約付きの生成で候補点が足りずエラーになるのはなぜですか？"
 
-msgid "When generating points inside a constrained region, ``optiseed`` tests candidates up to a limit (``max_candidates``, default ``2**20``) until it collects the requested candidate pool. If only a small part of the search space satisfies your constraints, it can reach that limit before collecting enough points."
-msgstr "制約を満たす範囲に点を生成するとき、 ``optiseed`` は指定された候補プールが集まるまで、上限（ ``max_candidates`` 、デフォルトは ``2**20`` ）に達するまで候補点を試します。探索空間のうち制約を満たす範囲がごく狭い場合、必要な数が集まる前に上限に達することがあります。"
+msgid "When generating points inside a constrained region, ``optiseed`` tests candidates up to a limit (``max_candidates``, default ``2**20``) until it collects the requested candidate pool. When the ``\"auto\"`` sampling method switches to ``\"hit-and-run\"``, each of the two methods has this limit, so up to twice as many points may be tested. If only a small part of the search space satisfies your constraints, it can reach that limit before collecting enough points."
+msgstr "制約を満たす範囲に点を生成するとき、 ``optiseed`` は指定された候補プールが集まるまで、上限（ ``max_candidates`` 、デフォルトは ``2**20`` ）に達するまで候補点を試します。サンプリング方法 ``\"auto\"`` が ``\"hit-and-run\"`` に切り替わった場合は、2 つの方法がそれぞれこの上限まで試すため、合計で最大 2 倍の点を試すことがあります。探索空間のうち制約を満たす範囲がごく狭い場合、必要な数が集まる前に上限に達することがあります。"
 
 msgid "Try one or more of the following:"
 msgstr "次のいずれかを試してください。"
 
-msgid "**Use linear inequalities where possible:** for text constraints, ``optiseed`` automatically narrows the search range of continuous parameters using linear inequality lines."
-msgstr "**可能な範囲で線形不等式を使う:** 制約式では、 ``optiseed`` が線形不等式の行を使って連続値パラメータの探索範囲を自動で狭めます。"
+msgid "**Use linear inequalities where possible:** for text constraints, ``optiseed`` automatically narrows the search range of continuous parameters using linear inequality lines. When every parameter is linear-scale continuous (``continuous`` in the GUI, not ``continuous-log``), the default ``\"auto\"`` sampling method also switches to ``\"hit-and-run\"`` if testing random points runs out of budget."
+msgstr "**可能な範囲で線形不等式を使う:** 制約式では、 ``optiseed`` が線形不等式の行を使って連続値パラメータの探索範囲を自動で狭めます。すべてのパラメータが線形スケールの連続値（GUI では ``continuous-log`` ではなく ``continuous`` ）の場合、デフォルトの ``\"auto\"`` サンプリング方法は、ランダムな点を試す方法で上限を使い切ると ``\"hit-and-run\"`` に切り替わります。"
+
+msgid "**Check the sampling method:** if you chose ``\"rejection\"`` (**Test random points (rejection)** in the GUI), switch back to ``\"auto\"`` (**Automatic**) or try ``\"hit-and-run\"`` (**Walk inside the constraints (hit-and-run)**) when every parameter is linear-scale continuous and the region is narrow."
+msgstr "**サンプリング方法を確認する:** ``\"rejection\"`` （GUI では **ランダムな点を試す（rejection）** ）を選んでいる場合は、 ``\"auto\"`` （ **自動** ）に戻すか、すべてのパラメータが線形スケールの連続値で制約を満たす範囲が狭いときは ``\"hit-and-run\"`` （ **制約の内側を移動する（hit-and-run）** ）を試してください。"
 
 msgid "**Raise the limit:** in Python, pass ``config=optiseed.FeasibleConfig(max_candidates=...)``; in the GUI **Constraints & Select** tab, open **Search limit** and increase **Maximum points to test**."
 msgstr "**上限を上げる:** Python では ``config=optiseed.FeasibleConfig(max_candidates=...)`` を渡し、GUI の **制約・候補から選択** タブでは **探索の上限** を開いて **試す点の最大数** を増やします。"

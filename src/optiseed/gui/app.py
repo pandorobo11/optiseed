@@ -123,6 +123,19 @@ SOURCE_LABELS: Mapping[str, str] = {
     candidates.GENERATE: "select.source.generate",
     candidates.UPLOAD: "select.source.upload",
 }
+# Message keys of the sampling methods of a generated pool (candidates.SAMPLERS)
+# and of the pool caption by the methods that produced it
+# (FeasibleCandidates.sampler).
+SAMPLER_LABELS: Mapping[str, str] = {
+    "auto": "select.sampler.auto",
+    "rejection": "select.sampler.rejection",
+    "hit-and-run": "select.sampler.hit-and-run",
+}
+POOL_CAPTION_KEYS: Mapping[str, str] = {
+    "rejection": "select.pool.rejection",
+    "hit-and-run": "select.pool.hit-and-run",
+    "both": "select.pool.both",
+}
 FOCUS_LABELS: Mapping[str, str] = {
     "All metrics": "compare.focus.all",
     "Coverage": "compare.focus.coverage",
@@ -135,6 +148,7 @@ FOCUS_LABELS: Mapping[str, str] = {
 OPTION_LABELS: Mapping[str, Mapping[str, str]] = {
     "plot coordinates": COORDINATE_LABELS,
     "candidate source": SOURCE_LABELS,
+    "sampling method": SAMPLER_LABELS,
     "comparison focus": FOCUS_LABELS,
 }
 
@@ -776,6 +790,7 @@ def _select_tab(inputs: SharedInputs) -> None:
     )
     ratio = candidates.DEFAULT_CANDIDATE_RATIO
     max_candidates = candidates.DEFAULT_MAX_CANDIDATES
+    sampler: str = candidates.DEFAULT_SAMPLER
     if generate:
         ratio = int(
             st.number_input(
@@ -798,6 +813,15 @@ def _select_tab(inputs: SharedInputs) -> None:
                     step=1,
                     key="select:max_candidates",
                     help=t("select.max_candidates.help"),
+                )
+            )
+            sampler = str(
+                st.radio(
+                    t("select.sampler"),
+                    candidates.SAMPLERS,
+                    format_func=_labels(SAMPLER_LABELS, "select:sampler"),
+                    key="select:sampler",
+                    help=t("select.sampler.help"),
                 )
             )
     criterion = st.selectbox(
@@ -830,6 +854,7 @@ def _select_tab(inputs: SharedInputs) -> None:
                     ratio=ratio,
                     seed_text=inputs.seed_text,
                     max_candidates=max_candidates,
+                    sampler=sampler,
                 )
                 if generate
                 else None
@@ -2041,7 +2066,7 @@ def _show_selection(result: selection.SelectResult) -> None:
         else:
             st.caption(
                 t(
-                    "select.pool.constrained",
+                    POOL_CAPTION_KEYS[pool.sampler],
                     n=pool.points.shape[0],
                     n_accepted=f"{pool.n_accepted:,}",
                     n_evaluated=f"{pool.n_evaluated:,}",

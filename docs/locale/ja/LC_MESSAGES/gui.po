@@ -236,8 +236,8 @@ msgstr "``temperature + 10 * pressure <= 100`` 内で生成した 150 個の候�
 msgid "Choose a candidate source under **Candidates**:"
 msgstr "**候補点** で候補点の供給元を選択します。"
 
-msgid "**Generate in the space** (default): generates a pool of feasible candidates in the sidebar space using the sidebar seed. Adjust **Candidates per selected point** (default ``10``), or open **Search limit** to raise **Maximum points to test** if only a small part of the space satisfies your constraints (see :doc:`faq` if generation runs out of budget or exhausts a finite space)."
-msgstr "**探索空間内に生成** （デフォルト）: サイドバーの探索空間とシードを使って、制約を満たす候補プールを生成します。 **選択する点 1 つあたりの候補点の数** （デフォルト ``10`` ）を調整でき、制約を満たす範囲が狭い場合は **探索の上限** を開いて **試す点の最大数** を増やせます（上限に達した場合や有限空間を使い切った場合の対処法は :doc:`faq` を参照）。"
+msgid "**Generate in the space** (default): generates a pool of feasible candidates in the sidebar space using the sidebar seed. Adjust **Candidates per selected point** (default ``10``), or open **Search limit** to raise **Maximum points to test** or choose the **Sampling method** (**Automatic** by default, **Test random points (rejection)**, or **Walk inside the constraints (hit-and-run)**; used only when constraints are entered). **Walk inside the constraints (hit-and-run)** and the **Automatic** fallback require every parameter to be ``continuous`` (linear scale): ``continuous-log`` and other kinds are not supported, and **Automatic** then only tests random points. With **Automatic**, each method may test up to **Maximum points to test** candidates (see :doc:`constraints` and :doc:`faq`)."
+msgstr "**探索空間内に生成** （デフォルト）: サイドバーの探索空間とシードを使って、制約を満たす候補プールを生成します。 **選択する点 1 つあたりの候補点の数** （デフォルト ``10`` ）を調整でき、 **探索の上限** を開くと **試す点の最大数** を増やしたり、 **サンプリング方法** （デフォルトは **自動** 。ほかに **ランダムな点を試す（rejection）** 、 **制約の内側を移動する（hit-and-run）** 。制約がある場合にだけ使います）を選んだりできます。 **制約の内側を移動する（hit-and-run）** および **自動** の切り替えを使うには、すべてのパラメータが ``continuous`` （線形スケール）である必要があります。 ``continuous-log`` などほかの種類には対応しておらず、その場合 **自動** はランダムな点を試すだけです。 **自動** では、2 つの方法がそれぞれ **試す点の最大数** まで点を試すことがあります（ :doc:`constraints` と :doc:`faq` を参照）。"
 
 msgid "**Upload CSV or JSON**: upload candidates with **Load candidates (CSV) or result (JSON)** from a points CSV or saved design JSON. Rows are numbered from ``0`` in file order."
 msgstr "**CSV または JSON をアップロード**: **候補点（CSV）または結果（JSON）を読み込む** から、点データ（CSV）または保存済みの結果（JSON）をアップロードします。各行にはファイル順に ``0`` 始まりの番号が付きます。"
@@ -251,8 +251,8 @@ msgstr "必要に応じて **既存の点** （任意）を入力またはアッ
 msgid "Set **Number of points to select**, pick a **Criterion** (``maximin`` or ``maxpro``), and press **Select**."
 msgstr "**選択する点の数** を設定し、 **基準** （ ``maximin`` または ``maxpro`` ）を選んで **選択** を押します。"
 
-msgid "A summary line (including the pool seed when candidates were generated, and the feasible fraction among tested candidates when constraints were also given; see :doc:`constraints`) and the table of selected points in selection order with each point's 0-based ``index``."
-msgstr "結果の概要（候補点を生成した場合は候補プールのシード、さらに制約を指定した場合は試した候補点のうち制約を満たした割合を含みます。 :doc:`constraints` を参照）と、選択した順に並び 0 始まりの ``index`` が付いた選択した点の表。"
+msgid "A summary line (including the pool seed when candidates were generated, and when constraints were given, the sampling method(s) that produced the pool and the feasible fraction among all tested candidates; see :doc:`constraints`) and the table of selected points in selection order with each point's 0-based ``index``."
+msgstr "結果の概要（候補点を生成した場合は候補プールのシード、さらに制約を指定した場合は候補プールを生成したサンプリング方法と試したすべての候補点のうち制約を満たした割合を含みます。 :doc:`constraints` を参照）と、選択した順に並び 0 始まりの ``index`` が付いた選択した点の表。"
 
 msgid "**Distribution**: scatter plots with selected points as red circles (and existing points as hollow blue squares, if any) over unselected candidates as faint gray dots, plus nearest-neighbor distances when there are at least two existing and selected points in total."
 msgstr "**分布**: 未選択の候補点を薄い灰色の点として背景に置き、選択した点を赤い丸（既存の点がある場合は白抜きの青い四角）で重ねた散布図と、既存の点と選択した点が合わせて 2 点以上ある場合は最も近い点までの距離のヒストグラム。"

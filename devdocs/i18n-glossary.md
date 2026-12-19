@@ -70,7 +70,7 @@ documentation and GUI text:
 - **Config field names and literal option values**: `scramble`, `optimization`
   (`"random-cd"`, `None`), `candidate_ratio`, `candidates_per_point`,
   `swap_iterations`, `continuous`, `max_iterations`, `criterion`,
-  `max_candidates`.
+  `max_candidates`, `sampler` (`"auto"`, `"rejection"`, `"hit-and-run"`).
 - **Metric and report field names**: `n_samples`, `n_dim`,
   `centered_discrepancy`, `min_distance`, `covering_radius`,
   `projection_2d_min_distance`, `maxpro_criterion`.
@@ -202,6 +202,7 @@ forms are shown and clarified in the **Notes** column.
 | --- | --- | --- | --- |
 | Search limit | 探索の上限 | GUI | Constraints & Select tab expander/section (replaces `Generation budget` / `生成の上限`). |
 | Maximum points to test | 試す点の最大数 | GUI | Constraints & Select tab input for `FeasibleConfig.max_candidates` (replaces `Maximum points evaluated` / `評価する点の最大数`). |
+| Sampling method | サンプリング方法 | GUI | Constraints & Select tab choice for `FeasibleConfig.sampler`. Options: `Automatic` / `自動`, `Test random points (rejection)` / `ランダムな点を試す（rejection）`, `Walk inside the constraints (hit-and-run)` / `制約の内側を移動する（hit-and-run）`; the identifiers `rejection` and `hit-and-run` stay English. |
 
 ### Technical terms (methods pages and `devdocs/` only)
 

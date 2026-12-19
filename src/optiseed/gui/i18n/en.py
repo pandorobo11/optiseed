@@ -476,7 +476,22 @@ MESSAGES: Final[dict[str, str]] = {
     "select.max_candidates": "Maximum points to test",
     "select.max_candidates.help": (
         "Maximum number of candidate points tested before giving up. Increase "
-        "this if only a small part of the space satisfies your constraints."
+        "this if only a small part of the space satisfies your constraints. "
+        "With the automatic sampling method, each of the two methods may test "
+        "up to this many points."
+    ),
+    "select.sampler": "Sampling method",
+    "select.sampler.auto": "Automatic",
+    "select.sampler.rejection": "Test random points (rejection)",
+    "select.sampler.hit-and-run": "Walk inside the constraints (hit-and-run)",
+    "select.sampler.help": (
+        "Used only with constraints. **Automatic** tests random points first "
+        "and, if too few pass, switches to a chain of points that walks inside "
+        "the linear constraints. **Test random points** never switches. "
+        "**Walk inside the constraints** always uses the chain. The chain "
+        "needs every parameter to be `continuous` (linear scale): "
+        "`continuous-log` and other kinds are not supported, and "
+        "**Automatic** then only tests random points."
     ),
     "select.criterion": "Criterion",
     "select.criterion.maximin": (
@@ -507,9 +522,20 @@ MESSAGES: Final[dict[str, str]] = {
     "select.subheader.uploaded": "candidates",
     "select.subheader.existing": ", {n_existing} existing point(s) taken into account",
     "select.pool.full": ("Generated {n} candidates in the full space (seed {seed})."),
-    "select.pool.constrained": (
-        "Generated {n} candidates ({n_accepted} of {n_evaluated} tested points "
-        "feasible, {percent}%; seed {seed})."
+    "select.pool.rejection": (
+        "Generated {n} candidates by testing random points ({n_accepted} of "
+        "{n_evaluated} tested points feasible, {percent}%; seed {seed})."
+    ),
+    "select.pool.hit-and-run": (
+        "Generated {n} candidates by walking inside the constraints "
+        "(hit-and-run; {n_accepted} of {n_evaluated} tested points feasible, "
+        "{percent}%; seed {seed})."
+    ),
+    "select.pool.both": (
+        "Generated {n} candidates by testing random points and, as too few "
+        "passed, walking inside the constraints (hit-and-run; {n_accepted} of "
+        "{n_evaluated} tested points feasible across both methods, {percent}%; "
+        "seed {seed})."
     ),
     "select.rows.pool": (
         "Rows in selection order; index is the 0-based row number of each "

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -21,8 +22,12 @@ class FeasibleConfig:
     Parameters
     ----------
     max_candidates : int, optional
-        Maximum number of candidates to test, from 1 up to ``2**30``.
-        Defaults to ``2**20``.
+        Maximum candidates tested per sampler, from 1 up to ``2**30``.
+        Defaults to ``2**20``. Automatic fallback can test twice this many.
+    sampler : {"auto", "rejection", "hit-and-run"}, optional
+        By default try rejection first, then fill any shortfall with a fresh
+        budget for hit-and-run on linear-scale continuous spaces with text
+        constraints. Internal chain transitions are not candidate tests.
 
     Examples
     --------
@@ -31,8 +36,18 @@ class FeasibleConfig:
     """
 
     max_candidates: int = 2**20
+    sampler: Literal["auto", "rejection", "hit-and-run"] = "auto"
 
     def __post_init__(self) -> None:
+        if not isinstance(self.sampler, str) or self.sampler not in (
+            "auto",
+            "rejection",
+            "hit-and-run",
+        ):
+            raise ValueError(
+                "expected sampler 'auto', 'rejection' or 'hit-and-run', "
+                f"got {self.sampler!r}"
+            )
         limit = validate_positive_int(self.max_candidates, "max_candidates")
         if limit > 2**30:
             raise ValueError(f"expected max_candidates <= 2**30, got {limit}")
@@ -51,7 +66,7 @@ class FeasibleCandidates:
     space : Space
         Search space.
     seed : int
-        Effective seed for Sobol' scrambling, level mapping or finite draws.
+        Effective seed for all sampling phases.
     n_evaluated : int
         Candidates tested, including the complete final batch, drawn in
         a tightened box when linear constraints allow it.
@@ -60,6 +75,9 @@ class FeasibleCandidates:
     constraint_text : str or None
         Original constraint expression, or ``None`` if a Python callable was
         passed.
+    sampler : {"rejection", "hit-and-run", "both"}, optional
+        Methods used to test candidates, including unsuccessful rejection
+        before fallback. Counts aggregate all phases.
 
     Examples
     --------
@@ -75,10 +93,20 @@ class FeasibleCandidates:
     n_evaluated: int
     n_accepted: int
     constraint_text: str | None
+    sampler: Literal["rejection", "hit-and-run", "both"] = "rejection"
 
     def __post_init__(self) -> None:
         if not isinstance(self.space, Space):
             raise ValueError(f"expected Space, got {type(self.space).__name__}")
+        if not isinstance(self.sampler, str) or self.sampler not in (
+            "rejection",
+            "hit-and-run",
+            "both",
+        ):
+            raise ValueError(
+                "expected sampler 'rejection', 'hit-and-run' or 'both', "
+                f"got {self.sampler!r}"
+            )
         points = self.space._validate_points(self.points)
         evaluated = validate_positive_int(self.n_evaluated, "n_evaluated")
         accepted = validate_positive_int(self.n_accepted, "n_accepted")
@@ -106,7 +134,7 @@ class FeasibleCandidates:
         Returns
         -------
         float
-            ``n_accepted / n_evaluated`` in the actual sampling box, which
-            linear constraints may have tightened within the declared bounds.
+            ``n_accepted / n_evaluated`` across all tested batches.
+            This ratio need not estimate a volume fraction.
         """
         return self.n_accepted / self.n_evaluated

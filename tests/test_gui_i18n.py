@@ -170,6 +170,7 @@ def test_language_names() -> None:
 EXPECTED_OPTION_IDS: dict[str, tuple[str, ...]] = {
     "plot coordinates": ("real", "unit-cube"),
     "candidate source": ("generate", "upload"),
+    "sampling method": ("auto", "rejection", "hit-and-run"),
     "comparison focus": ("All metrics", "Coverage", "Projection", "Uniformity"),
 }
 
@@ -214,9 +215,13 @@ def test_option_label_mappings_cover_their_widgets() -> None:
     assert list(app.OPTION_LABELS.values()) == [
         app.COORDINATE_LABELS,
         app.SOURCE_LABELS,
+        app.SAMPLER_LABELS,
         app.FOCUS_LABELS,
     ]
     assert tuple(app.SOURCE_LABELS) == candidates.SOURCES
+    assert tuple(app.SAMPLER_LABELS) == candidates.SAMPLERS
+    # Every sampler that FeasibleCandidates records has a pool caption.
+    assert set(app.POOL_CAPTION_KEYS) == {"rejection", "hit-and-run", "both"}
     assert tuple(app.FOCUS_LABELS) == tuple(comparison.FOCUS_METRICS)
 
 

@@ -6,10 +6,10 @@ from collections.abc import Iterator
 
 import numpy as np
 import numpy.typing as npt
-from scipy.optimize import linprog
 
 from optiseed.core.constraint import ConstraintExpression
 from optiseed.core.space import Continuous, Space
+from optiseed.strategies._linprog import linprog
 
 type _Array = npt.NDArray[np.float64]
 

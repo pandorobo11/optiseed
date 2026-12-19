@@ -26,13 +26,14 @@ def linprog(*args: Any, **kwargs: Any) -> Any:
     """
     global _tasks
     with _lock:
-        if _tasks is None:
-            _tasks = SimpleQueue()
+        tasks = _tasks
+        if tasks is None:
+            tasks = SimpleQueue()
             # A daemon is not joined, so its pool is not stopped at exit either.
             threading.Thread(
-                target=_serve, args=(_tasks,), name="optiseed-linprog", daemon=True
+                target=_serve, args=(tasks,), name="optiseed-linprog", daemon=True
             ).start()
-        tasks = _tasks
+            _tasks = tasks  # Only once a thread serves it.
     future: Future[Any] = Future()
     tasks.put((future, args, kwargs))
     return future.result()

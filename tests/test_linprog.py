@@ -27,7 +27,11 @@ def test_short_lived_threads_share_one_solver_thread(
 
     monkeypatch.setattr(optimize, "linprog", record)
     texts = ("x0+x1<=0.5", "x0+x1==1")  # The box and the hit-and-run center.
-    expected = [api.feasible_candidates(SPACE, t, 16, seed=0).points for t in texts]
+    expected = []
+    for text in texts:
+        solvers.clear()
+        expected.append(api.feasible_candidates(SPACE, text, 16, seed=0).points)
+        assert len(solvers) == 1, text
     pools: dict[int, list[Any]] = {}
 
     def generate(key: int) -> None:
@@ -54,6 +58,19 @@ def test_short_lived_threads_share_one_solver_thread(
 def test_solver_errors_reach_the_caller() -> None:
     with pytest.raises(ValueError, match="Invalid input"):
         _linprog.linprog([1.0], A_ub=[[1.0, 2.0]], b_ub=[1.0])
+    assert _linprog.linprog([1.0], bounds=(0, 1), method="highs").success
+
+
+def test_failed_thread_start_can_be_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(thread: threading.Thread) -> None:
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(_linprog, "_tasks", None)
+    with monkeypatch.context() as patch:
+        patch.setattr(threading.Thread, "start", fail)
+        with pytest.raises(RuntimeError, match="can't start"):
+            _linprog.linprog([1.0], bounds=(0, 1), method="highs")
+    assert _linprog._tasks is None
     assert _linprog.linprog([1.0], bounds=(0, 1), method="highs").success
 
 

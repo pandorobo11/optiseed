@@ -79,7 +79,10 @@ SYNTAX_HELP: Final[str] = (
     "`x[1]`, ... . Operators: `+`, `-`, `*`, `/`, `**`, `<`, `<=`, `>`, "
     "`>=` (chains like `0 <= a - b <= 3`), `and`, `or`, `not`, `()`. "
     "Functions: `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `min`, "
-    "`max`; constants `pi`, `e`; `#` for comments."
+    "`max`; constants `pi`, `e`; `#` for comments. A linear equality "
+    "between numeric parameters, e.g. `a + b + c == 1`, needs its own line "
+    "and is met within a tiny tolerance. For a wider tolerance, write "
+    "`0.999 <= a + b + c <= 1.001`."
 )
 """Short description of the constraint syntax, shown as the text area's help."""
 

@@ -59,9 +59,10 @@ Region = Literal["space", "constraint", "candidates", "pool"]
 ``"constraint"``: the part of the space satisfying the constraint of a
 generated pool; ``"candidates"``: the uploaded candidates that pass the
 constraint (the finite set of points that could be chosen); ``"pool"``: the
-generated candidates, when the constrained region is too small for the fixed
-probe points of :func:`optiseed.api.evaluate_points` (none of them satisfies
-the constraint).
+generated candidates, when :func:`optiseed.api.evaluate_points` cannot
+evaluate the constrained region: none of its fixed probe points satisfies the
+constraint, or the constraint has a linear equality that involves a continuous
+parameter, which leaves practically no volume.
 """
 
 
@@ -502,8 +503,9 @@ def _evaluate(
 ) -> _Evaluation:
     """Evaluate the combined points over the region the selection chose from.
 
-    The evaluation never discards the selection: when the fixed probe points
-    find no feasible point of a generated pool's constraint, the covering
+    The evaluation never discards the selection: when the library rejects a
+    generated pool's constraint (no fixed probe point satisfies it, or it has
+    a linear equality that involves a continuous parameter), the covering
     radius is measured over the generated candidates (which all satisfy the
     constraint) instead, and any other failure leaves the report out.
     """
@@ -523,7 +525,7 @@ def _evaluate(
             )
             return _Evaluation(report, "constraint")
         except ValueError:
-            # Too small a region for the fixed probe stream.
+            # No feasible probe point, or an equality of continuous parameters.
             region, reference = "pool", points
         n_infeasible = int(np.count_nonzero(~constraint(combined)))
     try:
@@ -545,9 +547,11 @@ def run_select(request: SelectRequest, *, cached_pool: object = None) -> SelectR
     covering radius is exact over them), and a pool without a constraint
     over the whole space. Only the whole-space evaluation has a centered
     discrepancy. If the constrained region is too small for the fixed probe
-    points (none satisfies the constraint), the pool's evaluation uses
-    ``reference_points`` set to the generated candidates (region
-    ``"pool"``). A failed evaluation never discards the selection: the
+    points (none satisfies the constraint), or the constraint has a linear
+    equality that involves a continuous parameter (the region then has
+    practically no volume), the pool's evaluation uses ``reference_points``
+    set to the generated candidates (region ``"pool"``). A failed evaluation
+    never discards the selection: the
     result then has no report and keeps the error message.
 
     Parameters

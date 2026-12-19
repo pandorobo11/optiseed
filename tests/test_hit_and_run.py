@@ -17,17 +17,6 @@ SEEDS = (0, 1, 2, 3, 42, 1729)
 WALK = api.FeasibleConfig(sampler="hit-and-run")
 
 
-@pytest.mark.parametrize("sampler", ["auto", "rejection", "hit-and-run"])
-def test_numeric_equality_is_rejected_by_parser(
-    sampler: Literal["auto", "rejection", "hit-and-run"],
-) -> None:
-    # As on main, == is reserved for nominal columns and literals.
-    with pytest.raises(ValueError, match="expected a nominal column and literal"):
-        api.feasible_candidates(
-            UNIT, "x0 + x1 == 1", 1, config=api.FeasibleConfig(16, sampler)
-        )
-
-
 @pytest.mark.parametrize("d", [2, 3])
 def test_beta_marginals(d: int) -> None:
     space = api.Space(np.array([[0, 1]] * d))

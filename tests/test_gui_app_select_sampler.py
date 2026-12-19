@@ -396,7 +396,11 @@ def test_sampler_help_names_linear_scale() -> None:
         "**Walk inside the constraints** always uses the chain. The chain "
         "needs every parameter to be `continuous` (linear scale): "
         "`continuous-log` and other kinds are not supported, and "
-        "**Automatic** then only tests random points."
+        "**Automatic** then only tests random points. A linear equality that "
+        "involves a `continuous` or `continuous-log` parameter always needs "
+        "the chain, so every parameter must be `continuous`: **Automatic** "
+        "then uses the chain from the start, and **Test random points** gives "
+        "an error."
     )
     help_text = _app(language="ja").radio(key="select:sampler").help
     assert (

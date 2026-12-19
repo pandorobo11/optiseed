@@ -7,6 +7,17 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Added
 
+- Write affine numeric equalities such as `a + b + c == 1` on separate
+  constraint lines. The predicate allows a residual of 1e-6 times the
+  largest column range weighted by its absolute coefficient sum before
+  cancellation, or roundoff only without continuous columns. Continuous
+  equalities require linear-scale continuous spaces and use hit-and-run
+  directly with a narrower 1e-9 band. Evaluate them with
+  `reference_points`. Integer and discrete equalities support
+  rejection and constrained evaluation. Existing fixed-seed pools are unchanged.
+  GUI: the Constraints & Select tab explains these equalities in its help.
+  Docs: document numeric linear equalities, tolerances, sampling rules, and
+  evaluation with `reference_points` in English and Japanese.
 - `evaluate` and `evaluate_points` accept `constraint` to measure coverage
   within a feasible region and report the number of infeasible rows and the
   feasible fraction. Pass `reference_points` for exact coverage of a finite
@@ -24,7 +35,7 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - `feasible_candidates` supports hit-and-run on linear-scale continuous spaces
   for linear inequalities. Relative to the tightened rejection sampler below,
   fixed-seed pools are unchanged whenever rejection collects enough points.
-  The default `auto` switches to hit-and-run only after rejection exhausts its
+  For inequalities, `auto` switches to hit-and-run only after rejection exhausts its
   budget. Each phase may test up to `max_candidates` points. The result records
   the samplers used and counts all tested candidates across phases.
   Hit-and-run rescales the region using a log barrier and starts chains

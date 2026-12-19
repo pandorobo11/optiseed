@@ -23,23 +23,29 @@ When generating points inside a constrained region, ``optiseed`` tests
 candidates up to a limit (``max_candidates``, default ``2**20``) until it
 collects the requested candidate pool. When the ``"auto"`` sampling method
 switches to ``"hit-and-run"``, each of the two methods has this limit, so up to
-twice as many points may be tested. If only a small part of the search space
+twice as many points may be tested (for a linear equality involving a
+continuous parameter, ``"auto"`` goes straight to ``"hit-and-run"`` and only
+one limit applies). If only a small part of the search space
 satisfies your constraints, it can reach that limit before collecting enough
 points.
 
 Try one or more of the following:
 
-- **Use linear inequalities where possible:** for text
+- **Use linear inequalities and equalities where possible:** for text
   constraints, ``optiseed`` automatically narrows the search range of
   continuous parameters using linear inequality lines. When every parameter is
   linear-scale continuous (``continuous`` in the GUI, not ``continuous-log``),
-  the default ``"auto"`` sampling method also switches to ``"hit-and-run"`` if
-  testing random points runs out of budget.
+  the default ``"auto"`` sampling method switches to ``"hit-and-run"`` if
+  testing random points runs out of budget, and goes straight to
+  ``"hit-and-run"`` for a linear equality between numeric parameters (such as
+  ``a + b + c == 1`` on its own line).
 - **Check the sampling method:** if you chose ``"rejection"``
   (**Test random points (rejection)** in the GUI), switch back to ``"auto"``
   (**Automatic**) or try ``"hit-and-run"`` (**Walk inside the constraints
   (hit-and-run)**) when every parameter is linear-scale continuous and the
-  region is narrow.
+  region is narrow. A linear equality involving a continuous parameter cannot
+  use ``"rejection"`` and always requires ``"auto"`` or ``"hit-and-run"`` in an
+  all-``continuous`` (linear-scale) space.
 - **Raise the limit:** in Python, pass
   ``config=optiseed.FeasibleConfig(max_candidates=...)``; in the GUI
   **Constraints & Select** tab, open **Search limit** and increase **Maximum

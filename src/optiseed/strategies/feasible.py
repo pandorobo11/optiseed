@@ -140,6 +140,10 @@ def feasible_candidates(
 
     On linear-scale continuous spaces with parsed constraints, automatic
     sampling keeps the rejection prefix and fills any shortfall by hit-and-run.
+    A nonzero continuous coefficient in a numeric equality requires direct
+    hit-and-run on such a space. The walk uses a band of relative half-width
+    1e-9 instead of the predicate's 1e-6 (see
+    :func:`~optiseed.api.parse_constraint`).
     In dimension ``d``, the log barrier near its minimum sets the scale of
     the walk. Up to 64 chains start at random interior points, discard
     ``10*d**2`` transitions and take every ``4*d``-th state thereafter.
@@ -203,6 +207,18 @@ def feasible_candidates(
     expression = constraint if isinstance(constraint, ConstraintExpression) else None
     direct = config.sampler == "hit-and-run"
     supported = expression is not None and _supported(space)
+    if expression is not None and expression._continuous_equality:
+        if not supported or config.sampler == "rejection":
+            raise ValueError(
+                "expected linear-scale Continuous parameters and sampler 'auto' or "
+                "'hit-and-run' for an equality of continuous columns, got "
+                + (
+                    f"sampler {config.sampler!r}"
+                    if supported
+                    else "a space with other parameters"
+                )
+            )
+        direct = True
     if direct and not supported:
         raise ValueError(
             "expected text constraints and linear-scale continuous columns "

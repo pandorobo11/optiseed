@@ -524,6 +524,14 @@ def test_upload_with_invalid_bounds_is_read_once_they_are_valid() -> None:
     assert design == api.augment([[1.5, 120.5]], N_NEW, SPACE, "maxpro", seed=7)
 
 
+def test_gfp_can_be_chosen() -> None:
+    app = _app()
+    _upload(app, "points.csv", CSV)
+    app.selectbox(key="augment:method").set_value("gfp").run()
+    design = _augment(app)
+    assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=7)
+
+
 def test_only_augment_methods_are_offered() -> None:
     app = _app()
     assert app.selectbox(key="augment:method").options == api.list_augment_methods()

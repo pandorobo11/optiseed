@@ -68,8 +68,8 @@ msgstr "``\"maxpro\"`` （デフォルト）"
 msgid "Keeps points spread out across every subset of parameters, picking at each step the candidate that best improves the **MaxPro criterion** (see :doc:`methods/maxpro` and :doc:`methods/metrics`). Grids and candidate lists with repeated coordinate values are handled automatically."
 msgstr "どのパラメータの組み合わせで見ても点が広がるように、各ステップで **MaxPro 基準** （ :doc:`methods/maxpro` および :doc:`methods/metrics` を参照）を最も良くする候補点を選びます。同じ座標値が繰り返される格子や候補リストも自動で扱われます。"
 
-msgid "The default suits problems where only some of the parameters may matter. Its points sit closer together in the full space than those of ``\"maximin\"``, so choose ``\"maximin\"`` when even spacing matters most, for example with only two parameters that both matter."
-msgstr "デフォルトは、一部のパラメータだけが結果に影響するかもしれない問題に向いています。全次元で見た点どうしの間隔は ``\"maximin\"`` より狭くなるため、間隔を均等にすることを最も重視する場合は ``\"maximin\"`` を選んでください。たとえば、パラメータが 2 つだけで、どちらも重要な場合です。"
+msgid "The default suits problems where only some of the parameters may matter. Its points tend to sit closer together in the full space than those of ``\"maximin\"``, so choose ``\"maximin\"`` when even spacing matters most, for example with only two parameters that both matter."
+msgstr "デフォルトは、一部のパラメータだけが結果に影響するかもしれない問題に向いています。全次元で見た点どうしの間隔は ``\"maximin\"`` より狭くなる傾向があるため、間隔を均等にすることを最も重視する場合は ``\"maximin\"`` を選んでください。たとえば、パラメータが 2 つだけで、どちらも重要な場合です。"
 
 msgid "Determinism and duplicates"
 msgstr "決定性と重複の扱い"

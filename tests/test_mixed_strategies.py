@@ -373,7 +373,8 @@ def test_maximin_avoids_numeric_coincidence_across_levels() -> None:
     # The other level at x = 0 is farther in the full distance (1 vs 0.25),
     # but it repeats an existing numeric coordinate.
     pool = [[0.0, 1], [0.5, 0]]
-    chosen = api.select(pool, 1, space=space, existing=existing)
+    config = api.SelectConfig("maximin")
+    chosen = api.select(pool, 1, space=space, existing=existing, config=config)
     assert chosen.indices.tolist() == [1]
 
 
@@ -385,7 +386,9 @@ def test_maximin_breaks_numeric_ties_by_full_distance() -> None:
     # Both candidates repeat a numeric value; the second differs in more
     # nominal columns from its nearest existing point.
     pool = [[0, 1, 0], [1, 1, 1]]
-    assert api.select(pool, 1, space=space, existing=existing).indices.tolist() == [1]
+    config = api.SelectConfig("maximin")
+    chosen = api.select(pool, 1, space=space, existing=existing, config=config)
+    assert chosen.indices.tolist() == [1]
     # Numeric ties are unavoidable once both integers are used.
     for method in ("gfp", "best-candidate"):
         full = api.augment(existing, 6, space, method, seed=0)

@@ -88,9 +88,9 @@ different ranges count equally.
    with repeated coordinate values are handled automatically.
 
 The default suits problems where only some of the parameters may matter. Its
-points sit closer together in the full space than those of ``"maximin"``, so
-choose ``"maximin"`` when even spacing matters most, for example with only two
-parameters that both matter.
+points tend to sit closer together in the full space than those of
+``"maximin"``, so choose ``"maximin"`` when even spacing matters most, for
+example with only two parameters that both matter.
 
 .. doctest::
 

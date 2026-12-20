@@ -77,6 +77,11 @@ Choose the criterion with :class:`~optiseed.api.SelectConfig`. Both criteria
 scale parameters to 0–1 normalized coordinates first so parameters with
 different ranges count equally.
 
+``"maxpro"`` (default)
+   Keeps points spread out across every subset of parameters, picking at each
+   step the candidate that best improves the **MaxPro criterion** (see
+   :doc:`methods/maxpro` and :doc:`methods/metrics`). Grids and candidate lists
+   with repeated coordinate values are handled automatically.
 ``"maximin"``
    Spaces the points far apart: at each step, it picks the candidate farthest
    from its nearest existing or already-selected point. When numeric
@@ -84,11 +89,6 @@ different ranges count equally.
    takes the distance in the numeric parameters alone into account. This
    discourages repeating the same numeric values with a different label (see
    :ref:`choosing-mixed-spaces`).
-``"maxpro"`` (default)
-   Keeps points spread out across every subset of parameters, picking at each
-   step the candidate that best improves the **MaxPro criterion** (see
-   :doc:`methods/maxpro` and :doc:`methods/metrics`). Grids and candidate lists
-   with repeated coordinate values are handled automatically.
 
 The default suits problems where only some of the parameters may matter. Its
 points tend to sit closer together in the full space than those of

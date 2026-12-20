@@ -201,9 +201,8 @@ ones approach it.
 # tests/test_gui_runtime.py).
 _AUGMENT_CANDIDATE_RATIO: Final[int] = 100
 # The share of skipped swaps in a finite space is estimated from this many random
-# proposals, for at most this many rows (beyond that, MaxPro is slow anyway).
+# proposals.
 _SIMULATED_SWAPS: Final[int] = 20_000
-_MAX_SIMULATED_ROWS: Final[int] = 100_000
 # Mixed annealing recomputes the full criterion every max(1024, n_new) swaps
 # (optiseed.strategies._mixed_maxpro._anneal).
 _MIXED_REFRESH_SWAPS: Final[int] = 1024
@@ -273,40 +272,38 @@ def _row_ids(space: api.Space, points: npt.NDArray[np.float64]) -> Ids:
     return ids
 
 
-def _draw_ids(capacity: int, used: Ids, n: int, rng: np.random.Generator) -> Ids:
-    """Return ``n`` random combinations of a finite space that are not ``used``."""
-    if capacity <= 4 * (len(used) + n):
-        free = np.setdiff1d(np.arange(capacity), used)
-    else:
-        # At most a quarter of the combinations is taken: draw with a margin.
-        free = np.setdiff1d(rng.integers(capacity, size=4 * n + 100), used)
-    return rng.choice(free, min(n, len(free)), replace=False)
-
-
-def _scored_swap_share(
-    levels: list[int], used: Ids, n_new: int, rng: np.random.Generator
-) -> float:
+def _scored_swap_share(levels: list[int], used: Ids, n_free: int) -> float:
     """Return the share of swap proposals that are scored in a finite space.
 
     Annealing skips a proposal that exchanges equal values or would repeat a
     row. How often that happens depends on which combinations are ``used`` by
-    existing points, so the rule is applied to random proposals between random
-    new rows.
+    existing points, so the rule is applied to random pairs of unused
+    combinations. The other ``n_free - 2`` moving rows are taken to be spread
+    evenly over the unused combinations.
     """
-    new = _draw_ids(math.prod(levels), used, n_new, rng)
-    taken = np.concatenate((used, new))
-    a, b = rng.choice(new, (2, _SIMULATED_SWAPS))
-    columns = rng.integers(len(levels), size=_SIMULATED_SWAPS)
-    counts = np.array(levels)
-    strides = np.array([math.prod(levels[i + 1 :]) for i in range(len(levels))])
-    stride = strides[columns]
+    capacity = math.prod(levels)
+    # Fixed random numbers: the same input gives the same estimate.
+    rng = np.random.default_rng(0)
+    if capacity <= 4 * len(used):
+        unused = np.setdiff1d(np.arange(capacity), used)
+        a, b = rng.choice(unused, (2, _SIMULATED_SWAPS))
+    else:
+        a, b = rng.integers(capacity, size=(2, _SIMULATED_SWAPS))
+        unused_pair = ~np.isin(a, used) & ~np.isin(b, used)
+        a, b = a[unused_pair], b[unused_pair]
+    a, b = a[a != b], b[a != b]
+    columns = rng.integers(len(levels), size=len(a))
+    counts = np.array(levels)[columns]
+    stride = np.array([math.prod(levels[i + 1 :]) for i in range(len(levels))])[columns]
     # Exchanging the values of a column moves both rows by the same distance.
-    shift = (b // stride % counts[columns] - a // stride % counts[columns]) * stride
-    allowed = shift != 0
+    shift = (b // stride % counts - a // stride % counts) * stride
+    vacant = 1 - (n_free - 2) / max(capacity - len(used) - 2, 1)
+    scored = (shift != 0).astype(np.float64)
     for row in (a + shift, b - shift):
         # Both rows are taken out first, so they may also trade places.
-        allowed &= ~np.isin(row, taken) | (row == a) | (row == b)
-    return float(allowed[a != b].mean())
+        trade = (row == a) | (row == b)
+        scored *= np.where(trade, 1.0, np.where(np.isin(row, used), 0.0, vacant))
+    return float(scored.mean())
 
 
 def _estimate_mixed_seconds(
@@ -331,21 +328,21 @@ def _estimate_mixed_seconds(
     share = (n_continuous + sum(1 - 1 / count for count in finite)) / n_dim
     if not n_continuous:
         capacity = math.prod(finite)
-        numbered = capacity < 2**62  # Combinations fit in 64-bit integers.
+        used = np.empty(0, dtype=np.int64)
+        # Without the points, existing rows count as evenly spread, like new ones.
+        n_free = n_new + n_existing
         remaining = capacity - n_existing
+        numbered = capacity < 2**62  # Combinations fit in 64-bit integers.
         if numbered and existing is not None:
             used = np.unique(_row_ids(space, existing))
+            n_free = n_new
             remaining = capacity - len(used)
         if n_new > remaining:
             # Rejected before any work: there are not enough distinct points.
             return 0.0
         candidates = min(candidates, remaining)
-        if numbered and n_new >= 2 and n_total <= _MAX_SIMULATED_ROWS:
-            # Fixed random numbers: the same input gives the same estimate.
-            rng = np.random.default_rng(0)
-            if existing is None:
-                used = _draw_ids(capacity, np.empty(0, np.int64), n_existing, rng)
-            share = _scored_swap_share(finite, used, n_new, rng)
+        if numbered and n_new >= 2:
+            share = _scored_swap_share(finite, used, n_free)
     pairs = n_new * n_existing + n_new * (n_new - 1) / 2
     seconds = 0.0
     evaluations = 0.0
@@ -364,8 +361,10 @@ def _estimate_mixed_seconds(
             + MIXED_SWAP_OVERHEAD_SECONDS
         )
         # Once before annealing, twice to compare the result with the start,
-        # and at regular intervals in between.
-        evaluations += 3 + scored / max(_MIXED_REFRESH_SWAPS, n_new)
+        # and at regular intervals in between, or for every scored swap when it
+        # moves all new rows.
+        evaluations += 3
+        evaluations += scored / (1 if n_new == 2 else max(_MIXED_REFRESH_SWAPS, n_new))
     if config.continuous and n_continuous:
         budget = MIXED_REFINE_EVALS_PER_ITER * config.max_iterations
         by_vars = MIXED_REFINE_EVALS_PER_VAR * n_new * n_continuous

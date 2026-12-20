@@ -482,7 +482,33 @@ def test_estimate_depends_on_the_combinations_left_by_existing_points(
     )
 
 
-def test_estimate_of_huge_finite_designs_skips_the_simulation() -> None:
+def test_estimate_for_two_points_in_an_almost_full_space() -> None:
+    def all_but(n_levels: int, *free: tuple[int, int]) -> np.ndarray:
+        points = _product(*[range(1, n_levels + 1)] * 2)
+        keep = [tuple(point) not in free for point in points]
+        return np.asarray(points[keep])
+
+    # Two of the three pairs of free combinations can trade places, and every
+    # such swap evaluates the full criterion again: measured 8.999 s.
+    slow = runtime.maxpro_slow_estimate(
+        2,
+        _integer_space(2, 100),
+        {"swap_iterations": 10_000},
+        existing=all_but(100, (1, 1), (1, 100), (100, 1)),
+    )
+    assert slow is not None
+    assert 8.999 / 3 < slow.seconds < 8.999 * 3
+    # The only pair cannot trade places, so no swap is scored: measured 0.148 s.
+    fast = runtime.estimate_maxpro_seconds(
+        2,
+        _integer_space(2, 320),
+        api.MaxProConfig(),
+        existing=all_but(320, (1, 1), (320, 320)),
+    )
+    assert fast < 1
+
+
+def test_estimate_of_huge_finite_designs() -> None:
     many_levels = _integer_space(60, 20)
     many_points = _integer_space(5, 20)
     config = api.MaxProConfig()

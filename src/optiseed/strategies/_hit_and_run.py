@@ -7,7 +7,7 @@ from collections.abc import Iterator
 import numpy as np
 import numpy.typing as npt
 
-from optiseed.core.constraint import ConstraintExpression
+from optiseed.core.constraint import ConstraintExpression, _InfeasibleError
 from optiseed.core.space import Continuous, Space
 from optiseed.strategies._linprog import linprog
 
@@ -60,7 +60,7 @@ def _center(a: _Array, b: _Array) -> _Array:
             # Nonnegative weights give a checkable infeasibility bound.
             w = np.maximum(-result.ineqlin.marginals, 0)
             if w @ b + np.sqrt(d) * np.linalg.norm(w @ a) < -1e-10:
-                raise ValueError(
+                raise _InfeasibleError(
                     "the linear constraints appear to have no solution inside the "
                     "bounds; check the constraints or parameter bounds"
                 )
@@ -92,7 +92,7 @@ def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array]:
     norms = np.linalg.norm(a, axis=1)
     active = norms > 0
     if np.any(b[~active] < 0):
-        raise ValueError(
+        raise _InfeasibleError(
             "the linear constraints appear to have no solution inside the bounds; "
             "check the constraints or parameter bounds"
         )

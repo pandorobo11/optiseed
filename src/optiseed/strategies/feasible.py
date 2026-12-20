@@ -20,6 +20,7 @@ from optiseed.core._mixed import (
 from optiseed.core.constraint import (
     ConstraintExpression,
     _constraint_mask,
+    _InfeasibleError,
     _resolve_constraint,
 )
 from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
@@ -296,6 +297,7 @@ def feasible_candidates(
         except ValueError as exc:
             if direct:
                 raise
+            infeasible = infeasible or isinstance(exc, _InfeasibleError)
             walk_error = f" Hit-and-run could not start: {exc}."
         else:
             for batch in chain((first,), draws):

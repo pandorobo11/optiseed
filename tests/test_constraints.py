@@ -377,6 +377,18 @@ def test_linear_infeasible(text: str) -> None:
         api.feasible_candidates(SPACE, text, 1, seed=0, config=api.FeasibleConfig(32))
 
 
+def test_infeasibility_found_only_by_hit_and_run() -> None:
+    # The violation is below the sampling box's relative tolerance.
+    space = api.Space(np.array([[0, 2e9]]), ("a",))
+    with pytest.raises(
+        ValueError, match=r"^the linear constraint lines appear"
+    ) as info:
+        api.feasible_candidates(
+            space, "a <= -1", 1, seed=42, config=api.FeasibleConfig(32)
+        )
+    assert "max_candidates" not in str(info.value)
+
+
 def test_presolve_infeasibility_does_not_reject_feasible_pool() -> None:
     space = api.Space.from_parameters(
         (

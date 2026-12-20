@@ -414,7 +414,7 @@ def test_bad_design(update: dict[str, Any]) -> None:
         Design.from_dict({**_design().to_dict(), **update})
 
 
-def test_v2_continuous_reverts_to_legacy(tmp_path: Path) -> None:
+def test_v2_continuous_files_keep_their_version(tmp_path: Path) -> None:
     payload = {
         "parameters": [{"kind": "continuous", "name": "x", "lower": 0, "upper": 1}]
     }
@@ -423,9 +423,9 @@ def test_v2_continuous_reverts_to_legacy(tmp_path: Path) -> None:
     space = api.load_space(path)
     assert state.space_from_file("file", path.read_bytes()) == space
     api.save_space(space, path)
-    assert "schema_version" not in json.loads(path.read_bytes())
+    assert json.loads(path.read_bytes()) == {"schema_version": 2, **payload}
     d = Design.from_dict({**_design().to_dict(), "space": payload, "points": [[0.5]]})
-    assert d.space == space and d.to_dict()["schema_version"] == 1
+    assert d.space == space and d.to_dict()["schema_version"] == 2
 
 
 def test_gui_operations_accept_mixed_spaces() -> None:
@@ -495,11 +495,15 @@ def test_main_bytes(case: str, tmp_path: Path) -> None:
             assert design.points.tobytes().hex() == reference[method]
             if method == "sobol":
                 path = tmp_path / "out"
-                versions = json.loads(reference["design"])["versions"]
-                api.save_design(replace(design, versions=versions), path)
-                assert path.read_bytes() == reference["design"].encode()
-                api.save_space(space, path)
-                assert path.read_bytes() == reference["space"].encode()
+                # These JSON files predate version 2 for continuous spaces.
+                path.write_bytes(reference["design"].encode())
+                assert json.loads(path.read_bytes())["schema_version"] == 1
+                loaded = api.load_design(path)
+                assert loaded == replace(design, versions=loaded.versions)
+                assert loaded.points.tobytes() == design.points.tobytes()
+                path.write_bytes(reference["space"].encode())
+                assert "schema_version" not in json.loads(path.read_bytes())
+                assert api.load_space(path) == space
                 api.save_points(design.points, path, space=space)
                 assert path.read_bytes() == reference["csv"].encode()
         pool = api.feasible_candidates(

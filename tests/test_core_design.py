@@ -119,13 +119,18 @@ def test_to_dict_layout() -> None:
         space=Space(np.array([[0.0, 1.0], [-5.0, 5.0]]), ("a", "b"))
     ).to_dict()
     assert data == {
-        "schema_version": 1,
+        "schema_version": 2,
         "versions": VERSIONS,
         "method": "lhs",
         "config": {"optimization": "random-cd", "scramble": True},
         "seed": 42,
         "rng": "PCG64",
-        "space": {"bounds": [[0.0, 1.0], [-5.0, 5.0]], "names": ["a", "b"]},
+        "space": {
+            "parameters": [
+                {"kind": "continuous", "name": "a", "lower": 0.0, "upper": 1.0},
+                {"kind": "continuous", "name": "b", "lower": -5.0, "upper": 5.0},
+            ]
+        },
         "points": POINTS.tolist(),
         "n_existing": 0,
     }
@@ -142,9 +147,24 @@ def test_json_round_trip_is_bit_exact() -> None:
 
 
 def _data(**overrides: Any) -> dict[str, Any]:
-    data = _design().to_dict()
+    """Return version 1 data, which is no longer written but still read."""
+    design = _design()
+    data = design.to_dict()
+    data["schema_version"] = 1
+    data["space"] = {
+        "bounds": design.space.bounds.tolist(),
+        "names": list(design.space.names),
+    }
     data.update(overrides)
     return data
+
+
+def test_version_1_data_is_read_and_becomes_version_2() -> None:
+    restored = Design.from_dict(json.loads(json.dumps(_data())))
+    assert restored == _design()
+    assert restored.points.tobytes() == _design().points.tobytes()
+    assert restored.to_dict() == _design().to_dict()
+    assert restored.to_dict()["schema_version"] == 2
 
 
 @pytest.mark.parametrize(

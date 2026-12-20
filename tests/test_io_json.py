@@ -29,6 +29,18 @@ def _design() -> Design:
     )
 
 
+def _version_1_data() -> dict[str, Any]:
+    design = _design()
+    return {
+        **design.to_dict(),
+        "schema_version": 1,
+        "space": {
+            "bounds": design.space.bounds.tolist(),
+            "names": list(design.space.names),
+        },
+    }
+
+
 def _write(tmp_path: Path, data: Any) -> Path:
     path = tmp_path / "design.json"
     path.write_text(json.dumps(data), encoding="utf-8")
@@ -44,6 +56,15 @@ def test_round_trip_is_bit_exact(tmp_path: Path) -> None:
     assert loaded.points.tobytes() == design.points.tobytes()
     assert loaded.seed == 2**63 - 1
     assert path.read_text(encoding="utf-8").endswith("}\n")
+
+
+def test_version_1_file_is_read_and_saved_as_version_2(tmp_path: Path) -> None:
+    path = _write(tmp_path, _version_1_data())
+    loaded = read_design(path)
+    assert loaded == _design()
+    assert loaded.points.tobytes() == _design().points.tobytes()
+    write_design(loaded, path)
+    assert json.loads(path.read_text(encoding="utf-8")) == _design().to_dict()
 
 
 @pytest.mark.parametrize("n_existing", [0, 5])
@@ -135,12 +156,32 @@ def _drop_version(data: dict[str, Any]) -> None:
 def test_invalid_designs_are_rejected(
     tmp_path: Path, mutate: Callable[[dict[str, Any]], None], message: str
 ) -> None:
-    data = _design().to_dict()
+    data = _version_1_data()
     mutate(data)
     path = _write(tmp_path, data)
     with pytest.raises(ValueError, match=message) as info:
         read_design(path)
     assert "invalid design in" in str(info.value)
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (_set("points", [[0.5]]), "expected 2 columns"),
+        (_set("points", [[0.5, True]]), "expected a real number for 'x1'"),
+        (_set("points", [[0.5, "0"]]), "expected a real number for 'x1'"),
+        (_set("points", [[0.5, 5.5]]), "bounds"),
+        (_set_nested("space", "parameters", {}), "expected a list of parameters"),
+        (_set_nested("space", "bounds", [[0.0, 1.0]]), "invalid space keys"),
+    ],
+)
+def test_invalid_continuous_version_2_designs_are_rejected(
+    tmp_path: Path, mutate: Callable[[dict[str, Any]], None], message: str
+) -> None:
+    data = _design().to_dict()
+    mutate(data)
+    with pytest.raises(ValueError, match=message):
+        read_design(_write(tmp_path, data))
 
 
 @pytest.mark.parametrize(
@@ -191,8 +232,11 @@ def test_space_round_trips_exactly(tmp_path: Path) -> None:
     write_space(space, path)
     assert read_space(path) == space
     assert json.loads(path.read_text(encoding="utf-8")) == {
-        "bounds": space.bounds.tolist(),
-        "names": ["width", "x:y"],
+        "schema_version": 2,
+        "parameters": [
+            {"kind": "continuous", "name": "width", "lower": 0.1 + 0.2, "upper": 1.0},
+            {"kind": "continuous", "name": "x:y", "lower": -5.0, "upper": 1 / 3},
+        ],
     }
 
 
@@ -201,7 +245,17 @@ def test_space_file_matches_design_space_entry(tmp_path: Path) -> None:
     path = tmp_path / "space.json"
     write_space(design.space, path)
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data == design.to_dict()["space"]
+    assert data == {"schema_version": 2, **design.to_dict()["space"]}
+
+
+def test_bounds_space_file_is_saved_as_version_2(tmp_path: Path) -> None:
+    path = tmp_path / "space.json"
+    path.write_text('{"bounds": [[0, 1]], "names": ["a"]}', encoding="utf-8")
+    space = read_space(path)
+    assert space == Space(np.array([[0.0, 1.0]]), ("a",))
+    write_space(space, path)
+    assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == 2
+    assert read_space(path) == space
 
 
 def test_space_names_are_optional(tmp_path: Path) -> None:

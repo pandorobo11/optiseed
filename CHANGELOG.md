@@ -52,8 +52,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   in sampling, selection, augmentation, and quality metrics. Constraints
   and saved points use the original units. Log columns skip linear
   normalization to avoid spurious underflow across wide ranges.
-  Adding log support preserves fixed-seed outputs and byte-identical files
-  for spaces without log parameters.
+  Adding log support preserves fixed-seed outputs for spaces without log
+  parameters.
 - GUI: the parameter table has a `continuous-log` kind for such parameters,
   and the charts draw them on log axes with bins of equal width in log.
 - Docs: document log-scale continuous parameters, the GUI `continuous-log` kind
@@ -73,6 +73,13 @@ uses Semantic Versioning, including during the pre-1.0 period.
   the **Add points** tab with the `maxpro` method, instead of `maximin` and
   `gfp`. The English and Japanese manuals describe the new defaults and when
   to choose `maximin`.
+- `save_design` and `save_space` (and the GUI downloads) write schema version 2
+  for every space. Linear continuous-only spaces used schema version 1 for
+  designs and an unversioned `bounds`/`names` object for spaces; both still
+  load, and saving them again writes version 2. optiseed 0.2.0 and earlier
+  cannot read the new files. `Design.to_dict()` returns the same layout, so
+  read `data["space"]["parameters"]` instead of `data["space"]["bounds"]`.
+  CSV files and fixed-seed points are unchanged.
 - `feasible_candidates` uses linear inequalities in parsed constraints to
   narrow continuous sampling bounds before filtering Sobol' points.
   The solver uses linear coordinates. Tightened bounds are mapped to each axis's

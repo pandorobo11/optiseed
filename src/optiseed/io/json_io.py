@@ -1,7 +1,7 @@
 """JSON files holding a :class:`~optiseed.core.design.Design` or a space.
 
-A space file holds a :class:`~optiseed.core.space.Space` as a JSON object with
-the keys ``"bounds"`` and ``"names"`` or version 2 and ``"parameters"``.
+Both are written in schema version 2, which lists the typed ``"parameters"``.
+Version 1 design files and space files with ``"bounds"`` are only read.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from os import PathLike
 from typing import Any, NoReturn
 
 from optiseed.core.design import (
-    MIXED_SCHEMA_VERSION,
+    SCHEMA_VERSION,
     Design,
     _check_keys,
     _parameter_data,
@@ -21,7 +21,7 @@ from optiseed.core.space import Space
 
 
 def write_design(design: Design, path: str | PathLike[str]) -> None:
-    """Write ``design`` to ``path`` as UTF-8 JSON (schema version 1 or 2).
+    """Write ``design`` to ``path`` as UTF-8 JSON (schema version 2).
 
     Parameters
     ----------
@@ -122,9 +122,8 @@ def write_space(space: Space, path: str | PathLike[str]) -> None:
 
     Notes
     -----
-    Mixed spaces and spaces with log scales use version 2 with a parameters list.
-    A linear space has the keys ``"bounds"`` (a list of ``[lower, upper]`` pairs)
-    and ``"names"``, the same layout as the ``"space"`` entry of a design file.
+    The file has the keys ``"schema_version"`` (2) and ``"parameters"``, the same
+    list as in the ``"space"`` entry of a design file.
 
     Examples
     --------
@@ -138,11 +137,7 @@ def write_space(space: Space, path: str | PathLike[str]) -> None:
     """
     if not isinstance(space, Space):
         raise ValueError(f"expected a Space, got {type(space).__name__}")
-    data = (
-        {"schema_version": MIXED_SCHEMA_VERSION, "parameters": _parameter_data(space)}
-        if space._uses_parameters
-        else {"bounds": space.bounds.tolist(), "names": list(space.names)}
-    )
+    data = {"schema_version": SCHEMA_VERSION, "parameters": _parameter_data(space)}
     text = json.dumps(data, indent=2, allow_nan=False)
     # newline="\n": the same bytes on every platform.
     with open(path, "w", encoding="utf-8", newline="\n") as stream:
@@ -191,7 +186,7 @@ def read_space(path: str | PathLike[str]) -> Space:
         )
     if "schema_version" in data:
         version = data["schema_version"]
-        if type(version) is not int or version != MIXED_SCHEMA_VERSION:
+        if type(version) is not int or version != SCHEMA_VERSION:
             raise ValueError(f"unsupported space schema_version {version!r}")
         _check_keys(data, frozenset({"schema_version", "parameters"}), "space")
         return _read_parameters(data["parameters"])

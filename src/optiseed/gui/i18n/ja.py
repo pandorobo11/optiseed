@@ -62,9 +62,9 @@ MESSAGES: Final[dict[str, str]] = {
     "sidebar.bounds.fill.button": "表に入力",
     "sidebar.bounds.upload": "探索空間または結果（JSON）を読み込む",
     "sidebar.bounds.upload.help": (
-        '{{"bounds": [[0, 1], [-5, 5]], "names": ["a", "b"]}} のような'
-        "探索空間（JSON）ファイル（optiseed.load_space が読む形式）、または "
-        "optiseed で保存した結果（JSON）ファイルです。"
+        "optiseed で保存した探索空間（JSON）ファイル、"
+        '{{"bounds": [[0, 1], [-5, 5]], "names": ["a", "b"]}} のように'
+        "手書きしたファイル、または optiseed で保存した結果（JSON）ファイルです。"
     ),
     "sidebar.bounds.download": "探索空間（JSON）をダウンロード",
     "sidebar.bounds.download.help": (

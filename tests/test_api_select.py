@@ -168,7 +168,8 @@ def test_default_criterion_is_maxpro() -> None:
     assert api.SelectConfig() == MAXPRO
     assert selection.config == MAXPRO
     assert selection == api.select(candidates, 10, space=space, config=MAXPRO)
-    assert selection != api.select(candidates, 10, space=space, config=MAXIMIN)
+    maximin = api.select(candidates, 10, space=space, config=MAXIMIN)
+    assert not np.array_equal(selection.indices, maximin.indices)
 
 
 # --- known small cases -------------------------------------------------------------

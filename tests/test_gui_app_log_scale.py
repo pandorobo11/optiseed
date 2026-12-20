@@ -247,7 +247,7 @@ def test_augment_and_select_work_in_log_coordinates() -> None:
     assert not app.exception
     assert _errors(app) == []
     result = app.session_state["augment_result"]
-    assert result.design == api.augment([[1e5, 0.5]], 4, SPACE, "gfp", seed=3)
+    assert result.design == api.augment([[1e5, 0.5]], 4, SPACE, "maxpro", seed=3)
     matrix, _ = _chart_specs(app.tabs[2])
     assert matrix["vconcat"][1]["hconcat"][0]["encoding"]["x"]["scale"] == LOG_SCALE
 

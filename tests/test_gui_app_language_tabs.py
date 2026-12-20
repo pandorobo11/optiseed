@@ -269,9 +269,9 @@ def test_augment_tab_in_japanese() -> None:
     assert _texts(app.tabs[2], "success") == ["points.csv から 3 点を読み込みました。"]
     assert "既存の点 3 点。" in _texts(app.tabs[2], "caption")
     design = _augment(app)
-    assert design == api.augment(EXISTING, 5, SPACE, "gfp", seed=7)
+    assert design == api.augment(EXISTING, 5, SPACE, "maxpro", seed=7)
     assert _texts(app.tabs[2], "subheader")[0] == (
-        "8 点: 既存の点 3 + 新しい点 5（gfp）"
+        "8 点: 既存の点 3 + 新しい点 5（maxpro）"
     )
     captions = _texts(app.tabs[2], "caption")
     assert (
@@ -396,6 +396,7 @@ def test_select_tab_generated_in_japanese() -> None:
     criterion = app.selectbox(key="select:criterion")
     assert criterion.label == "基準"
     assert criterion.options == ["maximin", "maxpro"]
+    assert criterion.value == "maxpro"
     assert criterion.help.startswith("**maximin**: 各点を、すべての既存の点と")
     assert "**maxpro**: どのパラメータの組み合わせで見ても" in criterion.help
     captions = _texts(app.tabs[3], "caption")
@@ -405,10 +406,7 @@ def test_select_tab_generated_in_japanese() -> None:
         "候補プール: サイドバーのシードで生成する候補点 160 個（空欄の場合は"
         "「選択」のたびに新しいシード）。"
     ) in captions
-    app.selectbox(key="select:criterion").set_value("maxpro").run()
-    assert "どのパラメータの組み合わせで見ても点が広がるように選びます。" in _texts(
-        app.tabs[3], "caption"
-    )
+    assert "どのパラメータの組み合わせで見ても点が広がるように選びます。" in captions
     app.selectbox(key="select:criterion").set_value("maximin").run()
 
     result = _select_generated(app)
@@ -469,7 +467,7 @@ def test_select_tab_uploaded_in_japanese() -> None:
     app.button(key="select_run").click().run()
     assert not app.exception
     assert _texts(app.tabs[3], "subheader")[0] == (
-        "アップロードした 15 個のうち制約を満たす候補点 10 個から 3 点を選択（maximin）"
+        "アップロードした 15 個のうち制約を満たす候補点 10 個から 3 点を選択（maxpro）"
     )
     assert any(
         text.startswith("行は選択した順です。") and "候補点ファイル" in text
@@ -559,7 +557,7 @@ def test_manual_links_follow_the_language(monkeypatch: pytest.MonkeyPatch) -> No
     assert _links(app) == {
         "docs:home": ("マニュアル", DOCS_URL + "ja/index.html"),
         "docs:method": ("sobol について", DOCS_URL + "ja/methods/sobol.html"),
-        "docs:augment:method": ("gfp について", DOCS_URL + "ja/methods/gfp.html"),
+        "docs:augment:method": ("maxpro について", DOCS_URL + "ja/methods/maxpro.html"),
         "docs:select": ("選択について", DOCS_URL + "ja/select.html"),
         "docs:select:constraints": ("制約の文法", DOCS_URL + "ja/constraints.html"),
     }
@@ -567,7 +565,7 @@ def test_manual_links_follow_the_language(monkeypatch: pytest.MonkeyPatch) -> No
     assert _links(app) == {
         "docs:home": ("Manual", DOCS_URL + "index.html"),
         "docs:method": ("About sobol", DOCS_URL + "methods/sobol.html"),
-        "docs:augment:method": ("About gfp", DOCS_URL + "methods/gfp.html"),
+        "docs:augment:method": ("About maxpro", DOCS_URL + "methods/maxpro.html"),
         "docs:select": ("About selection", DOCS_URL + "select.html"),
         "docs:select:constraints": ("Constraint syntax", DOCS_URL + "constraints.html"),
     }
@@ -671,7 +669,7 @@ def test_round_trip_keeps_uploaded_candidates() -> None:
         assert app.session_state["select_result"] is result
         assert not _texts(app.tabs[3], "info")
     assert (
-        _texts(app.tabs[3], "subheader")[0] == "候補点 15 個から 3 点を選択（maximin）"
+        _texts(app.tabs[3], "subheader")[0] == "候補点 15 個から 3 点を選択（maxpro）"
     )
 
 

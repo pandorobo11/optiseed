@@ -244,7 +244,7 @@ class SelectConfig:
 
     Parameters
     ----------
-    criterion : {"maximin", "maxpro"}, default "maximin"
+    criterion : {"maximin", "maxpro"}, default "maxpro"
         ``"maximin"`` uses farthest-first selection: each point is the
         candidate farthest from its nearest existing or already selected
         point. In spaces with both numeric and nominal columns, it also keeps
@@ -263,12 +263,12 @@ class SelectConfig:
     Examples
     --------
     >>> SelectConfig()
-    SelectConfig(criterion='maximin')
-    >>> SelectConfig(criterion="maxpro").criterion
-    'maxpro'
+    SelectConfig(criterion='maxpro')
+    >>> SelectConfig(criterion="maximin").criterion
+    'maximin'
     """
 
-    criterion: SelectCriterion = "maximin"
+    criterion: SelectCriterion = "maxpro"
 
     def __post_init__(self) -> None:
         for known in SELECT_CRITERIA:

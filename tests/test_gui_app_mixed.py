@@ -399,7 +399,7 @@ def test_augment_takes_labels_in_the_points_table(tmp_path: Path) -> None:
         ]
     )
     result = app.session_state["augment_result"]
-    assert result.design == api.augment(existing, 4, SPACE, "gfp", seed=3)
+    assert result.design == api.augment(existing, 4, SPACE, "maxpro", seed=3)
     table = _augment_tab(app).dataframe[1].value
     assert list(table["solver"])[:2] == ["c", "a"]
     assert list(table["flag"])[:2] == [True, False]
@@ -448,7 +448,7 @@ def test_augment_reads_mixed_uploads(tmp_path: Path, kind: str) -> None:
     app.button(key="augment_run").click().run()
     assert _errors(app) == []
     result = app.session_state["augment_result"]
-    assert result.design == api.augment(design.points, 16, SPACE, "gfp", seed=3)
+    assert result.design == api.augment(design.points, 16, SPACE, "maxpro", seed=3)
 
 
 def test_uploaded_design_of_other_levels_offers_its_space(tmp_path: Path) -> None:
@@ -859,7 +859,7 @@ def test_loading_the_space_of_mixed_points_keeps_them(prefix: str) -> None:
         assert not app.exception
         assert _errors(app) == []
         result = app.session_state["augment_result"]
-        assert result.design == api.augment(design.points, 2, space, "gfp", seed=3)
+        assert result.design == api.augment(design.points, 2, space, "maxpro", seed=3)
     else:
         # Six combinations: select from all of them.
         pool = space.from_records(
@@ -982,7 +982,7 @@ def test_bound_change_keeps_the_labels_of_the_points(tmp_path: Path) -> None:
     )
     result = app.session_state["augment_result"]
     assert result.design == api.augment(
-        design.points, state.DEFAULT_N_SAMPLES, wider, "gfp", seed=3
+        design.points, state.DEFAULT_N_SAMPLES, wider, "maxpro", seed=3
     )
 
 

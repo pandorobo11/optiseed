@@ -759,7 +759,7 @@ def test_documentation_links_follow_selected_method(
     assert _link_buttons(app) == {
         "docs:home": DOCS_URL + "index.html",
         "docs:method": DOCS_URL + "methods/sobol.html",
-        "docs:augment:method": DOCS_URL + "methods/gfp.html",
+        "docs:augment:method": DOCS_URL + "methods/maxpro.html",
         "docs:select": DOCS_URL + "select.html",
         "docs:select:constraints": DOCS_URL + "constraints.html",
     }
@@ -767,10 +767,8 @@ def test_documentation_links_follow_selected_method(
     assert _link_buttons(app)["docs:method"] == (
         DOCS_URL + "methods/best-candidate.html"
     )
-    app.selectbox(key="augment:method").set_value("maxpro").run()
-    assert _link_buttons(app)["docs:augment:method"] == (
-        DOCS_URL + "methods/maxpro.html"
-    )
+    app.selectbox(key="augment:method").set_value("gfp").run()
+    assert _link_buttons(app)["docs:augment:method"] == DOCS_URL + "methods/gfp.html"
 
 
 def test_served_manual_is_linked_from_the_sidebar(

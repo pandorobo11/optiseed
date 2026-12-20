@@ -251,7 +251,7 @@ asks for **Number of new points** directly in the tab.
    that file's space into the sidebar, or you can click **Keep the current
    table** to dismiss the upload.
 2. Set **Number of new points**.
-3. Pick a **Method** (``gfp``, ``best-candidate``, or ``maxpro``; see
+3. Pick a **Method** (``maxpro`` by default, ``gfp``, or ``best-candidate``; see
    :doc:`faq` for why ``sobol`` and ``lhs`` are not offered) and adjust
    **Method options** if needed.
 4. Press **Add**.
@@ -277,10 +277,10 @@ inside a constrained region (see :doc:`constraints`). It uses the sidebar
 point-count input.
 
 .. figure:: _static/gui/select.png
-   :alt: The Constraints & Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by maximin, and the scatter-plot matrix with the selected points as red circles over the unselected candidates as small faint gray dots.
+   :alt: The Constraints & Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by MaxPro, and the scatter-plot matrix with the selected points as red circles over the unselected candidates as small faint gray dots.
    :width: 100%
 
-   Fifteen points selected by maximin from 150 candidates generated inside ``temperature + 10 * pressure <= 100`` (seed 42); unselected candidates appear as faint gray dots behind the selected points.
+   Fifteen points selected by MaxPro from 150 candidates generated inside ``temperature + 10 * pressure <= 100`` (seed 42); unselected candidates appear as faint gray dots behind the selected points.
 
 **Steps:**
 
@@ -319,8 +319,8 @@ point-count input.
    rather than picking from a fixed pool (see :doc:`methods/choosing`).
 3. Optionally enter or upload **Existing points** (optional) so new selections
    stay away from points you already have.
-4. Set **Number of points to select**, pick a **Criterion** (``maximin`` or
-   ``maxpro``), and press **Select**.
+4. Set **Number of points to select**, pick a **Criterion** (``maxpro`` by
+   default, or ``maximin`` for even spacing), and press **Select**.
 
 **What you see in the results:**
 

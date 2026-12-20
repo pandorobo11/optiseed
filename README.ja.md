@@ -87,7 +87,7 @@ optiseed-gui   # needs the gui extra (see Installation)
 <details>
 <summary>「制約・候補から選択」タブ</summary>
 
-![「制約・候補から選択」タブ: 制約を満たす範囲に生成した 150 個の候補点（薄い灰色の点）から maximin で選択した 15 点](docs/_static/gui/select.ja.png)
+![「制約・候補から選択」タブ: 制約を満たす範囲に生成した 150 個の候補点（薄い灰色の点）から MaxPro で選択した 15 点](docs/_static/gui/select.ja.png)
 
 </details>
 

@@ -26,7 +26,7 @@ In plain words:
    a fixed list are allowed (such as available materials or precomputed
    simulations), call :func:`~optiseed.api.select` directly (see
    :doc:`../select`). Pass any completed experiments as ``existing``, and choose
-   ``"maximin"`` (default) for spacing or ``"maxpro"`` for projections.
+   ``"maxpro"`` (default) for projections or ``"maximin"`` for spacing.
 
    Otherwise, use :func:`~optiseed.api.sample` or :func:`~optiseed.api.augment`
    directly—they already handle integer, discrete, categorical, and boolean

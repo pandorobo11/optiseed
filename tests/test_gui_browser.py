@@ -384,6 +384,8 @@ def test_language_changes_keep_every_tab_result(
         str(existing)
     )
     _settle(page)
+    # Choices other than the defaults show that they survive the changes.
+    _choose(page, "augment:method", "gfp")
     _press(page, "augment_run")
     assert _heading(page) == "19 点: 既存の点 3 + 新しい点 16（gfp）"
 
@@ -392,9 +394,9 @@ def test_language_changes_keep_every_tab_result(
     constraints.fill("width + height <= 160")
     constraints.press("Control+Enter")
     _settle(page)
-    _choose(page, "select:criterion", "maxpro")
+    _choose(page, "select:criterion", "maximin")
     criterion = page.locator(f"{_key('select:criterion')} input")
-    assert criterion.input_value() == "maxpro"
+    assert criterion.input_value() == "maximin"
     _press(page, "select_run")
     assert _heading(page).startswith("生成した候補点 160 個から 16 点を選択")
 
@@ -467,7 +469,7 @@ def _assert_tabs_kept(page: Any, *, english: bool) -> None:
     constraints = page.locator(f"{_key('select:constraints')} textarea")
     assert constraints.input_value() == "width + height <= 160"
     criterion = page.locator(f"{_key('select:criterion')} input")
-    assert criterion.input_value() == "maxpro"
+    assert criterion.input_value() == "maximin"
     assert _heading(page).startswith(
         "16 of 160 generated candidates selected"
         if english

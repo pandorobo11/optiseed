@@ -316,12 +316,12 @@ points with the whole search space. ``min_distance``,
    >>> report.n_infeasible, round(report.region_fraction, 3)
    (0, 0.812)
    >>> round(report.covering_radius, 3)
-   0.324
+   0.407
    >>> ref_report = optiseed.evaluate_points(
    ...     initial.points, space=space, reference_points=pool.points
    ... )
    >>> round(ref_report.covering_radius, 3)
-   0.279
+   0.354
 
 GUI
 ---

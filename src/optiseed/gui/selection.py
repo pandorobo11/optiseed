@@ -20,7 +20,8 @@ Examples
 >>> result = run_select(request)
 >>> result.selection.indices.tolist()
 [4, 0, 2]
->>> result.selection == api.select(grid, 3, space=space)
+>>> result.selection == api.select(
+...     grid, 3, space=space, config=api.SelectConfig(criterion="maximin"))
 True
 >>> indices_csv(result.selection)
 b'index\\n4\\n0\\n2\\n'
@@ -41,7 +42,10 @@ from optiseed.gui import candidates as candidate_sources
 from optiseed.gui import charts, state
 
 CRITERIA: Final[tuple[api.SelectCriterion, ...]] = typing.get_args(api.SelectCriterion)
-"""Selection criteria of :class:`optiseed.api.SelectConfig`, default first."""
+"""Selection criteria of :class:`optiseed.api.SelectConfig`, in canonical order."""
+
+DEFAULT_CRITERION: Final[api.SelectCriterion] = api.SelectConfig().criterion
+"""Criterion selected first, that of :class:`optiseed.api.SelectConfig`."""
 
 CRITERION_HELP: Final[dict[str, str]] = {
     "maximin": (

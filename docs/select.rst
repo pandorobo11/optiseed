@@ -74,27 +74,32 @@ Choose the criterion with :class:`~optiseed.api.SelectConfig`. Both criteria
 scale parameters to 0–1 normalized coordinates first so parameters with
 different ranges count equally.
 
-``"maximin"`` (default)
+``"maximin"``
    Spaces the points far apart: at each step, it picks the candidate farthest
    from its nearest existing or already-selected point. When numeric
    parameters are mixed with categorical or boolean ones, "farthest" also
    takes the distance in the numeric parameters alone into account. This
    discourages repeating the same numeric values with a different label (see
    :ref:`choosing-mixed-spaces`).
-``"maxpro"``
+``"maxpro"`` (default)
    Keeps points spread out across every subset of parameters, picking at each
    step the candidate that best improves the **MaxPro criterion** (see
    :doc:`methods/maxpro` and :doc:`methods/metrics`). Grids and candidate lists
    with repeated coordinate values are handled automatically.
 
+The default suits problems where only some of the parameters may matter. Its
+points tend to sit closer together in the full space than those of
+``"maximin"``, so choose ``"maximin"`` when even spacing matters most, for
+example with only two parameters that both matter.
+
 .. doctest::
 
    >>> grid = [[x, y] for x in (0.0, 0.5, 1.0) for y in (0.0, 0.5, 1.0)]
-   >>> optiseed.select(grid, 5, space=space).points.tolist()
-   [[0.5, 0.5], [0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]
-   >>> maxpro = optiseed.SelectConfig(criterion="maxpro")
-   >>> optiseed.select(grid, 3, space=space, config=maxpro).points.tolist()
+   >>> optiseed.select(grid, 3, space=space).points.tolist()
    [[0.5, 0.5], [0.0, 0.0], [1.0, 1.0]]
+   >>> maximin = optiseed.SelectConfig(criterion="maximin")
+   >>> optiseed.select(grid, 5, space=space, config=maximin).points.tolist()
+   [[0.5, 0.5], [0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]
 
 Determinism and duplicates
 --------------------------

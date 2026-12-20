@@ -18,6 +18,7 @@ from optiseed.strategies.select import (
 )
 
 UNIT_2D = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]))
+MAXIMIN = api.SelectConfig(criterion="maximin")
 MAXPRO = api.SelectConfig(criterion="maxpro")
 
 
@@ -86,7 +87,9 @@ def test_maximin_matches_naive_reference(seed: int, with_existing: bool) -> None
     candidates = rng.random((40, 3))
     existing = rng.random((3, 3)) if with_existing else None
     space = api.Space(np.array([[0.0, 1.0]] * 3))
-    selection = api.select(candidates, 10, space=space, existing=existing)
+    selection = api.select(
+        candidates, 10, space=space, existing=existing, config=MAXIMIN
+    )
     assert selection.indices.tolist() == _naive_maximin(candidates, 10, existing)
 
 
@@ -158,13 +161,24 @@ def test_maxpro_on_grid_matches_exact_discrete_reference(with_existing: bool) ->
     assert selection.indices.tolist() == expected
 
 
+def test_default_criterion_is_maxpro() -> None:
+    candidates = np.random.default_rng(0).random((40, 3))
+    space = api.Space(np.array([[0.0, 1.0]] * 3))
+    selection = api.select(candidates, 10, space=space)
+    assert api.SelectConfig() == MAXPRO
+    assert selection.config == MAXPRO
+    assert selection == api.select(candidates, 10, space=space, config=MAXPRO)
+    maximin = api.select(candidates, 10, space=space, config=MAXIMIN)
+    assert not np.array_equal(selection.indices, maximin.indices)
+
+
 # --- known small cases -------------------------------------------------------------
 
 
 def test_maximin_1d_grid_order() -> None:
     space = api.Space(np.array([[0.0, 8.0]]))
     candidates = np.arange(9.0)[:, np.newaxis]
-    selection = api.select(candidates, 5, space=space)
+    selection = api.select(candidates, 5, space=space, config=MAXIMIN)
     # Centre first, then the ends, then the quarter points.
     assert selection.indices.tolist() == [4, 0, 8, 2, 6]
     np.testing.assert_array_equal(selection.points[:, 0], [4.0, 0.0, 8.0, 2.0, 6.0])
@@ -172,7 +186,7 @@ def test_maximin_1d_grid_order() -> None:
 
 def test_maximin_2d_grid_picks_centre_then_corners() -> None:
     candidates = _grid(5, 2)
-    selection = api.select(candidates, 5, space=UNIT_2D)
+    selection = api.select(candidates, 5, space=UNIT_2D, config=MAXIMIN)
     assert selection.points.tolist() == [
         [0.5, 0.5],
         [0.0, 0.0],
@@ -185,7 +199,9 @@ def test_maximin_2d_grid_picks_centre_then_corners() -> None:
 def test_maximin_ties_go_to_smallest_index() -> None:
     # Two candidates equally near the centre: the first one wins.
     candidates = [[0.25], [0.75], [0.0]]
-    selection = api.select(candidates, 1, space=api.Space(np.array([[0.0, 1.0]])))
+    selection = api.select(
+        candidates, 1, space=api.Space(np.array([[0.0, 1.0]])), config=MAXIMIN
+    )
     assert selection.indices.tolist() == [0]
 
 
@@ -195,7 +211,11 @@ def test_maximin_relative_tolerance_after_update(delta: float, third: int) -> No
     # about 8 * delta, just below or above the 1e-9 tie tolerance.
     candidates = np.repeat([[0.5], [0.0], [0.25 - delta], [0.75]], 8, axis=1)
     space = api.Space(np.array([[0.0, 1.0]] * 8))
-    assert api.select(candidates, 3, space=space).indices.tolist() == [0, 1, third]
+    assert api.select(candidates, 3, space=space, config=MAXIMIN).indices.tolist() == [
+        0,
+        1,
+        third,
+    ]
 
 
 def test_rounding_does_not_break_ties() -> None:
@@ -203,18 +223,18 @@ def test_rounding_does_not_break_ties() -> None:
     # equally near the centre, but rounding makes 2/3 - 0.5 differ from
     # 0.5 - 1/3. The smallest index (1/3, 1/3, 1/3) must still win.
     space = api.Space(np.array([[0.0, 1.0]] * 3))
-    selection = api.select(_grid(4, 3), 1, space=space)
+    selection = api.select(_grid(4, 3), 1, space=space, config=MAXIMIN)
     assert selection.indices.tolist() == [21]
     # Decimal grid: the corners are equally far from (0.5, 0.5).
     decimal = np.array([[x / 10, y / 10] for x in range(11) for y in range(11)])
-    order = api.select(decimal, 5, space=UNIT_2D).points.tolist()
+    order = api.select(decimal, 5, space=UNIT_2D, config=MAXIMIN).points.tolist()
     assert order == [[0.5, 0.5], [0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]
 
 
 def test_existing_points_are_respected() -> None:
     candidates = _grid(5, 2)
     existing = np.array([[0.0, 0.0], [1.0, 1.0], [0.5, 0.5]])
-    for config in (api.SelectConfig(), MAXPRO):
+    for config in (MAXIMIN, MAXPRO):
         selection = api.select(
             candidates, 10, space=UNIT_2D, existing=existing, config=config
         )
@@ -228,7 +248,9 @@ def test_maximin_with_existing_beats_naive_choice() -> None:
     rng = np.random.default_rng(3)
     candidates = rng.random((500, 2))
     existing = rng.random((5, 2))
-    selection = api.select(candidates, 10, space=UNIT_2D, existing=existing)
+    selection = api.select(
+        candidates, 10, space=UNIT_2D, existing=existing, config=MAXIMIN
+    )
     combined = np.vstack([existing, selection.points])
     naive = np.vstack([existing, candidates[:10]])
     chosen = api.evaluate_points(combined, space=UNIT_2D).min_distance
@@ -286,7 +308,7 @@ def test_maxpro_on_grid_with_existing_avoids_their_levels() -> None:
 def test_duplicates_are_never_selected_twice() -> None:
     candidates = [[0.0], [0.0], [1.0], [-0.0], [0.5]]
     space = api.Space(np.array([[-1.0, 1.0]]))
-    for config in (api.SelectConfig(), MAXPRO):
+    for config in (MAXIMIN, MAXPRO):
         selection = api.select(candidates, 3, space=space, config=config)
         assert sorted(selection.indices.tolist()) == [0, 2, 4]
         with pytest.raises(ValueError, match=r"expected n_samples <= 3, the number"):
@@ -328,7 +350,7 @@ def test_selection_is_deterministic_and_independent_of_layout() -> None:
     rng = np.random.default_rng(0)
     candidates = rng.random((200, 3))
     space = api.Space(np.array([[0.0, 1.0]] * 3))
-    for config in (api.SelectConfig(), MAXPRO):
+    for config in (MAXIMIN, MAXPRO):
         first = api.select(candidates, 20, space=space, config=config)
         again = api.select(
             np.asfortranarray(candidates), 20, space=space, config=config
@@ -426,7 +448,7 @@ def test_selection_equality_and_hashing() -> None:
     first = api.Selection(indices, points, space, api.SelectConfig())
     same = api.Selection(indices.copy(), points.copy(), space, api.SelectConfig())
     assert first == same
-    assert first != api.Selection(indices, points, space, MAXPRO)
+    assert first != api.Selection(indices, points, space, MAXIMIN)
     assert first != api.Selection(np.array([1, 2]), points, space, api.SelectConfig())
     assert first.__eq__("selection") is NotImplemented
     with pytest.raises(TypeError):
@@ -458,7 +480,7 @@ def _peak_allocation(
     return result, peak - before
 
 
-@pytest.mark.parametrize("config", [api.SelectConfig(), MAXPRO])
+@pytest.mark.parametrize("config", [MAXIMIN, MAXPRO])
 def test_large_candidate_set_memory_is_linear(config: api.SelectConfig) -> None:
     # 100,000 x 10 candidates are 8 MB; a pairwise distance matrix would be
     # 80 GB. The selection keeps a few arrays of the candidate set's size (~47 MiB).
@@ -474,14 +496,15 @@ def test_large_candidate_set_memory_is_linear(config: api.SelectConfig) -> None:
     assert peak < 80 * 2**20
 
 
-def test_many_existing_points_memory_is_bounded() -> None:
+@pytest.mark.parametrize("config", [MAXIMIN, MAXPRO])
+def test_many_existing_points_memory_is_bounded(config: api.SelectConfig) -> None:
     # Without chunking over the existing points, the nearest distances of
     # 4096 candidates to 30,000 existing points would need ~940 MiB at once.
     space = UNIT_2D
     candidates = np.random.default_rng(4).random((5_000, 2))
     existing = np.random.default_rng(5).random((30_000, 2))
     selection, peak = _peak_allocation(
-        lambda: api.select(candidates, 5, space=space, existing=existing)
+        lambda: api.select(candidates, 5, space=space, existing=existing, config=config)
     )
     assert selection.n_samples == 5
     assert peak < 64 * 2**20

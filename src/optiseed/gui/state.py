@@ -49,6 +49,9 @@ SEED_LIMIT: Final[int] = 2**63
 DEFAULT_N_SAMPLES: Final[int] = 16
 """Initial value of the number-of-points widget."""
 
+DEFAULT_AUGMENT_METHOD: Final[api.Method] = "maxpro"
+"""Method selected first on the **Add points** tab."""
+
 DEFAULT_N_DIM: Final[int] = 2
 """Number of rows of the initial bounds table, each continuous from 0 to 1."""
 

@@ -202,7 +202,7 @@ def select(
     *,
     space: Space,
     existing: ArrayLike | None = None,  # 既に選んだ点。選択に影響するが返さない
-    config: SelectConfig | None = None, # criterion: "maximin"（既定）/ "maxpro"
+    config: SelectConfig | None = None, # criterion: "maxpro"（既定）/ "maximin"
 ) -> Selection: ...                   # indices（選択順、読み取り専用 intp）、points（candidates[indices] の float64 コピー）、space、config、n_existing。乱数なし・seed なし。JSON 形式はない
 
 Constraint = str | ConstraintExpression | Callable[[NDArray[np.float64]], NDArray[np.bool_]]

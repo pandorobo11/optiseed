@@ -215,3 +215,163 @@ def test_slow_estimate() -> None:
     )
     slow = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False}, repeats=2)
     assert slow is not None and not slow.continuous
+
+
+def _mixed_space(
+    n_continuous: int, n_integer: int, n_categorical: int, n_boolean: int
+) -> api.Space:
+    parameters: list[
+        api.Continuous | api.Integer | api.Discrete | api.Categorical | api.Boolean
+    ] = []
+    for index in range(n_continuous):
+        parameters.append(api.Continuous(f"c{index}", 0.0, 1.0))
+    for index in range(n_integer):
+        parameters.append(api.Integer(f"i{index}", 1, 20))
+    for index in range(n_categorical):
+        parameters.append(api.Categorical(f"k{index}", ("a", "b", "c")))
+    for index in range(n_boolean):
+        parameters.append(api.Boolean(f"b{index}"))
+    return api.Space.from_parameters(parameters)
+
+
+@pytest.mark.parametrize(
+    ("counts", "n_new", "n_existing", "measured"),
+    [
+        ((2, 1, 1, 1), 50, 0, 0.090),
+        ((2, 1, 1, 1), 200, 0, 1.048),
+        ((2, 1, 1, 1), 200, 200, 1.774),
+        ((2, 1, 1, 1), 500, 0, 6.317),
+        ((1, 0, 0, 1), 200, 0, 0.509),
+        ((0, 2, 2, 1), 200, 0, 0.445),
+        ((0, 6, 3, 1), 200, 0, 1.183),
+        ((0, 6, 3, 1), 200, 200, 2.665),
+        ((9, 0, 0, 1), 200, 0, 2.716),
+        ((6, 2, 1, 1), 50, 0, 0.222),
+        ((6, 2, 1, 1), 200, 0, 2.750),
+        ((6, 2, 1, 1), 400, 0, 11.130),
+        ((6, 2, 1, 1), 1, 1000, 0.015),
+        ((6, 2, 1, 1), 100, 400, 4.561),
+        ((6, 2, 1, 1), 400, 400, 28.512),
+        ((12, 4, 3, 1), 50, 0, 0.549),
+        ((12, 4, 3, 1), 200, 0, 6.156),
+    ],
+)
+def test_mixed_estimate_is_within_a_factor_of_two_of_measurements(
+    counts: tuple[int, int, int, int],
+    n_new: int,
+    n_existing: int,
+    measured: float,
+) -> None:
+    space = _mixed_space(*counts)
+    estimate = runtime.estimate_maxpro_seconds(
+        n_new, space, api.MaxProConfig(), n_existing=n_existing
+    )
+    assert measured / 2 < estimate < measured * 2
+
+
+@pytest.mark.parametrize(
+    ("n_new", "n_dim", "n_existing", "config", "expected"),
+    [
+        (400, 10, 0, api.MaxProConfig(), 1.2482),
+        (400, 10, 400, api.MaxProConfig(), 2.9697999999999998),
+        (200, 6, 0, api.MaxProConfig(continuous=False), 0.13008),
+        (100, 150, 0, api.MaxProConfig(swap_iterations=1000), 3.44365),
+        (
+            50,
+            200,
+            50,
+            api.MaxProConfig(continuous=False, swap_iterations=1),
+            0.2829324,
+        ),
+    ],
+)
+def test_continuous_estimates_are_unchanged_for_spaces_including_log_scale(
+    n_new: int,
+    n_dim: int,
+    n_existing: int,
+    config: api.MaxProConfig,
+    expected: float,
+) -> None:
+    linear = api.Space.from_parameters(
+        [api.Continuous(f"x{i}", 0.0, 1.0) for i in range(n_dim)]
+    )
+    log_space = api.Space.from_parameters(
+        [
+            api.Continuous(f"x{i}", 1.0, 100.0, scale="log" if i == 0 else "linear")
+            for i in range(n_dim)
+        ]
+    )
+    by_dim = runtime.estimate_maxpro_seconds(
+        n_new, n_dim, config, n_existing=n_existing
+    )
+    by_linear = runtime.estimate_maxpro_seconds(
+        n_new, linear, config, n_existing=n_existing
+    )
+    by_log = runtime.estimate_maxpro_seconds(
+        n_new, log_space, config, n_existing=n_existing
+    )
+    assert by_dim == expected
+    assert by_linear == by_dim
+    assert by_log == by_dim
+
+
+def test_mixed_space_without_continuous_skips_refinement_and_advice() -> None:
+    space = _mixed_space(0, 6, 3, 1)
+    on = runtime.estimate_maxpro_seconds(500, space, api.MaxProConfig(continuous=True))
+    off = runtime.estimate_maxpro_seconds(
+        500, space, api.MaxProConfig(continuous=False)
+    )
+    assert on == off
+    assert on > runtime.SLOW_THRESHOLD_SECONDS
+    estimate = runtime.maxpro_slow_estimate(500, space, {"continuous": True})
+    assert estimate == runtime.SlowEstimate(on, continuous=False)
+
+
+def test_mixed_config_options_and_edge_cases() -> None:
+    space = _mixed_space(6, 2, 1, 1)
+    assert runtime.estimate_maxpro_seconds(1, space, api.MaxProConfig()) == 0.0
+    assert (
+        runtime.maxpro_slow_estimate(1, space, {"swap_iterations": 1_000_000}) is None
+    )
+
+    off = runtime.estimate_maxpro_seconds(
+        200, space, api.MaxProConfig(continuous=False)
+    )
+    short = runtime.estimate_maxpro_seconds(
+        200, space, api.MaxProConfig(max_iterations=50)
+    )
+    default = runtime.estimate_maxpro_seconds(200, space, api.MaxProConfig())
+    long = runtime.estimate_maxpro_seconds(
+        200, space, api.MaxProConfig(max_iterations=600)
+    )
+    assert 0 < off < short < default < long
+
+    fewer_swaps = runtime.estimate_maxpro_seconds(
+        200, space, api.MaxProConfig(swap_iterations=1000, continuous=False)
+    )
+    assert 0 < fewer_swaps < off
+
+    assert runtime.maxpro_slow_estimate(200, space, {}) is None
+    repeated = runtime.maxpro_slow_estimate(200, space, {}, repeats=3)
+    assert repeated == runtime.SlowEstimate(3 * default, continuous=True)
+
+    # A small finite space caps augmentation candidates by its capacity.
+    small = api.Space.from_parameters(
+        (
+            api.Integer("i", 1, 5),
+            api.Discrete("d", (0.0, 1.0, 2.0)),
+            api.Boolean("b"),
+        )
+    )
+    # Capacity is 5 * 3 * 2 = 30; with 10 existing points, 20 candidates remain
+    # instead of 100 * 10 = 1000.
+    config = api.MaxProConfig(continuous=False, swap_iterations=1)
+    small_est = runtime.estimate_maxpro_seconds(10, small, config, n_existing=10)
+    expected_greedy = (
+        runtime.MIXED_GREEDY_SECONDS * 20 * 20 * (3 + runtime.MIXED_GREEDY_DIM_OFFSET)
+    )
+    expected_swap = (
+        runtime.MIXED_SWAP_SECONDS * 20 * (3 + runtime.MIXED_SWAP_DIM_OFFSET)
+        + runtime.MIXED_SWAP_OVERHEAD_SECONDS
+    )
+    assert small_est == pytest.approx(expected_greedy + expected_swap)

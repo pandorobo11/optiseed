@@ -1041,3 +1041,62 @@ def test_generated_continuous_design_stays_while_continuous_bounds_are_invalid()
     _generate(app)
     _edit_table(app, {"edited_rows": {1: {"upper": -1.0}}})
     assert len(app.tabs[0].get("download_button")) == 2
+
+
+def _runtime_warnings(tab: Any) -> list[str]:
+    return [w.value for w in tab.warning if "MaxPro may take" in w.value]
+
+
+def test_mixed_space_shows_maxpro_warning_where_continuous_does_not(
+    tmp_path: Path,
+) -> None:
+    mixed = api.Space.from_parameters(
+        (
+            api.Continuous("c0", 0, 1),
+            api.Continuous("c1", 0, 1),
+            api.Integer("i0", 1, 20),
+            api.Categorical("k0", LABELS),
+            api.Boolean("b0"),
+        )
+    )
+    continuous = api.Space(np.tile([0.0, 1.0], (mixed.n_dim, 1)))
+
+    # Same size (500 points, 5 dimensions): all-continuous stays below 5 s,
+    # mixed exceeds it and advises turning off continuous.
+    cont_app = _app(tmp_path, continuous)
+    cont_app.selectbox(key="method").set_value("maxpro").run()
+    cont_app.number_input(key="n_samples").set_value(500).run()
+    assert _runtime_warnings(cont_app.tabs[0]) == []
+
+    mixed_app = _app(tmp_path, mixed)
+    mixed_app.selectbox(key="method").set_value("maxpro").run()
+    mixed_app.number_input(key="n_samples").set_value(500).run()
+    warnings = _runtime_warnings(mixed_app.tabs[0])
+    assert len(warnings) == 1
+    assert "turn off continuous" in warnings[0]
+
+    # Compare methods and Add points use the same mixed estimate.
+    assert len(_runtime_warnings(mixed_app.tabs[1])) == 1
+    mixed_app.number_input(key="augment:n_new").set_value(500).run()
+    assert len(_runtime_warnings(mixed_app.tabs[2])) == 1
+
+    # Turning off continuous drops the 500-point mixed estimate below 5 s.
+    mixed_app.checkbox(key="config:maxpro:continuous").set_value(False).run()
+    assert _runtime_warnings(mixed_app.tabs[0]) == []
+
+    # Without continuous parameters, the warning does not suggest turning off
+    # continuous even while the continuous checkbox stays checked.
+    discrete_only = api.Space.from_parameters(
+        (
+            *(api.Integer(f"i{i}", 1, 20) for i in range(6)),
+            *(api.Categorical(f"k{i}", LABELS) for i in range(3)),
+            api.Boolean("b0"),
+        )
+    )
+    discrete_app = _app(tmp_path, discrete_only)
+    discrete_app.selectbox(key="method").set_value("maxpro").run()
+    discrete_app.number_input(key="n_samples").set_value(500).run()
+    discrete_warnings = _runtime_warnings(discrete_app.tabs[0])
+    assert len(discrete_warnings) == 1
+    assert "turn off continuous" not in discrete_warnings[0]
+    assert "swap iterations" in discrete_warnings[0]

@@ -91,6 +91,12 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Fixed
 
+- GUI: the MaxPro slow-run warning now models mixed spaces (greedy log-domain
+  starts, uncached log-domain swaps, and continuous-only L-BFGS-B refinement)
+  instead of underestimating them with the all-continuous formula, and drops
+  the "turn off continuous" advice when the space has no continuous
+  parameters. Estimates for all-continuous spaces (including log-scale ones)
+  and all generated points are unchanged.
 - GUI: histograms, the strata table, and the comparison panels count a point
   that lies exactly on a bin edge in the bin above it for linear continuous
   columns with bounds that are not round numbers (such as `[-3.3, 7.9]`),

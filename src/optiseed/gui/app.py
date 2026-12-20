@@ -1770,12 +1770,12 @@ def _maxpro_runtime_warning(
     import streamlit as st
 
     try:
-        n_dim = bounds.to_space().n_dim
+        space = bounds.to_space()
     except ValueError:
         # The sidebar shows the bounds error.
         return
     estimate = runtime.maxpro_slow_estimate(
-        n_new, n_dim, config_values, n_existing=n_existing, repeats=repeats
+        n_new, space, config_values, n_existing=n_existing, repeats=repeats
     )
     if estimate is None:
         return

@@ -1,15 +1,26 @@
 """Rough runtime estimate of MaxPro designs, used to warn before a slow run.
 
 MaxPro is the only method whose runtime grows quickly enough to make the GUI
-feel stuck: cached swaps cost ``O(n)`` plus periodic ``O(n_free * n * d)``
-refreshes (uncached swaps cost ``O(n * d)``), and the continuous
-refinement costs ``O(n**2 * d)`` per evaluation (about 500 evaluations with
-the default ``max_iterations=200``); augmentation first selects its starting
-points greedily from ``100 * n_new`` candidates, which costs
-``O(100 * n_new * (n_existing + n_new) * d)``. The estimate below models these
-stages with constants calibrated on a single process of an Apple-silicon Mac. It
-is **machine-dependent** and only meant to be right within a factor of about
-two or three; it decides whether a warning is shown, nothing else.
+feel stuck. In an all-continuous space (including log-scale parameters), cached
+swaps cost ``O(n)`` plus periodic ``O(n_free * n * d)`` refreshes (uncached
+swaps cost ``O(n * d)``), continuous refinement costs ``O(n**2 * d)`` per
+evaluation (about 500 evaluations with the default ``max_iterations=200``), and
+augmentation first selects its starting points greedily from ``100 * n_new``
+candidates in ``O(100 * n_new * (n_existing + n_new) * d)`` time.
+
+Spaces with any integer, discrete, categorical or boolean parameter use the
+mixed-space MaxPro path, which evaluates pairwise terms in the log domain
+throughout: the greedy augmentation start costs
+``O(candidates * n_total * d)`` with candidates capped by a finite space's
+capacity, uncached annealing swaps recompute two rows of log gaps per proposal
+in ``O(n_total * d)`` time, and L-BFGS-B refinement runs only when continuous
+columns exist, costing ``O(pairs * d)`` per evaluation with an evaluation count
+bounded by ``max_iterations`` and the number of free continuous variables.
+
+The estimate below models these stages with constants calibrated on a single
+process of an Apple-silicon Mac. It is **machine-dependent** and only meant to
+be right within a factor of about two or three; it decides whether a warning is
+shown, nothing else.
 
 This module uses the library only through :mod:`optiseed.api` and does not
 import Streamlit.
@@ -20,6 +31,12 @@ Examples
 >>> estimate_maxpro_seconds(1500, 6, config) > SLOW_THRESHOLD_SECONDS
 True
 >>> maxpro_slow_estimate(16, 2, {"continuous": True}) is None
+True
+>>> mixed = api.Space.from_parameters(
+...     (api.Continuous("x", 0, 1), api.Integer("n", 1, 20),
+...      api.Categorical("c", ("a", "b", "c")), api.Boolean("on"))
+... )
+>>> estimate_maxpro_seconds(500, mixed, config) > SLOW_THRESHOLD_SECONDS
 True
 """
 
@@ -94,6 +111,63 @@ With 50 existing and 50 new points, the greedy start took 0.042 s at
 180 dimensions and 0.27 s at 200. The transition depends on pool size
 and the smallest gaps in the actual data."""
 
+MIXED_GREEDY_SECONDS: Final[float] = 5e-9
+"""Seconds of the mixed greedy start per candidate, per point it is compared
+with, per ``n_dim + MIXED_GREEDY_DIM_OFFSET``.
+
+Mixed greedy scoring always computes log MaxPro terms together with squared
+distances and nominal masks. Calibrated on 5- and 10-dimensional mixed spaces
+with 1 to 400 new points and 50 to 1000 existing points.
+"""
+
+MIXED_GREEDY_DIM_OFFSET: Final[int] = 5
+"""Dimension-independent share of the mixed greedy start's per-pair cost
+(``logaddexp``, minimum updates and candidate argmin)."""
+
+MIXED_SWAP_SECONDS: Final[float] = 1.2e-8
+"""Seconds per mixed annealing swap per total point per
+``n_dim + MIXED_SWAP_DIM_OFFSET``.
+
+Mixed annealing has no swap cache and evaluates log gaps before and after each
+proposal (roughly twice the uncached continuous log-domain swap rate).
+Calibrated across 2-, 5-, 10- and 20-dimensional mixed spaces with 50 to 800
+total points.
+"""
+
+MIXED_SWAP_DIM_OFFSET: Final[int] = 7
+"""Dimension-independent share of a mixed swap's per-point cost (``exp``,
+``logaddexp`` reduction and row-deletion indexing)."""
+
+MIXED_SWAP_OVERHEAD_SECONDS: Final[float] = 2e-5
+"""Fixed seconds per mixed annealing swap (duplicate-row set checks, row
+copying and Python dispatch)."""
+
+MIXED_REFINE_EVAL_SECONDS: Final[float] = 1.05e-8
+"""Seconds per mixed L-BFGS-B objective-and-gradient evaluation per point pair
+per ``n_dim + MIXED_REFINE_DIM_OFFSET``.
+
+Mixed refinement always evaluates log terms and accumulates gradients over all
+``n_dim`` columns with unbuffered scatter (``np.add.at`` / ``np.subtract.at``).
+Calibrated from measured refinement times and evaluation counts across 2-, 5-,
+10- and 20-dimensional mixed spaces with 1,000 to 239,800 pairs.
+"""
+
+MIXED_REFINE_DIM_OFFSET: Final[int] = 6
+"""Dimension-independent share of a mixed refinement evaluation's per-pair
+cost (``logaddexp`` reduction, ``exp`` weights and scatter indexing)."""
+
+MIXED_REFINE_EVALS_PER_ITER: Final[float] = 2.5
+"""Approximate L-BFGS-B evaluations per ``max_iterations`` when refinement runs
+to the iteration limit (about 500 evaluations at ``max_iterations=200``)."""
+
+MIXED_REFINE_EVALS_PER_VAR: Final[float] = 2.0
+"""Evaluation scale per free continuous variable (``n_new * n_continuous``).
+
+Combined harmonically with ``MIXED_REFINE_EVALS_PER_ITER * max_iterations`` so
+small continuous subproblems converge well below the iteration cap while large
+ones approach it.
+"""
+
 # Mirrors optiseed.strategies.maxpro.AUGMENT_CANDIDATE_RATIO (pinned by
 # tests/test_gui_runtime.py).
 _AUGMENT_CANDIDATE_RATIO: Final[int] = 100
@@ -137,9 +211,73 @@ def swap_budget(config: api.MaxProConfig, n_free: int, n_dim: int) -> int:
     return min(max(_SWAP_FACTOR * n_free * n_dim, _MIN_SWAPS), _MAX_SWAPS)
 
 
+def _finite_capacity(space: api.Space) -> int | None:
+    """Return the number of distinct points in ``space``, or ``None`` if infinite."""
+    total = 1
+    for parameter in space.parameters:
+        if isinstance(parameter, api.Continuous):
+            return None
+        if isinstance(parameter, api.Integer):
+            total *= parameter.upper - parameter.lower + 1
+        elif isinstance(parameter, api.Boolean):
+            total *= 2
+        else:
+            total *= len(parameter.levels)
+    return total
+
+
+def _estimate_mixed_seconds(
+    n_new: int,
+    space: api.Space,
+    config: api.MaxProConfig,
+    *,
+    n_existing: int = 0,
+) -> float:
+    """Return a rough runtime estimate for a mixed-space MaxPro design."""
+    n_dim = space.n_dim
+    n_total = n_new + n_existing
+    if n_existing == 0 and n_new < 2:
+        # A single point is returned as drawn: no annealing, no refinement.
+        return 0.0
+    n_continuous = sum(isinstance(p, api.Continuous) for p in space.parameters)
+    seconds = 0.0
+    if n_existing:
+        candidates = _AUGMENT_CANDIDATE_RATIO * n_new
+        capacity = _finite_capacity(space)
+        if capacity is not None:
+            candidates = min(
+                candidates, max(capacity - n_existing, min(capacity, n_new))
+            )
+        seconds += (
+            MIXED_GREEDY_SECONDS
+            * candidates
+            * n_total
+            * (n_dim + MIXED_GREEDY_DIM_OFFSET)
+        )
+    if n_new >= 2:
+        swaps = swap_budget(config, n_new, n_dim)
+        per_swap = (
+            MIXED_SWAP_SECONDS * n_total * (n_dim + MIXED_SWAP_DIM_OFFSET)
+            + MIXED_SWAP_OVERHEAD_SECONDS
+        )
+        seconds += swaps * per_swap
+    if config.continuous and n_continuous > 0:
+        pairs = n_new * n_existing + n_new * (n_new - 1) / 2
+        budget = MIXED_REFINE_EVALS_PER_ITER * config.max_iterations
+        by_vars = MIXED_REFINE_EVALS_PER_VAR * n_new * n_continuous
+        evals = budget * by_vars / (budget + by_vars)
+        seconds += (
+            MIXED_REFINE_EVAL_SECONDS
+            * pairs
+            * (n_dim + MIXED_REFINE_DIM_OFFSET)
+            * evals
+        )
+    return seconds
+
+
 def estimate_maxpro_seconds(
     n_new: int,
-    n_dim: int,
+    space: int | api.Space,
     config: api.MaxProConfig,
     *,
     n_existing: int = 0,
@@ -154,8 +292,11 @@ def estimate_maxpro_seconds(
     n_new : int
         Number of points being placed (``n_samples``, or ``n_new`` when
         augmenting).
-    n_dim : int
-        Number of dimensions.
+    space : Space or int
+        Search space, or a number of dimensions for an all-continuous space.
+        Spaces with any integer, discrete, categorical or boolean parameter
+        use the mixed-space model; spaces whose parameters are all continuous
+        (including log-scale ones) use the continuous model.
     config : MaxProConfig
         MaxPro configuration; ``swap_iterations``, ``continuous`` and
         ``max_iterations`` are taken into account.
@@ -175,6 +316,12 @@ def estimate_maxpro_seconds(
     >>> 0 < off < on
     True
     """
+    if isinstance(space, api.Space):
+        if state.is_mixed(space):
+            return _estimate_mixed_seconds(n_new, space, config, n_existing=n_existing)
+        n_dim = space.n_dim
+    else:
+        n_dim = space
     n_total = n_new + n_existing
     if n_existing == 0 and n_new < 2:
         # A single point is returned as drawn: no annealing, no refinement.
@@ -275,7 +422,9 @@ class SlowEstimate:
     seconds : float
         Estimated runtime in seconds.
     continuous : bool
-        Whether the continuous refinement is on (it decides the advice).
+        Whether the continuous refinement runs (it decides the advice):
+        ``False`` when ``continuous`` is off or the space has no continuous
+        parameters.
     """
 
     seconds: float
@@ -284,7 +433,7 @@ class SlowEstimate:
 
 def maxpro_slow_estimate(
     n_new: int,
-    n_dim: int,
+    space: int | api.Space,
     config_values: Mapping[str, object],
     *,
     n_existing: int = 0,
@@ -299,8 +448,8 @@ def maxpro_slow_estimate(
     ----------
     n_new : int
         Number of points being placed.
-    n_dim : int
-        Number of dimensions.
+    space : Space or int
+        Search space, or a number of dimensions for an all-continuous space.
     config_values : Mapping of str to object
         MaxPro config widget values, as accepted by
         :func:`optiseed.gui.state.build_config`.
@@ -332,8 +481,11 @@ def maxpro_slow_estimate(
         return None
     assert isinstance(config, api.MaxProConfig)
     seconds = repeats * estimate_maxpro_seconds(
-        n_new, n_dim, config, n_existing=n_existing
+        n_new, space, config, n_existing=n_existing
     )
     if seconds <= threshold:
         return None
-    return SlowEstimate(seconds, config.continuous)
+    has_continuous = not isinstance(space, api.Space) or any(
+        isinstance(p, api.Continuous) for p in space.parameters
+    )
+    return SlowEstimate(seconds, config.continuous and has_continuous)

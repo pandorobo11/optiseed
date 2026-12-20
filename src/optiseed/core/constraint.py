@@ -146,8 +146,8 @@ class _Affine:
                 > variation + 4 * _MAX_DEPTH * np.finfo(float).eps * self.magnitude
             ):
                 raise ValueError(
-                    "expected feasible linear constraints, got no solution "
-                    "inside the bounds"
+                    "the linear constraints have no solution inside the bounds; "
+                    "check the constraints or parameter bounds"
                 )
         return None
 

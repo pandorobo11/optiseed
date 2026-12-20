@@ -406,6 +406,7 @@ def test_unsatisfiable_constraint_reports_the_library_error() -> None:
     errors = _errors(app)
     assert len(errors) == 1
     assert "expected 40 feasible points, got 0 from 256 candidates" in errors[0]
+    assert "raise **Maximum points to test** (under **Search limit**)" in errors[0]
     assert "select_result" not in app.session_state
 
 
@@ -417,10 +418,10 @@ def test_unsatisfiable_linear_constraint_reports_the_library_error() -> None:
     assert not app.exception
     errors = _errors(app)
     assert len(errors) == 1
-    assert "expected 40 feasible points, got 0 from 256 candidates" in errors[0]
-    assert (
-        "linear constraint lines appear to have no solution inside the bounds"
-        in errors[0]
+    assert errors[0] == (
+        "the linear constraint lines appear to have no solution inside the bounds "
+        "(0 of 256 tested candidates passed); check the constraints or parameter "
+        "bounds"
     )
     assert "select_result" not in app.session_state
 
@@ -431,8 +432,8 @@ def test_pool_larger_than_budget_is_an_error() -> None:
     app.button(key="select_run").click().run()
     assert not app.exception
     assert _errors(app) == [
-        "expected at most max_candidates (10) candidates, got 40; raise the "
-        "budget or lower the number of candidates per selected point"
+        "expected at most `max_candidates` (10) candidates, got 40. "
+        + i18n.translate("en", "select.budget.hint")
     ]
 
 

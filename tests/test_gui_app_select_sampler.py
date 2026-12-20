@@ -344,8 +344,8 @@ def test_hit_and_run_on_a_mixed_space_shows_the_library_error() -> None:
     app.button(key="select_run").click().run()
     assert not app.exception
     assert _errors(app) == [
-        "expected text constraints and linear-scale continuous columns for "
-        "hit-and-run, got a callable or unsupported space"
+        "expected only linear-scale continuous parameters for sampler "
+        "'hit-and-run', got 'height' (integer); use sampler 'auto' or 'rejection'"
     ]
     assert "select_result" not in app.session_state
 
@@ -381,8 +381,9 @@ def test_hit_and_run_on_a_log_scale_space_shows_the_library_error() -> None:
     app.button(key="select_run").click().run()
     assert not app.exception
     assert _errors(app) == [
-        "expected text constraints and linear-scale continuous columns for "
-        "hit-and-run, got a callable or unsupported space"
+        "expected only linear-scale continuous parameters for sampler "
+        "'hit-and-run', got 'height' (log-scale continuous); use sampler "
+        "'auto' or 'rejection'"
     ]
     assert "select_result" not in app.session_state
 

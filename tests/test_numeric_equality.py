@@ -76,15 +76,16 @@ def test_unsupported_sampling_and_probes() -> None:
     mixed = api.Space.from_parameters(
         (api.Continuous("a", 0, 1), api.Integer("n", 0, 2))
     )
-    for space, config in [
-        (log, api.FeasibleConfig()),
-        (mixed, api.FeasibleConfig(sampler="hit-and-run")),
-        (UNIT, api.FeasibleConfig(sampler="rejection")),
+    for space, config, message in [
+        (log, api.FeasibleConfig(), "got 'a' (log-scale continuous); use a range"),
+        (
+            mixed,
+            api.FeasibleConfig(sampler="hit-and-run"),
+            "got 'n' (integer); use a range",
+        ),
+        (UNIT, api.FeasibleConfig(sampler="rejection"), "got 'rejection'"),
     ]:
-        with pytest.raises(
-            ValueError,
-            match=r"linear-scale Continuous.*hit-and-run.*equality of continuous",
-        ):
+        with pytest.raises(ValueError, match=re.escape(message)):
             api.feasible_candidates(space, "x[0]==1", 1, config=config)
     expr = api.parse_constraint("x0+x1==1", UNIT)
     with pytest.raises(ValueError, match=r"equality of continuous.*reference_points"):
@@ -116,6 +117,8 @@ def test_finite_equality(mixed: bool) -> None:
 def test_contradiction() -> None:
     with pytest.raises(ValueError, match=r"no solution|infeasible"):
         api.feasible_candidates(UNIT, "x0==0.2\nx0==0.8", 1, seed=42)
+    with pytest.raises(ValueError, match=r"tiny tolerance.*as a range"):
+        api.feasible_candidates(UNIT, "x0+x1==0.2\nx0+x1==0.8", 1, seed=42)
 
 
 @pytest.mark.parametrize(
@@ -294,7 +297,7 @@ def test_large_offsets_keep_the_band(bounds: list[list[float]], text: str) -> No
 )
 def test_rounded_values_need_a_band(upper: float, extra: str) -> None:
     space = api.Space(np.array([[0, upper]] * 3))
-    with pytest.raises(ValueError, match="bands such as"):
+    with pytest.raises(ValueError, match="as a range such as"):
         api.feasible_candidates(space, "x0+x1+x2==1" + extra, 1, seed=0)
     text = "0.998<=x0+x1+x2<=1.002" + extra.replace("==", ">=")
     config = api.FeasibleConfig(sampler="hit-and-run")
@@ -309,7 +312,7 @@ def test_rounded_values_need_a_band(upper: float, extra: str) -> None:
         (
             "x0+x1==(1700000000123-1700000000000)/1000\n"
             "x0+x1<=1700000000123/1000-1700000000000/1000",
-            "bands such as",
+            "as a range such as",
         ),
         (
             "x0+x1==(1700000000123-1700000000000)/1000\n"
@@ -328,7 +331,7 @@ def test_roundoff_of_another_line_never_admits_a_violation(
         try:
             pool = api.feasible_candidates(UNIT, expr, 64, seed=seed, config=config)
         except ValueError as exc:
-            assert (message or "expected") in str(exc)
+            assert (message or "no solution") in str(exc)
         else:
             assert message is None
             assert expr(pool.points).all()

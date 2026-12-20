@@ -448,8 +448,7 @@ def build_pool_request(
     ...                    n_select=20, ratio=10, seed_text="", max_candidates=100)
     Traceback (most recent call last):
     ...
-    ValueError: expected at most max_candidates (100) candidates, got 200; \
-raise the budget or lower the number of candidates per selected point
+    ValueError: expected at most `max_candidates` (100) candidates, got 200.
     >>> space = api.Space([[0.0, 1.0], [0.0, 1.0]], ("a", "b"))
     >>> build_pool_request(space=space, constraint_text="a + b <= 1", n_select=2,
     ...                    ratio=10, seed_text="0", sampler="hit-and-run").sampler
@@ -465,8 +464,7 @@ raise the budget or lower the number of candidates per selected point
     budget = api.FeasibleConfig(max_candidates=max_candidates).max_candidates
     if size > budget:
         raise ValueError(
-            f"expected at most max_candidates ({budget}) candidates, got {size}; "
-            "raise the budget or lower the number of candidates per selected point"
+            f"expected at most `max_candidates` ({budget}) candidates, got {size}."
         )
     return PoolRequest(
         space,

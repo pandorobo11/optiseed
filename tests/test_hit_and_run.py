@@ -88,7 +88,7 @@ def test_unsupported() -> None:
         (api.Integer("n", 0, 2), api.Continuous("y", 0, 1))
     )
     assert api.feasible_candidates(mixed, "n > 0", 1).sampler == "rejection"
-    with pytest.raises(ValueError, match="continuous"):
+    with pytest.raises(ValueError, match=r"got 'n' \(integer\); use sampler"):
         api.feasible_candidates(mixed, "n > 0", 1, config=WALK)
     with pytest.raises(ValueError, match="callable"):
         api.feasible_candidates(UNIT, lambda x: x[:, 0] > 0, 1, config=WALK)
@@ -105,7 +105,7 @@ def test_unsupported() -> None:
         ("x0 >= 2", "no solution"),
         ("x0+1<=x0", "no solution"),
         ("x0 + x1 <= 1\nx0 >= 0.8\nx1 >= 0.8", "no solution"),
-        ("x0 <= 0", "positive-radius"),
+        ("x0 <= 0", "could not find a starting point"),
     ],
 )
 def test_no_interior(text: str, error: str) -> None:
@@ -209,7 +209,7 @@ def test_unfinished_rounding_is_an_error(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr("optiseed.strategies._hit_and_run._MAX_STEPS", 5)
     space = api.Space(np.array([[0.0, 1.0]] * 16))
     text = f"7.999999 <= {'+'.join(space.names)} <= 8"
-    with pytest.raises(ValueError, match="shape can be estimated"):
+    with pytest.raises(ValueError, match="poorly scaled for hit-and-run"):
         api.feasible_candidates(space, text, 8, seed=0, config=WALK)
 
 

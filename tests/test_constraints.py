@@ -178,7 +178,7 @@ def test_exact_budget() -> None:
         return np.equal(np.arange(len(points)), 0)
 
     with pytest.raises(
-        ValueError, match=r"got 3 from 13 .*fraction 0.230769.*Increase max_candidates"
+        ValueError, match=r"got 3 from 13 .*fraction 0.230769.*Raise `max_candidates`"
     ):
         api.feasible_candidates(SPACE, accept, 5, config=api.FeasibleConfig(13))
     assert sizes == [8, 4, 1]
@@ -372,7 +372,7 @@ def test_mixed_relaxation() -> None:
 def test_linear_infeasible(text: str) -> None:
     with pytest.raises(
         ValueError,
-        match=r"got 0 from 32 candidates.*appear to have no solution inside the bounds",
+        match=r"appear to have no solution inside the bounds \(0 of 32 tested",
     ):
         api.feasible_candidates(SPACE, text, 1, seed=0, config=api.FeasibleConfig(32))
 
@@ -403,9 +403,9 @@ def test_no_infeasibility_hint_once_a_candidate_passes() -> None:
         )
     )
     expr = api.parse_constraint("x1 <= 1 + 2e-9*(x0-1)\nx0 <= x1\nx0+x1 >= 2", space)
-    with pytest.raises(ValueError, match="budget exhausted") as info:
+    with pytest.raises(ValueError, match="Raise `max_candidates`") as info:
         api.feasible_candidates(space, expr, 10, seed=42, config=api.FeasibleConfig(64))
-    assert "accepted 0" not in str(info.value)
+    assert "(0 passed" not in str(info.value)
     assert "no solution" not in str(info.value)
 
 
@@ -413,9 +413,7 @@ def test_mixed_infeasible_hint_after_budget_exhaustion() -> None:
     space = api.Space.from_parameters(
         (api.Integer("n", 0, 2), api.Continuous("z", 0, 1))
     )
-    with pytest.raises(
-        ValueError, match=r"evaluated 32.*budget exhausted.*appear to have no solution"
-    ):
+    with pytest.raises(ValueError, match=r"appear to have no solution.*0 of 32 tested"):
         api.feasible_candidates(
             space, "n > 3", 1, seed=42, config=api.FeasibleConfig(32)
         )

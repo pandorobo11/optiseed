@@ -95,6 +95,11 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - The English and Japanese manuals document automatic search-range narrowing
   for linear inequalities, the meaning of `feasible_fraction`, and the
   fallback to full bounds when a linear solve fails.
+- Errors from `feasible_candidates` name the parameters that rule out a linear
+  equality or hit-and-run, and lead with linear constraints that appear to have
+  no solution instead of advising a larger budget.
+  GUI: when the search limit is used up, the Constraints & Select tab names the
+  settings to change in the page's language. Fixed-seed pools are unchanged.
 
 ### Fixed
 

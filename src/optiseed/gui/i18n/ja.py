@@ -464,6 +464,11 @@ MESSAGES: Final[dict[str, str]] = {
         "「選択」のたびに新しいシード）。"
     ),
     "select.budget": "探索の上限",
+    "select.budget.hint": (
+        "このタブでは、「探索の上限」の「試す点の最大数」を増やすか、"
+        "「選択する点の数」または「選択する点 1 つあたりの候補点の数」を"
+        "減らすか、制約を緩めてください。"
+    ),
     "select.max_candidates": "試す点の最大数",
     "select.max_candidates.help": (
         "生成をあきらめるまでに試す候補点の最大数です。制約を満たす範囲が"

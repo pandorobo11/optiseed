@@ -1116,27 +1116,24 @@ def test_mixed_space_shows_maxpro_warning_where_continuous_does_not(
     assert "swap iterations" in discrete_warnings[0]
 
 
-def test_augment_warning_counts_repeated_points_of_a_finite_space_once(
+def test_augment_estimate_uses_valid_existing_points_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    calls: list[tuple[int, int]] = []
+    calls: list[list[list[float]]] = []
 
-    def record(*args: object, **kwargs: int) -> None:
-        if "n_existing" in kwargs:
-            calls.append((kwargs["n_existing"], kwargs["n_distinct_existing"]))
+    def record(*args: object, **kwargs: Any) -> None:
+        if kwargs["existing"] is not None:
+            calls.append(kwargs["existing"].tolist())
 
     monkeypatch.setattr(runtime, "maxpro_slow_estimate", record)
-    points = [[3.0, 1.0], [3.0, 1.0], [5.0, 0.0]]
-    for first, expected in (
-        (api.Integer("n", 0, 9), (3, 2)),
-        # A space with a continuous parameter never runs out of points.
-        (api.Continuous("n", 0, 9), (3, 3)),
-    ):
-        space = api.Space.from_parameters((first, api.Boolean("b")))
-        app = _app(tmp_path, space)
-        app.session_state["augment:rows"] = augmentation.point_rows(
-            points, 2, space=space
-        )
+    space = api.Space.from_parameters((api.Continuous("x", 0, 1), api.Boolean("b")))
+    app = _app(tmp_path, space)
+    assert calls == []
+    # A run rejects points outside the bounds, so they are not estimated.
+    points = [[0.5, 1.0], [0.5, 1.0]]
+    rows = augmentation.point_rows(points, 2, space=space)
+    for x, expected in ((2.0, []), (0.5, [points])):
+        app.session_state["augment:rows"] = {**rows, "d0": [x, x]}
         app.run()
         assert not app.exception
-        assert calls[-1] == expected
+        assert calls == expected

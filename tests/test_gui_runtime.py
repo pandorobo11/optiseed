@@ -1,5 +1,6 @@
 """Tests of the MaxPro runtime estimate shown as a GUI warning."""
 
+import numpy as np
 import pytest
 
 from optiseed import api
@@ -371,9 +372,11 @@ def test_mixed_config_options_and_edge_cases() -> None:
     per_candidate = (
         runtime.MIXED_GREEDY_SECONDS * 11 * (3 + runtime.MIXED_GREEDY_DIM_OFFSET)
     )
-    for n_distinct, candidates in ((None, 20), (10, 20), (1, 29)):
+    distinct = np.array([[i, d, 0.0] for i in range(1, 6) for d in (0.0, 2.0)])
+    copies = np.tile([2.0, 1.0, 1.0], (10, 1))
+    for points, candidates in ((None, 20), (distinct, 20), (copies, 29)):
         assert runtime.estimate_maxpro_seconds(
-            1, small, config, n_existing=10, n_distinct_existing=n_distinct
+            1, small, config, n_existing=10, existing=points
         ) == pytest.approx(per_candidate * candidates)
     # The library rejects more points than the space has left.
     assert runtime.estimate_maxpro_seconds(30, small, config) > 0
@@ -433,10 +436,64 @@ def test_repeated_existing_points_leave_more_candidates() -> None:
     # combinations remain candidates.
     values = {"swap_iterations": 1}
     estimate = runtime.maxpro_slow_estimate(
-        200, space, values, n_existing=20_000, n_distinct_existing=1
+        200, space, values, existing=np.tile([3.0, 1.0, 4.0, 1.0, 0.0], (20_000, 1))
     )
     assert estimate is not None
     assert 19.8 / 3 < estimate.seconds < 19.8 * 3
+
+
+def _product(*levels: range) -> np.ndarray:
+    grid = np.meshgrid(*levels, indexing="ij")
+    return np.stack(grid, axis=-1).reshape(-1, len(levels)).astype(float)
+
+
+@pytest.mark.parametrize(
+    ("n_levels", "existing", "n_new", "measured"),
+    [
+        # The existing points leave one level of the last parameter free, so
+        # new rows often differ in one column only and trade places ...
+        ((700, 16), _product(range(1, 701), range(1, 16)), 700, 12.595),
+        # ... and few combinations of the free level are taken.
+        ((30, 30, 10), _product(*[range(1, 31)] * 2, range(1, 10)), 200, 2.801),
+        ((5, 5, 5, 5, 4), _product(*[range(1, 6)] * 4, range(1, 4)), 300, 0.959),
+        # As many existing points spread at random leave fewer swaps to score.
+        (
+            (700, 16),
+            np.random.default_rng(1).permutation(_product(range(1, 701), range(1, 17)))[
+                :10_500
+            ],
+            700,
+            2.603,
+        ),
+    ],
+)
+def test_estimate_depends_on_the_combinations_left_by_existing_points(
+    n_levels: tuple[int, ...], existing: np.ndarray, n_new: int, measured: float
+) -> None:
+    space = api.Space.from_parameters(
+        [api.Integer(f"i{index}", 1, count) for index, count in enumerate(n_levels)]
+    )
+    config = api.MaxProConfig()
+    estimate = runtime.estimate_maxpro_seconds(n_new, space, config, existing=existing)
+    assert measured / 3 < estimate < measured * 3
+    # The random proposals behind the estimate are fixed.
+    assert estimate == runtime.estimate_maxpro_seconds(
+        n_new, space, config, existing=existing
+    )
+
+
+def test_estimate_of_huge_finite_designs_skips_the_simulation() -> None:
+    many_levels = _integer_space(60, 20)
+    many_points = _integer_space(5, 20)
+    config = api.MaxProConfig()
+    for space, n_new in ((many_levels, 1000), (many_points, 200_000)):
+        estimate = runtime.estimate_maxpro_seconds(n_new, space, config)
+        assert estimate > runtime.SLOW_THRESHOLD_SECONDS
+    # More existing rows than combinations are possible if rows are repeated.
+    repeated = np.tile([1.0, 2.0], (110_000, 1))
+    assert runtime.maxpro_slow_estimate(
+        300, _integer_space(2, 20), {}, existing=repeated
+    )
 
 
 @pytest.mark.parametrize(

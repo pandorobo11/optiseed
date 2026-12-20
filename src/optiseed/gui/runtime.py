@@ -51,8 +51,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
 
+import numpy as np
+import numpy.typing as npt
+
 from optiseed import api
 from optiseed.gui import state
+
+Ids = npt.NDArray[np.int64]
 
 SLOW_THRESHOLD_SECONDS: Final[float] = 5.0
 """Estimated MaxPro runtime above which the GUI shows a warning."""
@@ -195,6 +200,10 @@ ones approach it.
 # Mirrors optiseed.strategies.maxpro.AUGMENT_CANDIDATE_RATIO (pinned by
 # tests/test_gui_runtime.py).
 _AUGMENT_CANDIDATE_RATIO: Final[int] = 100
+# The share of skipped swaps in a finite space is estimated from this many random
+# proposals, for at most this many rows (beyond that, MaxPro is slow anyway).
+_SIMULATED_SWAPS: Final[int] = 20_000
+_MAX_SIMULATED_ROWS: Final[int] = 100_000
 # Mixed annealing recomputes the full criterion every max(1024, n_new) swaps
 # (optiseed.strategies._mixed_maxpro._anneal).
 _MIXED_REFRESH_SWAPS: Final[int] = 1024
@@ -249,30 +258,55 @@ def _level_count(parameter: state.Parameter) -> int | None:
     return len(parameter.levels)
 
 
-def _scored_swap_share(
-    levels: list[int | None], capacity: int | None, n_distinct: int
-) -> float:
-    """Return the expected share of mixed swap proposals that are scored.
+def _row_ids(space: api.Space, points: npt.NDArray[np.float64]) -> Ids:
+    """Return the number of each point in a finite space, last column fastest."""
+    ids = np.zeros(len(points), dtype=np.int64)
+    for column, parameter in enumerate(space.parameters):
+        count = _level_count(parameter)
+        assert count is not None
+        codes = (
+            np.searchsorted(parameter.levels, points[:, column])
+            if isinstance(parameter, api.Discrete)
+            else points[:, column] - space.bounds[column, 0]
+        )
+        ids = ids * count + codes.astype(np.int64)
+    return ids
 
-    Annealing skips a proposal that exchanges equal values, which happens
-    about once in ``k`` times for ``k`` levels. In a finite space of
-    ``capacity`` combinations, ``n_distinct`` of them used, it also skips one
-    that would repeat a row: each of the two new rows is taken with a
-    probability of about ``n_distinct / capacity``. Two rows that differ only
-    in the exchanged column just trade places, so they are always scored, even
-    in a full space.
+
+def _draw_ids(capacity: int, used: Ids, n: int, rng: np.random.Generator) -> Ids:
+    """Return ``n`` random combinations of a finite space that are not ``used``."""
+    if capacity <= 4 * (len(used) + n):
+        free = np.setdiff1d(np.arange(capacity), used)
+    else:
+        # At most a quarter of the combinations is taken: draw with a margin.
+        free = np.setdiff1d(rng.integers(capacity, size=4 * n + 100), used)
+    return rng.choice(free, min(n, len(free)), replace=False)
+
+
+def _scored_swap_share(
+    levels: list[int], used: Ids, n_new: int, rng: np.random.Generator
+) -> float:
+    """Return the share of swap proposals that are scored in a finite space.
+
+    Annealing skips a proposal that exchanges equal values or would repeat a
+    row. How often that happens depends on which combinations are ``used`` by
+    existing points, so the rule is applied to random proposals between random
+    new rows.
     """
-    total = 0.0
-    for count in levels:
-        differ = 1.0 if count is None else 1 - 1 / count
-        if capacity is None or count is None:
-            total += differ
-            continue
-        # Shares among pairs of distinct rows.
-        differ *= capacity / (capacity - 1)
-        trade = (count - 1) / (capacity - 1)
-        total += trade + (differ - trade) * (1 - n_distinct / capacity) ** 2
-    return total / len(levels)
+    new = _draw_ids(math.prod(levels), used, n_new, rng)
+    taken = np.concatenate((used, new))
+    a, b = rng.choice(new, (2, _SIMULATED_SWAPS))
+    columns = rng.integers(len(levels), size=_SIMULATED_SWAPS)
+    counts = np.array(levels)
+    strides = np.array([math.prod(levels[i + 1 :]) for i in range(len(levels))])
+    stride = strides[columns]
+    # Exchanging the values of a column moves both rows by the same distance.
+    shift = (b // stride % counts[columns] - a // stride % counts[columns]) * stride
+    allowed = shift != 0
+    for row in (a + shift, b - shift):
+        # Both rows are taken out first, so they may also trade places.
+        allowed &= ~np.isin(row, taken) | (row == a) | (row == b)
+    return float(allowed[a != b].mean())
 
 
 def _estimate_mixed_seconds(
@@ -281,7 +315,7 @@ def _estimate_mixed_seconds(
     config: api.MaxProConfig,
     *,
     n_existing: int,
-    n_distinct_existing: int,
+    existing: npt.NDArray[np.float64] | None,
 ) -> float:
     """Return a rough runtime estimate for a mixed-space MaxPro design."""
     n_dim = space.n_dim
@@ -290,16 +324,28 @@ def _estimate_mixed_seconds(
         # A single point is returned as drawn: no annealing, no refinement.
         return 0.0
     levels = [_level_count(parameter) for parameter in space.parameters]
-    n_continuous = levels.count(None)
+    finite = [count for count in levels if count is not None]
+    n_continuous = len(levels) - len(finite)
     candidates = _AUGMENT_CANDIDATE_RATIO * n_new
-    capacity = None
+    # Without occupied combinations, only swaps of equal values are skipped.
+    share = (n_continuous + sum(1 - 1 / count for count in finite)) / n_dim
     if not n_continuous:
-        capacity = math.prod(k for k in levels if k is not None)
-        remaining = capacity - n_distinct_existing
+        capacity = math.prod(finite)
+        numbered = capacity < 2**62  # Combinations fit in 64-bit integers.
+        remaining = capacity - n_existing
+        if numbered and existing is not None:
+            used = np.unique(_row_ids(space, existing))
+            remaining = capacity - len(used)
         if n_new > remaining:
             # Rejected before any work: there are not enough distinct points.
             return 0.0
         candidates = min(candidates, remaining)
+        if numbered and n_new >= 2 and n_total <= _MAX_SIMULATED_ROWS:
+            # Fixed random numbers: the same input gives the same estimate.
+            rng = np.random.default_rng(0)
+            if existing is None:
+                used = _draw_ids(capacity, np.empty(0, np.int64), n_existing, rng)
+            share = _scored_swap_share(finite, used, n_new, rng)
     pairs = n_new * n_existing + n_new * (n_new - 1) / 2
     seconds = 0.0
     evaluations = 0.0
@@ -312,9 +358,7 @@ def _estimate_mixed_seconds(
         )
     if n_new >= 2:
         swaps = swap_budget(config, n_new, n_dim)
-        scored = swaps * _scored_swap_share(
-            levels, capacity, n_distinct_existing + n_new
-        )
+        scored = swaps * share
         seconds += swaps * MIXED_ATTEMPT_SECONDS + scored * (
             MIXED_SWAP_SECONDS * n_total * (n_dim + MIXED_SWAP_DIM_OFFSET)
             + MIXED_SWAP_OVERHEAD_SECONDS
@@ -349,7 +393,7 @@ def estimate_maxpro_seconds(
     config: api.MaxProConfig,
     *,
     n_existing: int = 0,
-    n_distinct_existing: int | None = None,
+    existing: npt.NDArray[np.float64] | None = None,
 ) -> float:
     """Return a rough estimate of the runtime of one MaxPro design, in seconds.
 
@@ -371,10 +415,10 @@ def estimate_maxpro_seconds(
         ``max_iterations`` are taken into account.
     n_existing : int, default 0
         Number of existing points kept fixed when augmenting.
-    n_distinct_existing : int, optional
-        Number of distinct existing points, which decides how many combinations
-        a finite space has left. ``None`` means that no existing point is
-        repeated.
+    existing : numpy.ndarray, optional
+        The existing points, valid for ``space``; ``n_existing`` is then their
+        number. Only a finite space needs them, as they decide which
+        combinations are left; ``None`` assumes distinct random points.
 
     Returns
     -------
@@ -390,6 +434,8 @@ def estimate_maxpro_seconds(
     >>> 0 < off < on
     True
     """
+    if existing is not None:
+        n_existing = len(existing)
     if isinstance(space, api.Space):
         if state.is_mixed(space):
             return _estimate_mixed_seconds(
@@ -397,9 +443,7 @@ def estimate_maxpro_seconds(
                 space,
                 config,
                 n_existing=n_existing,
-                n_distinct_existing=(
-                    n_existing if n_distinct_existing is None else n_distinct_existing
-                ),
+                existing=existing,
             )
         n_dim = space.n_dim
     else:
@@ -519,7 +563,7 @@ def maxpro_slow_estimate(
     config_values: Mapping[str, object],
     *,
     n_existing: int = 0,
-    n_distinct_existing: int | None = None,
+    existing: npt.NDArray[np.float64] | None = None,
     repeats: int = 1,
     threshold: float = SLOW_THRESHOLD_SECONDS,
 ) -> SlowEstimate | None:
@@ -538,9 +582,8 @@ def maxpro_slow_estimate(
         :func:`optiseed.gui.state.build_config`.
     n_existing : int, default 0
         Number of existing points kept fixed when augmenting.
-    n_distinct_existing : int, optional
-        Number of distinct existing points, as for
-        :func:`estimate_maxpro_seconds`.
+    existing : numpy.ndarray, optional
+        The existing points, as for :func:`estimate_maxpro_seconds`.
     repeats : int, default 1
         Number of MaxPro designs run one after another (the **Repeats** of
         the Compare methods tab); the estimate is multiplied by it.
@@ -571,7 +614,7 @@ def maxpro_slow_estimate(
         space,
         config,
         n_existing=n_existing,
-        n_distinct_existing=n_distinct_existing,
+        existing=existing,
     )
     if seconds <= threshold:
         return None

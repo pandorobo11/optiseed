@@ -688,8 +688,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
     documentation.render_method_link(method, _language(), key="docs:augment:method")
     with st.expander(t("common.config"), expanded=True):
         config_values = _config_widgets(method, AUGMENT_CONFIG_PREFIX)
-    # Without existing points the run is rejected, so there is nothing to warn of.
-    if method == "maxpro" and existing is not None and len(existing):
+    if method == "maxpro" and existing is not None:
         _maxpro_runtime_warning(
             int(n_new),
             inputs.bounds,
@@ -1772,22 +1771,17 @@ def _maxpro_runtime_warning(
 
     try:
         space = bounds.to_space()
+        if existing is not None:
+            # Raises for points the run would reject: none, or out of bounds.
+            space.to_unit_cube(existing)
     except ValueError:
-        # The sidebar shows the bounds error.
+        # The error is shown elsewhere, and the run would not start.
         return
-    n_existing = 0 if existing is None else len(existing)
-    n_distinct = n_existing
-    if existing is not None and not any(
-        isinstance(p, api.Continuous) for p in space.parameters
-    ):
-        # Only a finite space can run out of combinations.
-        n_distinct = len(set(map(tuple, existing)))
     estimate = runtime.maxpro_slow_estimate(
         n_new,
         space,
         config_values,
-        n_existing=n_existing,
-        n_distinct_existing=n_distinct,
+        existing=existing,
         repeats=repeats,
     )
     if estimate is None:

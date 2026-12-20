@@ -644,7 +644,12 @@ class _Line:
 
         if isinstance(node, ast.BinOp) and type(node.op) in _BINARY:
             return _apply(_BINARY[type(node.op)], [child(node.left), child(node.right)])
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            # A quoted name is a parameter, never a function.
+            and self.offset(node.func) not in self.quoted
+        ):
             name = self.name(node.func)
             if name not in _FUNCTIONS:
                 self.error(
@@ -692,7 +697,7 @@ class _Line:
     def unsupported(self, node: ast.expr) -> None:
         """Raise for a comma or an unknown operator; otherwise return."""
         pos = self.offset(node)
-        if isinstance(node, ast.Tuple):
+        if isinstance(node, ast.Tuple) and node.elts:
             self.error(
                 pos,
                 "unexpected comma; write one condition per line, and write numbers "

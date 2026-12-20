@@ -160,6 +160,8 @@ def test_invalid_syntax(source: str) -> None:
         ("a < 1,000", 1, "unexpected comma"),
         ("log10(a) < 1", 1, "unknown function `log10`, expected one of `abs`, `sqrt`"),
         ("abs(x=a) < 1", 1, "named arguments are not supported"),
+        ("a < ()", 5, "expected a numeric expression"),
+        ("`a`(2) < 1", 1, "expected a numeric expression"),
         ("a < True", 5, "expected a numeric expression"),
         ("a != 1", 1, "`!=` works only with categorical and boolean"),
         ("a in b", 1, "unsupported comparison"),

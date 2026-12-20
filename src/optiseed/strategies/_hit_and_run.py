@@ -7,7 +7,7 @@ from collections.abc import Iterator
 import numpy as np
 import numpy.typing as npt
 
-from optiseed.core.constraint import ConstraintExpression
+from optiseed.core.constraint import ConstraintExpression, _InfeasibleError
 from optiseed.core.space import Continuous, Space
 from optiseed.strategies._linprog import linprog
 
@@ -22,6 +22,20 @@ def _supported(space: Space) -> bool:
     return all(
         isinstance(p, Continuous) and p.scale == "linear" for p in space.parameters
     )
+
+
+def _unsupported(space: Space) -> str:
+    """List the parameters that rule out hit-and-run, with their kinds."""
+    return ", ".join(
+        f"{p.name!r} "
+        f"({'log-scale continuous' if isinstance(p, Continuous) else _kind(p)})"
+        for p in space.parameters
+        if not (isinstance(p, Continuous) and p.scale == "linear")
+    )
+
+
+def _kind(parameter: object) -> str:
+    return type(parameter).__name__.lower()
 
 
 def _center(a: _Array, b: _Array) -> _Array:
@@ -46,16 +60,16 @@ def _center(a: _Array, b: _Array) -> _Array:
             # Nonnegative weights give a checkable infeasibility bound.
             w = np.maximum(-result.ineqlin.marginals, 0)
             if w @ b + np.sqrt(d) * np.linalg.norm(w @ a) < -1e-10:
-                raise ValueError(
-                    "expected feasible linear constraints, got no solution inside "
-                    "the bounds"
+                raise _InfeasibleError(
+                    "the linear constraints appear to have no solution inside the "
+                    "bounds; check the constraints or parameter bounds"
                 )
     midpoint = np.full(d, 0.5)
     if np.all(a @ midpoint < b):
         return midpoint
     raise ValueError(
-        "expected a positive-radius interior, got a degenerate region or "
-        "numerical failure"
+        "could not find a starting point inside the linear constraints; the "
+        "feasible region may be empty or too narrow, so widen tight ranges"
     )
 
 
@@ -78,8 +92,9 @@ def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array]:
     norms = np.linalg.norm(a, axis=1)
     active = norms > 0
     if np.any(b[~active] < 0):
-        raise ValueError(
-            "expected feasible linear constraints, got no solution inside the bounds"
+        raise _InfeasibleError(
+            "the linear constraints appear to have no solution inside the bounds; "
+            "check the constraints or parameter bounds"
         )
     d = expr.space.n_dim
     identity = np.eye(d)
@@ -111,8 +126,8 @@ def _round(a: _Array, b: _Array, center: _Array) -> tuple[_Array, _Array]:
     # and the walk would stay near its start.
     if decrement > 0.25:
         raise ValueError(
-            "expected a region whose shape can be estimated for hit-and-run, "
-            "got numerical failure; widen or rescale the constraint"
+            "the feasible region is too narrow or poorly scaled for hit-and-run; "
+            "widen tight ranges or rescale the constraints"
         )
     return center, transform
 
@@ -130,8 +145,8 @@ def _batches(
         if not expr._continuous_equality:
             raise
         raise ValueError(
-            f"{exc} (equalities allow only a tiny tolerance; write rounded "
-            "values as bands such as 0.333 <= x0 <= 0.334)"
+            f"{exc}. Equalities allow only a tiny tolerance; write rounded "
+            "values as a range such as `0.333 <= a <= 0.334`"
         ) from None
     center, transform = _round(a, b, start)
     b = b - a @ center

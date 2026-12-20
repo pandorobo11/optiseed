@@ -387,9 +387,9 @@ def test_build_pool_request_validates() -> None:
         _pool(seed_text="-1")
     with pytest.raises(ValueError, match="max_candidates <= 2\\*\\*30"):
         _pool(max_candidates=2**30 + 1)
-    with pytest.raises(ValueError, match=r"at most max_candidates \(10\)"):
+    with pytest.raises(ValueError, match=r"at most `max_candidates` \(10\)"):
         _pool(max_candidates=10)
-    with pytest.raises(ValueError, match="feasible points"):
+    with pytest.raises(ValueError, match="no solution inside the bounds"):
         _pool(constraint_text="a > 5", max_candidates=64).run()
 
 

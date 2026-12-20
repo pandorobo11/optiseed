@@ -476,6 +476,11 @@ MESSAGES: Final[dict[str, str]] = {
         "fresh seed on every Select)."
     ),
     "select.budget": "Search limit",
+    "select.budget.hint": (
+        "In this tab, raise **Maximum points to test** (under **Search limit**), "
+        "or lower **Number of points to select** or **Candidates per selected "
+        "point**."
+    ),
     "select.max_candidates": "Maximum points to test",
     "select.max_candidates.help": (
         "Maximum number of candidate points tested before giving up. Increase "

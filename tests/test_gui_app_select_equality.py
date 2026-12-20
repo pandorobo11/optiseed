@@ -186,9 +186,9 @@ def test_continuous_equality_with_rejection_shows_the_library_error() -> None:
     _constrain(app, EQUALITY)
     app.radio(key="select:sampler").set_value("rejection").run()
     assert _failed_select(app) == (
-        "expected linear-scale Continuous parameters and sampler 'auto' or "
-        "'hit-and-run' for an equality of continuous columns, got sampler "
-        "'rejection'"
+        "expected sampler 'auto' or 'hit-and-run' for an equality with a "
+        "continuous parameter, got 'rejection'; change the sampler or use a range "
+        "instead of `==`"
     )
 
 
@@ -203,9 +203,9 @@ def test_equality_with_a_log_parameter_shows_the_library_error() -> None:
     )
     _constrain(app, "a + b == 1")
     assert _failed_select(app) == (
-        "expected linear-scale Continuous parameters and sampler 'auto' or "
-        "'hit-and-run' for an equality of continuous columns, got a space with "
-        "other parameters"
+        "expected only linear-scale continuous parameters for an equality with a "
+        "continuous parameter, got 'b' (log-scale continuous); use a range instead "
+        "of `==`, such as `0.99 <= a + b <= 1.01`"
     )
 
 

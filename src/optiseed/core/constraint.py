@@ -90,6 +90,10 @@ _TOKEN = re.compile(
 )
 
 
+class _InfeasibleError(ValueError):
+    """Linear constraints that appear to have no solution inside the bounds."""
+
+
 def _apply(op: np.ufunc, operands: list[_Operation]) -> _Operation:
     def run(points: _Points, valid: _Mask) -> _Value:
         value = operands[0](points, valid)
@@ -173,9 +177,9 @@ class _Affine:
                 offset
                 > variation + 4 * _MAX_DEPTH * np.finfo(float).eps * self.magnitude
             ):
-                raise ValueError(
-                    "expected feasible linear constraints, got no solution "
-                    "inside the bounds"
+                raise _InfeasibleError(
+                    "the linear constraints appear to have no solution inside the "
+                    "bounds; check the constraints or parameter bounds"
                 )
         return None
 

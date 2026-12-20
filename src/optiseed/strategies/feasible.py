@@ -20,25 +20,26 @@ from optiseed.core._mixed import (
 from optiseed.core.constraint import (
     ConstraintExpression,
     _constraint_mask,
+    _InfeasibleError,
     _resolve_constraint,
 )
 from optiseed.core.feasible import FeasibleCandidates, FeasibleConfig
 from optiseed.core.rng import make_generator, resolve_seed
 from optiseed.core.space import Continuous, Space, _log_unit
 from optiseed.core.validation import validate_positive_int
-from optiseed.strategies._hit_and_run import _batches, _supported
+from optiseed.strategies._hit_and_run import _batches, _supported, _unsupported
 from optiseed.strategies._linprog import linprog
 
 type _Array = npt.NDArray[np.float64]
 type _Box = tuple[_Array, _Array]
 
 
-def _sampling_box(constraint: ConstraintExpression) -> tuple[_Box | None, str]:
-    """Return optional unit bounds and a hint for budget exhaustion."""
+def _sampling_box(constraint: ConstraintExpression) -> tuple[_Box | None, bool]:
+    """Return optional unit bounds and whether the rows appear infeasible."""
     space = constraint.space
     a, b = constraint._linear_rows(relax_roundoff=True)
     if not len(b):
-        return None, ""
+        return None, False
     lower, upper = space.bounds.T
     # Use linear unit variables even for log axes to preserve affine rows.
     # Scale rows to make HiGHS tolerances independent of declared units.
@@ -50,7 +51,7 @@ def _sampling_box(constraint: ConstraintExpression) -> tuple[_Box | None, str]:
         matrix /= scale[:, None]
         rhs /= scale
     if not (np.isfinite(matrix).all() and np.isfinite(rhs).all()):
-        return None, ""
+        return None, False
     # HiGHS can drop tiny coefficients. Relax them explicitly using
     # min(a_j * u_j) = min(a_j, 0) for u_j in [0, 1].
     tiny = np.abs(matrix) <= 1e-9
@@ -81,13 +82,7 @@ def _sampling_box(constraint: ConstraintExpression) -> tuple[_Box | None, str]:
             # Presolve can report infeasibility even for a feasible system.
             # Discard all partial bounds and let the predicate decide.
             if not result.success:
-                hint = (
-                    " The linear constraint lines appear to have no solution "
-                    "inside the bounds."
-                    if result.status == 2
-                    else ""
-                )
-                return None, hint
+                return None, result.status == 2
             checked = True
             # For y <= 0, y @ rhs + min((c - y @ A) @ u) is a lower
             # bound even with imperfect dual feasibility. Pad outwards by
@@ -110,8 +105,8 @@ def _sampling_box(constraint: ConstraintExpression) -> tuple[_Box | None, str]:
             lo[k] = max(0.0, unit[0] - 1e-12)
             hi[k] = min(1.0, unit[1] + 1e-12)
     if np.any(lo >= hi) or (not lo.any() and np.all(hi == 1)):
-        return None, ""
-    return (lo, hi - lo), ""
+        return None, False
+    return (lo, hi - lo), False
 
 
 def feasible_candidates(
@@ -208,30 +203,38 @@ def feasible_candidates(
     direct = config.sampler == "hit-and-run"
     supported = expression is not None and _supported(space)
     if expression is not None and expression._continuous_equality:
-        if not supported or config.sampler == "rejection":
+        if not supported:
             raise ValueError(
-                "expected linear-scale Continuous parameters and sampler 'auto' or "
-                "'hit-and-run' for an equality of continuous columns, got "
-                + (
-                    f"sampler {config.sampler!r}"
-                    if supported
-                    else "a space with other parameters"
-                )
+                "expected only linear-scale continuous parameters for an equality "
+                f"with a continuous parameter, got {_unsupported(space)}; use a "
+                "range instead of `==`, such as `0.99 <= a + b <= 1.01`"
+            )
+        if config.sampler == "rejection":
+            raise ValueError(
+                "expected sampler 'auto' or 'hit-and-run' for an equality with a "
+                "continuous parameter, got 'rejection'; change the sampler or use "
+                "a range instead of `==`"
             )
         direct = True
+    if direct and expression is None:
+        raise ValueError(
+            "expected text constraints for sampler 'hit-and-run', got a callable; "
+            "write the constraints as text, or use sampler 'auto' or 'rejection'"
+        )
     if direct and not supported:
         raise ValueError(
-            "expected text constraints and linear-scale continuous columns "
-            "for hit-and-run, got a callable or unsupported space"
+            "expected only linear-scale continuous parameters for sampler "
+            f"'hit-and-run', got {_unsupported(space)}; use sampler 'auto' or "
+            "'rejection'"
         )
 
     effective = resolve_seed(seed)
     rng = make_generator(effective)
     size_limit = capacity(space) if space._mixed else None
-    box, solver_hint = (
+    box, infeasible = (
         _sampling_box(expression)
         if not direct and size_limit is None and expression is not None
-        else (None, "")
+        else (None, False)
     )
     budget = (
         min(size_limit, config.max_candidates)
@@ -285,6 +288,7 @@ def feasible_candidates(
                     np.concatenate(chunks), space, effective, evaluated, accepted, text
                 )
     rejection_accepted = accepted
+    walk_error = ""
     if supported and config.sampler != "rejection":
         assert expression is not None
         draws = _batches(expression, rng, budget)
@@ -293,7 +297,8 @@ def feasible_candidates(
         except ValueError as exc:
             if direct:
                 raise
-            solver_hint = solver_hint or f" Hit-and-run initialization failed: {exc}."
+            infeasible = infeasible or isinstance(exc, _InfeasibleError)
+            walk_error = f" Hit-and-run could not start: {exc}."
         else:
             for batch in chain((first,), draws):
                 passed = batch[expression(batch)]
@@ -314,7 +319,14 @@ def feasible_candidates(
     # The solver's verdict can be numerical noise; never suggest that the
     # linear lines have no solution once any candidate satisfied them.
     if accepted:
-        solver_hint = ""
+        infeasible, walk_error = False, ""
+    if infeasible:
+        raise ValueError(
+            "the linear constraint lines appear to have no solution inside the "
+            f"bounds (0 of {evaluated} tested candidates passed); check the "
+            "constraints or parameter bounds"
+        )
+    advice = "Raise `max_candidates`, lower `n_feasible`, or relax the constraint."
     if space._mixed:
         if size_limit is not None and evaluated == size_limit:
             noun = "point" if target == 1 else "points"
@@ -325,11 +337,9 @@ def feasible_candidates(
                 "The finite space is exhausted. "
                 f"{capacity_description(space, size_limit)} {hint}"
             )
-        suffix = f".{solver_hint}" if solver_hint else ""
         raise ValueError(
-            f"expected {target} feasible points, evaluated {evaluated}, "
-            f"accepted {accepted}, unique {collected}: "
-            f"evaluation budget exhausted{suffix}"
+            f"expected {target} distinct feasible points, got {collected} from "
+            f"{evaluated} candidates ({accepted} passed the constraint). {advice}"
         )
     summary = f"expected {target} feasible points, "
     if evaluated > budget:
@@ -341,8 +351,7 @@ def feasible_candidates(
     raise ValueError(
         f"{summary}got {accepted} from {evaluated} "
         f"candidates "
-        f"(feasible fraction {accepted / evaluated:.6g}). Increase max_candidates, "
-        f"reduce n_feasible or relax the constraint.{solver_hint}"
+        f"(feasible fraction {accepted / evaluated:.6g}). {advice}{walk_error}"
     )
 
 

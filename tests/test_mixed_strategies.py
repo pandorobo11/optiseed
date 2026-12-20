@@ -503,7 +503,7 @@ def test_constraint_labels_and_boolean_logic() -> None:
         "The space has 2 \u00d7 2 \u00d7 2 = 8 distinct combinations. "
         "Request at most 4 candidates or relax the constraint."
     )
-    with pytest.raises(ValueError, match=r"evaluated 3.*budget"):
+    with pytest.raises(ValueError, match=r"from 3 candidates.*Raise `max_candidates`"):
         api.feasible_candidates(space, "d < 0", 1, seed=2, config=api.FeasibleConfig(3))
 
 
@@ -544,9 +544,7 @@ def test_unique_stopping_and_final_batch() -> None:
     result = api.feasible_candidates(NARROW, accept, 4, seed=3)
     assert result.n_evaluated == result.n_accepted == 1024
     assert len(set(map(tuple, result.points))) == 4
-    with pytest.raises(
-        ValueError, match=r"evaluated 1027.*accepted 1027.*unique 4.*budget"
-    ):
+    with pytest.raises(ValueError, match=r"got 4 from 1027 candidates \(1027 passed"):
         api.feasible_candidates(
             NARROW, accept, 5, seed=3, config=api.FeasibleConfig(1027)
         )

@@ -908,7 +908,11 @@ def _select_tab(inputs: SharedInputs) -> None:
             st.session_state[SELECT_REQUEST_KEY] = current
         except ValueError as error:
             if str(error) not in shown_errors:
-                _show_error(str(error))
+                message = str(error)
+                # The library names its own options; say where they are here.
+                if "`max_candidates`" in message:
+                    message = _with_hint(message, "select.budget.hint")
+                _show_error(message)
 
     stored_result = st.session_state.get(SELECT_RESULT_KEY)
     stored = st.session_state.get(SELECT_REQUEST_KEY)

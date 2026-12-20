@@ -688,12 +688,12 @@ def _augment_tab(inputs: SharedInputs) -> None:
     documentation.render_method_link(method, _language(), key="docs:augment:method")
     with st.expander(t("common.config"), expanded=True):
         config_values = _config_widgets(method, AUGMENT_CONFIG_PREFIX)
-    if method == "maxpro" and space is not None:
+    if method == "maxpro" and existing is not None:
         _maxpro_runtime_warning(
             int(n_new),
             inputs.bounds,
             config_values,
-            n_existing=0 if existing is None else len(existing),
+            existing=existing,
         )
     run = st.button(t("augment.button"), type="primary", key="augment_run")
 
@@ -1763,19 +1763,26 @@ def _maxpro_runtime_warning(
     bounds: state.BoundsInput,
     config_values: dict[str, object],
     *,
-    n_existing: int = 0,
+    existing: npt.NDArray[np.float64] | None = None,
     repeats: int = 1,
 ) -> None:
     """Warn above the run button when MaxPro is estimated to be slow."""
     import streamlit as st
 
     try:
-        n_dim = bounds.to_space().n_dim
+        space = bounds.to_space()
+        if existing is not None:
+            # Raises for points the run would reject: none, or out of bounds.
+            space.to_unit_cube(existing)
     except ValueError:
-        # The sidebar shows the bounds error.
+        # The error is shown elsewhere, and the run would not start.
         return
     estimate = runtime.maxpro_slow_estimate(
-        n_new, n_dim, config_values, n_existing=n_existing, repeats=repeats
+        n_new,
+        space,
+        config_values,
+        existing=existing,
+        repeats=repeats,
     )
     if estimate is None:
         return

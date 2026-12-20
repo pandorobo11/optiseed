@@ -61,6 +61,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- Constraint error messages say what to write instead, such as `==` for `=`,
+  `**` for `^`, or a quoted label for a categorical parameter. Python-internal
+  terms no longer appear. The accepted grammar is unchanged.
 - `select` uses the `"maxpro"` criterion by default: `SelectConfig()` is now
   `SelectConfig(criterion="maxpro")`. Calls that omit `config` (or pass
   `SelectConfig()`) may return different points. Pass

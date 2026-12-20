@@ -82,24 +82,23 @@
 
   <foreignObject x="320" y="66" width="320" height="84">
     <div class="osf-b osf-q"><strong>探索空間の一部が使用不可ですか？</strong>
-      <small>x0 + x1 &le; 1 のような制約があるか、固定の候補リストのみ実行できる場合。整数・カテゴリ因子だけなら該当しません。</small></div>
+      <small>x0 + x1 &le; 1 のような制約があるか、固定の候補リストのみ実行できる場合。整数・カテゴリパラメータだけなら該当しません。</small></div>
   </foreignObject>
 
   <foreignObject x="0" y="51" width="252" height="114">
     <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: 候補から選択</strong>
-      <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）。固定リストはそのまま渡し、既存点は <code>existing</code> に指定。</small></div>
+      <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）。固定リストはそのまま渡し、既存の点は <code>existing</code> に指定。</small></div>
   </foreignObject>
 
   <foreignObject x="0" y="190" width="120" height="96">
     <div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
-      <code>"maximin"</code>
-      <small><code>gfp</code> と同じ規則</small></div>
+      <code>"maximin"</code></div>
   </foreignObject>
 
   <foreignObject x="132" y="190" width="120" height="96">
     <div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
       <code>"maxpro"</code>
-      <small>デフォルト。貪欲法のみ</small></div>
+      <small>デフォルト</small></div>
   </foreignObject>
 
   <foreignObject x="320" y="186" width="320" height="60">
@@ -108,8 +107,8 @@
   </foreignObject>
 
   <foreignObject x="0" y="336" width="284" height="56">
-    <div class="osf-b osf-fn"><strong><a href="../augment.html"><code>augment</code></a>: 追加配置</strong>
-      <small>既存点を保持。最も重視する点は？</small></div>
+    <div class="osf-b osf-fn"><strong><a href="../augment.html"><code>augment</code></a>: 点の追加</strong>
+      <small>既存の点を保持。最も重視する点は？</small></div>
   </foreignObject>
 
   <foreignObject x="328" y="336" width="432" height="56">
@@ -120,7 +119,7 @@
   <foreignObject x="0" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
       <a href="maxpro.html"><code>maxpro</code></a>
-      <small>一部の因子のみが重要な場合に有効</small></div>
+      <small>一部のパラメータのみが重要な場合に有効</small></div>
   </foreignObject>
 
   <foreignObject x="148" y="440" width="136" height="164">
@@ -132,18 +131,17 @@
   <foreignObject x="328" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
       <a href="maxpro.html"><code>maxpro</code></a>
-      <small>一部の因子のみが重要な場合に有効。最も低速。</small></div>
+      <small>一部のパラメータのみが重要な場合に有効。最も低速。</small></div>
   </foreignObject>
 
   <foreignObject x="476" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
       <ul><li><a href="best-candidate.html"><code>best-candidate</code></a> 約 1000 点まで</li>
-        <li><a href="gfp.html"><code>gfp</code></a> それ以上・高速</li></ul>
-      <small>境界付近に偏りやすい。</small></div>
+        <li><a href="gfp.html"><code>gfp</code></a> それ以上・高速</li></ul></div>
   </foreignObject>
 
   <foreignObject x="624" y="440" width="136" height="164">
-    <div class="osf-b osf-leaf"><span class="osf-pri">均等性・迷う場合</span>
+    <div class="osf-b osf-leaf"><span class="osf-pri">一様性・迷う場合</span>
       <ul><li><a href="sobol.html"><code>sobol</code></a> n = 8, 16, 32, &hellip;</li>
         <li><a href="lhs.html"><code>lhs</code></a> 任意の n</li></ul></div>
   </foreignObject>
@@ -151,27 +149,27 @@
 </div>
 <ul class="osf-tree osf-mobile" aria-label="手法を選ぶための決定木">
   <li><div class="osf-b osf-q"><strong>探索空間の一部が使用不可ですか？</strong>
-    <small>x0 + x1 &le; 1 のような制約があるか、固定の候補リストのみ実行できる場合。整数・カテゴリ因子だけなら該当しません。</small></div>
+    <small>x0 + x1 &le; 1 のような制約があるか、固定の候補リストのみ実行できる場合。整数・カテゴリパラメータだけなら該当しません。</small></div>
     <ul>
       <li><span class="osf-edge osf-edge-yes">はい</span>
         <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: 候補から選択</strong>
-          <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）。固定リストはそのまま渡し、既存点は <code>existing</code> に指定。</small></div>
+          <small>制約がある場合は <code>feasible_candidates</code> で候補を生成（<a href="../constraints.html">制約</a>）。固定リストはそのまま渡し、既存の点は <code>existing</code> に指定。</small></div>
         <ul>
           <li><div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
-            <code>"maximin"</code><small><code>gfp</code> と同じ規則</small></div></li>
+            <code>"maximin"</code></div></li>
           <li><div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
-            <code>"maxpro"</code><small>デフォルト。貪欲法のみ</small></div></li>
+            <code>"maxpro"</code><small>デフォルト</small></div></li>
         </ul></li>
       <li><span class="osf-edge">いいえ</span>
         <div class="osf-b osf-q"><strong>すでに点をお持ちですか？</strong>
           <small>完了済みの実験や手動で選んだ点</small></div>
         <ul>
           <li><span class="osf-edge osf-edge-yes">はい</span>
-            <div class="osf-b osf-fn"><strong><a href="../augment.html"><code>augment</code></a>: 追加配置</strong>
-              <small>既存点を保持。最も重視する点は？</small></div>
+            <div class="osf-b osf-fn"><strong><a href="../augment.html"><code>augment</code></a>: 点の追加</strong>
+              <small>既存の点を保持。最も重視する点は？</small></div>
             <ul>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
-                <a href="maxpro.html"><code>maxpro</code></a><small>一部の因子のみが重要な場合に有効</small></div></li>
+                <a href="maxpro.html"><code>maxpro</code></a><small>一部のパラメータのみが重要な場合に有効</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
                 <a href="best-candidate.html"><code>best-candidate</code></a> 約 1000 点まで、
                 <a href="gfp.html"><code>gfp</code></a> それ以上・高速</div></li>
@@ -181,11 +179,11 @@
               <small>最も重視する点は？</small></div>
             <ul>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">射影特性</span>
-                <a href="maxpro.html"><code>maxpro</code></a><small>一部の因子のみが重要な場合に有効。最も低速。</small></div></li>
+                <a href="maxpro.html"><code>maxpro</code></a><small>一部のパラメータのみが重要な場合に有効。最も低速。</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">点間距離</span>
                 <a href="best-candidate.html"><code>best-candidate</code></a> 約 1000 点まで、
-                <a href="gfp.html"><code>gfp</code></a> それ以上・高速<small>境界付近に偏りやすい。</small></div></li>
-              <li><div class="osf-b osf-leaf"><span class="osf-pri">均等性・迷う場合</span>
+                <a href="gfp.html"><code>gfp</code></a> それ以上・高速</div></li>
+              <li><div class="osf-b osf-leaf"><span class="osf-pri">一様性・迷う場合</span>
                 <a href="sobol.html"><code>sobol</code></a> n = 8, 16, 32, &hellip;、
                 <a href="lhs.html"><code>lhs</code></a> 任意の n</div></li>
             </ul></li>

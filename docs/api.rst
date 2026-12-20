@@ -117,8 +117,8 @@ Data types
 .. autoclass:: Space(bounds, names=())
    :members: from_parameters, n_dim, to_unit_cube, from_unit_cube, to_records, from_records
 
-Record values now have type ``float | int | str | bool``. For a continuous
-column, narrow the type before passing a value to a float-only function.
+Record values have type ``float | int | str | bool``. For a continuous column,
+narrow the type before passing a value to a float-only function.
 
 .. doctest::
 
@@ -134,8 +134,9 @@ column, narrow the type before passing a value to a float-only function.
 
 .. autoclass:: QualityReport
 
-``QualityReport.centered_discrepancy`` now has type ``float | None``.
-Check for ``None`` before comparing or formatting this metric for mixed spaces.
+``QualityReport.centered_discrepancy`` has type ``float | None``; it is
+``None`` for mixed spaces and when evaluating with ``constraint`` or
+``reference_points``. Check for ``None`` before comparing or formatting it.
 
 .. autoclass:: Selection
    :members: n_samples, to_records

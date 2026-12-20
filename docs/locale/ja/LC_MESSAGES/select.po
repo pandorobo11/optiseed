@@ -41,6 +41,9 @@ msgstr "``points`` : 選択した点の座標（ ``candidates[indices]`` ）"
 msgid "``space``, ``config``, and ``n_existing``."
 msgstr "``space`` 、 ``config`` 、および ``n_existing``"
 
+msgid ":func:`~optiseed.api.select` is deterministic and takes no seed (see :doc:`reproducibility`)."
+msgstr ":func:`~optiseed.api.select` は決定論的で、シードは不要です（ :doc:`reproducibility` を参照）。"
+
 msgid "Accounting for existing points"
 msgstr "既存の点を考慮する"
 
@@ -71,26 +74,11 @@ msgstr "どのパラメータの組み合わせで見ても点が広がるよう
 msgid "The default suits problems where only some of the parameters may matter. Its points tend to sit closer together in the full space than those of ``\"maximin\"``, so choose ``\"maximin\"`` when even spacing matters most, for example with only two parameters that both matter."
 msgstr "デフォルトは、一部のパラメータだけが結果に影響するかもしれない問題に向いています。全次元で見た点どうしの間隔は ``\"maximin\"`` より狭くなる傾向があるため、間隔を均等にすることを最も重視する場合は ``\"maximin\"`` を選んでください。たとえば、パラメータが 2 つだけで、どちらも重要な場合です。"
 
-msgid "Determinism and duplicates"
-msgstr "決定性と重複の扱い"
-
-msgid ":func:`~optiseed.api.select` is completely deterministic and uses no seed: the same inputs always give the same result (under the same NumPy and SciPy versions)."
-msgstr ":func:`~optiseed.api.select` は完全に決定的であり、シードを使いません。同じ NumPy・SciPy の環境で同じ入力を与えれば、常に同じ結果になります。"
+msgid "Duplicate candidates"
+msgstr "重複する候補点"
 
 msgid "Duplicate candidates and candidates equal to an ``existing`` point are skipped automatically. If fewer than ``n_samples`` distinct selectable candidates remain, :class:`ValueError` is raised."
 msgstr "重複する候補点や ``existing`` と同じ候補点は自動でスキップされます。選択できる異なる候補点が ``n_samples`` 個未満しかない場合は :class:`ValueError` が送出されます。"
-
-msgid "Performance"
-msgstr "性能"
-
-msgid "Both criteria keep one running score per candidate rather than building a full pairwise distance matrix, so memory usage stays modest even for large candidate pools—selecting from 100,000 candidates in ten dimensions uses only a few tens of megabytes."
-msgstr "どちらの基準も、すべてのペアの距離行列を作る代わりに候補点ごとにスコアを 1 つずつ更新するため、候補プールが大きくてもメモリ使用量を抑えられます。たとえば 10 次元・100,000 個の候補点から選択する場合でも数十 MB 程度で済みます。"
-
-msgid "GUI"
-msgstr "GUI"
-
-msgid "The **Constraints & Select** tab of the GUI (:doc:`gui`) lets you either generate candidates in the space (with optional constraints from :doc:`constraints`) or upload a CSV or design JSON file, pass optional existing points, inspect plots and quality metrics, and download the selected points, indices, and candidate pool."
-msgstr "GUI（ :doc:`gui` ）の **制約・候補から選択** タブでは、探索空間内で候補点を生成する（ :doc:`constraints` の制約も指定可能）か、CSV または結果（JSON）ファイルをアップロードし、必要に応じて既存の点を指定したうえで、グラフと品質指標を確認し、選択した点・index・候補プールをダウンロードできます。"
 
 msgid "References"
 msgstr "参考文献"

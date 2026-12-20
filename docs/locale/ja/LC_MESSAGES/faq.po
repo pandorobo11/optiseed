@@ -17,29 +17,23 @@ msgstr "よくある質問とトラブルシューティング"
 msgid "Why do I get an ``expected at most N points`` error?"
 msgstr "``expected at most N points`` というエラーが出るのはなぜですか？"
 
-msgid "When every parameter in your search space is non-continuous (integer, discrete, categorical, or boolean), the space only contains a finite number of distinct combinations—the product of the number of levels across all parameters."
-msgstr "探索空間のすべてのパラメータが連続値以外（整数・離散値・カテゴリ・真偽値）の場合、空間内に存在する異なる組み合わせの総数は有限（各パラメータの水準数の積）になります。"
-
-msgid "In a mixed space, ``optiseed`` always returns distinct new points and never repeats existing points when adding points. Asking for more points than the space can hold—or more new points than remain unused—raises :class:`ValueError` with a message such as ``expected at most 6 points, got 7``."
-msgstr "混合空間では、 ``optiseed`` は常に重複のない新しい点を返し、点を追加するときも既存の点と重複させません。そのため、空間が持つ組み合わせの総数より多い点数や、残りの未使用の組み合わせ数より多い新しい点数を指定すると、 ``expected at most 6 points, got 7`` のようなメッセージで :class:`ValueError` が発生します。"
-
-msgid "Request fewer points, or widen the parameter ranges or level lists. See :doc:`parameter-types` for details."
-msgstr "点の数を減らすか、パラメータの範囲や水準のリストを広げてください。詳しくは :doc:`parameter-types` を参照してください。"
+msgid "Your space has only ``N`` distinct parameter combinations (or ``N`` unused combinations left when adding points). Request at most ``N`` points, widen the parameter ranges or level lists, or change a parameter to continuous if applicable. See :doc:`parameter-types` for how the capacity limit works."
+msgstr "探索空間に存在する異なるパラメータの組み合わせが ``N`` 通りしかありません（点を追加する場合は、未使用の組み合わせが ``N`` 通りしか残っていません）。 ``N`` 点以下を指定するか、パラメータの範囲や水準のリストを広げるか、該当するならいずれかのパラメータを連続値にしてください。組み合わせの上限の仕組みは :doc:`parameter-types` を参照してください。"
 
 msgid "Why did constraint generation fail with too few feasible candidates?"
 msgstr "制約付きの生成で候補点が足りずエラーになるのはなぜですか？"
 
-msgid "When generating points inside a constrained region, ``optiseed`` tests candidates up to a limit (``max_candidates``, default ``2**20``) until it collects the requested candidate pool. When the ``\"auto\"`` sampling method switches to ``\"hit-and-run\"``, each of the two methods has this limit, so up to twice as many points may be tested (for a linear equality involving a continuous parameter, ``\"auto\"`` goes straight to ``\"hit-and-run\"`` and only one limit applies). If only a small part of the search space satisfies your constraints, it can reach that limit before collecting enough points."
-msgstr "制約を満たす範囲に点を生成するとき、 ``optiseed`` は指定された候補プールが集まるまで、上限（ ``max_candidates`` 、デフォルトは ``2**20`` ）に達するまで候補点を試します。サンプリング方法 ``\"auto\"`` が ``\"hit-and-run\"`` に切り替わった場合は、2 つの方法がそれぞれこの上限まで試すため、合計で最大 2 倍の点を試すことがあります（連続値パラメータを含む線形の等式では、 ``\"auto\"`` は最初から ``\"hit-and-run\"`` を使うため上限は 1 回分だけです）。探索空間のうち制約を満たす範囲がごく狭い場合、必要な数が集まる前に上限に達することがあります。"
+msgid "When generating points inside a constrained region, ``optiseed`` stops with :class:`ValueError` if it reaches the search limit (``max_candidates``, default ``2**20`` per phase) before collecting enough feasible points."
+msgstr "制約を満たす範囲に点を生成する際、十分な点数が集まる前に探索の上限（ ``max_candidates`` 、デフォルトは各段階 ``2**20`` ）に達すると、 ``optiseed`` は :class:`ValueError` で終了します。"
 
 msgid "Try one or more of the following:"
 msgstr "次のいずれかを試してください。"
 
-msgid "**Use linear inequalities and equalities where possible:** for text constraints, ``optiseed`` automatically narrows the search range of continuous parameters using linear inequality lines. When every parameter is linear-scale continuous (``continuous`` in the GUI, not ``continuous-log``), the default ``\"auto\"`` sampling method switches to ``\"hit-and-run\"`` if testing random points runs out of budget, and goes straight to ``\"hit-and-run\"`` for a linear equality between numeric parameters (such as ``a + b + c == 1`` on its own line)."
-msgstr "**可能な範囲で線形不等式や線形の等式を使う:** 制約式では、 ``optiseed`` が線形不等式の行を使って連続値パラメータの探索範囲を自動で狭めます。すべてのパラメータが線形スケールの連続値（GUI では ``continuous-log`` ではなく ``continuous`` ）の場合、デフォルトの ``\"auto\"`` サンプリング方法は、ランダムな点を試す方法で上限を使い切ると ``\"hit-and-run\"`` に切り替わり、数値パラメータの線形の等式（単独の行に書いた ``a + b + c == 1`` など）では最初から ``\"hit-and-run\"`` を使います。"
+msgid "**Use linear inequalities and equalities where possible:** for text constraints, ``optiseed`` narrows the search range using linear inequalities and can switch to ``\"hit-and-run\"`` on supported spaces (see :ref:`sampling-method` and :ref:`linear-equalities`)."
+msgstr "**可能な限り線形不等式や線形の等式で書く:** 制約式では、 ``optiseed`` が線形不等式を使って探索範囲を自動で狭め、対応する探索空間では ``\"hit-and-run\"`` に切り替えられます（ :ref:`sampling-method` と :ref:`linear-equalities` を参照）。"
 
-msgid "**Check the sampling method:** if you chose ``\"rejection\"`` (**Test random points (rejection)** in the GUI), switch back to ``\"auto\"`` (**Automatic**) or try ``\"hit-and-run\"`` (**Walk inside the constraints (hit-and-run)**) when every parameter is linear-scale continuous and the region is narrow. A linear equality involving a continuous parameter cannot use ``\"rejection\"`` and always requires ``\"auto\"`` or ``\"hit-and-run\"`` in an all-``continuous`` (linear-scale) space."
-msgstr "**サンプリング方法を確認する:** ``\"rejection\"`` （GUI では **ランダムな点を試す（rejection）** ）を選んでいる場合は、 ``\"auto\"`` （ **自動** ）に戻すか、すべてのパラメータが線形スケールの連続値で制約を満たす範囲が狭いときは ``\"hit-and-run\"`` （ **制約の内側を移動する（hit-and-run）** ）を試してください。連続値パラメータを含む線形の等式では ``\"rejection\"`` は使えず、すべてのパラメータが ``continuous`` （線形スケール）の探索空間で ``\"auto\"`` または ``\"hit-and-run\"`` を使う必要があります。"
+msgid "**Check the sampling method:** if you chose ``\"rejection\"`` (**Test random points (rejection)** in the GUI), switch back to ``\"auto\"`` (**Automatic**) or try ``\"hit-and-run\"`` (**Walk inside the constraints (hit-and-run)**) on narrow linear regions; see :ref:`sampling-method` for supported spaces and equalities."
+msgstr "**サンプリング方法を見直す:** ``\"rejection\"`` （GUI では **ランダムな点を試す（rejection）** ）を選んでいる場合は、 ``\"auto\"`` （ **自動** ）に戻すか、狭い線形領域で ``\"hit-and-run\"`` （ **制約の内側を移動する（hit-and-run）** ）を試してください。対応する探索空間と等式の条件は :ref:`sampling-method` を参照してください。"
 
 msgid "**Raise the limit:** in Python, pass ``config=optiseed.FeasibleConfig(max_candidates=...)``; in the GUI **Constraints & Select** tab, open **Search limit** and increase **Maximum points to test**."
 msgstr "**上限を上げる:** Python では ``config=optiseed.FeasibleConfig(max_candidates=...)`` を渡し、GUI の **制約・候補から選択** タブでは **探索の上限** を開いて **試す点の最大数** を増やします。"
@@ -98,23 +92,14 @@ msgstr "パラメータ数が多い場合は、探索空間（JSON）ファイ�
 msgid "How do I reproduce the exact same points later?"
 msgstr "後からまったく同じ点を再現するにはどうすればよいですか？"
 
-msgid "Every randomized call records the seed used: ``design.seed`` or ``pool.seed`` in Python. In the GUI, the **Generate**, **Compare methods**, and **Add points** tabs show it as **Seed used**, and the **Constraints & Select** tab shows the seed of a generated candidate pool in the line that describes the pool."
-msgstr "乱数を使うすべての呼び出しでは、使用したシードが記録されます（Python では ``design.seed`` や ``pool.seed`` ）。GUI では、 **生成** 、 **手法の比較** 、 **点の追加** の各タブに **使用したシード** として表示され、 **制約・候補から選択** タブでは候補プールを説明する行にシードが表示されます。"
-
-msgid "Pass that same seed back with the same search space, number of points, method, and settings (plus the same existing points when adding points, or the same constraint when generating a candidate pool) to regenerate the same points in the same ``optiseed``, NumPy, and SciPy environment. Because floating-point results can differ slightly across library versions or operating systems, save a design JSON or points CSV file when you need exact coordinates later."
-msgstr "同じ ``optiseed`` ・NumPy・SciPy の環境で、同じ探索空間、点の数、手法、設定（点を追加する場合は同じ既存の点、候補プールを生成する場合は同じ制約も）とそのシードを渡せば、同じ点を再生成できます。ライブラリのバージョンや OS が異なると浮動小数点の結果がわずかに変わることがあるため、後から厳密に同じ座標が必要な場合は、結果（JSON）や点データ（CSV）としてファイルに保存してください。"
-
-msgid "Note that :func:`~optiseed.api.select` is completely deterministic and does not use a seed. See :doc:`reproducibility`."
-msgstr "なお、 :func:`~optiseed.api.select` は完全に決定的であり、シードを使いません。詳しくは :doc:`reproducibility` を参照してください。"
+msgid "Reuse the recorded seed (``design.seed`` or ``pool.seed`` in Python) with the same inputs in the same environment, or save a design JSON or points CSV file when you need exact coordinates across versions and platforms. In the GUI, the **Generate**, **Compare methods**, and **Add points** tabs show the seed as **Seed used**, and **Constraints & Select** shows the pool seed in the line that describes the pool; see :doc:`reproducibility`."
+msgstr "記録されたシード（Python では ``design.seed`` や ``pool.seed`` ）を同じ環境で同じ入力に再利用するか、バージョンや OS をまたいで厳密な座標が必要な場合は結果（JSON）や点データ（CSV）を保存してください。GUI では、 **生成** ・ **手法の比較** ・ **点の追加** タブでは **使用したシード** として表示され、 **制約・候補から選択** タブでは候補プールを説明する行にシードが表示されます（ :doc:`reproducibility` を参照）。"
 
 msgid "Why are Sobol' and LHS not offered for adding points?"
 msgstr "点の追加で Sobol' と LHS が選べないのはなぜですか？"
 
-msgid "``sobol`` and ``lhs`` get their quality from global structure across the entire set of points: a Sobol' sequence balances the sequence from the start, and a Latin hypercube places one point in each of ``n`` equal intervals per dimension. Arbitrary existing points do not follow that structure, so :func:`~optiseed.api.augment` and the GUI **Add points** tab offer ``gfp``, ``best-candidate``, and ``maxpro`` instead."
-msgstr "``sobol`` と ``lhs`` は点群全体の構造によって品質を保っています。Sobol' 列は先頭から順に偏りを抑えて並び、Latin hypercube は各次元の ``n`` 個の等幅の区間に 1 点ずつ配置します。任意の既存の点はこの構造を満たさないため、 :func:`~optiseed.api.augment` と GUI の **点の追加** タブでは代わりに ``gfp`` 、 ``best-candidate`` 、 ``maxpro`` を提供しています。"
-
-msgid "If your existing points came from ``optiseed`` using ``sobol``, you do not need :func:`~optiseed.api.augment`: call :func:`~optiseed.api.sample` again with the larger total number of points and the exact same search space, settings, and seed. The leading points stay unchanged. See :doc:`augment` and :doc:`methods/sobol`."
-msgstr "既存の点が ``optiseed`` の ``sobol`` で生成したものなら、 :func:`~optiseed.api.augment` は不要です。同じ探索空間・設定・シードのまま、合計の点の数を増やして :func:`~optiseed.api.sample` をもう一度呼び出せば、先頭の既存の点はそのまま保たれます。詳しくは :doc:`augment` と :doc:`methods/sobol` を参照してください。"
+msgid "``sobol`` and ``lhs`` rely on global structure across the whole set of points, which arbitrary existing points cannot preserve, so :func:`~optiseed.api.augment` and the GUI **Add points** tab offer ``maxpro``, ``gfp``, and ``best-candidate`` instead; see :doc:`augment`."
+msgstr "``sobol`` と ``lhs`` は点群全体の構造に依存しており、任意の既存の点ではその構造を保てないため、 :func:`~optiseed.api.augment` と GUI の **点の追加** タブでは代わりに ``maxpro`` 、 ``gfp`` 、 ``best-candidate`` を提供しています（ :doc:`augment` を参照）。"
 
 msgid "Why do the built-in manual links not open when I access the GUI remotely?"
 msgstr "GUI にリモート接続すると、内蔵マニュアルのリンクが開けないのはなぜですか？"
@@ -124,21 +109,3 @@ msgstr "``optiseed-gui`` に同梱されている HTML マニュアルは、ア�
 
 msgid "Run ``optiseed-gui`` locally if you want the built-in manual links to work, or open the HTML manual separately. See :doc:`gui`."
 msgstr "内蔵マニュアルのリンクを使う場合はローカルで ``optiseed-gui`` を実行するか、HTML マニュアルを別途開いてください。詳しくは :doc:`gui` を参照してください。"
-
-msgid "Which method should I pick?"
-msgstr "どの手法を選べばよいですか？"
-
-msgid "**Not sure yet, or want fast, uniform points:** start with ``sobol`` (especially when the number of points is a power of two) or ``lhs`` (for any point count, or when you want balanced counts across discrete or categorical levels)."
-msgstr "**迷っている、または速く一様な点が欲しい:** まずは ``sobol`` （特に点の数が 2 のべき乗のとき）または ``lhs`` （任意の点数にしたいときや、離散値・カテゴリの水準ごとの点数を揃えたいとき）を試してください。"
-
-msgid "**Several parameters where only a few may matter:** use ``maxpro`` to keep points spread out across every combination of parameters."
-msgstr "**パラメータが複数あり、効くのは一部だけかもしれない:** どのパラメータの組み合わせで見ても点が広がりやすい ``maxpro`` を使ってください。"
-
-msgid "**Maximum spacing between points, or adding points to existing results:** use ``gfp`` or ``best-candidate`` (or ``maxpro``)."
-msgstr "**点どうしの間隔をできるだけ広げたい、または既存の点に新しい点を追加したい:** ``gfp`` 、 ``best-candidate`` 、または ``maxpro`` を使ってください。"
-
-msgid "**Constraints or a fixed candidate list:** use :doc:`select` and :doc:`constraints`."
-msgstr "**制約がある、または決まった候補点から選びたい:** :doc:`select` と :doc:`constraints` を使ってください。"
-
-msgid "See :doc:`methods/choosing` for a decision flowchart and side-by-side comparison, or compare methods on your own search space in the GUI's **Compare methods** tab (:doc:`gui`)."
-msgstr "選び方のフローチャートと比較表は :doc:`methods/choosing` を参照してください。GUI の **手法の比較** タブ（ :doc:`gui` ）で、ご自身の探索空間に対して各手法を並べて比べることもできます。"

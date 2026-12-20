@@ -1,5 +1,5 @@
-Adding points to an existing set
-================================
+Adding points
+=============
 
 :func:`~optiseed.api.augment` adds ``n_new`` space-filling points around points
 you already have—such as completed experiments, hand-picked settings, results
@@ -65,47 +65,6 @@ start, and a Latin hypercube places exactly one point in each of ``n`` equal
 intervals per dimension. Points added around an arbitrary existing set cannot
 preserve either structure, so ``"gfp"``, ``"best-candidate"``, and ``"maxpro"``
 are the right choices instead.
-
-Extending a Sobol' design from optiseed
----------------------------------------
-
-If your existing points came from :func:`~optiseed.api.sample` with ``"sobol"``,
-you do not need ``augment``. Call :func:`~optiseed.api.sample` again with
-``n + m`` points using the exact same space, config, and seed. Because the
-sequence prefix does not change, the first ``n`` points remain identical
-(whether ``scramble`` is ``True`` or ``False``):
-
-.. doctest::
-
-   >>> first = optiseed.sample(8, space, "sobol", seed=7)
-   >>> extended = optiseed.sample(16, space, "sobol", seed=7)
-   >>> bool((extended.points[:8] == first.points).all())
-   True
-
-Sobol' balance is strongest when the total number of points is a power of two
-(see :doc:`methods/sobol`).
-
-Reproducibility
----------------
-
-All randomness comes from one PCG64 generator built from the seed used, recorded
-in ``design.seed``. Calling :func:`~optiseed.api.augment` again with the same
-existing points, count of new points, method, config, and seed reproduces the
-design under the same ``optiseed``, NumPy, and SciPy versions and environment
-(see :doc:`reproducibility`):
-
-.. doctest::
-
-   >>> again = optiseed.augment(
-   ...     design.points[:design.n_existing],
-   ...     design.n_samples - design.n_existing,
-   ...     design.space,
-   ...     design.method,
-   ...     config=design.config,
-   ...     seed=design.seed,
-   ... )
-   >>> again == design
-   True
 
 References
 ----------

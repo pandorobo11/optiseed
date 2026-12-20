@@ -69,10 +69,10 @@ msgid "``\"sobol\"``"
 msgstr "``\"sobol\"``"
 
 msgid "Very uniform (low discrepancy); good projections; nearly instant."
-msgstr "非常に均一（低乖離度）。射影特性も良好で、ほぼ瞬時に完了。"
+msgstr "非常に一様（低乖離度）。射影特性も良好で、ほぼ瞬時に完了。"
 
 msgid "Best balanced when ``n`` is a power of two; smaller minimum distance."
-msgstr "``n`` が 2 のべき乗のときに最も均等。最小距離は小さめ。"
+msgstr "``n`` が 2 のべき乗のときに最もバランスが良い。最小距離は小さめ。"
 
 msgid "< 0.01 s"
 msgstr "< 0.01 秒"
@@ -84,7 +84,7 @@ msgid "``\"lhs\"``"
 msgstr "``\"lhs\"``"
 
 msgid "Evenly covers every dimension for any ``n``; low discrepancy."
-msgstr "任意の ``n`` で各次元を均等に被覆。低乖離度。"
+msgstr "任意の ``n`` で各次元を偏りなく被覆。低乖離度。"
 
 msgid "Smaller minimum distance; does not directly optimize 2-D projections."
 msgstr "最小距離は小さめ。2 次元射影を直接最適化するわけではない。"
@@ -234,13 +234,13 @@ msgid "Notice how the methods fall into three clear groups:"
 msgstr "各手法が明確に 3 つのグループに分かれることが分かります。"
 
 msgid "``\"sobol\"`` and ``\"lhs\"`` are the most uniform overall."
-msgstr "``\"sobol\"`` と ``\"lhs\"`` は全体として最も均一です。"
+msgstr "``\"sobol\"`` と ``\"lhs\"`` は全体として最も一様です。"
 
 msgid "``\"gfp\"`` and ``\"best-candidate\"`` push points farthest apart and leave the smallest empty gaps, but have much higher centered discrepancy and closer points in 2-D projections."
 msgstr "``\"gfp\"`` と ``\"best-candidate\"`` は点間距離を最も大きく保ち空き領域を最小にしますが、中心化乖離度がはるかに高く、2 次元射影では近接する点が生じやすくなります。"
 
 msgid "``\"maxpro\"`` has the best projections and sits between the other two groups on minimum distance and uniformity."
-msgstr "``\"maxpro\"`` は射影特性が最も優れており、最小距離と均等性は他の 2 グループの中間に位置します。"
+msgstr "``\"maxpro\"`` は射影特性が最も優れており、最小距離と一様性は他の 2 グループの中間に位置します。"
 
 msgid "No single method wins on every metric, and the gaps depend on the dimension and number of points—for instance, with 128 points in ten dimensions, the centered discrepancy of ``\"best-candidate\"`` was 26 times that of ``\"sobol\"``."
 msgstr "すべての品質指標で 1 位になる単一の手法は存在せず、その差は次元数や点数によって変わります。たとえば 10 次元・128 点の場合、 ``\"best-candidate\"`` の中心化乖離度は ``\"sobol\"`` の 26 倍になりました。"
@@ -251,23 +251,14 @@ msgstr "ご自身の環境でこの表を再現するには以下を実行しま
 msgid "Mixed parameter spaces"
 msgstr "混合パラメータ空間"
 
-msgid "In a mixed space (:doc:`../parameter-types`), all five sampling methods and all three augmentation methods work directly, with these guarantees:"
-msgstr "混合空間（ :doc:`../parameter-types` ）でも、5 つの生成手法と 3 つの点の追加手法はいずれもそのまま動作し、次の点が保証されます。"
-
-msgid "**Distinct new rows:** :func:`~optiseed.api.sample` and :func:`~optiseed.api.augment` always return distinct new rows (and new rows never repeat existing rows in ``augment``)."
-msgstr "**新しい行は重複しない:** :func:`~optiseed.api.sample` と :func:`~optiseed.api.augment` は常に重複のない新しい行を返します（ ``augment`` では新しい行が既存の点と重複することもありません）。"
-
-msgid "**Capacity limit:** When every parameter is non-continuous, the space holds a finite number of distinct combinations—the product of the number of levels across all parameters. Asking for more new points than remain available raises :class:`ValueError`."
-msgstr "**組み合わせの上限:** すべてのパラメータが連続値以外の場合、探索空間に存在する異なる組み合わせの総数は有限（すべてのパラメータの水準数の積）になります。残りの利用可能な組み合わせ数より多い新しい点数を要求すると、 :class:`ValueError` が送出されます。"
-
-msgid "How each method behaves in a mixed space:"
-msgstr "混合空間における各手法の振る舞い:"
+msgid "In a mixed space, all five sampling methods and all three augmentation methods work directly (see :doc:`../parameter-types` for distinct-row guarantees and finite-space capacity limits). How each method behaves in a mixed space:"
+msgstr "混合空間では、5 つの生成手法と 3 つの点の追加手法がすべてそのまま使えます（重複のない行の保証と有限空間の上限については :doc:`../parameter-types` を参照）。各手法の混合空間での振る舞いは次のとおりです。"
 
 msgid "Keeps level counts balanced in every non-continuous parameter: the counts of any two levels differ by at most 1 (and when ``n`` is smaller than the number of levels, no level is repeated)."
 msgstr "連続値以外のすべてのパラメータで水準ごとの点数のバランスを保ちます。どの 2 つの水準を比べても点数の差は最大 1 です（ ``n`` が水準数より小さい場合は、同じ水準は繰り返されません）。"
 
-msgid "Fast and keeps its prefix: calling :func:`~optiseed.api.sample` again with a larger ``n`` and the same space, config, and seed leaves the leading rows unchanged. Level counts are not guaranteed to be balanced, especially after repeated rows are removed; use ``\"lhs\"`` when balanced level counts matter."
-msgstr "高速で、先頭部分を保ちます。同じ探索空間・設定・シードで ``n`` を増やして :func:`~optiseed.api.sample` を再び呼び出しても、先頭の行は変わりません。ただし、水準ごとの点の数がそろうとは限りません（特に重複した行を取り除いた後）。水準ごとの点の数をそろえたい場合は ``\"lhs\"`` を使ってください。"
+msgid "Fast, though level counts are not guaranteed to be balanced, especially after repeated rows are removed; use ``\"lhs\"`` when balanced level counts matter."
+msgstr "高速ですが、特に重複行を除いた後は水準ごとの点数のバランスが保たれる保証はありません。水準ごとの点数のバランスを重視する場合は ``\"lhs\"`` を使ってください。"
 
 msgid "``\"gfp\"`` and ``\"best-candidate\"``"
 msgstr "``\"gfp\"`` と ``\"best-candidate\"``"

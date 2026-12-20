@@ -4,48 +4,29 @@ FAQ and troubleshooting
 Why do I get an ``expected at most N points`` error?
 ----------------------------------------------------
 
-When every parameter in your search space is non-continuous (integer, discrete,
-categorical, or boolean), the space only contains a finite number of distinct
-combinations—the product of the number of levels across all parameters.
-
-In a mixed space, ``optiseed`` always returns distinct new points and never
-repeats existing points when adding points. Asking for more points than the
-space can hold—or more new points than remain unused—raises :class:`ValueError`
-with a message such as ``expected at most 6 points, got 7``.
-
-Request fewer points, or widen the parameter ranges or level lists. See
-:doc:`parameter-types` for details.
+Your space has only ``N`` distinct parameter combinations (or ``N`` unused
+combinations left when adding points). Request at most ``N`` points, widen the
+parameter ranges or level lists, or change a parameter to continuous if
+applicable. See :doc:`parameter-types` for how the capacity limit works.
 
 Why did constraint generation fail with too few feasible candidates?
 --------------------------------------------------------------------
 
-When generating points inside a constrained region, ``optiseed`` tests
-candidates up to a limit (``max_candidates``, default ``2**20``) until it
-collects the requested candidate pool. When the ``"auto"`` sampling method
-switches to ``"hit-and-run"``, each of the two methods has this limit, so up to
-twice as many points may be tested (for a linear equality involving a
-continuous parameter, ``"auto"`` goes straight to ``"hit-and-run"`` and only
-one limit applies). If only a small part of the search space
-satisfies your constraints, it can reach that limit before collecting enough
-points.
+When generating points inside a constrained region, ``optiseed`` stops with
+:class:`ValueError` if it reaches the search limit (``max_candidates``, default
+``2**20`` per phase) before collecting enough feasible points.
 
 Try one or more of the following:
 
 - **Use linear inequalities and equalities where possible:** for text
-  constraints, ``optiseed`` automatically narrows the search range of
-  continuous parameters using linear inequality lines. When every parameter is
-  linear-scale continuous (``continuous`` in the GUI, not ``continuous-log``),
-  the default ``"auto"`` sampling method switches to ``"hit-and-run"`` if
-  testing random points runs out of budget, and goes straight to
-  ``"hit-and-run"`` for a linear equality between numeric parameters (such as
-  ``a + b + c == 1`` on its own line).
+  constraints, ``optiseed`` narrows the search range using linear inequalities
+  and can switch to ``"hit-and-run"`` on supported spaces (see
+  :ref:`sampling-method` and :ref:`linear-equalities`).
 - **Check the sampling method:** if you chose ``"rejection"``
   (**Test random points (rejection)** in the GUI), switch back to ``"auto"``
   (**Automatic**) or try ``"hit-and-run"`` (**Walk inside the constraints
-  (hit-and-run)**) when every parameter is linear-scale continuous and the
-  region is narrow. A linear equality involving a continuous parameter cannot
-  use ``"rejection"`` and always requires ``"auto"`` or ``"hit-and-run"`` in an
-  all-``continuous`` (linear-scale) space.
+  (hit-and-run)**) on narrow linear regions; see :ref:`sampling-method` for
+  supported spaces and equalities.
 - **Raise the limit:** in Python, pass
   ``config=optiseed.FeasibleConfig(max_candidates=...)``; in the GUI
   **Constraints & Select** tab, open **Search limit** and increase **Maximum
@@ -109,36 +90,20 @@ For many parameters, you can also prepare a space JSON file and load it under
 How do I reproduce the exact same points later?
 -----------------------------------------------
 
-Every randomized call records the seed used: ``design.seed`` or ``pool.seed``
-in Python. In the GUI, the **Generate**, **Compare methods**, and **Add points**
-tabs show it as **Seed used**, and the **Constraints & Select** tab shows the
-seed of a generated candidate pool in the line that describes the pool.
-
-Pass that same seed back with the same search space, number of points, method,
-and settings (plus the same existing points when adding points, or the same
-constraint when generating a candidate pool) to regenerate the same points in the same ``optiseed``, NumPy, and
-SciPy environment. Because floating-point results can differ slightly across
-library versions or operating systems, save a design JSON or points CSV file
-when you need exact coordinates later.
-
-Note that :func:`~optiseed.api.select` is completely deterministic and does not
-use a seed. See :doc:`reproducibility`.
+Reuse the recorded seed (``design.seed`` or ``pool.seed`` in Python) with the
+same inputs in the same environment, or save a design JSON or points CSV file
+when you need exact coordinates across versions and platforms. In the GUI, the
+**Generate**, **Compare methods**, and **Add points** tabs show the seed as
+**Seed used**, and **Constraints & Select** shows the pool seed in the line
+that describes the pool; see :doc:`reproducibility`.
 
 Why are Sobol' and LHS not offered for adding points?
 -----------------------------------------------------
 
-``sobol`` and ``lhs`` get their quality from global structure across the entire
-set of points: a Sobol' sequence balances the sequence from the start, and a
-Latin hypercube places one point in each of ``n`` equal intervals per
-dimension. Arbitrary existing points do not follow that structure, so
-:func:`~optiseed.api.augment` and the GUI **Add points** tab offer ``gfp``,
-``best-candidate``, and ``maxpro`` instead.
-
-If your existing points came from ``optiseed`` using ``sobol``, you do not need
-:func:`~optiseed.api.augment`: call :func:`~optiseed.api.sample` again with the
-larger total number of points and the exact same search space, settings, and
-seed. The leading points stay unchanged. See :doc:`augment` and
-:doc:`methods/sobol`.
+``sobol`` and ``lhs`` rely on global structure across the whole set of points,
+which arbitrary existing points cannot preserve, so :func:`~optiseed.api.augment`
+and the GUI **Add points** tab offer ``maxpro``, ``gfp``, and
+``best-candidate`` instead; see :doc:`augment`.
 
 Why do the built-in manual links not open when I access the GUI remotely?
 -------------------------------------------------------------------------
@@ -151,21 +116,3 @@ machine.
 
 Run ``optiseed-gui`` locally if you want the built-in manual links to work, or
 open the HTML manual separately. See :doc:`gui`.
-
-Which method should I pick?
----------------------------
-
-- **Not sure yet, or want fast, uniform points:** start with ``sobol``
-  (especially when the number of points is a power of two) or ``lhs`` (for any
-  point count, or when you want balanced counts across discrete or categorical
-  levels).
-- **Several parameters where only a few may matter:** use ``maxpro`` to keep
-  points spread out across every combination of parameters.
-- **Maximum spacing between points, or adding points to existing results:** use
-  ``gfp`` or ``best-candidate`` (or ``maxpro``).
-- **Constraints or a fixed candidate list:** use :doc:`select` and
-  :doc:`constraints`.
-
-See :doc:`methods/choosing` for a decision flowchart and side-by-side
-comparison, or compare methods on your own search space in the GUI's **Compare
-methods** tab (:doc:`gui`).

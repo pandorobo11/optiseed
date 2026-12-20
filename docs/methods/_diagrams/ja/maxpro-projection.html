@@ -2,7 +2,7 @@
 <div class="osd-panels osd-c2">
 <div class="osd-panel">
   <div class="osd-ptitle">3 × 3 格子</div>
-<svg viewBox="0 0 236 236" role="img" aria-label="3 × 3 格子の点集合: 平面上では均等だが、各軸上には 3 通りの値しか現れない">
+<svg viewBox="0 0 236 236" role="img" aria-label="3 × 3 格子の点: 平面上では等間隔だが、各軸上には 3 通りの値しか現れない">
   <rect class="frame" x="26" y="8" width="200" height="200"/>
   <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
   <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
@@ -25,8 +25,8 @@
   <div class="osd-pnote">最小距離 <strong>0.333</strong>。各軸の異なる値は 3 つのみ。<em>ψ</em> = ∞</div>
 </div>
 <div class="osd-panel">
-  <div class="osd-ptitle">MaxPro 計画</div>
-<svg viewBox="0 0 236 236" role="img" aria-label="9 点の MaxPro 計画: 各軸上に 9 つの異なる値が均等に広がる">
+  <div class="osd-ptitle">MaxPro の点</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="MaxPro で生成した 9 点: 各軸上に 9 つの異なる値が一様に広がる">
   <rect class="frame" x="26" y="8" width="200" height="200"/>
   <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
   <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
@@ -47,5 +47,5 @@
 </div>
 </div>
 <div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt" cx="8" cy="8" r="4.5"/></svg><span>点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="rug" d="M8,2V14"/></svg><span>射影</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="rug-bad" d="M8,2V14"/></svg><span>3 点が値を共有</span></span></div>
-<figcaption>2 次元における 9 点の 2 つの計画。格子（1 枚目）は平面上では点がよく離れていますが、どちらの軸に射影しても（破線・目盛り）3 点ずつ重なり 3 通りの値しか現れません。仮に <em>x</em>₁ だけが目的関数に影響する場合、<em>x</em>₁ の設定値は 3 通りしか探索できていないことになります。MaxPro（2 枚目、<code>sample(9, space, "maxpro", seed=1)</code>）は全体空間での点間距離を保ちつつ、すべての軸上で 9 個すべてが異なる値に広がります。格子では点が座標を共有するため <em>ψ</em> が無限大になります。</figcaption>
+<figcaption>2 次元で 9 点を配置した 2 つの例。格子（1 枚目）は平面上では点がよく離れていますが、どちらの軸に射影しても（破線・目盛り）3 点ずつ重なり 3 通りの値しか現れません。仮に <em>x</em>₁ だけが目的関数に影響する場合、<em>x</em>₁ の設定値は 3 通りしか探索できていないことになります。MaxPro（2 枚目、<code>sample(9, space, "maxpro", seed=1)</code>）は全体空間での点間距離を保ちつつ、すべての軸上で 9 個すべてが異なる値に広がります。格子では点が座標を共有するため <em>ψ</em> が無限大になります。</figcaption>
 </figure>

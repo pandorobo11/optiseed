@@ -203,7 +203,7 @@
 </div>
 <div class="osd-panel">
   <div class="osd-ptitle">3. n 点まで繰り返し</div>
-<svg viewBox="0 0 236 236" role="img" aria-label="最終計画: 60 個の候補点から正方形全体に広がるように選ばれた 6 点">
+<svg viewBox="0 0 236 236" role="img" aria-label="最終結果: 60 個の候補点から正方形全体に広がるように選ばれた 6 点">
   <rect class="frame" x="26" y="8" width="200" height="200"/>
   <text class="axis-lbl" x="126" y="232" text-anchor="middle">x₁</text>
   <text class="axis-lbl" x="10" y="108" text-anchor="middle" transform="rotate(-90 10 108)">x₂</text>
@@ -271,6 +271,6 @@
   <div class="osd-pnote">各候補点は最大 1 回のみ選択されます</div>
 </div>
 </div>
-<div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="cand" cx="8" cy="8" r="3"/></svg><span>候補点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt" cx="8" cy="8" r="4.5"/></svg><span>選択済みの点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt-hi" cx="8" cy="8" r="4.5"/></svg><span>次に選ばれる点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="seg-hi" d="M2,13L14,3"/></svg><span>最近傍距離 <em>d</em></span></span></div>
-<figcaption>2 次元で 6 点を生成する GFP（<code>sample(6, space, "gfp", seed=2)</code>）。候補プールは最初に 1 回だけ生成され、各選択のたびに残りの候補点の最近傍距離のみが更新されます。選択された候補点を中心とする破線の円は、最も近い選択点までの距離 <em>d</em> を半径とし、内部に選択済みの点を含みません。</figcaption>
+<div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="cand" cx="8" cy="8" r="3"/></svg><span>候補点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt" cx="8" cy="8" r="4.5"/></svg><span>選択済みの点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt-hi" cx="8" cy="8" r="4.5"/></svg><span>次に選ばれる点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="seg-hi" d="M2,13L14,3"/></svg><span>最も近い点までの距離 <em>d</em></span></span></div>
+<figcaption>2 次元で 6 点を生成する GFP（<code>sample(6, space, "gfp", seed=2)</code>）。候補プールは最初に 1 回だけ生成され、各選択のたびに残りの候補点の最も近い点までの距離のみが更新されます。選択された候補点を中心とする破線の円は、最も近い選択点までの距離 <em>d</em> を半径とし、内部に選択済みの点を含みません。</figcaption>
 </figure>

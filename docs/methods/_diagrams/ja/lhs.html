@@ -2,7 +2,7 @@
 <div class="osd-panels osd-c3">
 <div class="osd-panel">
   <div class="osd-ptitle">各行・各列に 1 点</div>
-<svg viewBox="0 0 236 236" role="img" aria-label="6 点のラテン超方格: 6 列・6 行のそれぞれにちょうど 1 点が入る">
+<svg viewBox="0 0 236 236" role="img" aria-label="6 点の Latin hypercube（LHS）: 6 列・6 行のそれぞれにちょうど 1 点が入る">
   <rect class="frame" x="26" y="8" width="200" height="200"/>
   <rect class="band" x="26" y="108" width="200" height="33.3"/>
   <rect class="band" x="192.7" y="8" width="33.3" height="200"/>
@@ -20,7 +20,7 @@
   <circle class="pt" cx="172.9" cy="194.5" r="4.2"/>
   <circle class="halo" cx="214.6" cy="137.8" r="7.5"/>
 </svg>
-  <div class="osd-pnote">各軸上の目盛りがすべて異なる層に入ります</div>
+  <div class="osd-pnote">各軸上の目盛りがすべて異なる区間に入ります</div>
 </div>
 <div class="osd-panel">
   <div class="osd-ptitle">2 点の x₂ 値をスワップ</div>
@@ -48,7 +48,7 @@
 </div>
 <div class="osd-panel">
   <div class="osd-ptitle"><code>random-cd</code> 適用後</div>
-<svg viewBox="0 0 236 236" role="img" aria-label="random-cd 適用後のラテン超方格: 各行・各列に 1 点のまま、より均一に分散">
+<svg viewBox="0 0 236 236" role="img" aria-label="random-cd 適用後の Latin hypercube（LHS）: 各行・各列に 1 点のまま、より一様に分散">
   <rect class="frame" x="26" y="8" width="200" height="200"/>
   <path class="grid" d="M59.3,8V208M92.7,8V208M126,8V208M159.3,8V208M192.7,8V208M26,174.7H226M26,141.3H226M26,108H226M26,74.7H226M26,41.3H226"/>
   <rect class="frame" style="fill:none" x="26" y="8" width="200" height="200"/>
@@ -67,5 +67,5 @@
 </div>
 </div>
 <div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt" cx="8" cy="8" r="4.5"/></svg><span>点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt-hi" cx="8" cy="8" r="4.5"/></svg><span>スワップ後の点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="ghost" cx="8" cy="8" r="4.5"/></svg><span>スワップ前の位置</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="rug" d="M8,2V14"/></svg><span>軸への射影</span></span></div>
-<figcaption>1 枚目: 6 点のラテン超方格。各軸を 6 つの等幅な層に分割し、どの層にもちょうど 1 点が入るため、各軸への射影（目盛り）が均等に広がります。2 枚目: <code>random-cd</code> は 1 つの列内で 2 つの値をスワップします（ここではこのシードに対する SciPy の最初の採用ステップと同等な <em>x</em>₂ 方向のスワップを示しています）。強調された 2 点はそれぞれ元の列に沿って移動するため、各行・各列に 1 点という性質は保たれます。中心化乖離度が下がるため、このスワップは採用されます。3 枚目: それ以上改善するスワップがなくなった後の結果（<code>sample(6, space, "lhs", seed=72)</code>）。</figcaption>
+<figcaption>1 枚目: 6 点の Latin hypercube（LHS）。各軸を 6 つの等幅な区間に分割し、どの区間にもちょうど 1 点が入るため、各軸への射影（目盛り）が一様に広がります。2 枚目: <code>random-cd</code> は 1 つの列内で 2 つの値をスワップします（ここではこのシードに対する SciPy の最初の採用ステップと同等な <em>x</em>₂ 方向のスワップを示しています）。強調された 2 点はそれぞれ元の列に沿って移動するため、各行・各列に 1 点という性質は保たれます。中心化乖離度が下がるため、このスワップは採用されます。3 枚目: それ以上改善するスワップがなくなった後の結果（<code>sample(6, space, "lhs", seed=72)</code>）。</figcaption>
 </figure>

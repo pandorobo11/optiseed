@@ -182,27 +182,16 @@ SciPy versions):
 Mixed parameter spaces
 ----------------------
 
-In a mixed space (:doc:`../parameter-types`), all five sampling methods and all
-three augmentation methods work directly, with these guarantees:
-
-- **Distinct new rows:** :func:`~optiseed.api.sample` and
-  :func:`~optiseed.api.augment` always return distinct new rows (and new rows
-  never repeat existing rows in ``augment``).
-- **Capacity limit:** When every parameter is non-continuous, the space holds a
-  finite number of distinct combinations—the product of the number of levels
-  across all parameters. Asking for more new points than remain available raises
-  :class:`ValueError`.
-
-How each method behaves in a mixed space:
+In a mixed space, all five sampling methods and all three augmentation methods
+work directly (see :doc:`../parameter-types` for distinct-row guarantees and
+finite-space capacity limits). How each method behaves in a mixed space:
 
 ``"lhs"``
    Keeps level counts balanced in every non-continuous parameter: the counts of
    any two levels differ by at most 1 (and when ``n`` is smaller than the number
    of levels, no level is repeated).
 ``"sobol"``
-   Fast and keeps its prefix: calling :func:`~optiseed.api.sample` again with a
-   larger ``n`` and the same space, config, and seed leaves the leading rows
-   unchanged. Level counts are not guaranteed to be balanced, especially after
+   Fast, though level counts are not guaranteed to be balanced, especially after
    repeated rows are removed; use ``"lhs"`` when balanced level counts matter.
 ``"gfp"`` and ``"best-candidate"``
    Space points apart using both numeric differences and category or boolean
@@ -227,8 +216,4 @@ How each method behaves in a mixed space:
    >>> lhs_design = optiseed.sample(10, mixed, "lhs", seed=0)
    >>> counts = [sum(r["solver"] == s for r in lhs_design.to_records()) for s in ("a", "b", "c")]
    >>> max(counts) - min(counts) <= 1
-   True
-   >>> first = optiseed.sample(4, mixed, "sobol", seed=0)
-   >>> extended = optiseed.sample(8, mixed, "sobol", seed=0)
-   >>> bool((extended.points[:4] == first.points).all())
    True

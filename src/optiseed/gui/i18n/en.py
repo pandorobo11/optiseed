@@ -254,7 +254,7 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.topic.choosing": "Choosing a method",
     "docs.topic.method": "Method: {method}",
     "docs.topic.metrics": "Quality metrics",
-    "docs.topic.augment": "Adding points to an existing set",
+    "docs.topic.augment": "Adding points",
     "docs.topic.constraints": "Generating points under constraints",
     "docs.topic.select": "Selecting from candidates",
     "docs.topic.reproducibility": "Reproducibility",

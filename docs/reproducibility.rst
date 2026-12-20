@@ -34,7 +34,24 @@ How reproducibility works across workflows
 - :func:`~optiseed.api.augment`: records ``design.seed`` and
   ``design.n_existing``. Pass the first ``design.n_existing`` points, the
   count of new points, and the recorded method, config, and seed to reproduce
-  the same result (see :doc:`augment`).
+  the same result (see :doc:`augment`):
+
+  .. doctest::
+
+     >>> import optiseed
+     >>> aug_space = optiseed.Space([[0.0, 10.0], [-1.0, 1.0]], ("width", "angle"))
+     >>> existing = [[2.0, 0.5], [8.0, -0.5], [5.0, 0.0]]
+     >>> augmented = optiseed.augment(existing, 5, aug_space, "maxpro", seed=0)
+     >>> again = optiseed.augment(
+     ...     augmented.points[:augmented.n_existing],
+     ...     augmented.n_samples - augmented.n_existing,
+     ...     augmented.space,
+     ...     augmented.method,
+     ...     config=augmented.config,
+     ...     seed=augmented.seed,
+     ... )
+     >>> again == augmented
+     True
 - :func:`~optiseed.api.feasible_candidates`: records the seed used in
   ``pool.seed``. Reusing that seed with the same space, constraint, count, and
   config reproduces the same candidate pool (see :doc:`constraints`).

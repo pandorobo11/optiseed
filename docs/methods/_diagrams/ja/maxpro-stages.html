@@ -1,8 +1,8 @@
 <figure class="osd" id="diagram-maxpro-stages">
 <div class="osd-panels osd-c3">
 <div class="osd-panel">
-  <div class="osd-ptitle">初期解: ラテン超方格</div>
-<svg viewBox="0 0 236 236" role="img" aria-label="スクランブルされた 8 点の初期ラテン超方格">
+  <div class="osd-ptitle">初期解: Latin hypercube</div>
+<svg viewBox="0 0 236 236" role="img" aria-label="スクランブルされた 8 点の初期 Latin hypercube（LHS）">
   <rect class="frame" x="26" y="8" width="200" height="200"/>
   <path class="grid" d="M51,8V208M76,8V208M101,8V208M126,8V208M151,8V208M176,8V208M201,8V208M26,183H226M26,158H226M26,133H226M26,108H226M26,83H226M26,58H226M26,33H226"/>
   <rect class="frame" style="fill:none" x="26" y="8" width="200" height="200"/>
@@ -23,7 +23,7 @@
 </div>
 <div class="osd-panel">
   <div class="osd-ptitle">1. アニーリングスワップ</div>
-<svg viewBox="0 0 236 236" role="img" aria-label="列内スワップの焼きなまし法後: ラテン超方格を保ったまま平面上でより均等に分散">
+<svg viewBox="0 0 236 236" role="img" aria-label="列内スワップの焼きなまし法後: Latin hypercube を保ったまま平面上でより一様に分散">
   <rect class="frame" x="26" y="8" width="200" height="200"/>
   <path class="grid" d="M51,8V208M76,8V208M101,8V208M126,8V208M151,8V208M176,8V208M201,8V208M26,183H226M26,158H226M26,133H226M26,108H226M26,83H226M26,58H226M26,33H226"/>
   <rect class="frame" style="fill:none" x="26" y="8" width="200" height="200"/>
@@ -79,5 +79,5 @@
 </div>
 </div>
 <div class="osd-legend"><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="pt" cx="8" cy="8" r="4.5"/></svg><span>点</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="ghost" cx="8" cy="8" r="4.5"/></svg><span>第 1 段階後の位置</span></span><span class="osd-li"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="rug" d="M8,2V14"/></svg><span>軸への射影</span></span></div>
-<figcaption>2 次元における 8 点の 2 段階最適化（<code>sample(8, space, "maxpro", seed=4)</code>、デフォルト設定）。アニーリングは列内の値だけを交換するため計画はラテン超方格のまま保たれます。続く連続最適化では、すべての座標を [0, 1] 内で自由に微調整します（破線の第 1 段階位置からの矢印）。</figcaption>
+<figcaption>2 次元における 8 点の 2 段階最適化（<code>sample(8, space, "maxpro", seed=4)</code>、デフォルト設定）。アニーリングは列内の値だけを交換するため、点は Latin hypercube（LHS）の構造を保ったままになります。続く連続最適化では、すべての座標を [0, 1] 内で自由に微調整します（破線の第 1 段階位置からの矢印）。</figcaption>
 </figure>

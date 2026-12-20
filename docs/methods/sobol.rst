@@ -3,9 +3,7 @@ Sobol' sequence
 
 Sobol' is a very fast method that spreads points uniformly across the whole
 search space. Use it when you want uniform coverage—especially when the number
-of points ``n`` is a power of two (such as 8, 16, 32, or 64) or when you plan
-to add more points later by calling :func:`~optiseed.api.sample` again with the
-same seed and a larger ``n`` (see :doc:`../augment`).
+of points ``n`` is a power of two (such as 8, 16, 32, or 64).
 
 Method name: ``"sobol"``, config: :class:`~optiseed.api.SobolConfig`.
 
@@ -15,7 +13,9 @@ How it works
 The Sobol' sequence is a low-discrepancy sequence—a structured sequence built
 to fill the search space much more evenly than plain random draws. ``optiseed``
 takes the first ``n`` points from :class:`scipy.stats.qmc.Sobol` and scales
-them to your space.
+them to your space. Because it takes a prefix of the sequence, calling
+:func:`~optiseed.api.sample` again with the same space, config, and seed and a
+larger ``n`` keeps the first ``n`` points unchanged.
 
 .. diagram:: sobol
 

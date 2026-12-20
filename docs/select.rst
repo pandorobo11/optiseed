@@ -40,6 +40,9 @@ The returned :class:`~optiseed.api.Selection` stores:
 - ``points``: the selected coordinates (``candidates[indices]``),
 - ``space``, ``config``, and ``n_existing``.
 
+:func:`~optiseed.api.select` is deterministic and takes no seed (see
+:doc:`reproducibility`).
+
 Accounting for existing points
 ------------------------------
 
@@ -101,33 +104,12 @@ example with only two parameters that both matter.
    >>> optiseed.select(grid, 5, space=space, config=maximin).points.tolist()
    [[0.5, 0.5], [0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]
 
-Determinism and duplicates
---------------------------
-
-:func:`~optiseed.api.select` is completely deterministic and uses no seed: the
-same inputs always give the same result (under the same NumPy and SciPy
-versions).
+Duplicate candidates
+--------------------
 
 Duplicate candidates and candidates equal to an ``existing`` point are skipped
 automatically. If fewer than ``n_samples`` distinct selectable candidates
 remain, :class:`ValueError` is raised.
-
-Performance
------------
-
-Both criteria keep one running score per candidate rather than building a full
-pairwise distance matrix, so memory usage stays modest even for large candidate
-pools—selecting from 100,000 candidates in ten dimensions uses only a few tens
-of megabytes.
-
-GUI
----
-
-The **Constraints & Select** tab of the GUI (:doc:`gui`) lets you either
-generate candidates in the space (with optional constraints from
-:doc:`constraints`) or upload a CSV or design JSON file, pass optional existing
-points, inspect plots and quality metrics, and download the selected points,
-indices, and candidate pool.
 
 References
 ----------

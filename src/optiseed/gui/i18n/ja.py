@@ -116,11 +116,11 @@ MESSAGES: Final[dict[str, str]] = {
         "大きくすると点の間隔が改善することがありますが、点の数が多いと時間がかかります。"
     ),
     "config.maxpro.swap_iterations.help": (
-        "ステージ 1 の座標入れ替えの回数です。"
+        "第 1 段階の座標入れ替えの回数です。"
         "「自動」をオンのままにすると、問題の規模に応じて自動で決まります。"
     ),
     "config.maxpro.continuous.help": (
-        "ステージ 1 の後に L-BFGS-B による連続最適化を実行します。"
+        "第 1 段階の後に L-BFGS-B による連続最適化を実行します。"
         "オフにすると点の数が多いときに高速化できます。"
     ),
     "config.maxpro.max_iterations.help": (
@@ -247,7 +247,7 @@ MESSAGES: Final[dict[str, str]] = {
     "docs.topic.choosing": "手法の選び方",
     "docs.topic.method": "手法: {method}",
     "docs.topic.metrics": "品質指標",
-    "docs.topic.augment": "既存の点への点の追加",
+    "docs.topic.augment": "点の追加",
     "docs.topic.constraints": "制約を満たす点の生成",
     "docs.topic.select": "候補点からの選択",
     "docs.topic.reproducibility": "再現性",

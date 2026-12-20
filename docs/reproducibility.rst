@@ -95,9 +95,9 @@ Saved file formats
      - Search space definition only, reusable across Python and the GUI.
 
 Design JSON and space JSON use schema version 2 for every space, with typed
-parameter definitions and typed point values. Log-scale continuous parameters
-(see :doc:`parameter-types`) write ``"scale": "log"`` while linear parameters
-omit ``"scale"``.
+parameter definitions. Design JSON also holds typed point values. Log-scale
+continuous parameters (see :doc:`parameter-types`) write ``"scale": "log"``
+while linear parameters omit ``"scale"``.
 
 Files in the older format for linear continuous-only spaces (design JSON with
 schema version 1 and space JSON with only ``bounds`` and ``names``) still load,

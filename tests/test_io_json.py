@@ -165,6 +165,26 @@ def test_invalid_designs_are_rejected(
 
 
 @pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (_set("points", [[0.5]]), "expected 2 columns"),
+        (_set("points", [[0.5, True]]), "expected a real number for 'x1'"),
+        (_set("points", [[0.5, "0"]]), "expected a real number for 'x1'"),
+        (_set("points", [[0.5, 5.5]]), "bounds"),
+        (_set_nested("space", "parameters", {}), "expected a list of parameters"),
+        (_set_nested("space", "bounds", [[0.0, 1.0]]), "invalid space keys"),
+    ],
+)
+def test_invalid_continuous_version_2_designs_are_rejected(
+    tmp_path: Path, mutate: Callable[[dict[str, Any]], None], message: str
+) -> None:
+    data = _design().to_dict()
+    mutate(data)
+    with pytest.raises(ValueError, match=message):
+        read_design(_write(tmp_path, data))
+
+
+@pytest.mark.parametrize(
     ("text", "message"),
     [
         ("", "invalid JSON"),

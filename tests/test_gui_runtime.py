@@ -375,3 +375,31 @@ def test_mixed_config_options_and_edge_cases() -> None:
         + runtime.MIXED_SWAP_OVERHEAD_SECONDS
     )
     assert small_est == pytest.approx(expected_greedy + expected_swap)
+
+
+@pytest.mark.parametrize(
+    ("counts", "n_new", "n_existing", "config", "measured"),
+    [
+        # Measured after the constants were set, to check that they generalize.
+        ((2, 1, 1, 1), 1000, 0, api.MaxProConfig(), 28.526),
+        ((30, 5, 3, 2), 100, 100, api.MaxProConfig(), 9.109),
+        ((6, 2, 1, 1), 300, 0, api.MaxProConfig(max_iterations=1000), 17.349),
+        ((6, 2, 1, 1), 300, 300, api.MaxProConfig(continuous=False), 5.251),
+        ((6, 2, 1, 1), 200, 200, api.MaxProConfig(swap_iterations=500), 4.921),
+        # Equal values skip many swaps when every parameter has two levels.
+        ((0, 0, 0, 12), 300, 300, api.MaxProConfig(), 2.593),
+        # The 8000 possible points limit the candidates of the greedy start.
+        ((0, 3, 0, 0), 1000, 500, api.MaxProConfig(), 5.618),
+    ],
+)
+def test_mixed_estimate_is_within_a_factor_of_three_of_new_measurements(
+    counts: tuple[int, int, int, int],
+    n_new: int,
+    n_existing: int,
+    config: api.MaxProConfig,
+    measured: float,
+) -> None:
+    estimate = runtime.estimate_maxpro_seconds(
+        n_new, _mixed_space(*counts), config, n_existing=n_existing
+    )
+    assert measured / 3 < estimate < measured * 3

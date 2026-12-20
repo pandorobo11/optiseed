@@ -236,8 +236,8 @@ msgstr "``temperature + 10 * pressure <= 100`` 内で生成した 150 個の候�
 msgid "Choose a candidate source under **Candidates**:"
 msgstr "**候補点** で候補点の供給元を選択します。"
 
-msgid "**Generate in the space** (default): generates a pool of feasible candidates in the sidebar space using the sidebar seed. Adjust **Candidates per selected point** (default ``10``), or open **Search limit** to raise **Maximum points to test** or choose the **Sampling method** (**Automatic** by default, **Test random points (rejection)**, or **Walk inside the constraints (hit-and-run)**; used only when constraints are entered). **Walk inside the constraints (hit-and-run)** and the **Automatic** fallback require every parameter to be ``continuous`` (linear scale): ``continuous-log`` and other kinds are not supported, and **Automatic** then only tests random points. A linear equality that involves a ``continuous`` or ``continuous-log`` parameter always needs **Walk inside the constraints (hit-and-run)**, so every parameter must be ``continuous``: **Automatic** then uses it from the start (with a single **Maximum points to test** limit), and **Test random points (rejection)** gives an error. Otherwise, with **Automatic**, each method may test up to **Maximum points to test** candidates (see :doc:`constraints` and :doc:`faq`)."
-msgstr "**探索空間内に生成** （デフォルト）: サイドバーの探索空間とシードを使って、制約を満たす候補プールを生成します。 **選択する点 1 つあたりの候補点の数** （デフォルト ``10`` ）を調整でき、 **探索の上限** を開くと **試す点の最大数** を増やしたり、 **サンプリング方法** （デフォルトは **自動** 。ほかに **ランダムな点を試す（rejection）** 、 **制約の内側を移動する（hit-and-run）** 。制約がある場合にだけ使います）を選んだりできます。 **制約の内側を移動する（hit-and-run）** および **自動** の切り替えを使うには、すべてのパラメータが ``continuous`` （線形スケール）である必要があります。 ``continuous-log`` などほかの種類には対応しておらず、その場合 **自動** はランダムな点を試すだけです。 ``continuous`` か ``continuous-log`` のパラメータを含む線形の等式には必ず **制約の内側を移動する（hit-and-run）** が必要なため、すべてのパラメータが ``continuous`` である必要があります。このとき **自動** は最初からそれを使い（ **試す点の最大数** の上限は 1 回分だけです）、 **ランダムな点を試す（rejection）** はエラーになります。それ以外の場合、 **自動** では 2 つの方法がそれぞれ **試す点の最大数** まで点を試すことがあります（ :doc:`constraints` と :doc:`faq` を参照）。"
+msgid "**Generate in the space** (default): generates a pool of feasible candidates in the sidebar space using the sidebar seed. Adjust **Candidates per selected point** (default ``10``), or open **Search limit** to raise **Maximum points to test** or choose the **Sampling method** (**Automatic** by default, **Test random points (rejection)**, or **Walk inside the constraints (hit-and-run)**; used only when constraints are entered). Hit-and-run (and linear equalities involving a continuous parameter) requires every parameter to be linear ``continuous``; see :ref:`sampling-method`, :ref:`linear-equalities`, and :doc:`faq` for the exact rules and search-limit behavior."
+msgstr "**探索空間内に生成** （デフォルト）: サイドバーの探索空間とシードを使って、制約を満たす候補プールを生成します。 **選択する点 1 つあたりの候補点の数** （デフォルト ``10`` ）を調整したり、 **探索の上限** を開いて **試す点の最大数** を増やしたり、 **サンプリング方法** （デフォルトは **自動** 、ほかに **ランダムな点を試す（rejection）** と **制約の内側を移動する（hit-and-run）** 。制約を入力した場合にのみ使用）を選んだりできます。hit-and-run（および連続値パラメータを含む線形の等式）を使うには、すべてのパラメータが線形の ``continuous`` である必要があります。詳しい条件や探索の上限の振る舞いは :ref:`sampling-method` 、 :ref:`linear-equalities` 、および :doc:`faq` を参照してください。"
 
 msgid "**Upload CSV or JSON**: upload candidates with **Load candidates (CSV) or result (JSON)** from a points CSV or saved design JSON. Rows are numbered from ``0`` in file order."
 msgstr "**CSV または JSON をアップロード**: **候補点（CSV）または結果（JSON）を読み込む** から、点データ（CSV）または保存済みの結果（JSON）をアップロードします。各行にはファイル順に ``0`` 始まりの番号が付きます。"
@@ -358,30 +358,3 @@ msgstr "**生成** タブでは、線形の ``continuous`` パラメータだけ
 
 msgid "Pressing any tab's action button when inputs are invalid or execution fails clears the previous result and shows the error message instead."
 msgstr "入力が無効なまま、または実行が失敗する状態でいずれかのタブの実行ボタンを押すと、前回の結果は消去され、代わりにエラーメッセージが表示されます。"
-
-msgid "Entry point"
-msgstr "エントリーポイント"
-
-msgid "Launch the optiseed Streamlit app (``optiseed-gui``)."
-msgstr "optiseed の Streamlit アプリ（ ``optiseed-gui`` ）を起動します。"
-
-msgid "Runs ``streamlit run`` on the bundled page in this process. Command-line arguments after ``optiseed-gui`` are passed on to ``streamlit run``, for example ``optiseed-gui --server.port 8502``, except ``--lang en`` or ``--lang ja``, which chooses the page's language and is passed to the page in ``OPTISEED_GUI_LANGUAGE`` (the variable's previous value is restored when Streamlit exits). ``--help`` prints these options before the help of ``streamlit run``."
-msgstr "同梱されたページに対して現在のプロセスで ``streamlit run`` を実行します。 ``optiseed-gui`` の後に続くコマンドライン引数はそのまま ``streamlit run`` に渡されます（例: ``optiseed-gui --server.port 8502`` ）。ただし ``--lang en`` または ``--lang ja`` は画面の言語を選び、 ``OPTISEED_GUI_LANGUAGE`` 経由でページに渡されます（Streamlit の終了時に環境変数は元の値に復元されます）。 ``--help`` は ``streamlit run`` のヘルプの前にこれらのオプションを表示します。"
-
-msgid "When a rendered HTML manual is available (``OPTISEED_DOCS_DIR``, the source checkout's ``docs/_build/html``, or the manual bundled in the wheel), it is served on ``127.0.0.1`` on a free port while the app runs, and its URL is passed to the page in ``OPTISEED_DOCS_URL``. The server is stopped and the variable's previous value restored when Streamlit exits."
-msgstr "レンダリング済みの HTML マニュアルが利用可能な場合（ ``OPTISEED_DOCS_DIR`` 、ソースチェックアウトの ``docs/_build/html`` 、または wheel に同梱されたマニュアル）、アプリ実行中 ``127.0.0.1`` の空きポートで配信され、その URL が ``OPTISEED_DOCS_URL`` 経由でページに渡されます。Streamlit の終了時にサーバーは停止し、環境変数は元の値に復元されます。"
-
-msgid "Raises"
-msgstr "送出する例外"
-
-msgid "RuntimeError"
-msgstr "RuntimeError"
-
-msgid "If Streamlit is not installed (the ``gui`` extra is missing)."
-msgstr "Streamlit がインストールされていない場合（ ``gui`` extra が未導入）。"
-
-msgid "SystemExit"
-msgstr "SystemExit"
-
-msgid "With Streamlit's exit status when the server stops, or with an error message when ``--lang`` is invalid."
-msgstr "サーバー停止時の Streamlit の終了ステータス、または ``--lang`` が無効な場合のエラーメッセージ。"

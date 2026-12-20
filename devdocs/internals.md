@@ -221,7 +221,8 @@ rules remain in [`devdocs/plan.md`](plan.md).
 - Complexity for $N$ candidates, $E$ existing points, $n$ selected points, and
   $d$ dimensions:
   - Both criteria update one score per candidate per step: $O(N (E + n) d)$
-    time with no pairwise distance matrix.
+    time with no pairwise distance matrix (selecting from 100,000 candidates
+    in ten dimensions uses a few tens of megabytes).
   - Duplicate removal sorts candidates and existing points once:
     $O((N + E) \log(N + E) \cdot d)$ time and $O((N + E) d)$ memory.
   - `"maximin"` computes distances to existing points in blocks of at most
@@ -381,9 +382,16 @@ rules remain in [`devdocs/plan.md`](plan.md).
   to the same CSV formula restrictions as dimension names.
 - `Boolean`: two symmetric levels (`False` and `True`).
 
-### Unit-cube bin mapping and binary-grid bias
+### Unit-cube bin mapping, log scale, and binary-grid bias
 
-- `Space.from_unit_cube` maps continuous columns linearly and maps each
+- **Log-scale continuous parameters:** `Continuous(..., scale="log")` requires
+  `lower > 0` and maps to 0–1 normalized coordinates with
+  $u = (\log x - \log \text{lower}) / (\log \text{upper} - \log \text{lower})$.
+  Every sampling method, quality metric, `select()`, `augment()`,
+  `feasible_candidates()`, and `evaluate_points()` uses that coordinate, while
+  returned points, constraints, CSV files, and typed records stay in original
+  values.
+- `Space.from_unit_cube` maps linear continuous columns linearly and maps each
   non-continuous column of $m$ levels by equal-width bins
   $j = \min(\lfloor m u \rfloor, m - 1)$ (with $u = 1$ in the last bin), so a
   uniform $u \in [0, 1]$ selects every level with equal probability $1 / m$—even

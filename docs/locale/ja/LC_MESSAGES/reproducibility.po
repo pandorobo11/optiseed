@@ -30,7 +30,7 @@ msgstr "各ワークフローでの再現性の仕組み"
 msgid ":func:`~optiseed.api.sample`: records the seed used in ``design.seed``. Calling ``sample`` again with the same ``n_samples``, ``space``, ``method``, ``config``, and ``seed`` reproduces the same design:"
 msgstr ":func:`~optiseed.api.sample` : 使用したシードを ``design.seed`` に記録します。同じ ``n_samples`` 、 ``space`` 、 ``method`` 、 ``config`` 、 ``seed`` で ``sample`` をもう一度呼び出すと、同じ結果（ ``Design`` ）が再現されます。"
 
-msgid ":func:`~optiseed.api.augment`: records ``design.seed`` and ``design.n_existing``. Pass the first ``design.n_existing`` points, the count of new points, and the recorded method, config, and seed to reproduce the same result (see :doc:`augment`)."
+msgid ":func:`~optiseed.api.augment`: records ``design.seed`` and ``design.n_existing``. Pass the first ``design.n_existing`` points, the count of new points, and the recorded method, config, and seed to reproduce the same result (see :doc:`augment`):"
 msgstr ":func:`~optiseed.api.augment` : ``design.seed`` と ``design.n_existing`` を記録します。先頭 ``design.n_existing`` 個の既存の点、新しい点の数、および記録された手法・設定・シードを渡すと、同じ結果を再現できます（ :doc:`augment` を参照）。"
 
 msgid ":func:`~optiseed.api.feasible_candidates`: records the seed used in ``pool.seed``. Reusing that seed with the same space, constraint, count, and config reproduces the same candidate pool (see :doc:`constraints`)."

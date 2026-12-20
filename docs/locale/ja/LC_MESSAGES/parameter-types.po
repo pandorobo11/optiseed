@@ -83,15 +83,23 @@ msgstr "混合空間は :meth:`Space.from_parameters <optiseed.api.Space.from_pa
 msgid "Calling ``Space(bounds, names)`` is shorthand for :meth:`~optiseed.api.Space.from_parameters` with one linear :class:`~optiseed.api.Continuous` parameter per dimension (and default names ``(\"x0\", \"x1\", ...)`` when ``names`` is omitted); use :meth:`~optiseed.api.Space.from_parameters` whenever a parameter uses a log scale. Both constructors store the ordered tuple on ``space.parameters``, and two spaces compare equal only when their parameters—including kinds, scales, and level order—match."
 msgstr "``Space(bounds, names)`` は、すべての次元を線形の :class:`~optiseed.api.Continuous` として :meth:`~optiseed.api.Space.from_parameters` を呼ぶ省略記法です（ ``names`` を省略すると ``(\"x0\", \"x1\", ...)`` が使われます）。対数スケールのパラメータを含む場合は :meth:`~optiseed.api.Space.from_parameters` を使ってください。どちらの作り方でもパラメータのタプルが ``space.parameters`` に順番どおり格納され、2 つの探索空間はパラメータの種類・スケール・水準の並び順まですべて一致するときにだけ等しいとみなされます。"
 
-msgid "Log-scale continuous parameters"
-msgstr "対数スケールの連続値パラメータ"
+msgid "By default (``scale=\"linear\"``), points are spread evenly between ``lower`` and ``upper``. For positive values whose range spans several orders of magnitude, pass ``scale=\"log\"`` (``lower > 0`` is required; only :class:`~optiseed.api.Continuous` supports a log scale, not :class:`~optiseed.api.Integer` or :class:`~optiseed.api.Discrete`). For example, over a Reynolds number from ``1e4`` to ``1e8``, a linear scale puts almost every point in the top decade (``1e7`` to ``1e8``), while ``scale=\"log\"`` gives each power of ten about the same share of points:"
+msgstr "デフォルト（ ``scale=\"linear\"`` ）では、 ``lower`` から ``upper`` の間に点が偏りなく配置されます。範囲が何桁にもわたる正の値には ``scale=\"log\"`` を指定します（ ``lower > 0`` が必要です。対数スケールに対応するのは :class:`~optiseed.api.Continuous` のみで、 :class:`~optiseed.api.Integer` や :class:`~optiseed.api.Discrete` は非対応です）。たとえば ``1e4`` から ``1e8`` のレイノルズ数では、線形スケールだとほとんどの点が最上位の桁（ ``1e7`` から ``1e8`` ）に偏りますが、 ``scale=\"log\"`` では 10 倍ごとの区間にほぼ同じ割合で点が置かれます。"
 
-msgid "Use ``Continuous(name, lower, upper, scale=\"log\")`` for positive values whose range spans several orders of magnitude (``lower > 0`` is required; the default is ``scale=\"linear\"``). For example, over a Reynolds number from ``1e4`` to ``1e8``, a linear scale puts almost every point in the top decade (``1e7`` to ``1e8``), while a log scale gives each power of ten about the same share of points:"
-msgstr "範囲が何桁にもわたる正の値には ``Continuous(name, lower, upper, scale=\"log\")`` を使います（ ``lower > 0`` が必要で、デフォルトは ``scale=\"linear\"`` です）。たとえば ``1e4`` から ``1e8`` までのレイノルズ数では、線形スケールだとほぼすべての点が最上位の桁（ ``1e7`` から ``1e8`` ）に集まりますが、対数スケールにすると 10 倍ごとの区間にほぼ同じ割合で点が置かれます。"
+msgid "The log scale affects how points are spaced and how distances are measured; returned points, constraints, CSV files, and typed records stay in original values."
+msgstr "対数スケールが影響するのは点の配置と距離の測り方だけで、返される点、制約、CSV ファイル、型付きレコードはいずれも元の値のままです。"
 
-#, python-brace-format
-msgid "Internally, ``optiseed`` maps a log-scale parameter to 0–1 normalized coordinates with :math:`u = (\\log x - \\log \\text{lower}) / (\\log \\text{upper} - \\log \\text{lower})`. Every sampling method, quality metric, :func:`~optiseed.api.select`, :func:`~optiseed.api.augment`, :func:`~optiseed.api.feasible_candidates`, and :func:`~optiseed.api.evaluate_points` uses that coordinate, while returned points, constraints, CSV files, and typed records stay in original values. Only :class:`~optiseed.api.Continuous` supports a log scale; :class:`~optiseed.api.Integer` and :class:`~optiseed.api.Discrete` do not."
-msgstr "内部では、対数スケールのパラメータは :math:`u = (\\log x - \\log \\text{lower}) / (\\log \\text{upper} - \\log \\text{lower})` で 0〜1 に正規化した座標へ変換されます。すべての生成手法、品質指標、 :func:`~optiseed.api.select` 、 :func:`~optiseed.api.augment` 、 :func:`~optiseed.api.feasible_candidates` 、 :func:`~optiseed.api.evaluate_points` はこの座標で動作しますが、返される点、制約、CSV ファイル、型付きレコードは元の値のままです。対数スケールを指定できるのは :class:`~optiseed.api.Continuous` だけで、 :class:`~optiseed.api.Integer` や :class:`~optiseed.api.Discrete` にはありません。"
+msgid "Accepts whole numbers from ``lower`` to ``upper`` inclusive (``lower < upper``, at least two levels). Integer parameters are ordered numeric values—so ``2`` is closer to ``3`` than to ``5``—and appear as plain integers in typed records and saved files."
+msgstr "``lower`` から ``upper`` までの整数（両端を含み、 ``lower < upper`` 、2 水準以上）を受け付けます。整数パラメータは順序を持つ数値として扱われます（たとえば ``2`` は ``5`` より ``3`` に近い）。型付きレコードや保存ファイルにはそのまま整数として書き出されます。"
+
+msgid "Accepts a fixed tuple of strictly increasing finite numbers (at least two levels), useful for uneven grids such as step sizes or standard part sizes. Discrete parameters are ordered numeric values whose distances reflect the real gaps between levels."
+msgstr "厳密に昇順の有限な数値タプル（2 水準以上）を受け付けます。ステップ幅や規格部品のサイズなど、等間隔でない数値の並びに適しています。離散値パラメータは順序を持つ数値として扱われ、距離には水準どうしの実際の差が反映されます。"
+
+msgid "Accepts at least two distinct, non-empty text labels with no numeric order: every pair of different labels counts as the same mismatch regardless of how they are ordered. Declaration order affects, for example, the numeric codes in ``design.points`` and the axis order in GUI charts. Labels that a spreadsheet could read as a formula (for example starting with ``=``, ``+``, ``-``, or ``@``) are rejected."
+msgstr "重複のない空でない文字列ラベル（2 水準以上）を受け付けます。数値の大小は持たず、どの異なるラベルどうしの組み合わせも並び順に関係なく同じ不一致として扱われます。宣言した順序は、 ``design.points`` 内の数値コードや GUI グラフの軸順などに影響します。表計算ソフトが数式として解釈しかねないラベル（ ``=`` 、 ``+`` 、 ``-`` 、 ``@`` で始まるものなど）は拒否されます。"
+
+msgid "Has two unordered levels, ``False`` and ``True``. It behaves like a two-level categorical parameter, using Python ``bool`` values in typed records and lowercase ``true`` / ``false`` in saved files."
+msgstr "順序を持たない 2 水準（ ``False`` と ``True`` ）を取ります。2 水準のカテゴリパラメータと同様に振る舞い、型付きレコードでは Python の ``bool`` 値、保存ファイルでは小文字の ``true`` / ``false`` になります。"
 
 msgid "Points array and typed records"
 msgstr "点の配列と型付きレコード"

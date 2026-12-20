@@ -81,25 +81,25 @@
   </foreignObject>
 
   <foreignObject x="320" y="66" width="320" height="84">
-    <div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
-      <small>A constraint such as x0 + x1 &le; 1, or a fixed list of runnable points. Integer or categorical factors alone do not count.</small></div>
+    <div class="osf-b osf-q"><strong>Is part of the space not allowed?</strong>
+      <small>A constraint such as x0 + x1 &le; 1, or a fixed list of runnable points. Integer or categorical parameters alone do not count.</small></div>
   </foreignObject>
 
-  <foreignObject x="0" y="51" width="252" height="114">
+  <foreignObject x="0" y="41" width="252" height="124">
     <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: pick from candidates</strong>
-      <small>With constraints, use <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Pass a fixed list as is, and existing points via <code>existing</code>.</small></div>
+      <small>With constraints, use <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Pass a fixed list as is, and existing points via <code>existing</code>. What matters most?</small></div>
   </foreignObject>
 
-  <foreignObject x="0" y="190" width="120" height="96">
-    <div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
-      <code>"maximin"</code>
-      <small>Same rule as <code>gfp</code></small></div>
-  </foreignObject>
-
-  <foreignObject x="132" y="190" width="120" height="96">
+  <foreignObject x="0" y="190" width="120" height="116">
     <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
       <code>"maxpro"</code>
-      <small>Default. Greedy only, no swaps</small></div>
+      <small>Only some parameters may matter. Default.</small></div>
+  </foreignObject>
+
+  <foreignObject x="132" y="190" width="120" height="116">
+    <div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
+      <code>"maximin"</code>
+      <small>Few parameters, all of them matter.</small></div>
   </foreignObject>
 
   <foreignObject x="320" y="186" width="320" height="60">
@@ -120,7 +120,7 @@
   <foreignObject x="0" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
       <a href="maxpro.html"><code>maxpro</code></a>
-      <small>Only some factors may matter</small></div>
+      <small>Only some parameters may matter</small></div>
   </foreignObject>
 
   <foreignObject x="148" y="440" width="136" height="164">
@@ -132,14 +132,13 @@
   <foreignObject x="328" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
       <a href="maxpro.html"><code>maxpro</code></a>
-      <small>Only some factors may matter. Slowest method.</small></div>
+      <small>Only some parameters may matter. Slowest method.</small></div>
   </foreignObject>
 
   <foreignObject x="476" y="440" width="136" height="164">
     <div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
       <ul><li><a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points</li>
-        <li><a href="gfp.html"><code>gfp</code></a> beyond, faster</li></ul>
-      <small>Points drift toward the boundary.</small></div>
+        <li><a href="gfp.html"><code>gfp</code></a> beyond, faster</li></ul></div>
   </foreignObject>
 
   <foreignObject x="624" y="440" width="136" height="164">
@@ -150,17 +149,17 @@
 </svg>
 </div>
 <ul class="osf-tree osf-mobile" aria-label="Decision tree for choosing a method">
-  <li><div class="osf-b osf-q"><strong>Is part of the box not allowed?</strong>
-    <small>A constraint such as x0 + x1 &le; 1, or a fixed list of runnable points. Integer or categorical factors alone do not count.</small></div>
+  <li><div class="osf-b osf-q"><strong>Is part of the space not allowed?</strong>
+    <small>A constraint such as x0 + x1 &le; 1, or a fixed list of runnable points. Integer or categorical parameters alone do not count.</small></div>
     <ul>
       <li><span class="osf-edge osf-edge-yes">yes</span>
         <div class="osf-b osf-fn"><strong><a href="../select.html"><code>select</code></a>: pick from candidates</strong>
-          <small>With constraints, use <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Pass a fixed list as is, and existing points via <code>existing</code>.</small></div>
+          <small>With constraints, use <code>feasible_candidates</code> (<a href="../constraints.html">Constraints</a>). Pass a fixed list as is, and existing points via <code>existing</code>. What matters most?</small></div>
         <ul>
-          <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
-            <code>"maximin"</code><small>Same rule as <code>gfp</code></small></div></li>
           <li><div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
-            <code>"maxpro"</code><small>Default. Greedy only, no swaps</small></div></li>
+            <code>"maxpro"</code><small>Only some parameters may matter. Default.</small></div></li>
+          <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
+            <code>"maximin"</code><small>Few parameters, all of them matter.</small></div></li>
         </ul></li>
       <li><span class="osf-edge">no</span>
         <div class="osf-b osf-q"><strong>Do you already have points?</strong>
@@ -171,7 +170,7 @@
               <small>Existing points are kept. What matters most?</small></div>
             <ul>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
-                <a href="maxpro.html"><code>maxpro</code></a><small>Only some factors may matter</small></div></li>
+                <a href="maxpro.html"><code>maxpro</code></a><small>Only some parameters may matter</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
                 <a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points,
                 <a href="gfp.html"><code>gfp</code></a> beyond, faster</div></li>
@@ -181,10 +180,10 @@
               <small>What matters most?</small></div>
             <ul>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">Projections</span>
-                <a href="maxpro.html"><code>maxpro</code></a><small>Only some factors may matter. Slowest method.</small></div></li>
+                <a href="maxpro.html"><code>maxpro</code></a><small>Only some parameters may matter. Slowest method.</small></div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">Spacing</span>
                 <a href="best-candidate.html"><code>best-candidate</code></a> up to ~1000 points,
-                <a href="gfp.html"><code>gfp</code></a> beyond, faster<small>Points drift toward the boundary.</small></div></li>
+                <a href="gfp.html"><code>gfp</code></a> beyond, faster</div></li>
               <li><div class="osf-b osf-leaf"><span class="osf-pri">Uniformity, or unsure</span>
                 <a href="sobol.html"><code>sobol</code></a> if n is 8, 16, 32, &hellip;;
                 <a href="lhs.html"><code>lhs</code></a> for any n</div></li>

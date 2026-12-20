@@ -61,6 +61,11 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- Manual (English and Japanese): deduplicate user-guide explanations
+  (reproducibility, sampling-method rules, mixed-space limits, and Sobol'
+  extension), balance parameter-kind descriptions, align diagrams with the
+  glossary, and rename the augment page and GUI link to "Adding points"
+  (点の追加).
 - Constraint error messages say what to write instead, such as `==` for `=`,
   `**` for `^`, or a quoted label for a categorical parameter. Python-internal
   terms no longer appear. The accepted grammar is unchanged.

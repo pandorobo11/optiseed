@@ -69,13 +69,10 @@ Pool size and search limit
   than of the whole search space.
 - **Too few feasible points:** By default,
   :func:`~optiseed.api.feasible_candidates` tests up to ``2**20`` candidates
-  per phase before raising :class:`ValueError`. For text constraints in a space
-  where every parameter is a linear-scale :class:`~optiseed.api.Continuous`
-  parameter, the default ``sampler="auto"`` switches to ``"hit-and-run"`` if
-  rejection uses up its limit (and goes straight to ``"hit-and-run"`` for a
-  linear equality involving a ``Continuous`` parameter, so only one
-  ``max_candidates`` limit applies). If it still cannot collect enough points,
-  write restrictions as linear inequalities or equalities where possible, try
+  per phase before raising :class:`ValueError` (see :ref:`sampling-method` for
+  how ``"auto"``, ``"rejection"``, and ``"hit-and-run"`` use this limit). If it
+  cannot collect enough points, write restrictions as linear inequalities or
+  equalities (:ref:`linear-equalities`) where possible, try
   ``FeasibleConfig(sampler="hit-and-run")`` directly on narrow linear regions,
   raise ``max_candidates`` (for example,
   ``config=optiseed.FeasibleConfig(max_candidates=2**22)``), lower the pool
@@ -84,9 +81,6 @@ Pool size and search limit
   space has a finite number of combinations. Once all combinations have been
   tried, raising ``max_candidates`` does not help—lower the requested count or
   relax the constraint instead.
-- **Reproducibility:** The returned :class:`~optiseed.api.FeasibleCandidates`
-  records the seed used in ``pool.seed``. Passing that seed back with the same
-  inputs reproduces the same candidate pool (see :doc:`reproducibility`).
 
 .. _sampling-method:
 
@@ -97,12 +91,12 @@ Sampling method
 (``"auto"``, ``"rejection"``, or ``"hit-and-run"``) that controls how
 :func:`~optiseed.api.feasible_candidates` generates candidates:
 
-- ``"auto"`` (default): tries ``"rejection"`` first, so fixed-seed pools stay
-  unchanged whenever rejection collects enough points. If rejection uses up
-  ``max_candidates`` on a supported space and text
-  constraint, the accepted points are kept and ``"hit-and-run"`` fills the rest
-  with its own ``max_candidates`` limit (so up to twice ``max_candidates``
-  points may be tested). When a linear equality involves a
+- ``"auto"`` (default): tries ``"rejection"`` first (up to ``max_candidates``,
+  default ``2**20``), so fixed-seed pools stay unchanged whenever rejection
+  collects enough points. If rejection uses up its limit on a supported space
+  and text constraint, the accepted points are kept and ``"hit-and-run"`` fills
+  the rest with its own ``max_candidates`` limit (so up to twice
+  ``max_candidates`` points may be tested). When a linear equality involves a
   :class:`~optiseed.api.Continuous` parameter, ``"auto"`` skips rejection and
   goes straight to ``"hit-and-run"``, so only one ``max_candidates`` limit
   applies.
@@ -110,27 +104,29 @@ Sampling method
   pass. When every parameter is non-continuous, it tests the combinations in
   random order without repeats instead. It never switches to hit-and-run.
 - ``"hit-and-run"``: walks chains inside the linear inequalities and
-  equalities—rescaling the
-  region and starting chains from different interior points so narrow,
-  elongated, and tilted regions are covered evenly—then filters each step by
-  any remaining non-linear lines.
+  equalities—rescaling the region and starting chains from different interior
+  points so narrow, elongated, and tilted regions are covered evenly—then
+  filters each step by any remaining non-linear lines.
 
-**Scope and uniformity:** ``"hit-and-run"`` and the ``"auto"`` fallback require
-a text constraint (or :class:`~optiseed.api.ConstraintExpression`) in a space
-where every parameter is a linear-scale :class:`~optiseed.api.Continuous`
-parameter. Log-scale ``Continuous`` parameters, non-continuous parameters
-(``Integer``, ``Discrete``, ``Categorical``, ``Boolean``), and Python callables
-are not supported: in those cases ``"auto"`` only tests random points
-(rejection), and requesting ``"hit-and-run"`` raises :class:`ValueError`. A
-linear equality that involves a ``Continuous`` parameter always requires
-hit-and-run, so every parameter must be a linear-scale ``Continuous`` parameter
-and ``sampler`` must be ``"auto"`` or ``"hit-and-run"``; requesting
-``"rejection"``, or using log-scale or other parameter kinds, raises
-:class:`ValueError`. Equalities of only ``Integer`` and ``Discrete`` parameters
-work in any space through rejection. Because the chains are finite, a
-hit-and-run pool is approximately uniform
-rather than strictly uniform; this is fine for picking well-spaced points with
-:func:`~optiseed.api.select`.
+**Supported spaces and constraints:**
+
+- **Hit-and-run and the automatic fallback:** Require a text constraint (or
+  :class:`~optiseed.api.ConstraintExpression`) in a space where every parameter
+  is a linear-scale :class:`~optiseed.api.Continuous` parameter. Log-scale
+  ``Continuous`` parameters, non-continuous parameters (``Integer``,
+  ``Discrete``, ``Categorical``, ``Boolean``), and Python callables are not
+  supported: ``"auto"`` then only tests random points (rejection), and
+  requesting ``"hit-and-run"`` raises :class:`ValueError`.
+- **Linear equalities with a continuous parameter** (one that does not cancel
+  out of the line): Always require hit-and-run, so every parameter in the space
+  must be linear-scale ``Continuous`` and ``sampler`` must be ``"auto"`` or
+  ``"hit-and-run"``. Requesting ``"rejection"``, or using log-scale or
+  non-continuous parameters, raises :class:`ValueError`.
+- **Linear equalities of only integer or discrete parameters** (such as
+  ``n1 + n2 == 5``): Work in any space through rejection.
+- **Approximate uniformity:** Because the chains are finite, a hit-and-run pool
+  is approximately uniform rather than strictly uniform; this is fine for
+  picking well-spaced points with :func:`~optiseed.api.select`.
 
 ``pool.sampler`` records which method produced the pool: ``"rejection"``,
 ``"hit-and-run"``, or ``"both"`` (when ``"auto"`` used both phases).
@@ -180,13 +176,10 @@ is about a million times smaller is hardly constrained. Values rounded to a few
 decimals usually miss the tolerance. For these cases, write a band such as
 ``0.999 <= a + b + c <= 1.001``.
 
-An equality that involves a :class:`~optiseed.api.Continuous` parameter (one that
-does not cancel out of the line) needs
-every parameter in the space to be linear-scale ``Continuous`` and ``sampler``
-to be ``"auto"`` (which goes straight to ``"hit-and-run"``) or
-``"hit-and-run"``. Equalities of only :class:`~optiseed.api.Integer` or
-:class:`~optiseed.api.Discrete` parameters (such as ``n1 + n2 == 5``) work in
-any space through rejection.
+Equalities involving a :class:`~optiseed.api.Continuous` parameter always use
+hit-and-run in a linear-scale continuous-only space, whereas equalities of only
+:class:`~optiseed.api.Integer` or :class:`~optiseed.api.Discrete` parameters
+work in any space through rejection (see :ref:`sampling-method`).
 
 .. doctest::
 
@@ -322,14 +315,6 @@ points with the whole search space. ``min_distance``,
    ... )
    >>> round(ref_report.covering_radius, 3)
    0.354
-
-GUI
----
-
-The **Constraints & Select** tab in the GUI (:doc:`gui`) lets you enter
-constraints directly using the syntax below, generate feasible candidates,
-select points with or without existing points, and inspect the selected points
-overlaid on the candidate pool in the plots.
 
 .. _constraint-syntax:
 

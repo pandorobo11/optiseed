@@ -292,17 +292,10 @@ point-count input.
      limit** to raise **Maximum points to test** or choose the **Sampling
      method** (**Automatic** by default, **Test random points (rejection)**, or
      **Walk inside the constraints (hit-and-run)**; used only when constraints
-     are entered). **Walk inside the constraints (hit-and-run)** and the
-     **Automatic** fallback require every parameter to be ``continuous`` (linear
-     scale): ``continuous-log`` and other kinds are not supported, and
-     **Automatic** then only tests random points. A linear equality that
-     involves a ``continuous`` or ``continuous-log`` parameter always needs
-     **Walk inside the constraints (hit-and-run)**, so every parameter must be
-     ``continuous``: **Automatic** then uses it from the start (with a single
-     **Maximum points to test** limit), and **Test random points (rejection)**
-     gives an error. Otherwise, with **Automatic**, each method may test up to
-     **Maximum points to test** candidates (see :doc:`constraints` and
-     :doc:`faq`).
+     are entered). Hit-and-run (and linear equalities involving a continuous
+     parameter) requires every parameter to be linear ``continuous``; see
+     :ref:`sampling-method`, :ref:`linear-equalities`, and :doc:`faq` for the
+     exact rules and search-limit behavior.
    - **Upload CSV or JSON**: upload candidates with **Load candidates (CSV) or
      result (JSON)** from a points CSV or saved design JSON. Rows are numbered
      from ``0`` in file order.
@@ -481,8 +474,3 @@ When results are hidden after inputs change
   table shows it again without pressing **Generate**.
 - Pressing any tab's action button when inputs are invalid or execution fails
   clears the previous result and shows the error message instead.
-
-Entry point
------------
-
-.. autofunction:: optiseed.gui.main

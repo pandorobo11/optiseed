@@ -66,37 +66,63 @@ scale. Both constructors store the ordered tuple on ``space.parameters``, and
 two spaces compare equal only when their parameters—including kinds, scales, and
 level order—match.
 
-Log-scale continuous parameters
--------------------------------
+:class:`~optiseed.api.Continuous`
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Use ``Continuous(name, lower, upper, scale="log")`` for positive values whose
-range spans several orders of magnitude (``lower > 0`` is required; the default
-is ``scale="linear"``). For example, over a Reynolds number from ``1e4`` to
-``1e8``, a linear scale puts almost every point in the top decade (``1e7`` to
-``1e8``), while a log scale gives each power of ten about the same share of
-points:
+By default (``scale="linear"``), points are spread evenly between ``lower`` and
+``upper``. For positive values whose range spans several orders of magnitude,
+pass ``scale="log"`` (``lower > 0`` is required; only
+:class:`~optiseed.api.Continuous` supports a log scale, not
+:class:`~optiseed.api.Integer` or :class:`~optiseed.api.Discrete`). For
+example, over a Reynolds number from ``1e4`` to ``1e8``, a linear scale puts
+almost every point in the top decade (``1e7`` to ``1e8``), while
+``scale="log"`` gives each power of ten about the same share of points:
 
 .. doctest::
 
    >>> import numpy as np
    >>> import optiseed
-   >>> linear_space = optiseed.Space.from_parameters((optiseed.Continuous("Re", 1e4, 1e8),))
    >>> log_space = optiseed.Space.from_parameters((optiseed.Continuous("Re", 1e4, 1e8, scale="log"),))
-   >>> linear_pts = optiseed.sample(8, linear_space, "lhs", seed=0).points[:, 0]
    >>> log_pts = optiseed.sample(8, log_space, "lhs", seed=0).points[:, 0]
-   >>> np.histogram(np.log10(linear_pts), bins=[4, 5, 6, 7, 8])[0].tolist()
-   [0, 0, 0, 8]
    >>> np.histogram(np.log10(log_pts), bins=[4, 5, 6, 7, 8])[0].tolist()
    [2, 2, 2, 2]
 
-Internally, ``optiseed`` maps a log-scale parameter to 0–1 normalized
-coordinates with :math:`u = (\log x - \log \text{lower}) / (\log \text{upper} - \log \text{lower})`.
-Every sampling method, quality metric, :func:`~optiseed.api.select`,
-:func:`~optiseed.api.augment`, :func:`~optiseed.api.feasible_candidates`, and
-:func:`~optiseed.api.evaluate_points` uses that coordinate, while returned
-points, constraints, CSV files, and typed records stay in original values. Only
-:class:`~optiseed.api.Continuous` supports a log scale;
-:class:`~optiseed.api.Integer` and :class:`~optiseed.api.Discrete` do not.
+The log scale affects how points are spaced and how distances are measured;
+returned points, constraints, CSV files, and typed records stay in original
+values.
+
+:class:`~optiseed.api.Integer`
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Accepts whole numbers from ``lower`` to ``upper`` inclusive (``lower < upper``,
+at least two levels). Integer parameters are ordered numeric values—so ``2`` is
+closer to ``3`` than to ``5``—and appear as plain integers in typed records and
+saved files.
+
+:class:`~optiseed.api.Discrete`
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Accepts a fixed tuple of strictly increasing finite numbers (at least two
+levels), useful for uneven grids such as step sizes or standard part sizes.
+Discrete parameters are ordered numeric values whose distances reflect the real
+gaps between levels.
+
+:class:`~optiseed.api.Categorical`
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Accepts at least two distinct, non-empty text labels with no numeric order:
+every pair of different labels counts as the same mismatch regardless of how
+they are ordered. Declaration order affects, for example, the numeric codes in
+``design.points`` and the axis order in GUI charts. Labels that a spreadsheet
+could read as a formula (for example starting with ``=``, ``+``, ``-``, or
+``@``) are rejected.
+
+:class:`~optiseed.api.Boolean`
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Has two unordered levels, ``False`` and ``True``. It behaves like a two-level
+categorical parameter, using Python ``bool`` values in typed records and
+lowercase ``true`` / ``false`` in saved files.
 
 Points array and typed records
 ------------------------------

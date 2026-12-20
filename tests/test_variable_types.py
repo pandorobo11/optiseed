@@ -518,7 +518,7 @@ def test_main_bytes(case: str, tmp_path: Path) -> None:
                 assert (
                     augmented.points.tobytes().hex() == reference[f"augment-{method}"]
                 )
-            for criterion in (api.SelectConfig(), api.SelectConfig(criterion="maxpro")):
+            for criterion in (api.SelectConfig("maximin"), api.SelectConfig("maxpro")):
                 selected = api.select(
                     np.array([[0, 0], [0, 1], [2, 0], [2, 1], [1, 0.5]]),
                     3,

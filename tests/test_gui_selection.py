@@ -8,6 +8,7 @@ import pytest
 from optiseed import api
 from optiseed.gui import augmentation, candidates, charts, selection, state
 
+MAXIMIN = api.SelectConfig(criterion="maximin")
 SPACE = api.Space(np.array([[0.0, 2.0], [0.0, 2.0]]), ("a", "b"))
 GRID = np.array([[x, y] for x in (0.0, 1.0, 2.0) for y in (0.0, 1.0, 2.0)])
 
@@ -26,7 +27,7 @@ def _request(**changes: object) -> selection.SelectRequest:
 def test_criteria_and_help() -> None:
     assert selection.CRITERIA == ("maximin", "maxpro")
     assert set(selection.CRITERION_HELP) == set(selection.CRITERIA)
-    assert api.SelectConfig().criterion == selection.CRITERIA[0]
+    assert selection.DEFAULT_CRITERION == api.SelectConfig().criterion == "maxpro"
 
 
 @pytest.mark.parametrize("criterion", ["maximin", "maxpro"])
@@ -60,7 +61,7 @@ def test_run_select_matches_api(criterion: str) -> None:
 
 def test_run_select_without_existing() -> None:
     result = selection.run_select(_request())
-    assert result.selection == api.select(GRID, 3, space=SPACE)
+    assert result.selection == api.select(GRID, 3, space=SPACE, config=MAXIMIN)
     assert result.combined.n_existing == 0
     assert result.combined.roles() == ["selected"] * 3
     assert np.array_equal(result.combined.points, result.selection.points)
@@ -128,7 +129,7 @@ def test_is_current() -> None:
 
 
 def test_selected_points_table() -> None:
-    chosen = api.select(GRID, 3, space=SPACE)
+    chosen = api.select(GRID, 3, space=SPACE, config=MAXIMIN)
     table = selection.selected_points_table(chosen)
     assert table == {
         "index": [4, 0, 2],
@@ -231,7 +232,7 @@ def test_filtered_upload_maps_indices_to_file_rows() -> None:
     assert request.candidates is not None
     np.testing.assert_array_equal(request.candidates, GRID[mask])
     result = selection.run_select(request)
-    local = api.select(GRID[mask], 3, space=SPACE)
+    local = api.select(GRID[mask], 3, space=SPACE, config=MAXIMIN)
     assert result.selection.indices.tolist() == (
         np.flatnonzero(mask)[local.indices].tolist()
     )
@@ -299,7 +300,7 @@ def test_generated_pool_selection_matches_library() -> None:
     np.testing.assert_array_equal(result.pool.points, pool.points)
     assert result.pool.seed == 5
     assert result.pool.constraint_text == "a + b <= 2"
-    assert result.selection == api.select(pool.points, 3, space=SPACE)
+    assert result.selection == api.select(pool.points, 3, space=SPACE, config=MAXIMIN)
     assert result.n_candidates == 12
     assert result.n_uploaded is None
     assert result.unselected.shape == (9, 2)
@@ -586,7 +587,7 @@ def test_region_without_feasible_probes_falls_back_to_the_pool(
     )
     assert result.report == expected
     assert result.selection == api.select(
-        result.pool.points, 3, space=SPACE, existing=existing
+        result.pool.points, 3, space=SPACE, existing=existing, config=MAXIMIN
     )
 
 
@@ -599,7 +600,9 @@ def test_failed_fallback_keeps_the_selection(monkeypatch: pytest.MonkeyPatch) ->
     assert result.n_infeasible == 0
     assert result.evaluation_error == "expected at least one feasible probe, got none."
     assert result.pool is not None
-    assert result.selection == api.select(result.pool.points, 3, space=SPACE)
+    assert result.selection == api.select(
+        result.pool.points, 3, space=SPACE, config=MAXIMIN
+    )
     assert result.unselected.shape == (9, 2)
 
 
@@ -612,4 +615,4 @@ def test_failed_unconstrained_evaluation_keeps_the_selection(
     assert result.region == "candidates"
     assert result.n_infeasible is None
     assert result.evaluation_error.startswith("expected at least one")
-    assert result.selection == api.select(GRID, 3, space=SPACE)
+    assert result.selection == api.select(GRID, 3, space=SPACE, config=MAXIMIN)

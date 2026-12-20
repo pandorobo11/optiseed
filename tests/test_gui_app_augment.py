@@ -150,7 +150,7 @@ def test_blank_seed_shows_effective_seed() -> None:
     design = _augment(app)
     markdown = [m.value for m in _tab(app).markdown]
     assert f"Seed used: `{design.seed}`" in markdown
-    assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=design.seed)
+    assert design == api.augment(EXISTING, N_NEW, SPACE, "maxpro", seed=design.seed)
     # A blank seed stays current although every press draws a new one.
     app.radio(key="augment:plot_coordinates").set_value("unit-cube").run()
     assert _outputs(app) == (3, 3)
@@ -158,7 +158,7 @@ def test_blank_seed_shows_effective_seed() -> None:
 
 
 def test_design_upload_with_matching_space_loads_all_points() -> None:
-    previous = api.augment(EXISTING, 2, SPACE, "gfp", seed=1)
+    previous = api.augment(EXISTING, 2, SPACE, "maxpro", seed=1)
     app = _app()
     _upload(app, "design.json", state.design_json(previous))
     assert [s.value for s in _tab(app).success] == [
@@ -166,7 +166,7 @@ def test_design_upload_with_matching_space_loads_all_points() -> None:
     ]
     design = _augment(app)
     assert design.n_existing == 5
-    assert design == api.augment(previous.points, N_NEW, SPACE, "gfp", seed=7)
+    assert design == api.augment(previous.points, N_NEW, SPACE, "maxpro", seed=7)
 
 
 def test_design_upload_with_other_space_offers_to_load_it() -> None:
@@ -196,7 +196,7 @@ def test_design_upload_with_other_space_offers_to_load_it() -> None:
         "d1": previous.points[:, 1].tolist(),
     }
     design = _augment(app)
-    assert design == api.augment(previous.points, N_NEW, other, "gfp", seed=7)
+    assert design == api.augment(previous.points, N_NEW, other, "maxpro", seed=7)
 
 
 def test_mismatched_design_loads_once_the_bounds_match() -> None:
@@ -310,7 +310,7 @@ def test_fractional_edits_after_invalid_bounds_are_kept() -> None:
     app.run()
     design = _augment(app)
     assert design.points[0].tolist() == [1.5, 120.5]
-    assert design == api.augment([[1.5, 120.5]], N_NEW, SPACE, "gfp", seed=7)
+    assert design == api.augment([[1.5, 120.5]], N_NEW, SPACE, "maxpro", seed=7)
 
 
 def test_removed_mismatched_design_is_not_loaded_later() -> None:
@@ -347,7 +347,7 @@ def test_removed_mismatched_design_is_not_loaded_later() -> None:
     [
         ("seed", "8"),
         ("n_new", N_NEW + 1),
-        ("method", "maxpro"),
+        ("method", "gfp"),
         ("config", 3),
         ("bounds", "width, -6, 5\nheight, 100, 200"),
         ("points", None),
@@ -365,7 +365,7 @@ def test_changed_inputs_hide_previous_result(change: str, value: Any) -> None:
     elif change == "method":
         app.selectbox(key="augment:method").set_value(value).run()
     elif change == "config":
-        app.number_input(key="augment:config:gfp:candidate_ratio").set_value(
+        app.number_input(key="augment:config:maxpro:max_iterations").set_value(
             value
         ).run()
     elif change == "bounds":
@@ -475,7 +475,11 @@ def test_duplicate_exhaustion_error_is_shown() -> None:
     assert len(errors) == 1
     with pytest.raises(ValueError) as expected:
         api.augment(
-            [[lo], [hi]], N_NEW, api.Space(np.array([[lo, hi]]), ("a",)), "gfp", seed=7
+            [[lo], [hi]],
+            N_NEW,
+            api.Space(np.array([[lo, hi]]), ("a",)),
+            "maxpro",
+            seed=7,
         )
     assert errors[0] == str(expected.value)
 
@@ -517,12 +521,13 @@ def test_upload_with_invalid_bounds_is_read_once_they_are_valid() -> None:
     assert _outputs(app) == (0, 0)
     assert len([info for info in _infos(app) if STALE in info]) == 1
     design = _augment(app)
-    assert design == api.augment([[1.5, 120.5]], N_NEW, SPACE, "gfp", seed=7)
+    assert design == api.augment([[1.5, 120.5]], N_NEW, SPACE, "maxpro", seed=7)
 
 
 def test_only_augment_methods_are_offered() -> None:
     app = _app()
     assert app.selectbox(key="augment:method").options == api.list_augment_methods()
+    assert app.selectbox(key="augment:method").value == "maxpro"
 
 
 def test_other_tabs_are_unaffected() -> None:
@@ -676,7 +681,7 @@ def test_failed_upload_blocks_augment_with_the_old_table() -> None:
     app.button(key="augment:keep").click().run()
     assert _errors(app) == []
     design = _augment(app)
-    assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=7)
+    assert design == api.augment(EXISTING, N_NEW, SPACE, "maxpro", seed=7)
 
 
 def test_mismatched_design_blocks_augment_with_the_old_table() -> None:
@@ -699,7 +704,7 @@ def test_mismatched_design_blocks_augment_with_the_old_table() -> None:
     assert _errors(app) == []
     assert "augment:mismatch" not in app.session_state
     design = _augment(app)
-    assert design == api.augment(EXISTING, N_NEW, SPACE, "gfp", seed=7)
+    assert design == api.augment(EXISTING, N_NEW, SPACE, "maxpro", seed=7)
 
 
 def test_augment_warns_before_a_slow_maxpro_run() -> None:

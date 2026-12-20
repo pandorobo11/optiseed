@@ -203,8 +203,8 @@ msgstr "**既存の点** をテーブルエディタ（混合空間では各パ�
 msgid "Set **Number of new points**."
 msgstr "**新しい点の数** を設定します。"
 
-msgid "Pick a **Method** (``gfp``, ``best-candidate``, or ``maxpro``; see :doc:`faq` for why ``sobol`` and ``lhs`` are not offered) and adjust **Method options** if needed."
-msgstr "**手法** （ ``gfp`` 、 ``best-candidate`` 、または ``maxpro`` 。 ``sobol`` と ``lhs`` が選べない理由は :doc:`faq` を参照）を選び、必要に応じて **手法の設定** を調整します。"
+msgid "Pick a **Method** (``maxpro`` by default, ``gfp``, or ``best-candidate``; see :doc:`faq` for why ``sobol`` and ``lhs`` are not offered) and adjust **Method options** if needed."
+msgstr "**手法** （デフォルトは ``maxpro`` 。ほかに ``gfp`` と ``best-candidate`` 。 ``sobol`` と ``lhs`` が選べない理由は :doc:`faq` を参照）を選び、必要に応じて **手法の設定** を調整します。"
 
 msgid "Press **Add**."
 msgstr "**追加** を押します。"
@@ -227,11 +227,11 @@ msgstr "制約・候補から選択"
 msgid "Use **Constraints & Select** to pick space-filling points from a candidate set with :func:`~optiseed.api.select` (see :doc:`select`), or to generate points inside a constrained region (see :doc:`constraints`). It uses the sidebar **Parameters** (and **Seed** when generating candidates), with its own point-count input."
 msgstr "**制約・候補から選択** タブでは、 :func:`~optiseed.api.select` を使って候補点から空間充填性の高い点を選んだり（ :doc:`select` を参照）、制約を満たす範囲に点を生成したりできます（ :doc:`constraints` を参照）。サイドバーの **パラメータ** （候補点を生成するときは **シード** も）を使い、選択する点の数はこのタブで指定します。"
 
-msgid "The Constraints & Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by maximin, and the scatter-plot matrix with the selected points as red circles over the unselected candidates as small faint gray dots."
-msgstr "「制約・候補から選択」タブ。temperature + 10 * pressure <= 100 の範囲内に生成した 150 個の候補点、maximin で選択した 15 点、および未選択の候補点を小さく薄い灰色の点、選択した点を赤い丸で重ねた散布図行列が表示されている。"
+msgid "The Constraints & Select tab: 150 candidates generated inside the region temperature + 10 * pressure <= 100, 15 points selected by MaxPro, and the scatter-plot matrix with the selected points as red circles over the unselected candidates as small faint gray dots."
+msgstr "「制約・候補から選択」タブ。temperature + 10 * pressure <= 100 の範囲内に生成した 150 個の候補点、MaxPro で選択した 15 点、および未選択の候補点を小さく薄い灰色の点、選択した点を赤い丸で重ねた散布図行列が表示されている。"
 
-msgid "Fifteen points selected by maximin from 150 candidates generated inside ``temperature + 10 * pressure <= 100`` (seed 42); unselected candidates appear as faint gray dots behind the selected points."
-msgstr "``temperature + 10 * pressure <= 100`` 内で生成した 150 個の候補点（シード 42）から maximin 基準で 15 点を選択した結果。未選択の候補点は選択された点の背後に薄い灰色の点として表示されます。"
+msgid "Fifteen points selected by MaxPro from 150 candidates generated inside ``temperature + 10 * pressure <= 100`` (seed 42); unselected candidates appear as faint gray dots behind the selected points."
+msgstr "``temperature + 10 * pressure <= 100`` 内で生成した 150 個の候補点（シード 42）から MaxPro 基準で 15 点を選択した結果。未選択の候補点は選択された点の背後に薄い灰色の点として表示されます。"
 
 msgid "Choose a candidate source under **Candidates**:"
 msgstr "**候補点** で候補点の供給元を選択します。"
@@ -248,8 +248,8 @@ msgstr "必要に応じて **制約（任意）** に 1 行 1 条件で制約を
 msgid "Optionally enter or upload **Existing points** (optional) so new selections stay away from points you already have."
 msgstr "必要に応じて **既存の点** （任意）を入力またはアップロードすると、すでにある点から離して新しく点を選びます。"
 
-msgid "Set **Number of points to select**, pick a **Criterion** (``maximin`` or ``maxpro``), and press **Select**."
-msgstr "**選択する点の数** を設定し、 **基準** （ ``maximin`` または ``maxpro`` ）を選んで **選択** を押します。"
+msgid "Set **Number of points to select**, pick a **Criterion** (``maxpro`` by default, or ``maximin`` for even spacing), and press **Select**."
+msgstr "**選択する点の数** を設定し、 **基準** （デフォルトは ``maxpro`` 。点の間隔をそろえたい場合は ``maximin`` ）を選んで **選択** を押します。"
 
 msgid "A summary line (including the pool seed when candidates were generated, and when constraints were given, the sampling method(s) that produced the pool and the feasible fraction among all tested candidates; see :doc:`constraints`) and the table of selected points in selection order with each point's 0-based ``index``."
 msgstr "結果の概要（候補点を生成した場合は候補プールのシード、さらに制約を指定した場合は候補プールを生成したサンプリング方法と試したすべての候補点のうち制約を満たした割合を含みます。 :doc:`constraints` を参照）と、選択した順に並び 0 始まりの ``index`` が付いた選択した点の表。"

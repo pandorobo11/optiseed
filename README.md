@@ -114,7 +114,7 @@ sidebar, then use any of the four tabs:
 <details>
 <summary>The Constraints & Select tab</summary>
 
-![The Constraints & Select tab: 15 points selected by maximin over 150 light gray candidates generated in a constrained region](docs/_static/gui/select.png)
+![The Constraints & Select tab: 15 points selected by MaxPro over 150 light gray candidates generated in a constrained region](docs/_static/gui/select.png)
 
 </details>
 

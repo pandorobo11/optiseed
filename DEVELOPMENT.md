@@ -173,7 +173,7 @@ project dependencies and come from `uv run --with` for that run only. The
 manual must be built first so that the documentation links appear. The inputs are fixed: the space
 `temperature` 20-80, `pressure` 1-5, `time` 10-60, seed 42, 30 MaxPro points
 (**Generate**) and all methods (**Compare methods**), 14 MaxPro points added
-to 6 fixed existing points (**Augment**), and 15 points selected by maximin
+to 6 fixed existing points (**Augment**), and 15 points selected by MaxPro
 from 150 candidates generated with seed 42 in the region
 `temperature + 10 * pressure <= 100` (**Select**, **Generate in the space**). The light theme, a 1600-pixel-wide window and device scale
 factor 2 are used, and each image is clipped to the inputs and the first

@@ -330,7 +330,7 @@ def select(
         ``n_existing >= 1``, finite and within the bounds. They need not be
         candidates. Candidates equal to an existing point are never selected.
     config : SelectConfig, optional
-        Selection config; ``None`` uses ``SelectConfig()`` (``"maximin"``).
+        Selection config; ``None`` uses ``SelectConfig()`` (``"maxpro"``).
 
     Returns
     -------
@@ -380,16 +380,19 @@ def select(
     >>> import numpy as np
     >>> space = Space([[0.0, 2.0], [0.0, 2.0]])
     >>> grid = [[x, y] for x in (0.0, 1.0, 2.0) for y in (0.0, 1.0, 2.0)]
-    >>> selection = select(grid, 5, space=space)
+    >>> selection = select(grid, 3, space=space)
     >>> selection.indices.tolist()
-    [4, 0, 2, 6, 8]
+    [4, 0, 8]
     >>> selection.points[:2].tolist()
     [[1.0, 1.0], [0.0, 0.0]]
     >>> existing = np.array([[0.0, 0.0]])
-    >>> after = select(grid, 2, space=space, existing=existing,
-    ...                config=SelectConfig(criterion="maxpro"))
+    >>> after = select(grid, 2, space=space, existing=existing)
     >>> after.n_existing, after.points.tolist()
     (1, [[2.0, 2.0], [1.0, 1.0]])
+    >>> spaced = select(grid, 5, space=space,
+    ...                 config=SelectConfig(criterion="maximin"))
+    >>> spaced.indices.tolist()
+    [4, 0, 2, 6, 8]
     >>> report = evaluate_points(np.vstack([existing, after.points]), space=space)
     >>> report.n_samples
     3

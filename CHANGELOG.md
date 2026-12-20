@@ -61,6 +61,17 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ### Changed
 
+- `select` uses the `"maxpro"` criterion by default: `SelectConfig()` is now
+  `SelectConfig(criterion="maxpro")`. Calls that omit `config` (or pass
+  `SelectConfig()`) return different points. Pass
+  `SelectConfig(criterion="maximin")` to keep the previous ones. MaxPro keeps
+  points apart in every subset of parameters and places fewer of them near the
+  boundary, at the cost of a smaller minimum distance in the full space.
+  Results for an explicit criterion, `sample`, and `augment` are unchanged.
+- GUI: the **Constraints & Select** tab starts with the `maxpro` criterion and
+  the **Add points** tab with the `maxpro` method, instead of `maximin` and
+  `gfp`. The English and Japanese manuals describe the new defaults and when
+  to choose `maximin`.
 - `feasible_candidates` uses linear inequalities in parsed constraints to
   narrow continuous sampling bounds before filtering Sobol' points.
   The solver uses linear coordinates. Tightened bounds are mapped to each axis's

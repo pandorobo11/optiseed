@@ -115,7 +115,7 @@ def test_log_metrics_and_selection(space: api.Space) -> None:
             assert actual[key] is None
         else:
             assert actual[key] == pytest.approx(value, rel=1e-12)
-    for config in (api.SelectConfig(), api.SelectConfig("maxpro")):
+    for config in (api.SelectConfig("maximin"), api.SelectConfig("maxpro")):
         selection = api.select(
             points[1:], 5, space=space, existing=points[:1], config=config
         )

@@ -677,9 +677,11 @@ def _augment_tab(inputs: SharedInputs) -> None:
         step=1,
         key="augment:n_new",
     )
+    augment_methods = api.list_augment_methods()
     method = st.selectbox(
         t("common.method"),
-        api.list_augment_methods(),
+        augment_methods,
+        index=augment_methods.index(state.DEFAULT_AUGMENT_METHOD),
         key="augment:method",
         help=t("augment.method.help"),
     )
@@ -827,6 +829,7 @@ def _select_tab(inputs: SharedInputs) -> None:
     criterion = st.selectbox(
         t("select.criterion"),
         selection.CRITERIA,
+        index=selection.CRITERIA.index(selection.DEFAULT_CRITERION),
         key="select:criterion",
         help="  \n".join(
             f"**{name}**: {t(CRITERION_HELP_KEYS[name])}" for name in selection.CRITERIA

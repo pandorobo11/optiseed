@@ -419,7 +419,7 @@ def test_changed_inputs_hide_previous_result(change: str) -> None:
     if change == "n":
         app.number_input(key="select:n").set_value(N_SELECT + 1).run()
     elif change == "criterion":
-        app.selectbox(key="select:criterion").set_value("maxpro").run()
+        app.selectbox(key="select:criterion").set_value("maximin").run()
     elif change == "bounds":
         set_bounds(app, "width, -6, 5\nheight, 100, 200")
         app.run()
@@ -500,7 +500,7 @@ def test_other_tabs_are_unaffected() -> None:
     assert not app.exception
     design = app.session_state["augment_result"].design
     assert design == api.augment(
-        EXISTING, state.DEFAULT_N_SAMPLES, SPACE, "gfp", seed=7
+        EXISTING, state.DEFAULT_N_SAMPLES, SPACE, "maxpro", seed=7
     )
     # The Select tab keeps its result and has no existing points of Augment.
     assert _outputs(app) == (2, 2)

@@ -249,16 +249,30 @@ def _level_count(parameter: state.Parameter) -> int | None:
     return len(parameter.levels)
 
 
-def _scored_swap_share(levels: list[int | None], occupancy: float) -> float:
+def _scored_swap_share(
+    levels: list[int | None], capacity: int | None, n_distinct: int
+) -> float:
     """Return the expected share of mixed swap proposals that are scored.
 
     Annealing skips a proposal that exchanges equal values, which happens
-    about once in ``k`` times for ``k`` levels, or that would repeat a row:
-    each of the two new rows is already taken with a probability of about
-    ``occupancy``, the used share of a finite space's combinations.
+    about once in ``k`` times for ``k`` levels. In a finite space of
+    ``capacity`` combinations, ``n_distinct`` of them used, it also skips one
+    that would repeat a row: each of the two new rows is taken with a
+    probability of about ``n_distinct / capacity``. Two rows that differ only
+    in the exchanged column just trade places, so they are always scored, even
+    in a full space.
     """
-    differ = sum(1.0 if k is None else 1 - 1 / k for k in levels) / len(levels)
-    return differ * (1 - occupancy) ** 2
+    total = 0.0
+    for count in levels:
+        differ = 1.0 if count is None else 1 - 1 / count
+        if capacity is None or count is None:
+            total += differ
+            continue
+        # Shares among pairs of distinct rows.
+        differ *= capacity / (capacity - 1)
+        trade = (count - 1) / (capacity - 1)
+        total += trade + (differ - trade) * (1 - n_distinct / capacity) ** 2
+    return total / len(levels)
 
 
 def _estimate_mixed_seconds(
@@ -278,7 +292,7 @@ def _estimate_mixed_seconds(
     levels = [_level_count(parameter) for parameter in space.parameters]
     n_continuous = levels.count(None)
     candidates = _AUGMENT_CANDIDATE_RATIO * n_new
-    occupancy = 0.0
+    capacity = None
     if not n_continuous:
         capacity = math.prod(k for k in levels if k is not None)
         remaining = capacity - n_distinct_existing
@@ -286,7 +300,6 @@ def _estimate_mixed_seconds(
             # Rejected before any work: there are not enough distinct points.
             return 0.0
         candidates = min(candidates, remaining)
-        occupancy = (n_distinct_existing + n_new) / capacity
     pairs = n_new * n_existing + n_new * (n_new - 1) / 2
     seconds = 0.0
     evaluations = 0.0
@@ -299,7 +312,9 @@ def _estimate_mixed_seconds(
         )
     if n_new >= 2:
         swaps = swap_budget(config, n_new, n_dim)
-        scored = swaps * _scored_swap_share(levels, occupancy)
+        scored = swaps * _scored_swap_share(
+            levels, capacity, n_distinct_existing + n_new
+        )
         seconds += swaps * MIXED_ATTEMPT_SECONDS + scored * (
             MIXED_SWAP_SECONDS * n_total * (n_dim + MIXED_SWAP_DIM_OFFSET)
             + MIXED_SWAP_OVERHEAD_SECONDS

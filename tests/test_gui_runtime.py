@@ -406,6 +406,16 @@ def _integer_space(n_dim: int, n_levels: int) -> api.Space:
         (_integer_space(5, 4), 800, api.MaxProConfig(), 0.598),
         (_integer_space(5, 4), 500, api.MaxProConfig(), 0.778),
         (_mixed_space(0, 0, 0, 11), 1500, api.MaxProConfig(), 1.512),
+        # Rows that differ only in the exchanged column trade places, which is
+        # scored even in a full space, and common when one parameter has most
+        # of the levels.
+        (_integer_space(1, 4000), 4000, api.MaxProConfig(), 13.23),
+        (
+            api.Space.from_parameters((api.Integer("i", 1, 2000), api.Boolean("b"))),
+            4000,
+            api.MaxProConfig(),
+            11.57,
+        ),
     ],
 )
 def test_mixed_estimate_covers_small_budgets_and_full_spaces(

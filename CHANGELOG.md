@@ -94,8 +94,9 @@ uses Semantic Versioning, including during the pre-1.0 period.
 - GUI: the warning before a slow MaxPro run also works for mixed spaces, whose
   runtime was estimated 2 to 10 times too low, so that runs of up to about 30
   seconds showed no warning. It no longer suggests turning off `continuous`
-  when the space has no continuous parameter. Estimates for all-continuous
-  spaces and all generated points are unchanged.
+  when the space has no continuous parameter, and the **Add points** tab shows
+  it only once there are existing points. Estimates for all-continuous spaces
+  and all generated points are unchanged.
 - GUI: histograms, the strata table, and the comparison panels count a point
   that lies exactly on a bin edge in the bin above it for linear continuous
   columns with bounds that are not round numbers (such as `[-3.3, 7.9]`),

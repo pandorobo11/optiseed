@@ -1086,6 +1086,12 @@ def test_mixed_space_shows_maxpro_warning_where_continuous_does_not(
     # Compare methods and Add points use the same mixed estimate.
     assert len(_runtime_warnings(mixed_app.tabs[1])) == 1
     mixed_app.number_input(key="augment:n_new").set_value(500).run()
+    # Without valid existing points, Add points cannot run.
+    assert _runtime_warnings(mixed_app.tabs[2]) == []
+    mixed_app.session_state["augment:rows"] = augmentation.point_rows(
+        mixed.bounds.mean(axis=1, keepdims=True).T.round(), mixed.n_dim, space=mixed
+    )
+    mixed_app.run()
     assert len(_runtime_warnings(mixed_app.tabs[2])) == 1
 
     # Turning off continuous drops the 500-point mixed estimate below 5 s.
@@ -1110,10 +1116,9 @@ def test_mixed_space_shows_maxpro_warning_where_continuous_does_not(
     assert "swap iterations" in discrete_warnings[0]
 
 
-def test_augment_warning_counts_repeated_existing_points_once(
+def test_augment_warning_counts_repeated_points_of_a_finite_space_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    space = api.Space.from_parameters((api.Integer("n", 0, 9), api.Boolean("b")))
     calls: list[tuple[int, int]] = []
 
     def record(*args: object, **kwargs: int) -> None:
@@ -1121,9 +1126,17 @@ def test_augment_warning_counts_repeated_existing_points_once(
             calls.append((kwargs["n_existing"], kwargs["n_distinct_existing"]))
 
     monkeypatch.setattr(runtime, "maxpro_slow_estimate", record)
-    app = _app(tmp_path, space)
     points = [[3.0, 1.0], [3.0, 1.0], [5.0, 0.0]]
-    app.session_state["augment:rows"] = augmentation.point_rows(points, 2, space=space)
-    app.run()
-    assert not app.exception
-    assert calls[-1] == (3, 2)
+    for first, expected in (
+        (api.Integer("n", 0, 9), (3, 2)),
+        # A space with a continuous parameter never runs out of points.
+        (api.Continuous("n", 0, 9), (3, 3)),
+    ):
+        space = api.Space.from_parameters((first, api.Boolean("b")))
+        app = _app(tmp_path, space)
+        app.session_state["augment:rows"] = augmentation.point_rows(
+            points, 2, space=space
+        )
+        app.run()
+        assert not app.exception
+        assert calls[-1] == expected

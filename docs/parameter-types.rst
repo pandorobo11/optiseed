@@ -174,10 +174,8 @@ Saving and loading
 :func:`~optiseed.api.save_space` work for mixed spaces just like they do for
 continuous ones. Saved CSV and design JSON files store human-readable integers,
 category labels, and ``true`` / ``false`` values instead of numeric codes, and
-reload back to the same arrays and spaces. Linear continuous-only spaces keep
-the same file formats as before; mixed spaces and spaces with log-scale
-parameters use schema version 2 (see :doc:`reproducibility` for file format
-details and compatibility).
+reload back to the same arrays and spaces. See :doc:`reproducibility` for file
+format details and compatibility.
 
 .. doctest::
 

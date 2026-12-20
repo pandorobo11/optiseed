@@ -63,9 +63,9 @@ MESSAGES: Final[dict[str, str]] = {
     "sidebar.bounds.fill.button": "Fill table",
     "sidebar.bounds.upload": "Load space or result (JSON)",
     "sidebar.bounds.upload.help": (
-        'A space JSON file such as {{"bounds": [[0, 1], [-5, 5]], '
-        '"names": ["a", "b"]}} (from optiseed.save_space), or a result JSON '
-        "file saved by optiseed."
+        "A space JSON file saved by optiseed, a hand-written one such as "
+        '{{"bounds": [[0, 1], [-5, 5]], "names": ["a", "b"]}}, or a result '
+        "JSON file saved by optiseed."
     ),
     "sidebar.bounds.download": "Download space (JSON)",
     "sidebar.bounds.download.help": (

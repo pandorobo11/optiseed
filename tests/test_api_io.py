@@ -39,15 +39,22 @@ def test_saved_design_matches_documented_layout(tmp_path: Path) -> None:
     api.save_design(design, path)
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data == {
-        "schema_version": 1,
+        "schema_version": 2,
         "versions": dict(design.versions),
         "method": "lhs",
         "config": {"optimization": "random-cd", "scramble": True},
         "seed": 42,
         "rng": "PCG64",
         "space": {
-            "bounds": [[-5.0, 5.0], [100.0, 200.0]],
-            "names": ["width", "height"],
+            "parameters": [
+                {"kind": "continuous", "name": "width", "lower": -5.0, "upper": 5.0},
+                {
+                    "kind": "continuous",
+                    "name": "height",
+                    "lower": 100.0,
+                    "upper": 200.0,
+                },
+            ],
         },
         "points": design.points.tolist(),
         "n_existing": 0,

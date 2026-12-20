@@ -665,8 +665,8 @@ def list_methods() -> list[Method]:
 def save_design(design: Design, path: str | PathLike[str]) -> None:
     """Save a design as JSON.
 
-    Mixed designs use schema v2 with typed point values. Continuous designs
-    retain schema v1.
+    The file uses schema version 2, with typed parameter definitions and typed
+    point values.
 
     Parameters
     ----------
@@ -701,7 +701,8 @@ def load_design(path: str | PathLike[str]) -> Design:
     Parameters
     ----------
     path : str or os.PathLike
-        JSON file in the design schema version 1 or 2 layout.
+        JSON file in the design schema version 2 layout, or in the version 1
+        layout written for continuous spaces by optiseed 0.4.1 and earlier.
 
     Returns
     -------
@@ -833,8 +834,8 @@ def save_space(space: Space, path: str | PathLike[str]) -> None:
     ...     save_space(space, path)
     ...     data = json.loads(path.read_text(encoding="utf-8"))
     ...     loaded = load_space(path)
-    >>> data
-    {'bounds': [[0.0, 10.0], [-5.0, 5.0]], 'names': ['width', 'angle']}
+    >>> data["schema_version"], data["parameters"][0]
+    (2, {'kind': 'continuous', 'name': 'width', 'lower': 0.0, 'upper': 10.0})
     >>> loaded == space
     True
     """

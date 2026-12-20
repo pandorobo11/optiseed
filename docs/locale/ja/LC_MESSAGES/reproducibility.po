@@ -99,8 +99,11 @@ msgstr ":func:`~optiseed.api.save_space` / :func:`~optiseed.api.load_space`"
 msgid "Search space definition only, reusable across Python and the GUI."
 msgstr "探索空間の定義のみ。Python と GUI の両方で再利用できます。"
 
-msgid "Linear continuous-only spaces use schema version 1 for design JSON and an unversioned bounds/names format for space JSON, even when built with :meth:`~optiseed.api.Space.from_parameters`. Mixed spaces and spaces with any log-scale parameter (see :doc:`parameter-types`) use schema version 2 with typed parameter definitions and typed point values. Log-scale continuous parameters write ``\"scale\": \"log\"`` while linear parameters omit ``\"scale\"``, so files without log-scale parameters are unchanged. Older versions of ``optiseed`` refuse to read files that contain a log-scale parameter rather than misreading them as linear."
-msgstr "線形の連続値のみの探索空間では、 :meth:`~optiseed.api.Space.from_parameters` で作った場合でも、結果（JSON）にはスキーマバージョン 1 を、探索空間（JSON）にはバージョンなしの bounds/names 形式を使います。混合空間や対数スケールのパラメータを含む探索空間（ :doc:`parameter-types` を参照）では、型付きのパラメータ定義と型付きの点の値を持つスキーマバージョン 2 を使います。対数スケールの連続値パラメータには ``\"scale\": \"log\"`` が書かれ、線形のパラメータでは ``\"scale\"`` が省略されるため、対数スケールのパラメータを含まないファイルはこれまでと変わりません。古いバージョンの ``optiseed`` は、対数スケールのパラメータを含むファイルを線形と誤読せず読み込みを拒否します。"
+msgid "Design JSON and space JSON use schema version 2 for every space, with typed parameter definitions. Design JSON also holds typed point values. Log-scale continuous parameters (see :doc:`parameter-types`) write ``\"scale\": \"log\"`` while linear parameters omit ``\"scale\"``."
+msgstr "結果（JSON）と探索空間（JSON）は、どの探索空間でもスキーマバージョン 2 で保存され、型付きのパラメータ定義を持ちます。結果（JSON）には型付きの点の値も含まれます。対数スケールの連続値パラメータ（ :doc:`parameter-types` を参照）には ``\"scale\": \"log\"`` が書かれ、線形のパラメータでは ``\"scale\"`` が省略されます。"
+
+msgid "Files in the older format for linear continuous-only spaces (design JSON with schema version 1 and space JSON with only ``bounds`` and ``names``) still load, and saving them again writes version 2. The ``bounds`` and ``names`` form is also a short way to write a space file by hand. ``optiseed`` 0.2.0 and earlier cannot read version 2 files. Versions 0.3.0 to 0.4.1 can, except that they refuse files that contain a log-scale parameter rather than misreading them as linear."
+msgstr "線形の連続値のみの探索空間に使われていた以前の形式（スキーマバージョン 1 の結果（JSON）と、 ``bounds`` と ``names`` だけの探索空間（JSON））も引き続き読み込めます。保存し直すとバージョン 2 になります。 ``bounds`` と ``names`` の形式は、探索空間のファイルを手書きするときの短い書き方としても使えます。 ``optiseed`` 0.2.0 以前ではバージョン 2 のファイルを読み込めません。0.3.0 から 0.4.1 では読み込めますが、対数スケールのパラメータを含むファイルは、線形と誤読せず読み込みを拒否します。"
 
 msgid "Working with external CSV files"
 msgstr "外部 CSV ファイルの利用"

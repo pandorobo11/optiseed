@@ -141,8 +141,8 @@ msgstr "すべてのパラメータが連続値以外の場合、探索空間に
 msgid "Saving and loading"
 msgstr "保存と読み込み"
 
-msgid ":func:`~optiseed.api.save_design`, :func:`~optiseed.api.save_points`, and :func:`~optiseed.api.save_space` work for mixed spaces just like they do for continuous ones. Saved CSV and design JSON files store human-readable integers, category labels, and ``true`` / ``false`` values instead of numeric codes, and reload back to the same arrays and spaces. Linear continuous-only spaces keep the same file formats as before; mixed spaces and spaces with log-scale parameters use schema version 2 (see :doc:`reproducibility` for file format details and compatibility)."
-msgstr ":func:`~optiseed.api.save_design` 、 :func:`~optiseed.api.save_points` 、 :func:`~optiseed.api.save_space` は、連続値のみの探索空間と同じように混合空間でも使えます。保存される点データ（CSV）や結果（JSON）には、数値コードではなく読みやすい整数・カテゴリラベル・ ``true`` / ``false`` が記録され、読み戻すと元の配列や探索空間が復元されます。線形の連続値のみの探索空間では従来と同じファイル形式が使われ、混合空間および対数スケールのパラメータを含む探索空間ではスキーマバージョン 2 が使われます（ファイル形式の詳細と互換性は :doc:`reproducibility` を参照してください）。"
+msgid ":func:`~optiseed.api.save_design`, :func:`~optiseed.api.save_points`, and :func:`~optiseed.api.save_space` work for mixed spaces just like they do for continuous ones. Saved CSV and design JSON files store human-readable integers, category labels, and ``true`` / ``false`` values instead of numeric codes, and reload back to the same arrays and spaces. See :doc:`reproducibility` for file format details and compatibility."
+msgstr ":func:`~optiseed.api.save_design` 、 :func:`~optiseed.api.save_points` 、 :func:`~optiseed.api.save_space` は、連続値のみの探索空間と同じように混合空間でも使えます。保存される点データ（CSV）や結果（JSON）には、数値コードではなく読みやすい整数・カテゴリラベル・ ``true`` / ``false`` が記録され、読み戻すと元の配列や探索空間が復元されます。ファイル形式の詳細と互換性は :doc:`reproducibility` を参照してください。"
 
 msgid "See :doc:`methods/choosing`, :doc:`methods/metrics`, :doc:`constraints`, :doc:`reproducibility`, and :doc:`gui` for how mixed spaces behave across each workflow."
 msgstr "各ワークフローにおける混合空間の振る舞いは、 :doc:`methods/choosing` 、 :doc:`methods/metrics` 、 :doc:`constraints` 、 :doc:`reproducibility` 、および :doc:`gui` を参照してください。"

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "optiseed"
-version = "0.4.1"
+version = "0.5.0"
 description = "Space-filling initial designs (seeds) for optimization algorithms"
 readme = "README.md"
 requires-python = ">=3.12"

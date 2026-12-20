@@ -5,6 +5,18 @@ uses Semantic Versioning, including during the pre-1.0 period.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
+Continuous parameters now support a log scale, quality can be evaluated inside
+a constrained region or over reference points, and constrained sampling adds
+linear equalities and hit-and-run sampling for narrow regions. `select` now
+defaults to `"maxpro"` (and the GUI's Constraints & Select and Add points tabs
+start with `maxpro`), so calls without an explicit criterion may return
+different points. Fixed-seed `feasible_candidates` pools change when linear
+inequalities narrow the search range. Saved design and space JSON files use
+schema version 2, which optiseed 0.2.0 and earlier cannot read, while older
+files still load. Fixed-seed points of `sample` and `augment` are unchanged.
+
 ### Added
 
 - Write affine numeric equalities such as `a + b + c == 1` on separate
@@ -14,7 +26,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   equalities require linear-scale continuous spaces and use hit-and-run
   directly with a narrower 1e-9 band. Evaluate them with
   `reference_points`. Integer and discrete equalities support
-  rejection and constrained evaluation. Existing fixed-seed pools are unchanged.
+  rejection and constrained evaluation. Equality support does not itself
+  change fixed-seed pools for other constraints.
   GUI: the Constraints & Select tab explains these equalities in its help.
   Docs: document numeric linear equalities, tolerances, sampling rules, and
   evaluation with `reference_points` in English and Japanese.
@@ -107,7 +120,8 @@ uses Semantic Versioning, including during the pre-1.0 period.
   equality or hit-and-run, and lead with linear constraints that appear to have
   no solution instead of advising a larger budget.
   GUI: when the search limit is used up, the Constraints & Select tab names the
-  settings to change in the page's language. Fixed-seed pools are unchanged.
+  settings to change in the page's language. The message changes do not affect
+  generated pools.
 
 ### Fixed
 

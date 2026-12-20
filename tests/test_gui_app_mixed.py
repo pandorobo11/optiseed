@@ -19,7 +19,15 @@ from streamlit.runtime.memory_media_file_storage import MemoryMediaFileStorage
 from streamlit.testing.v1 import AppTest, app_test
 
 from optiseed import api
-from optiseed.gui import APP_PATH, candidates, comparison, selection, state
+from optiseed.gui import (
+    APP_PATH,
+    augmentation,
+    candidates,
+    comparison,
+    runtime,
+    selection,
+    state,
+)
 from optiseed.gui.launcher import DOCS_URL_ENV
 
 TIMEOUT = 120.0
@@ -1100,3 +1108,22 @@ def test_mixed_space_shows_maxpro_warning_where_continuous_does_not(
     assert len(discrete_warnings) == 1
     assert "turn off continuous" not in discrete_warnings[0]
     assert "swap iterations" in discrete_warnings[0]
+
+
+def test_augment_warning_counts_repeated_existing_points_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    space = api.Space.from_parameters((api.Integer("n", 0, 9), api.Boolean("b")))
+    calls: list[tuple[int, int]] = []
+
+    def record(*args: object, **kwargs: int) -> None:
+        if "n_existing" in kwargs:
+            calls.append((kwargs["n_existing"], kwargs["n_distinct_existing"]))
+
+    monkeypatch.setattr(runtime, "maxpro_slow_estimate", record)
+    app = _app(tmp_path, space)
+    points = [[3.0, 1.0], [3.0, 1.0], [5.0, 0.0]]
+    app.session_state["augment:rows"] = augmentation.point_rows(points, 2, space=space)
+    app.run()
+    assert not app.exception
+    assert calls[-1] == (3, 2)

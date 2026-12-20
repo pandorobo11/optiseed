@@ -11,11 +11,15 @@ candidates in ``O(100 * n_new * (n_existing + n_new) * d)`` time.
 Spaces with any integer, discrete, categorical or boolean parameter use the
 mixed-space MaxPro path, which evaluates pairwise terms in the log domain
 throughout: the greedy augmentation start costs
-``O(candidates * n_total * d)`` with candidates capped by a finite space's
-capacity, uncached annealing swaps recompute two rows of log gaps per proposal
-in ``O(n_total * d)`` time, and L-BFGS-B refinement runs only when continuous
-columns exist, costing ``O(pairs * d)`` per evaluation with an evaluation count
-bounded by ``max_iterations`` and the number of free continuous variables.
+``O(candidates * n_total * d)`` with candidates capped by the combinations a
+finite space has left, and uncached annealing swaps recompute two rows of log
+gaps in ``O(n_total * d)`` time, except for proposals that are skipped because
+they exchange equal values or would repeat a row. The full criterion, which
+costs ``O(pairs * d)``, is evaluated a few times whatever the swap budget is and
+again at regular intervals during annealing. L-BFGS-B refinement runs only when
+continuous columns exist and costs ``O(pairs * d)`` per evaluation; its number
+of evaluations is estimated empirically from ``max_iterations`` and the number
+of free continuous variables.
 
 The estimate below models these stages with constants calibrated on a single
 process of an Apple-silicon Mac. It is **machine-dependent** and only meant to
@@ -42,6 +46,7 @@ True
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
@@ -125,7 +130,7 @@ MIXED_GREEDY_DIM_OFFSET: Final[int] = 5
 (``logaddexp``, minimum updates and candidate argmin)."""
 
 MIXED_SWAP_SECONDS: Final[float] = 1.2e-8
-"""Seconds per mixed annealing swap per total point per
+"""Seconds per scored mixed annealing swap per total point per
 ``n_dim + MIXED_SWAP_DIM_OFFSET``.
 
 Mixed annealing has no swap cache and evaluates log gaps before and after each
@@ -139,8 +144,27 @@ MIXED_SWAP_DIM_OFFSET: Final[int] = 7
 ``logaddexp`` reduction and row-deletion indexing)."""
 
 MIXED_SWAP_OVERHEAD_SECONDS: Final[float] = 2e-5
-"""Fixed seconds per mixed annealing swap (duplicate-row set checks, row
-copying and Python dispatch)."""
+"""Fixed seconds per scored mixed annealing swap (row deletion and NumPy
+dispatch)."""
+
+MIXED_ATTEMPT_SECONDS: Final[float] = 6.5e-6
+"""Fixed seconds per proposed mixed annealing swap, scored or skipped (random
+draws and duplicate-row set checks).
+
+Measured in a full 1024-point space, where almost every proposal is skipped.
+"""
+
+MIXED_OBJECTIVE_SECONDS: Final[float] = 2e-9
+"""Seconds per evaluation of the full mixed criterion without its gradient, per
+point pair per ``n_dim + MIXED_OBJECTIVE_DIM_OFFSET``.
+
+Calibrated on 5- to 12-dimensional mixed spaces with 60,000 to 50 million
+pairs.
+"""
+
+MIXED_OBJECTIVE_DIM_OFFSET: Final[int] = 22
+"""Dimension-independent share of a full criterion evaluation's per-pair cost
+(pair indexing and ``logaddexp`` reduction)."""
 
 MIXED_REFINE_EVAL_SECONDS: Final[float] = 1.05e-8
 """Seconds per mixed L-BFGS-B objective-and-gradient evaluation per point pair
@@ -171,6 +195,9 @@ ones approach it.
 # Mirrors optiseed.strategies.maxpro.AUGMENT_CANDIDATE_RATIO (pinned by
 # tests/test_gui_runtime.py).
 _AUGMENT_CANDIDATE_RATIO: Final[int] = 100
+# Mixed annealing recomputes the full criterion every max(1024, n_new) swaps
+# (optiseed.strategies._mixed_maxpro._anneal).
+_MIXED_REFRESH_SWAPS: Final[int] = 1024
 
 # Mirrors MaxProConfig._swap_budget (pinned by tests/test_gui_runtime.py).
 _SWAP_FACTOR: Final[int] = 10
@@ -211,19 +238,27 @@ def swap_budget(config: api.MaxProConfig, n_free: int, n_dim: int) -> int:
     return min(max(_SWAP_FACTOR * n_free * n_dim, _MIN_SWAPS), _MAX_SWAPS)
 
 
-def _finite_capacity(space: api.Space) -> int | None:
-    """Return the number of distinct points in ``space``, or ``None`` if infinite."""
-    total = 1
-    for parameter in space.parameters:
-        if isinstance(parameter, api.Continuous):
-            return None
-        if isinstance(parameter, api.Integer):
-            total *= parameter.upper - parameter.lower + 1
-        elif isinstance(parameter, api.Boolean):
-            total *= 2
-        else:
-            total *= len(parameter.levels)
-    return total
+def _level_count(parameter: state.Parameter) -> int | None:
+    """Return a parameter's number of levels, or ``None`` if it is continuous."""
+    if isinstance(parameter, api.Continuous):
+        return None
+    if isinstance(parameter, api.Integer):
+        return parameter.upper - parameter.lower + 1
+    if isinstance(parameter, api.Boolean):
+        return 2
+    return len(parameter.levels)
+
+
+def _scored_swap_share(levels: list[int | None], occupancy: float) -> float:
+    """Return the expected share of mixed swap proposals that are scored.
+
+    Annealing skips a proposal that exchanges equal values, which happens
+    about once in ``k`` times for ``k`` levels, or that would repeat a row:
+    each of the two new rows is already taken with a probability of about
+    ``occupancy``, the used share of a finite space's combinations.
+    """
+    differ = sum(1.0 if k is None else 1 - 1 / k for k in levels) / len(levels)
+    return differ * (1 - occupancy) ** 2
 
 
 def _estimate_mixed_seconds(
@@ -231,7 +266,8 @@ def _estimate_mixed_seconds(
     space: api.Space,
     config: api.MaxProConfig,
     *,
-    n_existing: int = 0,
+    n_existing: int,
+    n_distinct_existing: int,
 ) -> float:
     """Return a rough runtime estimate for a mixed-space MaxPro design."""
     n_dim = space.n_dim
@@ -239,15 +275,22 @@ def _estimate_mixed_seconds(
     if n_existing == 0 and n_new < 2:
         # A single point is returned as drawn: no annealing, no refinement.
         return 0.0
-    n_continuous = sum(isinstance(p, api.Continuous) for p in space.parameters)
+    levels = [_level_count(parameter) for parameter in space.parameters]
+    n_continuous = levels.count(None)
+    candidates = _AUGMENT_CANDIDATE_RATIO * n_new
+    occupancy = 0.0
+    if not n_continuous:
+        capacity = math.prod(k for k in levels if k is not None)
+        remaining = capacity - n_distinct_existing
+        if n_new > remaining:
+            # Rejected before any work: there are not enough distinct points.
+            return 0.0
+        candidates = min(candidates, remaining)
+        occupancy = (n_distinct_existing + n_new) / capacity
+    pairs = n_new * n_existing + n_new * (n_new - 1) / 2
     seconds = 0.0
+    evaluations = 0.0
     if n_existing:
-        candidates = _AUGMENT_CANDIDATE_RATIO * n_new
-        capacity = _finite_capacity(space)
-        if capacity is not None:
-            candidates = min(
-                candidates, max(capacity - n_existing, min(capacity, n_new))
-            )
         seconds += (
             MIXED_GREEDY_SECONDS
             * candidates
@@ -256,13 +299,15 @@ def _estimate_mixed_seconds(
         )
     if n_new >= 2:
         swaps = swap_budget(config, n_new, n_dim)
-        per_swap = (
+        scored = swaps * _scored_swap_share(levels, occupancy)
+        seconds += swaps * MIXED_ATTEMPT_SECONDS + scored * (
             MIXED_SWAP_SECONDS * n_total * (n_dim + MIXED_SWAP_DIM_OFFSET)
             + MIXED_SWAP_OVERHEAD_SECONDS
         )
-        seconds += swaps * per_swap
-    if config.continuous and n_continuous > 0:
-        pairs = n_new * n_existing + n_new * (n_new - 1) / 2
+        # Once before annealing, twice to compare the result with the start,
+        # and at regular intervals in between.
+        evaluations += 3 + scored / max(_MIXED_REFRESH_SWAPS, n_new)
+    if config.continuous and n_continuous:
         budget = MIXED_REFINE_EVALS_PER_ITER * config.max_iterations
         by_vars = MIXED_REFINE_EVALS_PER_VAR * n_new * n_continuous
         evals = budget * by_vars / (budget + by_vars)
@@ -272,6 +317,14 @@ def _estimate_mixed_seconds(
             * (n_dim + MIXED_REFINE_DIM_OFFSET)
             * evals
         )
+        # Before and after refinement.
+        evaluations += 2
+    seconds += (
+        MIXED_OBJECTIVE_SECONDS
+        * pairs
+        * (n_dim + MIXED_OBJECTIVE_DIM_OFFSET)
+        * evaluations
+    )
     return seconds
 
 
@@ -281,6 +334,7 @@ def estimate_maxpro_seconds(
     config: api.MaxProConfig,
     *,
     n_existing: int = 0,
+    n_distinct_existing: int | None = None,
 ) -> float:
     """Return a rough estimate of the runtime of one MaxPro design, in seconds.
 
@@ -302,11 +356,16 @@ def estimate_maxpro_seconds(
         ``max_iterations`` are taken into account.
     n_existing : int, default 0
         Number of existing points kept fixed when augmenting.
+    n_distinct_existing : int, optional
+        Number of distinct existing points, which decides how many combinations
+        a finite space has left. ``None`` means that no existing point is
+        repeated.
 
     Returns
     -------
     float
-        Estimated seconds.
+        Estimated seconds, or 0.0 when a finite space has too few combinations
+        left for the new points, which the library rejects.
 
     Examples
     --------
@@ -318,7 +377,15 @@ def estimate_maxpro_seconds(
     """
     if isinstance(space, api.Space):
         if state.is_mixed(space):
-            return _estimate_mixed_seconds(n_new, space, config, n_existing=n_existing)
+            return _estimate_mixed_seconds(
+                n_new,
+                space,
+                config,
+                n_existing=n_existing,
+                n_distinct_existing=(
+                    n_existing if n_distinct_existing is None else n_distinct_existing
+                ),
+            )
         n_dim = space.n_dim
     else:
         n_dim = space
@@ -437,6 +504,7 @@ def maxpro_slow_estimate(
     config_values: Mapping[str, object],
     *,
     n_existing: int = 0,
+    n_distinct_existing: int | None = None,
     repeats: int = 1,
     threshold: float = SLOW_THRESHOLD_SECONDS,
 ) -> SlowEstimate | None:
@@ -455,6 +523,9 @@ def maxpro_slow_estimate(
         :func:`optiseed.gui.state.build_config`.
     n_existing : int, default 0
         Number of existing points kept fixed when augmenting.
+    n_distinct_existing : int, optional
+        Number of distinct existing points, as for
+        :func:`estimate_maxpro_seconds`.
     repeats : int, default 1
         Number of MaxPro designs run one after another (the **Repeats** of
         the Compare methods tab); the estimate is multiplied by it.
@@ -481,7 +552,11 @@ def maxpro_slow_estimate(
         return None
     assert isinstance(config, api.MaxProConfig)
     seconds = repeats * estimate_maxpro_seconds(
-        n_new, space, config, n_existing=n_existing
+        n_new,
+        space,
+        config,
+        n_existing=n_existing,
+        n_distinct_existing=n_distinct_existing,
     )
     if seconds <= threshold:
         return None

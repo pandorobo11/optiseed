@@ -693,7 +693,7 @@ def _augment_tab(inputs: SharedInputs) -> None:
             int(n_new),
             inputs.bounds,
             config_values,
-            n_existing=0 if existing is None else len(existing),
+            existing=existing,
         )
     run = st.button(t("augment.button"), type="primary", key="augment_run")
 
@@ -1763,7 +1763,7 @@ def _maxpro_runtime_warning(
     bounds: state.BoundsInput,
     config_values: dict[str, object],
     *,
-    n_existing: int = 0,
+    existing: npt.NDArray[np.float64] | None = None,
     repeats: int = 1,
 ) -> None:
     """Warn above the run button when MaxPro is estimated to be slow."""
@@ -1775,7 +1775,12 @@ def _maxpro_runtime_warning(
         # The sidebar shows the bounds error.
         return
     estimate = runtime.maxpro_slow_estimate(
-        n_new, space, config_values, n_existing=n_existing, repeats=repeats
+        n_new,
+        space,
+        config_values,
+        n_existing=0 if existing is None else len(existing),
+        n_distinct_existing=(0 if existing is None else len(set(map(tuple, existing)))),
+        repeats=repeats,
     )
     if estimate is None:
         return

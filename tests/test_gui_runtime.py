@@ -363,18 +363,70 @@ def test_mixed_config_options_and_edge_cases() -> None:
             api.Boolean("b"),
         )
     )
-    # Capacity is 5 * 3 * 2 = 30; with 10 existing points, 20 candidates remain
-    # instead of 100 * 10 = 1000.
-    config = api.MaxProConfig(continuous=False, swap_iterations=1)
-    small_est = runtime.estimate_maxpro_seconds(10, small, config, n_existing=10)
-    expected_greedy = (
-        runtime.MIXED_GREEDY_SECONDS * 20 * 20 * (3 + runtime.MIXED_GREEDY_DIM_OFFSET)
+    # Capacity is 5 * 3 * 2 = 30: 10 distinct existing points leave 20
+    # candidates, fewer than the usual 100 for one new point (which is neither
+    # annealed nor refined). Repeated existing points take up one combination
+    # only, but each is still compared with.
+    config = api.MaxProConfig(continuous=False)
+    per_candidate = (
+        runtime.MIXED_GREEDY_SECONDS * 11 * (3 + runtime.MIXED_GREEDY_DIM_OFFSET)
     )
-    expected_swap = (
-        runtime.MIXED_SWAP_SECONDS * 20 * (3 + runtime.MIXED_SWAP_DIM_OFFSET)
-        + runtime.MIXED_SWAP_OVERHEAD_SECONDS
+    for n_distinct, candidates in ((None, 20), (10, 20), (1, 29)):
+        assert runtime.estimate_maxpro_seconds(
+            1, small, config, n_existing=10, n_distinct_existing=n_distinct
+        ) == pytest.approx(per_candidate * candidates)
+    # The library rejects more points than the space has left.
+    assert runtime.estimate_maxpro_seconds(30, small, config) > 0
+    assert runtime.estimate_maxpro_seconds(31, small, config) == 0.0
+    assert runtime.estimate_maxpro_seconds(21, small, config, n_existing=10) == 0.0
+
+
+def _integer_space(n_dim: int, n_levels: int) -> api.Space:
+    return api.Space.from_parameters(
+        [api.Integer(f"i{index}", 1, n_levels) for index in range(n_dim)]
     )
-    assert small_est == pytest.approx(expected_greedy + expected_swap)
+
+
+@pytest.mark.parametrize(
+    ("space", "n_new", "config", "measured"),
+    [
+        # A minimal swap budget leaves the full criterion evaluations, whose
+        # cost is quadratic in the number of points.
+        (_integer_space(5, 20), 3000, api.MaxProConfig(swap_iterations=1), 0.731),
+        (_integer_space(5, 20), 10000, api.MaxProConfig(swap_iterations=1), 7.985),
+        (
+            _mixed_space(3, 2, 0, 0),
+            5000,
+            api.MaxProConfig(swap_iterations=10, max_iterations=1),
+            7.241,
+        ),
+        # Most swaps repeat a row and are skipped in a (nearly) full space.
+        (_integer_space(5, 4), 1024, api.MaxProConfig(), 0.431),
+        (_integer_space(5, 4), 1000, api.MaxProConfig(), 0.394),
+        (_integer_space(5, 4), 800, api.MaxProConfig(), 0.598),
+        (_integer_space(5, 4), 500, api.MaxProConfig(), 0.778),
+        (_mixed_space(0, 0, 0, 11), 1500, api.MaxProConfig(), 1.512),
+    ],
+)
+def test_mixed_estimate_covers_small_budgets_and_full_spaces(
+    space: api.Space, n_new: int, config: api.MaxProConfig, measured: float
+) -> None:
+    estimate = runtime.estimate_maxpro_seconds(n_new, space, config)
+    assert measured / 3 < estimate < measured * 3
+
+
+def test_repeated_existing_points_leave_more_candidates() -> None:
+    space = api.Space.from_parameters(
+        (*(api.Integer(f"i{i}", 0, 9) for i in range(4)), api.Boolean("b"))
+    )
+    # 20,000 copies of one point: measured 19.8 s, as 19,999 of the 20,000
+    # combinations remain candidates.
+    values = {"swap_iterations": 1}
+    estimate = runtime.maxpro_slow_estimate(
+        200, space, values, n_existing=20_000, n_distinct_existing=1
+    )
+    assert estimate is not None
+    assert 19.8 / 3 < estimate.seconds < 19.8 * 3
 
 
 @pytest.mark.parametrize(

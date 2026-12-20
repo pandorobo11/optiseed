@@ -478,8 +478,8 @@ MESSAGES: Final[dict[str, str]] = {
     "select.budget": "Search limit",
     "select.budget.hint": (
         "In this tab, raise **Maximum points to test** (under **Search limit**), "
-        "lower **Number of points to select** or **Candidates per selected "
-        "point**, or relax the constraints."
+        "or lower **Number of points to select** or **Candidates per selected "
+        "point**."
     ),
     "select.max_candidates": "Maximum points to test",
     "select.max_candidates.help": (

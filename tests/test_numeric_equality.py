@@ -117,7 +117,7 @@ def test_finite_equality(mixed: bool) -> None:
 def test_contradiction() -> None:
     with pytest.raises(ValueError, match=r"no solution|infeasible"):
         api.feasible_candidates(UNIT, "x0==0.2\nx0==0.8", 1, seed=42)
-    with pytest.raises(ValueError, match=r"tiny tolerance.*as a range"):
+    with pytest.raises(ValueError, match=r"appear to have no.*tiny tolerance"):
         api.feasible_candidates(UNIT, "x0+x1==0.2\nx0+x1==0.8", 1, seed=42)
 
 

@@ -61,8 +61,8 @@ def _center(a: _Array, b: _Array) -> _Array:
             w = np.maximum(-result.ineqlin.marginals, 0)
             if w @ b + np.sqrt(d) * np.linalg.norm(w @ a) < -1e-10:
                 raise ValueError(
-                    "the linear constraints have no solution inside the bounds; "
-                    "check the constraints or parameter bounds"
+                    "the linear constraints appear to have no solution inside the "
+                    "bounds; check the constraints or parameter bounds"
                 )
     midpoint = np.full(d, 0.5)
     if np.all(a @ midpoint < b):
@@ -93,7 +93,7 @@ def _geometry(expr: ConstraintExpression) -> tuple[_Array, _Array]:
     active = norms > 0
     if np.any(b[~active] < 0):
         raise ValueError(
-            "the linear constraints have no solution inside the bounds; "
+            "the linear constraints appear to have no solution inside the bounds; "
             "check the constraints or parameter bounds"
         )
     d = expr.space.n_dim

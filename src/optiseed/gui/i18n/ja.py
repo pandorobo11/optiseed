@@ -467,7 +467,7 @@ MESSAGES: Final[dict[str, str]] = {
     "select.budget.hint": (
         "このタブでは、「探索の上限」の「試す点の最大数」を増やすか、"
         "「選択する点の数」または「選択する点 1 つあたりの候補点の数」を"
-        "減らすか、制約を緩めてください。"
+        "減らしてください。"
     ),
     "select.max_candidates": "試す点の最大数",
     "select.max_candidates.help": (

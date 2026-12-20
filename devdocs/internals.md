@@ -7,17 +7,20 @@ rules remain in [`devdocs/plan.md`](plan.md).
 
 ## 1. JSON and CSV schemas and validation
 
-`Design.to_dict()` / `save_design()` writes schema version 1 for continuous-only spaces:
+`Design.to_dict()` / `save_design()` writes schema version 2 for every space:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
   "method": "lhs",
   "config": {"optimization": "random-cd", "scramble": true},
   "seed": 42,
   "rng": "PCG64",
-  "space": {"bounds": [[0.0, 1.0], [-5.0, 5.0]], "names": ["x0", "x1"]},
+  "space": {"parameters": [
+    {"kind": "continuous", "name": "x0", "lower": 0.0, "upper": 1.0},
+    {"kind": "continuous", "name": "x1", "lower": -5.0, "upper": 5.0}
+  ]},
   "points": [[0.2, -3.1], [0.5, 1.7]],
   "n_existing": 0
 }
@@ -35,16 +38,17 @@ rules remain in [`devdocs/plan.md`](plan.md).
 - When a saved MaxPro design JSON contains `"swap_iterations": null`, loading
   it resolves the swap budget with the same automatic rule used at sampling
   time: `min(max(10 * n_free * n_dim, 1000), 60000)`.
-- **Continuous-only compatibility:** A space whose columns are all `Continuous`
+- **Continuous-only compatibility:** A space whose columns are all linear `Continuous`
   (even when built via `Space.from_parameters`) uses the same sampling path,
-  fixed-seed points, unversioned space JSON (`{"bounds", "names"}`), schema
-  version 1 design JSON, and float CSV format.
-- **Mixed-space schema version 2 JSON:** For spaces with any non-continuous
-  parameter, `save_space()` writes `{"schema_version": 2, "parameters": [...]}`
-  and `save_design()` writes `"schema_version": 2` with
-  `"space": {"parameters": [...]}` and typed JSON values in `"points"`. Schema
-  version 2 files containing only continuous parameters are accepted on load
-  and saved back in the continuous format.
+  fixed-seed points, and float CSV format as one built from bounds.
+- **Schema version 2 JSON:** `save_space()` writes
+  `{"schema_version": 2, "parameters": [...]}` and `save_design()` writes the
+  same list under `"space"` with typed JSON values in `"points"`. Log-scale
+  columns add `"scale": "log"`; linear columns omit the key.
+- **Older formats, read only:** Up to 0.4.1, linear continuous-only spaces were
+  saved as schema version 1 design JSON (`"space": {"bounds", "names"}`) and
+  unversioned space JSON (`{"bounds", "names"}`, with `names` optional). Both
+  still load and are saved back as version 2.
 - **Mixed CSV format:** `save_points()` writes a header matching `space.names`,
   decimal integers for `Integer`, exact labels for `Categorical` (quoted per
   standard CSV rules when needed, preserving whitespace), lowercase `true` /

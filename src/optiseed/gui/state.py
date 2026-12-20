@@ -2206,7 +2206,7 @@ def design_json(design: api.Design) -> bytes:
     Returns
     -------
     bytes
-        UTF-8 JSON (schema version 1), for a download button.
+        UTF-8 JSON (schema version 2), for a download button.
 
     Examples
     --------
@@ -2229,8 +2229,7 @@ def space_json(space: api.Space) -> bytes:
     -------
     bytes
         UTF-8 JSON in the format read by :func:`optiseed.api.load_space`
-        (schema version 2 for a space with other kinds than continuous or
-        with a log scale), for a download button.
+        (schema version 2), for a download button.
 
     Examples
     --------

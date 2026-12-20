@@ -85,12 +85,16 @@ def test_space_json_matches_save_space_and_round_trips(
     assert state.parse_bounds_rows(rows) == space
 
 
-def test_space_json_keeps_continuous_files_and_versions_mixed_ones() -> None:
-    continuous = api.Space(np.array([[0.0, 1.0]]), ("a",))
-    content = json.loads(state.space_json(continuous))
-    assert "parameters" not in content
-    mixed = api.Space.from_parameters((api.Boolean("on"),))
-    assert json.loads(state.space_json(mixed))["schema_version"] == 2
+@pytest.mark.parametrize(
+    "space",
+    [
+        api.Space(np.array([[0.0, 1.0]]), ("a",)),
+        api.Space.from_parameters((api.Boolean("on"),)),
+    ],
+)
+def test_space_json_uses_version_2_for_every_space(space: api.Space) -> None:
+    content = json.loads(state.space_json(space))
+    assert content["schema_version"] == 2 and len(content["parameters"]) == 1
 
 
 @pytest.mark.parametrize(

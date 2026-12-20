@@ -220,8 +220,8 @@ def save_design(design: Design, path: str | PathLike[str]) -> None: ...   # JSON
 def load_design(path: str | PathLike[str]) -> Design: ...
 def save_points(points: ArrayLike, path: str | PathLike[str], *, space: Space) -> None: ...  # CSV
 def load_points(path: str | PathLike[str], *, space: Space) -> npt.NDArray[np.float64]: ...
-def save_space(space: Space, path: str | PathLike[str]) -> None: ...      # JSON {"bounds", "names"}
-def load_space(path: str | PathLike[str]) -> Space: ...                   # save_space が書く形式
+def save_space(space: Space, path: str | PathLike[str]) -> None: ...      # JSON {"schema_version", "parameters"}
+def load_space(path: str | PathLike[str]) -> Space: ...                   # save_space の形式と {"bounds", "names"}
 ```
 
 - 評価時の `constraint` と `reference_points` は併用不可。`constraint` は `feasible_candidates` と同じ検証を行う（式は同じ空間に限定し、関数は読み取り専用の実値・コードから各行の真偽値を返す）。違反行も含む全評価点で距離と MaxPro を計算する。
@@ -247,24 +247,29 @@ def load_space(path: str | PathLike[str]) -> Space: ...                   # save
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
   "method": "lhs",
   "config": {"optimization": "random-cd", "scramble": true},
   "seed": 42,
   "rng": "PCG64",
-  "space": {"bounds": [[0.0, 1.0], [-5.0, 5.0]], "names": ["x0", "x1"]},
+  "space": {"parameters": [
+    {"kind": "continuous", "name": "x0", "lower": 0.0, "upper": 1.0},
+    {"kind": "continuous", "name": "x1", "lower": -5.0, "upper": 5.0}
+  ]},
   "points": [[0.2, -3.1], [0.5, 1.7]],
   "n_existing": 0
 }
 ```
 
-- 全列が線形の連続変数なら従来の schema v1 を書く。混合空間または対数尺度を含む
-  空間では schema v2 を使い、`space.parameters` に列の定義を順番に並べる。
+- どの空間でも schema v2 を書き、`space.parameters` に列の定義を順番に並べる。
   例: `{"kind": "continuous", "name": "Re", "lower": 10000, "upper": 100000000, "scale": "log"}`。
   線形なら `scale` を省略し、読み込み時も省略値を線形とする。空間単体の JSON も
-  対数尺度を含む場合は `schema_version: 2` と `parameters` を使う。
-  0.1.0・0.2.0 は v2 の形式を、0.3.0・0.4.0・0.4.1 は未知のキー `scale` を
+  `schema_version: 2` と `parameters` を使う。
+- 0.4.1 までは、全列が線形の連続変数なら設計を v1（`space` は `bounds` と `names`）、
+  空間を版なしの `{"bounds", "names"}` で書いていた。どちらも読み込みだけ残し、
+  保存し直すと v2 になる。版なしの形式は手書き用にも使える。
+- 0.1.0・0.2.0 は v2 の形式を、0.3.0・0.4.0・0.4.1 は未知のキー `scale` を
   拒否するため、旧版が線形と誤読することはなく、v3 は不要。
 - `n_existing` は必須キーで、`from_dict` はこれがないファイルを拒否する。
 

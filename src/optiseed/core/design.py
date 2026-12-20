@@ -37,8 +37,11 @@ from optiseed.core.validation import (
     validate_seed,
 )
 
-SCHEMA_VERSION: Final[int] = 1
-MIXED_SCHEMA_VERSION: Final[int] = 2
+SCHEMA_VERSION: Final[int] = 2
+"""Version written by :meth:`Design.to_dict`, with typed parameters and points."""
+
+LEGACY_SCHEMA_VERSION: Final[int] = 1
+"""Version with bounds, names and float points, which is only read."""
 
 REQUIRED_VERSION_KEYS: Final[tuple[str, ...]] = ("optiseed", "numpy", "scipy")
 """Package names that :attr:`Design.versions` must contain."""
@@ -56,7 +59,7 @@ _DESIGN_KEYS: Final[frozenset[str]] = frozenset(
         "n_existing",
     }
 )
-_SPACE_KEYS: Final[frozenset[str]] = frozenset({"bounds", "names"})
+_LEGACY_SPACE_KEYS: Final[frozenset[str]] = frozenset({"bounds", "names"})
 
 
 @dataclass(frozen=True, eq=False)
@@ -200,7 +203,7 @@ class Design:
         return self.space.to_records(self.points)
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-compatible dictionary (schema version 1 or 2).
+        """Return a JSON-compatible dictionary (schema version 2).
 
         Returns
         -------
@@ -208,7 +211,7 @@ class Design:
             Keys ``schema_version``, ``versions``, ``method``, ``config``,
             ``seed``, ``rng``, ``space``, ``points`` and ``n_existing``.
             Floats are Python ``float`` values, so :mod:`json` round-trips
-            them exactly. Mixed spaces and log scales use version 2.
+            them exactly.
 
         Examples
         --------
@@ -224,24 +227,19 @@ class Design:
         >>> data = design.to_dict()
         >>> data["method"], data["config"], data["seed"], data["rng"]
         ('lhs', {'optimization': 'random-cd', 'scramble': True}, 42, 'PCG64')
-        >>> data["space"], data["points"]
-        ({'bounds': [[0.0, 1.0], [0.0, 4.0]], 'names': ['a', 'b']}, [[0.5, 2.0]])
+        >>> data["space"]["parameters"][0]
+        {'kind': 'continuous', 'name': 'a', 'lower': 0.0, 'upper': 1.0}
+        >>> data["points"]
+        [[0.5, 2.0]]
         """
         return {
-            "schema_version": MIXED_SCHEMA_VERSION
-            if self.space._uses_parameters
-            else SCHEMA_VERSION,
+            "schema_version": SCHEMA_VERSION,
             "versions": dict(self.versions),
             "method": self.method,
             "config": config_to_dict(self.config),
             "seed": self.seed,
             "rng": RNG_NAME,
-            "space": {"parameters": _parameter_data(self.space)}
-            if self.space._uses_parameters
-            else {
-                "bounds": self.space.bounds.tolist(),
-                "names": list(self.space.names),
-            },
+            "space": {"parameters": _parameter_data(self.space)},
             "points": [list(row.values()) for row in self.to_records()]
             if self.space._mixed
             else self.points.tolist(),
@@ -255,8 +253,10 @@ class Design:
         Parameters
         ----------
         data : Mapping
-            Dictionary in the schema version 1 or 2 layout. Unknown and missing
-            keys are rejected.
+            Dictionary in the schema version 2 layout, or in the version 1
+            layout (``bounds`` and ``names``) written for continuous spaces
+            by optiseed 0.4.1 and earlier. Unknown and missing keys are
+            rejected.
 
         Returns
         -------
@@ -272,13 +272,17 @@ class Design:
         Examples
         --------
         >>> data = {
-        ...     "schema_version": 1,
+        ...     "schema_version": 2,
         ...     "versions": {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"},
         ...     "method": "gfp",
         ...     "config": {"candidate_ratio": 10},
         ...     "seed": 7,
         ...     "rng": "PCG64",
-        ...     "space": {"bounds": [[0.0, 1.0]], "names": ["x0"]},
+        ...     "space": {
+        ...         "parameters": [
+        ...             {"kind": "continuous", "name": "x0", "lower": 0.0, "upper": 1.0}
+        ...         ]
+        ...     },
         ...     "points": [[0.25], [0.75]],
         ...     "n_existing": 1,
         ... }
@@ -300,11 +304,11 @@ class Design:
         if (
             isinstance(schema_version, bool)
             or not isinstance(schema_version, int)
-            or schema_version not in (SCHEMA_VERSION, MIXED_SCHEMA_VERSION)
+            or schema_version not in (LEGACY_SCHEMA_VERSION, SCHEMA_VERSION)
         ):
             raise ValueError(
                 f"unsupported schema_version {schema_version!r}; "
-                f"expected one of {[SCHEMA_VERSION, MIXED_SCHEMA_VERSION]}"
+                f"expected one of {[LEGACY_SCHEMA_VERSION, SCHEMA_VERSION]}"
             )
         _check_keys(data, _DESIGN_KEYS, "design")
         if data["rng"] != RNG_NAME:
@@ -314,12 +318,12 @@ class Design:
             raise ValueError(
                 f"expected space to be a mapping, got {type(space_data).__name__}"
             )
-        if schema_version == MIXED_SCHEMA_VERSION:
+        if schema_version == SCHEMA_VERSION:
             _check_keys(space_data, frozenset({"parameters"}), "space")
             space = _read_parameters(space_data["parameters"])
             points = _read_typed_points(space, data["points"])
         else:
-            _check_keys(space_data, _SPACE_KEYS, "space")
+            _check_keys(space_data, _LEGACY_SPACE_KEYS, "space")
             names = space_data["names"]
             if not isinstance(names, list | tuple):
                 raise ValueError(

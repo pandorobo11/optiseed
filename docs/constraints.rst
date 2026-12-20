@@ -230,7 +230,7 @@ boolean logic combine freely with numeric inequalities:
    >>> optiseed.parse_constraint("flag + 1 > 0", mixed)
    Traceback (most recent call last):
    ...
-   ValueError: line 1, column 1: expected numeric column, got nominal column
+   ValueError: line 1, column 1: expected a numeric parameter, got boolean parameter 'flag'; compare it with `==` or `!=` instead
 
 In mixed spaces, :func:`~optiseed.api.feasible_candidates` skips repeated
 feasible rows so every candidate in the pool is distinct.

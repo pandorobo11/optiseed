@@ -43,22 +43,37 @@ def test_widths_and_strict_filter() -> None:
     ],
 )
 def test_invalid_equality(text: str) -> None:
-    with pytest.raises(ValueError, match=r"line 2, column .*own line.*band"):
+    with pytest.raises(ValueError, match=r"line 2, column .*linear.*own line.*range"):
         api.parse_constraint("x0>0\n" + text, UNIT)
 
 
 @pytest.mark.parametrize(
     ("text", "message"),
     [
-        ("flag == active", "column 1: expected a nominal column and literal"),
-        ("not (flag == active)", "column 6: expected a nominal column and literal"),
-        ("x == flag", "column 1: expected a nominal column and literal"),
-        ("flag == 1", "column 1: expected a category label or boolean literal"),
-        ("True == flag == False", "column 1: expected <, <=, > or >=, got"),
-        ("x == 1 == flag", "column 1: expected <, <=, > or >=, got"),
-        ("missing == flag", "column 1: unknown name 'missing'"),
-        ("not (x == 1)", "column 6: expected an affine numeric =="),
-        ("x == 1 == x", "column 1: expected an affine numeric =="),
+        (
+            "flag == active",
+            "column 1: expected `True` or `False` for boolean",
+        ),
+        (
+            "not (flag == active)",
+            "column 6: expected `True` or `False` for boolean",
+        ),
+        (
+            "x == flag",
+            "column 1: expected `True` or `False` for boolean",
+        ),
+        (
+            "flag == 1",
+            "column 1: expected `True` or `False` for boolean",
+        ),
+        ("True == flag == False", "column 1: unsupported comparison"),
+        ("x == 1 == flag", "column 1: unsupported comparison"),
+        (
+            "missing == flag",
+            "column 1: expected `True` or `False` for boolean",
+        ),
+        ("not (x == 1)", "column 6: expected `==` between numeric"),
+        ("x == 1 == x", "column 1: expected `==` between numeric"),
     ],
 )
 def test_only_numeric_equalities_get_the_numeric_message(

@@ -24,8 +24,26 @@ type _Operation = Callable[[_Points, _Mask], _Value]
 _EQUALITY_TOLERANCE = 1e-6  # Public predicate and rejection LP.
 _WALK_TOLERANCE = 1e-9  # Concentrates generated points near an equality.
 _EQUALITY_ERROR = (
-    "expected an affine numeric == on its own line or a band with inequalities"
+    "expected `==` between numeric parameters to be a linear equation on its own "
+    "line, such as `a + b == 1`; for other conditions, use a range such as "
+    "`0.49 <= a * b <= 0.51`"
 )
+
+_SYNTAX_ERROR = (
+    "could not read this condition; expected a form such as `a + 10*b <= 100`"
+)
+_COMBINE_ERROR = (
+    "unsupported operator `{}`; use `and` or `or` to combine conditions, or write "
+    "one condition per line"
+)
+_NUMBER_ERROR = "expected an operator between a number and a name, such as `2*a`"
+# Hints for a syntax error at exactly this symbol. Each states a grammar fact
+# that holds whatever the user meant; other errors get ``_SYNTAX_ERROR``.
+_SYNTAX_HINTS = {
+    "=": "unexpected `=`; write `==` for equality, or `<=` / `>=` for an inequality",
+    "&": _COMBINE_ERROR.format("&"),
+    "|": _COMBINE_ERROR.format("|"),
+}
 
 _FUNCTIONS = {
     "abs": np.absolute,
@@ -45,6 +63,16 @@ _BINARY = {
     ast.Mult: np.multiply,
     ast.Div: np.divide,
     ast.Pow: np.power,
+}
+_UNSUPPORTED = {
+    ast.BitAnd: "&",
+    ast.BitOr: "|",
+    ast.BitXor: "^",
+    ast.Mod: "%",
+    ast.FloorDiv: "//",
+    ast.MatMult: "@",
+    ast.LShift: "<<",
+    ast.RShift: ">>",
 }
 _UNARY = {ast.UAdd: np.positive, ast.USub: np.negative, ast.Not: np.logical_not}
 _COMPARE = {
@@ -222,7 +250,8 @@ class _Line:
         try:
             root = ast.parse(self.source, mode="eval").body
         except SyntaxError as exc:
-            self.error(max(0, (exc.offset or 1) - 1), f"invalid syntax: {exc.msg}")
+            offset = max(0, (exc.offset or 1) - 1)
+            self.error(offset, self.syntax_hint(offset, exc.msg))
         except (ValueError, RecursionError, OverflowError):
             self.error(0, "invalid or excessively nested expression")
         if (
@@ -240,6 +269,18 @@ class _Line:
             # A coefficient can underflow all the way to zero.
             rows = None
         return condition, rows or []
+
+    def syntax_hint(self, offset: int, reason: str) -> str:
+        """Describe a syntax error from the symbol at ``offset`` alone."""
+        symbol, following = self.source[offset : offset + 1], self.source[offset + 1 :]
+        if reason.startswith(("invalid character", "invalid non-printable")):
+            return (
+                f"unexpected character {symbol!r}; use ASCII characters such as "
+                "`<=`, `>=`, `*`, and plain digits"
+            )
+        if symbol.isdecimal() and following[:1].isalpha():
+            return _NUMBER_ERROR
+        return _SYNTAX_HINTS.get(symbol, _SYNTAX_ERROR)
 
     def linear_rows(self, node: ast.expr) -> list[_Affine] | None:
         """Extract complete conjunctions only, with the constant in the last slot."""
@@ -387,15 +428,21 @@ class _Line:
         for side in (node.left, *node.comparators):
             if isinstance(side, ast.Constant) and isinstance(side.value, (str, bool)):
                 return True
-            try:
-                index = self.column(side)
-            except ValueError:
-                continue  # Reported once the side itself is evaluated.
-            if index is not None and isinstance(
-                self.space.parameters[index], (Boolean, Categorical)
-            ):
+            if self.nominal_parameter(side) is not None:
                 return True
         return False
+
+    def nominal_parameter(self, side: ast.expr) -> int | None:
+        """Return the index of the categorical or boolean parameter, if it is one."""
+        try:
+            index = self.column(side)
+        except ValueError:
+            return None  # Reported once the side itself is evaluated.
+        if index is not None and isinstance(
+            self.space.parameters[index], (Boolean, Categorical)
+        ):
+            return index
+        return None
 
     def numeric_equality(self, node: ast.Compare) -> tuple[_Operation, list[_Affine]]:
         sides = (node.left, node.comparators[0])
@@ -508,24 +555,50 @@ class _Line:
         return _Exact(row, row[:-1], True)
 
     def equality(self, node: ast.Compare) -> _Operation:
-        column, literal = node.left, node.comparators[0]
-        if isinstance(column, ast.Constant):
-            column, literal = literal, column
-        index = self.column(column)
         pos = self.offset(node)
-        if index is None or not isinstance(literal, ast.Constant):
-            self.error(pos, "expected a nominal column and literal")
-        p = self.space.parameters[index]
-        if isinstance(p, Categorical) and isinstance(literal.value, str):
-            if literal.value not in p.levels:
-                self.error(pos, f"unknown label {literal.value!r} for {p.name}")
-            code = p.levels.index(literal.value)
-        elif isinstance(p, Boolean) and isinstance(literal.value, bool):
-            code = int(literal.value)
-        else:
+        if not self.nominal(node):
             self.error(
-                pos, "expected a category label or boolean literal for its column"
+                pos,
+                "`!=` works only with categorical and boolean parameters; for "
+                "numeric parameters, use `<` or `>` (such as `a < 0.99 or a > 1.01`)",
             )
+        literal = node.comparators[0]
+        index = self.nominal_parameter(node.left)
+        if index is None:
+            literal = node.left
+            index = self.nominal_parameter(node.comparators[0])
+        if index is None:
+            for side in (node.left, node.comparators[0]):
+                self.column(side)  # Report an unknown name first.
+            self.error(
+                pos,
+                "compare a categorical parameter with a quoted label (such as "
+                "`mat == 'A'`), or a boolean parameter with `True` or `False`",
+            )
+        p = self.space.parameters[index]
+        value = literal.value if isinstance(literal, ast.Constant) else None
+        got = f", got {value!r}" if isinstance(literal, ast.Constant) else ""
+        if isinstance(p, Categorical):
+            if not isinstance(value, str):
+                self.error(
+                    pos,
+                    f"expected a quoted label for categorical parameter {p.name!r}, "
+                    f"such as {p.levels[0]!r}{got}",
+                )
+            if value not in p.levels:
+                self.error(
+                    pos,
+                    f"unknown label {value!r} for {p.name!r}; expected one of "
+                    f"{', '.join(map(repr, p.levels))}",
+                )
+            code = p.levels.index(value)
+        else:
+            if not isinstance(value, bool):
+                self.error(
+                    pos,
+                    f"expected `True` or `False` for boolean parameter {p.name!r}{got}",
+                )
+            code = int(value)
         op = np.equal if isinstance(node.ops[0], ast.Eq) else np.not_equal
         return lambda points, valid: op(points[:, index], code)
 
@@ -556,21 +629,34 @@ class _Line:
                     return self.equality(node)
                 if any(type(op) not in _COMPARE for op in node.ops):
                     self.error(
-                        pos, "expected <, <=, > or >=, got unsupported comparison"
+                        pos,
+                        "unsupported comparison; use `<`, `<=`, `>`, `>=`, or a "
+                        "single `==` or `!=`",
                     )
                 return _chain(
                     [_COMPARE[type(op)] for op in node.ops],
                     [child(v) for v in [node.left, *node.comparators]],
                 )
-            self.error(pos, f"expected a boolean condition, got {type(node).__name__}")
+            self.unsupported(node)
+            self.error(
+                pos, "expected a condition with a comparison, such as `a + b <= 1`"
+            )
 
         if isinstance(node, ast.BinOp) and type(node.op) in _BINARY:
             return _apply(_BINARY[type(node.op)], [child(node.left), child(node.right)])
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             name = self.name(node.func)
-            if name not in _FUNCTIONS or node.keywords:
+            if name not in _FUNCTIONS:
                 self.error(
-                    pos, f"expected a supported positional function call, got {name!r}"
+                    pos,
+                    f"unknown function `{name}`, expected one of "
+                    f"{', '.join(f'`{known}`' for known in _FUNCTIONS)}",
+                )
+            if node.keywords:
+                self.error(
+                    pos,
+                    "named arguments are not supported; pass values directly, such as "
+                    "`min(a, b)`",
                 )
             many = name in {"min", "max"}
             if (many and len(node.args) < 2) or (not many and len(node.args) != 1):
@@ -593,9 +679,34 @@ class _Line:
         index = self.column(node)
         if index is not None:
             if isinstance(self.space.parameters[index], (Boolean, Categorical)):
-                self.error(pos, "expected numeric column, got nominal column")
+                kind = type(self.space.parameters[index]).__name__.lower()
+                self.error(
+                    pos,
+                    f"expected a numeric parameter, got {kind} parameter "
+                    f"{self.names[index]!r}; compare it with `==` or `!=` instead",
+                )
             return lambda points, valid: points[:, index]
-        self.error(pos, f"expected arithmetic, got unsupported {type(node).__name__}")
+        self.unsupported(node)
+        self.error(pos, "expected a numeric expression, such as `2*a + b`")
+
+    def unsupported(self, node: ast.expr) -> None:
+        """Raise for a comma or an unknown operator; otherwise return."""
+        pos = self.offset(node)
+        if isinstance(node, ast.Tuple):
+            self.error(
+                pos,
+                "unexpected comma; write one condition per line, and write numbers "
+                "without commas",
+            )
+        if isinstance(node, ast.BinOp) and type(node.op) in _UNSUPPORTED:
+            symbol = _UNSUPPORTED[type(node.op)]
+            if symbol in {"&", "|"}:
+                self.error(pos, _COMBINE_ERROR.format(symbol))
+            self.error(
+                pos,
+                f"unsupported operator `{symbol}`; expected `+`, `-`, `*`, `/` or "
+                "`**` (power)",
+            )
 
 
 @dataclass(frozen=True)

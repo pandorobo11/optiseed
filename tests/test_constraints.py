@@ -1,5 +1,6 @@
 """Expression grammar and feasibility filtering in real coordinates."""
 
+import re
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -129,6 +130,61 @@ def test_unicode_diagnostic_after_quoted_name() -> None:
 def test_invalid_syntax(source: str) -> None:
     with pytest.raises(ValueError, match=r"line 1, column \d+:"):
         api.parse_constraint(source, SPACE)
+
+
+@pytest.mark.parametrize(
+    ("source", "column", "message"),
+    [
+        # Syntax hints depend only on the symbol at the reported position.
+        ("a = 1", 3, "write `==` for equality"),
+        ("a =< 1", 3, "write `==` for equality"),
+        ("a < 1 && b < 1", 8, "use `and` or `or`"),
+        ("a < 1 || b < 1", 8, "use `and` or `or`"),
+        ("a \u2264 1", 3, "unexpected character '\u2264'"),
+        ("\uff11 < a", 1, "unexpected character '\uff11'"),
+        ("a\u3000< 1", 2, r"unexpected character '\u3000'"),
+        ("2a < 1", 1, "such as `2*a`"),
+        # Everything else gets the general message, without a guess.
+        ("(a = 1) and b < 1", 2, "could not read this condition"),
+        ("a b < 1", 3, "could not read this condition"),
+        ("a <", 1, "could not read this condition"),
+        ("(a < 1", 1, "could not read this condition"),
+        ("a < 1;", 6, "could not read this condition"),
+        # Parsed expressions that the grammar does not allow.
+        ("a^2 < 1", 1, "unsupported operator `^`"),
+        ("a % 2 < 1", 1, "unsupported operator `%`"),
+        ("a < 1 & b < 1", 5, "use `and` or `or`"),
+        ("a + b", 1, "with a comparison"),
+        ("a < 1 and b", 11, "with a comparison"),
+        ("a < 1, b < 1", 1, "unexpected comma"),
+        ("a < 1,000", 1, "unexpected comma"),
+        ("log10(a) < 1", 1, "unknown function `log10`, expected one of `abs`, `sqrt`"),
+        ("abs(x=a) < 1", 1, "named arguments are not supported"),
+        ("a < True", 5, "expected a numeric expression"),
+        ("a != 1", 1, "`!=` works only with categorical and boolean"),
+        ("a in b", 1, "unsupported comparison"),
+        ("a == 'A'", 1, "compare a categorical parameter with a quoted label"),
+        ("missing == 'A'", 1, "unknown name 'missing'"),
+        ("mat == A", 1, "categorical parameter 'mat', such as 'A'"),
+        ("'C' != mat", 1, "unknown label 'C' for 'mat'; expected one of 'A', 'B'"),
+        ("mat == 1", 1, "such as 'A', got 1"),
+        ("on == 1", 1, "`True` or `False` for boolean parameter 'on', got 1"),
+        ("mat < 'B'", 1, "got categorical parameter 'mat'"),
+        ("on + 1 < 2", 1, "got boolean parameter 'on'"),
+    ],
+)
+def test_mistakes_are_explained(source: str, column: int, message: str) -> None:
+    space = api.Space.from_parameters(
+        (
+            api.Continuous("a", 0, 1),
+            api.Continuous("b", 0, 1),
+            api.Categorical("mat", ("A", "B")),
+            api.Boolean("on"),
+        )
+    )
+    with pytest.raises(ValueError, match=re.escape(message)) as info:
+        api.parse_constraint(source, space)
+    assert str(info.value).startswith(f"line 1, column {column}: ")
 
 
 def test_nan_cannot_be_hidden() -> None:

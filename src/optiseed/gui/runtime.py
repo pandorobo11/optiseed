@@ -297,12 +297,15 @@ def _scored_swap_share(levels: list[int], used: Ids, n_free: int) -> float:
     stride = np.array([math.prod(levels[i + 1 :]) for i in range(len(levels))])[columns]
     # Exchanging the values of a column moves both rows by the same distance.
     shift = (b // stride % counts - a // stride % counts) * stride
-    vacant = 1 - (n_free - 2) / max(capacity - len(used) - 2, 1)
-    scored = (shift != 0).astype(np.float64)
-    for row in (a + shift, b - shift):
-        # Both rows are taken out first, so they may also trade places.
-        trade = (row == a) | (row == b)
-        scored *= np.where(trade, 1.0, np.where(np.isin(row, used), 0.0, vacant))
+    targets = np.stack((a + shift, b - shift))
+    # Both rows are taken out first, so they may trade places. Otherwise both
+    # targets must be free of existing points and of the other moving rows.
+    trade = targets[0] == b
+    others = capacity - len(used) - 2
+    vacant = others - (n_free - 2)
+    both_vacant = vacant * (vacant - 1) / max(others * (others - 1), 1)
+    unused_targets = ~np.isin(targets, used).any(axis=0)
+    scored = np.where(trade, 1.0, unused_targets * both_vacant) * (shift != 0)
     return float(scored.mean())
 
 
@@ -361,8 +364,9 @@ def _estimate_mixed_seconds(
             + MIXED_SWAP_OVERHEAD_SECONDS
         )
         # Once before annealing, twice to compare the result with the start,
-        # and at regular intervals in between, or for every scored swap when it
-        # moves all new rows.
+        # and at regular intervals in between. Two new rows among many existing
+        # ones dominate the criterion, so that nearly every scored swap
+        # evaluates it in full; with few existing points that costs little.
         evaluations += 3
         evaluations += scored / (1 if n_new == 2 else max(_MIXED_REFRESH_SWAPS, n_new))
     if config.continuous and n_continuous:

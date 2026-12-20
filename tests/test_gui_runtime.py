@@ -508,6 +508,14 @@ def test_estimate_for_two_points_in_an_almost_full_space() -> None:
     assert fast < 1
 
 
+def test_scored_swap_share_matches_enumeration() -> None:
+    # Three of the four points of a 2 x 2 space: two of the three pairs differ
+    # in one column, trade places for that column and exchange equal values for
+    # the other; the third pair would need both remaining points.
+    share = runtime._scored_swap_share([2, 2], np.empty(0, dtype=np.int64), 3)
+    assert share == pytest.approx(1 / 3, abs=0.02)
+
+
 def test_estimate_of_huge_finite_designs() -> None:
     many_levels = _integer_space(60, 20)
     many_points = _integer_space(5, 20)

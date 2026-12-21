@@ -30,14 +30,46 @@ contributor workflow details are in [`DEVELOPMENT.md`](DEVELOPMENT.md).
 - Add or update tests with every behavior change. Never skip or comment out a
   failing test to make CI pass.
 
+## Working with the maintainer
+
+- "Plan only" (計画だけ) means no edits, branches, or pull requests until the
+  plan is approved. Number the open questions and recommend an answer to each.
+- Say plainly when a requested feature is not worth adding, for example because
+  an existing method, metric, or option already plays its role.
+- When a decision is about point distributions or the look of the GUI, show
+  plots or screenshots first. Try a larger GUI layout change as a prototype.
+- Before proposing a method, metric, option, or GUI layout, read
+  [`devdocs/decisions.md`](devdocs/decisions.md). Do not propose a rejected
+  option again without new evidence.
+
+## Scope and robustness
+
+- Optiseed is pre-1.0 and prefers a consistent design over backward
+  compatibility. Keep corresponding GUI and library defaults the same. Record
+  every change to defaults, fixed-seed points, or file formats in
+  `CHANGELOG.md`.
+- Ordinary engineering inputs must work, and wrong points must never be returned
+  silently. For rare inputs, a clear error or a documented limitation is enough;
+  do not add code for every corner case.
+
+## User documentation and GUI text
+
+Follow [`devdocs/i18n-glossary.md`](devdocs/i18n-glossary.md) for terms, style,
+and what belongs on which page, and `DEVELOPMENT.md` for the translation and
+screenshot workflow. Do not mention the repository owner in `docs/` or the
+READMEs.
+
 ## Git workflow
 
 Use a short-lived branch and pull request for code changes. Start from the
 latest `main`, use a descriptive prefix such as `feature/`, `fix/`,
 `refactor/`, or `chore/`, and wait for CI to succeed. Do not merge a pull
-request unless the user explicitly requests or approves that specific merge.
-When a merge is authorized, use squash merge. Never push directly to `main`;
-every change, however small, goes through a pull request.
+request unless the user explicitly requests or approves it. An approval may
+cover several named pull requests, but never others. "Merge when the review
+passes" is met only when the review found nothing blocking (see "Review" in
+`DEVELOPMENT.md`) and covered every later change to the branch. When a merge is
+authorized, use squash merge. Never push directly to `main`; every change,
+however small, goes through a pull request.
 
 The `main` ruleset requires the branch to be up to date before merging, and
 auto-merge does not update it. When `main` has moved, update the pull request
@@ -66,7 +98,8 @@ This command synchronizes the locked environment, formats Python files, and
 then runs the lint, format, type, test and coverage, documentation, doctest,
 and lock-file checks. It must pass before handing work back to the user. Use
 `scripts/check.sh --check-only` when a check-only run is needed; that mode does
-not modify source files.
+not modify source files. Judge the result by its exit code, not by searching the
+output.
 
 `scripts/check-coverage.sh` enforces at least 95% branch coverage for the
 library outside `gui/` and at least 90% for `gui/` (`gui/app.py` is excluded
@@ -111,4 +144,7 @@ not warranted, do not mention release readiness in the final response.
 Releases are cut only from a commit on `main` whose `CI gate` succeeded;
 `release.yml` verifies both before building. This is an advisory check only.
 Never change the package version, create a release commit or tag, push, or
-publish a GitHub Release unless the user explicitly requests it.
+publish a GitHub Release unless the user explicitly requests it. A request to
+release a version covers its release pull request, squash merge, tag, and GitHub
+Release; a request to prepare one stops at the open pull request. Follow
+"Releases" in `DEVELOPMENT.md`.

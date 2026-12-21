@@ -15,8 +15,6 @@ stays in English only.
 
 The audience for the user docs and the GUI is engineers and researchers who are
 not experts in design of experiments. Keep explanations plain and practical.
-Overly complex internal behavior and implementation details belong in
-`devdocs/`, not in the user docs.
 
 The GUI is localized in both English and Japanese. Both GUI catalogs follow
 this glossary, and the user docs in each language must match the localized GUI
@@ -35,6 +33,17 @@ labels verbatim.
   `docs/overview.rst`). Other
   documentation pages use the term without repeating a parenthetical gloss;
   link to `:doc:`overview`` or `:doc:`methods/metrics`` where helpful.
+- **Plain, but not padded**: Do not restate a sentence in other words, and do
+  not add reassurances such as "no expert knowledge is needed".
+- **One place per topic**: Explain each topic on one page and link to it from
+  the others; look for an existing explanation before adding one. Topic pages do
+  not repeat the reproducibility rules or describe the GUI, which have their own
+  pages. Do not write how-tos for rare needs.
+- **Internals stay out of the user docs**: Implementation details and
+  performance figures belong in `devdocs/`.
+- **Parallel form**: Give items of the same kind (list entries, sections,
+  flowchart branches) the same form. When listing choices, put the default first.
+- **American English** in all English text.
 - **One concept = one term**: Always use the same term for the same concept. Do
   not swap in synonyms for stylistic variety (for example, do not alternate
   between 均一, 均等, and 一様 for uniformity).

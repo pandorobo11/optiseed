@@ -22,6 +22,22 @@ Whenever a required CI job is added, removed, renamed, or changed in
 `.github/workflows/ci.yml`, update the `ci-gate` job's `needs` dependencies and
 result checks in the same pull request.
 
+### Review
+
+These findings block a merge:
+
+- wrong points or metrics returned without an error,
+- ordinary use that fails, gives biased points, or is misdescribed in the docs,
+- a change to existing behavior that the pull request does not declare.
+
+Raise any other serious risk, such as data loss or a security problem, with the
+maintainer before merging. Report minor findings too, and fix them when the fix
+is small; otherwise record them in the pull request as known limitations.
+
+When successive reviews turn up only rare inputs, settle the scope with the
+maintainer (accept the limitation, simplify the feature, or split it out)
+instead of adding more code.
+
 ## Environment
 
 The project requires Python 3.12 or newer. `.python-version` pins 3.12 for
@@ -213,14 +229,27 @@ This exports every locked dependency group and extra and audits them with
   clean installation without extras.
 - `CI gate`: succeeds only when every job above succeeded.
 
+GitHub sometimes cancels the macOS job because no runner is available. That is
+not a test failure; rerun the failed jobs.
+
 ## Releases
 
-1. Update the version in `pyproject.toml` and `src/optiseed/__init__.py`, and
-   move the `CHANGELOG.md` Unreleased entries under `## [<version>] - YYYY-MM-DD`.
-   GitHub Release notes come from the body of this section. Before tagging,
-   make sure the section exists exactly once, is dated and contains release notes.
-2. Merge that change to `main` through a pull request.
-3. Tag the merge commit on `main` as `v<version>` and push the tag.
+1. Update the version in `pyproject.toml` and `src/optiseed/__init__.py`, run
+   `uv lock`, and update the wheel file names in `README.md`, `README.ja.md`, and
+   `docs/getting-started.rst`. Add the version to `tests/test_release_notes.py`.
+2. Move the `CHANGELOG.md` Unreleased entries under
+   `## [<version>] - YYYY-MM-DD`. GitHub Release notes come from the body of this
+   section, so make sure it exists exactly once, is dated, and has an entry for
+   every user-visible change since the last tag
+   (`git log --oneline v<last>..origin/main`). Start it with a short summary that
+   says whether defaults, fixed-seed points, or file formats change. Check those
+   statements by comparing results with the last tag.
+3. Merge that change to `main` through a pull request.
+4. Wait until `CI gate` succeeds for the merge commit on `main`
+   (`gh run list --commit` needs the full SHA). Tag that commit with
+   `git tag -a v<version> <sha> -m "optiseed <version>"` and push the tag.
+5. When `release.yml` finishes, confirm that the GitHub Release has the wheel,
+   the sdist, and the changelog section as its notes.
 
 `release.yml` refuses tags whose commit is not on `main` or has no successful
 `CI gate`, checks that the tag, `pyproject.toml`, and `optiseed.__version__`

@@ -220,17 +220,19 @@ This exports every locked dependency group and extra and audits them with
 
 `.github/workflows/ci.yml` runs on pull requests and on pushes to `main`:
 
-- `test`: Ubuntu with Python 3.12, 3.13 and 3.14, and macOS and Windows with
+- `test`: Ubuntu with Python 3.12, 3.13 and 3.14, and Windows with
   Python 3.13. Coverage thresholds are enforced on Ubuntu / Python 3.14 only.
   `UV_PYTHON` forces the matrix Python over `.python-version`, and the job
   fails if the interpreter in use does not match.
+- `test-macos`: the same tests on macOS with Python 3.13. Not required for merging.
 - `lint`, `format`, `typecheck`, `docs` (HTML with `-W` and doctest).
 - `package-wheel` and `package-sdist`: build one distribution each and verify a
   clean installation without extras.
-- `CI gate`: succeeds only when every job above succeeded.
+- `CI gate`: succeeds only when every job above except `test-macos` succeeded.
 
-GitHub sometimes cancels the macOS job because no runner is available. That is
-not a test failure; rerun the failed jobs.
+GitHub often cancels the macOS job because no runner is available. That is not a
+test failure and does not block merging. A release needs the job to succeed on
+`main`, so rerun it there.
 
 ## Releases
 
@@ -245,13 +247,13 @@ not a test failure; rerun the failed jobs.
    says whether defaults, fixed-seed points, or file formats change. Check those
    statements by comparing results with the last tag.
 3. Merge that change to `main` through a pull request.
-4. Wait until `CI gate` succeeds for the merge commit on `main`
-   (`gh run list --commit` needs the full SHA). Tag that commit with
-   `git tag -a v<version> <sha> -m "optiseed <version>"` and push the tag.
+4. Wait until `CI gate` and `Test (macos-latest, Python 3.13)` succeed for the
+   merge commit on `main` (`gh run list --commit` needs the full SHA). Tag that
+   commit with `git tag -a v<version> <sha> -m "optiseed <version>"` and push the tag.
 5. When `release.yml` finishes, confirm that the GitHub Release has the wheel,
    the sdist, and the changelog section as its notes.
 
 `release.yml` refuses tags whose commit is not on `main` or has no successful
-`CI gate`, checks that the tag, `pyproject.toml`, and `optiseed.__version__`
-agree, reruns the gates, builds the distributions, verifies clean installs,
+`CI gate` or macOS test, checks that the tag, `pyproject.toml`, and
+`optiseed.__version__` agree, reruns the gates, builds the distributions, verifies clean installs,
 and publishes a GitHub Release.

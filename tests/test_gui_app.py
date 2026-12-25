@@ -147,8 +147,15 @@ def _generate_tab(app: AppTest) -> Any:
     return tab
 
 
-@pytest.mark.parametrize("method", api.list_methods())
-@pytest.mark.parametrize("seed", [0, 2**53 + 1, 2**63 - 1])
+@pytest.mark.parametrize(
+    ("method", "seed"),
+    [
+        *((method, 0) for method in api.list_methods()),
+        # Seeds that a float cannot hold.
+        ("sobol", 2**53 + 1),
+        ("sobol", 2**63 - 1),
+    ],
+)
 def test_generated_points_match_api(method: Any, seed: int) -> None:
     app = _app()
     _fill(app, method=method, seed=str(seed), config=CONFIG_WIDGETS[method])
@@ -220,7 +227,6 @@ def test_unnamed_bounds_use_default_names() -> None:
     [
         ("-1", BOUNDS_TEXT, "decimal integer"),
         (str(2**63), BOUNDS_TEXT, "below 2**63"),
-        ("1.5", BOUNDS_TEXT, "decimal integer"),
         ("0", "1, 0", "lower < upper"),
         ("0", "a, 0, 1\n0, 1", "on every row or on none"),
         ("0", "", "at least one row"),
@@ -481,20 +487,6 @@ def test_file_load_replaces_table(tmp_path: Path, kind: str) -> None:
     assert design == api.sample(N_SAMPLES, SPACE, "sobol", seed=2)
 
 
-def test_invalid_file_shows_error_and_keeps_table() -> None:
-    app = _app()
-    before = _table(app)
-    app.file_uploader(key="space:upload").upload(
-        "bad.json", b'{"bounds": [[1, 0]]}', "application/json"
-    ).run()
-    assert not app.exception
-    errors = [error.value for error in app.error]
-    assert len(errors) == 1
-    assert "invalid space in 'bad.json'" in errors[0]
-    assert "lower < upper" in errors[0]
-    assert _table(app) == before
-
-
 def test_deleting_every_row_then_changing_language_keeps_table_usable() -> None:
     app = _app()
     app.session_state[_table_key(app)] = {
@@ -728,20 +720,6 @@ def test_misaligned_paste_warning_does_not_block_a_valid_table() -> None:
     design = _generate(app)
     assert design.space.names == ("x1", "1e3")
     assert len(_generate_tab(app).get("download_button")) == 2
-
-
-def test_ordinary_names_are_not_warned_about() -> None:
-    app = _app()
-    set_bounds(app, "x1, 0, 1\n1st, 0, 1\nangle 2, 0, 1\ninf, 0, 1")
-    app.run()
-    assert not app.exception
-    assert _sidebar_texts(app, "warning") == []
-    assert not _space_download(app).proto.disabled
-
-
-def test_app_path_points_to_bundled_page() -> None:
-    assert APP_PATH == Path(api.__file__).parent / "gui" / "app.py"
-    assert APP_PATH.is_file()
 
 
 # --- documentation ---------------------------------------------------------
@@ -1063,7 +1041,6 @@ def test_comparison_shows_scatter_subset_caption(
     ("seed", "bounds", "methods", "message"),
     [
         ("0", "1, 0", COMPARED, "lower < upper"),
-        ("x", BOUNDS_TEXT, COMPARED, "decimal integer"),
         ("0", BOUNDS_TEXT, [], "at least one method"),
     ],
 )

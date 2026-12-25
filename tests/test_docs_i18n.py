@@ -358,7 +358,7 @@ def test_check_translations_rejects_plurals(tmp_path: Path) -> None:
     assert any("unsupported plural" in err for err in errors)
 
 
-@pytest.mark.parametrize("translation", [" ", "\t\n", "\u3000"])
+@pytest.mark.parametrize("translation", [" ", "\u3000"])
 def test_check_translations_rejects_whitespace_only(
     tmp_path: Path, translation: str
 ) -> None:

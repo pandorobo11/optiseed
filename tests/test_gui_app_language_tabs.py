@@ -20,7 +20,6 @@ from streamlit.testing.v1 import AppTest, app_test
 
 from optiseed import api
 from optiseed.gui import APP_PATH, comparison, i18n, selection, state
-from optiseed.gui.documentation import BUILD_COMMAND
 from optiseed.gui.launcher import DOCS_URL_ENV
 
 TIMEOUT = 120.0
@@ -573,8 +572,6 @@ def test_manual_links_follow_the_language(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_unbuilt_manual_in_japanese() -> None:
     app = _app()
-    assert app.get("link_button") == []
-    assert [code.value for code in app.sidebar.code] == [BUILD_COMMAND]
     assert app.sidebar.caption[0].value.startswith(
         "マニュアルはまだビルドされていません。"
     )

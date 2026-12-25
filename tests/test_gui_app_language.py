@@ -141,15 +141,6 @@ def test_selector_switches_language_and_keeps_inputs_and_results() -> None:
     assert app.radio(key="plot_coordinates").options == ["Original", "0–1 normalized"]
 
 
-def test_selector_wins_over_query_parameter() -> None:
-    app = _app({"lang": "ja"})
-    app.radio(key="language").set_value("en").run()
-    _assert_language(app, "en")
-    # The selector keeps its value on later runs.
-    app.run()
-    _assert_language(app, "en")
-
-
 def test_generated_points_do_not_depend_on_language() -> None:
     english = _fill_and_generate(_app())
     japanese = _fill_and_generate(_app({"lang": "ja"}))

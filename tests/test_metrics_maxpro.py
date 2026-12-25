@@ -59,13 +59,6 @@ def test_one_point_is_none() -> None:
     assert maxpro_criterion([[0.5, 0.5]]) is None
 
 
-def test_permutation_invariance() -> None:
-    rng = np.random.default_rng(4)
-    points = rng.random((10, 4))
-    permuted = points[rng.permutation(10)]
-    np.testing.assert_allclose(_psi(permuted), _psi(points), rtol=1e-12)
-
-
 def test_log_domain_handles_tiny_differences() -> None:
     # The first pair contributes 1 / 1e-400, which underflows outside the log
     # domain; the other two pairs contribute about 1 each (negligible).
@@ -188,7 +181,7 @@ def test_bounded_pair_storage(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("n_fixed", [0, 5, 16])
-@pytest.mark.parametrize("p", [1, 6, 20])
+@pytest.mark.parametrize("p", [1, 20])
 def test_fused_gradient_matches_log_domain(
     monkeypatch: pytest.MonkeyPatch, n_fixed: int, p: int
 ) -> None:

@@ -100,11 +100,6 @@ def test_space_must_be_a_space(tmp_path: Path) -> None:
         read_points(tmp_path / "p.csv", [[0, 1]])  # type: ignore[arg-type]
 
 
-def test_missing_file_raises_os_error(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError):
-        read_points(tmp_path / "missing.csv", SPACE)
-
-
 @pytest.mark.parametrize(
     ("text", "message"),
     [

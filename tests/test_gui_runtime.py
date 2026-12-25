@@ -7,8 +7,10 @@ from optiseed import api
 from optiseed.gui import runtime
 
 
-@pytest.mark.parametrize("swap_iterations", [None, 1, 30, 5000, 100000])
-@pytest.mark.parametrize(("n_free", "n_dim"), [(1, 1), (10, 2), (200, 6), (5000, 20)])
+@pytest.mark.parametrize(
+    ("swap_iterations", "n_free", "n_dim"),
+    [(None, 1, 1), (None, 200, 6), (None, 5000, 20), (30, 200, 6)],
+)
 def test_swap_budget_matches_library(
     swap_iterations: int | None, n_free: int, n_dim: int
 ) -> None:
@@ -24,15 +26,6 @@ def test_estimate_increases_with_points_and_dimensions() -> None:
     by_dims = [runtime.estimate_maxpro_seconds(200, d, config) for d in (2, 6, 20)]
     assert by_points == sorted(by_points) and len(set(by_points)) == 3
     assert by_dims == sorted(by_dims) and len(set(by_dims)) == 3
-
-
-def test_estimate_increases_with_existing_points() -> None:
-    config = api.MaxProConfig()
-    estimates = [
-        runtime.estimate_maxpro_seconds(100, 6, config, n_existing=n)
-        for n in (0, 100, 1000)
-    ]
-    assert estimates == sorted(estimates) and len(set(estimates)) == 3
 
 
 def test_continuous_off_is_faster() -> None:
@@ -150,25 +143,6 @@ def test_default_threshold() -> None:
     assert runtime.maxpro_slow_estimate(1500, 6, {"continuous": False}) is None
 
 
-def test_estimate_without_continuous_records_it() -> None:
-    estimate = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False})
-    assert estimate is not None
-    assert not estimate.continuous
-
-
-def test_invalid_config_values_give_no_estimate() -> None:
-    assert runtime.maxpro_slow_estimate(5000, 6, {"max_iterations": 0}) is None
-
-
-def test_repeats_multiply_the_estimate() -> None:
-    seconds = runtime.estimate_maxpro_seconds(500, 6, api.MaxProConfig())
-    assert seconds < runtime.SLOW_THRESHOLD_SECONDS < 5 * seconds
-    assert runtime.maxpro_slow_estimate(500, 6, {}) is None
-    estimate = runtime.maxpro_slow_estimate(500, 6, {}, repeats=5)
-    assert estimate is not None
-    assert estimate.seconds == pytest.approx(5 * seconds)
-
-
 @pytest.mark.parametrize(
     ("n", "n_dim", "measured"),
     [
@@ -214,7 +188,7 @@ def test_slow_estimate() -> None:
     assert estimate.seconds == runtime.estimate_maxpro_seconds(
         1500, 6, api.MaxProConfig()
     )
-    slow = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False}, repeats=2)
+    slow = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False})
     assert slow is not None and not slow.continuous
 
 

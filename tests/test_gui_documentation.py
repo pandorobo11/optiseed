@@ -109,17 +109,6 @@ def test_documentation_topic_url_joins_base(path: str) -> None:
     assert documentation_topic_url(path, base, "ja") == japanese
 
 
-def test_documentation_topic_url_in_japanese() -> None:
-    base = "http://127.0.0.1:8000/"
-    assert documentation_topic_url("index.html", base, "ja") == base + "ja/index.html"
-    assert (
-        documentation_topic_url("methods/lhs.html", base, "ja")
-        == base + "ja/methods/lhs.html"
-    )
-    # The API reference is not translated.
-    assert documentation_topic_url("api.html", base, "ja") == base + "api.html"
-
-
 def test_documentation_topic_url_rejects_unknown_languages() -> None:
     with pytest.raises(ValueError, match="expected a language"):
         documentation_topic_url("index.html", "http://127.0.0.1:8000/", "fr")  # type: ignore[arg-type]

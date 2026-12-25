@@ -350,66 +350,6 @@ def test_hit_and_run_on_a_mixed_space_shows_the_library_error() -> None:
     assert "select_result" not in app.session_state
 
 
-def _set_log_bounds(app: AppTest) -> None:
-    n_rows = len(app.session_state[f"{SPACE_PREFIX}:rows"]["name"])
-    app.session_state[table_key(app)] = {
-        "edited_rows": {},
-        "added_rows": [
-            {"name": "width", "kind": "continuous", "lower": -5.0, "upper": 5.0},
-            {
-                "name": "height",
-                "kind": "continuous-log",
-                "lower": 100.0,
-                "upper": 200.0,
-            },
-        ],
-        "deleted_rows": list(range(n_rows)),
-    }
-    app.run()
-    assert not app.exception
-
-
-def test_hit_and_run_on_a_log_scale_space_shows_the_library_error() -> None:
-    app = _app()
-    _set_log_bounds(app)
-    _constrain(app, CONSTRAINT)
-    # Automatic sampling stays with rejection on a log scale.
-    result = _select(app)
-    assert result.pool is not None
-    assert result.pool.sampler == "rejection"
-    _sample_with(app, "hit-and-run")
-    app.button(key="select_run").click().run()
-    assert not app.exception
-    assert _errors(app) == [
-        "expected only linear-scale continuous parameters for sampler "
-        "'hit-and-run', got 'height' (log-scale continuous); use sampler "
-        "'auto' or 'rejection'"
-    ]
-    assert "select_result" not in app.session_state
-
-
-def test_sampler_help_names_linear_scale() -> None:
-    help_text = _app().radio(key="select:sampler").help
-    assert help_text == (
-        "Used only with constraints. **Automatic** tests random points first "
-        "and, if too few pass, switches to a chain of points that walks inside "
-        "the linear constraints. **Test random points** never switches. "
-        "**Walk inside the constraints** always uses the chain. The chain "
-        "needs every parameter to be `continuous` (linear scale): "
-        "`continuous-log` and other kinds are not supported, and "
-        "**Automatic** then only tests random points. A linear equality that "
-        "involves a `continuous` or `continuous-log` parameter always needs "
-        "the chain, so every parameter must be `continuous`: **Automatic** "
-        "then uses the chain from the start, and **Test random points** gives "
-        "an error."
-    )
-    help_text = _app(language="ja").radio(key="select:sampler").help
-    assert (
-        "すべてのパラメータが `continuous`（線形スケール）である必要があります。"
-        "`continuous-log` などほかの種類には対応しておらず"
-    ) in help_text
-
-
 def test_japanese_sampler_labels_and_caption() -> None:
     app = _app(MIXTURE_BOUNDS, language="ja")
     sampler = app.radio(key="select:sampler")

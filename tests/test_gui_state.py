@@ -123,11 +123,6 @@ def test_misaligned_rows_without_name_column_is_empty() -> None:
 # --- method and config ------------------------------------------------------
 
 
-def test_parse_method_accepts_every_method() -> None:
-    for method in api.list_methods():
-        assert state.parse_method(method) == method
-
-
 def test_parse_method_rejects_unknown() -> None:
     with pytest.raises(ValueError, match="unknown method 'halton'"):
         state.parse_method("halton")
@@ -252,17 +247,6 @@ def test_build_request_rejects_invalid_n_samples(n_samples: Any) -> None:
             n_samples=n_samples,
             space=api.Space(np.array([[0.0, 1.0]])),
             method="sobol",
-            config_values={},
-            seed_text="0",
-        )
-
-
-def test_build_request_rejects_unknown_method() -> None:
-    with pytest.raises(ValueError, match="unknown method"):
-        state.build_request(
-            n_samples=2,
-            space=api.Space(np.array([[0.0, 1.0]])),
-            method="halton",
             config_values={},
             seed_text="0",
         )

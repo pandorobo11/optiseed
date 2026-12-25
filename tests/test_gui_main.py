@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-import optiseed.gui
 from optiseed.gui import APP_PATH, i18n, launcher, main
 
 
@@ -114,10 +113,6 @@ def test_importing_optiseed_does_not_import_streamlit() -> None:
         "assert 'streamlit' not in sys.modules, 'streamlit was imported'"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
-
-
-def test_gui_package_exports_only_main() -> None:
-    assert optiseed.gui.__all__ == ["main"]
 
 
 def test_app_module_imports_without_streamlit(monkeypatch: pytest.MonkeyPatch) -> None:

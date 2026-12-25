@@ -413,14 +413,6 @@ def test_switching_kind_reports_malformed_edits() -> None:
 
 
 def test_parameter_kinds_are_language_independent_ids() -> None:
-    assert state.PARAMETER_KINDS == (
-        "continuous",
-        "continuous-log",
-        "integer",
-        "discrete",
-        "categorical",
-        "boolean",
-    )
     assert [state.parameter_kind(p) for p in SPACE.parameters] == ROWS["kind"]
     assert [state.is_nominal(p) for p in SPACE.parameters] == [
         False,

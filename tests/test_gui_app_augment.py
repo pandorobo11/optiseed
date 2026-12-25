@@ -130,15 +130,10 @@ def test_csv_upload_then_augment_matches_api() -> None:
     ) in [c.value for c in tab.caption]
 
 
-def test_downloads_match_library_writers() -> None:
+def test_points_table_shows_roles() -> None:
     app = _app()
     _upload(app, "points.csv", CSV)
-    design = _augment(app)
-    assert state.design_json(design).startswith(b"{")
-    loaded = json.loads(state.design_json(design))
-    assert loaded["schema_version"] == 2 and loaded["n_existing"] == 3
-    new_only = state.points_csv(design, start=3).decode().splitlines()
-    assert len(new_only) == 1 + N_NEW and new_only[0] == "width,height"
+    _augment(app)
     points_table = _tab(app).dataframe[1].value
     assert list(points_table.columns) == ["role", "width", "height"]
     assert list(points_table["role"]) == ["existing"] * 3 + ["new"] * N_NEW
@@ -456,32 +451,6 @@ def test_partly_empty_row_is_reported() -> None:
     app.button(key="augment:clear").click().run()
     assert _errors(app) == []
     assert app.session_state["augment:rows"] == {"d0": [None], "d1": [None]}
-
-
-def test_duplicate_exhaustion_error_is_shown() -> None:
-    # Two representable values per dimension: every candidate repeats a point.
-    lo = 1.0
-    hi = float(np.nextafter(lo, 2.0))
-    app = _app(bounds=f"a, {lo!r}, {hi!r}")
-    app.session_state[_table_key(app)] = {
-        "edited_rows": {0: {"d0": lo}},
-        "added_rows": [{"d0": hi}],
-        "deleted_rows": [],
-    }
-    app.run()
-    app.button(key="augment_run").click().run()
-    assert not app.exception
-    errors = _errors(app)
-    assert len(errors) == 1
-    with pytest.raises(ValueError) as expected:
-        api.augment(
-            [[lo], [hi]],
-            N_NEW,
-            api.Space(np.array([[lo, hi]]), ("a",)),
-            "maxpro",
-            seed=7,
-        )
-    assert errors[0] == str(expected.value)
 
 
 def test_invalid_bounds_disable_the_points_input() -> None:

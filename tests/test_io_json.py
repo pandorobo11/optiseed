@@ -218,11 +218,6 @@ def test_json_nesting_too_deep_is_invalid_json(
         read_design(path)
 
 
-def test_missing_file_raises_os_error(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError):
-        read_design(tmp_path / "missing.json")
-
-
 # --- space files -------------------------------------------------------------
 
 

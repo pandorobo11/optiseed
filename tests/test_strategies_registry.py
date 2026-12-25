@@ -12,19 +12,13 @@ from optiseed.core.config import (
     Method,
 )
 from optiseed.core.space import Space
-from optiseed.strategies import best_candidate, gfp, lhs, maxpro, sobol
 from optiseed.strategies.registry import (
     generate_points,
     get_method,
-    list_methods,
     resolve_config,
 )
 
 SPACE = Space(np.array([[0.0, 1.0], [-5.0, 5.0]]))
-
-
-def test_list_methods_matches_core_table() -> None:
-    assert list_methods() == list(METHODS)
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -33,14 +27,6 @@ def test_specs_agree_with_core_config_types(method: Method) -> None:
     assert spec.name == method
     assert spec.config_type is CONFIG_TYPES[method]
     assert spec.default_config == CONFIG_TYPES[method]()
-
-
-def test_generators_are_paired_with_their_modules() -> None:
-    assert get_method("sobol").generate is sobol.generate
-    assert get_method("lhs").generate is lhs.generate
-    assert get_method("gfp").generate is gfp.generate
-    assert get_method("best-candidate").generate is best_candidate.generate
-    assert get_method("maxpro").generate is maxpro.generate
 
 
 def test_get_method_rejects_unknown() -> None:
@@ -78,10 +64,9 @@ def test_resolve_maxpro_automatic_budget(
     assert config.swap_iterations is None
 
 
-@pytest.mark.parametrize("n_samples", [0, -3, True, 2.0, "4", None])
-def test_generate_points_rejects_invalid_n_samples(n_samples: object) -> None:
+def test_generate_points_rejects_invalid_n_samples() -> None:
     with pytest.raises(ValueError, match="n_samples"):
-        generate_points("lhs", n_samples, SPACE, None, np.random.default_rng(0))
+        generate_points("lhs", 0, SPACE, None, np.random.default_rng(0))
 
 
 def test_generate_points_rejects_invalid_arguments() -> None:

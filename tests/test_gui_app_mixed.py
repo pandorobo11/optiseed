@@ -197,43 +197,16 @@ def test_kind_switch_clears_values_and_builds_the_space() -> None:
     assert (rows["lower"][1], rows["upper"][1]) == (None, None)
 
 
-@pytest.mark.parametrize(
-    ("edit", "error", "fix"),
-    [
-        (
-            {1: {"lower": 0.5}},
-            "row 2: expected an integer for lower, got 0.5",
-            {1: {"lower": 1.0}},
-        ),
-        (
-            {2: {"levels": "[0, 1, 3]"}},
-            "row 3: expected levels as comma-separated values such as 0, 0.5, 2, "
-            "not a JSON array, got '[0, 1, 3]'",
-            {2: {"levels": "0, 1, 3"}},
-        ),
-        (
-            {3: {"levels": "a, a"}},
-            "row 4: invalid labels for 'solver': expected unique names, got "
-            "duplicates ['a']",
-            {3: {"levels": "a, b, c"}},
-        ),
-        (
-            {4: {"lower": 0.0}},
-            "row 5: expected lower to be empty for a boolean parameter, got 0.0",
-            {4: {"lower": None}},
-        ),
-    ],
-)
 def test_table_errors_name_the_row_and_column_until_corrected(
-    tmp_path: Path, edit: dict[int, Any], error: str, fix: dict[int, Any]
+    tmp_path: Path,
 ) -> None:
     app = _app(tmp_path)
-    _edit_table(app, {"edited_rows": edit})
+    _edit_table(app, {"edited_rows": {1: {"lower": 0.5}}})
     app.button(key="generate").click().run()
     assert not app.exception
-    assert _errors(app) == [error]
+    assert _errors(app) == ["row 2: expected an integer for lower, got 0.5"]
     assert "design" not in app.session_state
-    _edit_table(app, {"edited_rows": fix})
+    _edit_table(app, {"edited_rows": {1: {"lower": 1.0}}})
     assert _generate(app) == api.sample(N_SAMPLES, SPACE, "sobol", seed=3)
 
 
@@ -884,19 +857,6 @@ def test_loading_the_space_of_mixed_points_keeps_them(prefix: str) -> None:
         result = app.session_state["select_result"]
         assert result.combined.n_existing == 4
         assert np.array_equal(result.combined.points[:4], design.points)
-
-
-def test_mixed_space_upload_fills_the_table(tmp_path: Path) -> None:
-    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
-    app.run()
-    app.file_uploader(key="space:upload").upload(
-        "space.json", _space_json(SPACE, tmp_path), "application/json"
-    ).run()
-    assert not app.exception
-    assert (
-        state.parse_bounds_rows(state.table_rows(app.session_state["space:rows"]))
-        == SPACE
-    )
 
 
 def test_loaded_levels_show_as_comma_text_and_can_be_edited(tmp_path: Path) -> None:

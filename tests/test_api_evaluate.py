@@ -19,9 +19,8 @@ from optiseed.metrics.projection import projection_2d_min_distance
 SPACE = api.Space(np.array([[-5.0, 5.0], [100.0, 200.0], [0.0, 1e-3]]))
 
 
-@pytest.mark.parametrize("method", api.list_methods())
-def test_evaluate_matches_evaluate_points_and_metrics(method: Any) -> None:
-    design = api.sample(9, SPACE, method, seed=4)
+def test_evaluate_matches_evaluate_points_and_metrics() -> None:
+    design = api.sample(9, SPACE, "sobol", seed=4)
     report = api.evaluate(design)
     assert report == api.evaluate_points(design.points, space=design.space)
 

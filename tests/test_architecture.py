@@ -7,6 +7,7 @@ import ``pandas``.
 """
 
 import ast
+import dataclasses
 from pathlib import Path
 
 import pytest
@@ -200,3 +201,17 @@ def test_unknown_layer_is_an_error() -> None:
         layer_of("optiseed.root")
     with pytest.raises(ValueError, match="not an optiseed module"):
         layer_of("numpy.linalg")
+
+
+def test_public_data_classes_are_frozen() -> None:
+    from optiseed import api
+
+    classes = [
+        value
+        for name in api.__all__
+        if isinstance(value := getattr(api, name), type)
+        and dataclasses.is_dataclass(value)
+    ]
+    assert {api.Space, api.Design, api.QualityReport, api.MaxProConfig} <= set(classes)
+    for cls in classes:
+        assert getattr(cls, "__dataclass_params__").frozen, cls.__name__  # noqa: B009

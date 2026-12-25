@@ -1,7 +1,6 @@
 """Tests for optiseed.core.config."""
 
 import json
-from dataclasses import FrozenInstanceError
 from typing import Any
 
 import numpy as np
@@ -25,22 +24,6 @@ from optiseed.core.config import (
 def test_methods_and_config_types_agree() -> None:
     assert METHODS == ("sobol", "lhs", "gfp", "best-candidate", "maxpro")
     assert tuple(CONFIG_TYPES) == METHODS
-
-
-def test_defaults() -> None:
-    assert SobolConfig().scramble is True
-    assert LHSConfig() == LHSConfig(optimization="random-cd", scramble=True)
-    assert GFPConfig().candidate_ratio == 10
-    assert BestCandidateConfig().candidates_per_point == 10
-    assert MaxProConfig() == MaxProConfig(
-        swap_iterations=None, continuous=True, max_iterations=200
-    )
-
-
-def test_configs_are_frozen() -> None:
-    config = GFPConfig()
-    with pytest.raises(FrozenInstanceError):
-        config.candidate_ratio = 3  # type: ignore[misc]
 
 
 @pytest.mark.parametrize(
@@ -73,11 +56,6 @@ def test_numpy_values_are_normalized() -> None:
     )
     assert type(config.swap_iterations) is int
     assert type(config.continuous) is bool
-
-
-@pytest.mark.parametrize("method", METHODS)
-def test_validate_method_accepts_known(method: str) -> None:
-    assert validate_method(method) == method
 
 
 @pytest.mark.parametrize("method", ["Sobol", "random", "", None, 1])

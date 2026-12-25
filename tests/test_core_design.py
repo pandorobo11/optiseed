@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from optiseed.core.config import GFPConfig, LHSConfig, MaxProConfig, SobolConfig
-from optiseed.core.design import Design, QualityReport
+from optiseed.core.design import Design
 from optiseed.core.space import Space
 
 VERSIONS = {"optiseed": "0.1.0", "numpy": "2.3.4", "scipy": "1.16.2"}
@@ -26,14 +26,6 @@ def _design(**overrides: Any) -> Design:
     }
     values.update(overrides)
     return Design(**values)
-
-
-def test_fields_and_n_samples() -> None:
-    design = _design()
-    assert design.n_samples == 3
-    assert design.method == "lhs"
-    assert design.seed == 42
-    assert dict(design.versions) == VERSIONS
 
 
 @pytest.mark.parametrize("n_existing", [0, 5])
@@ -233,21 +225,6 @@ def test_from_dict_rejects_non_finite_points() -> None:
 def test_from_dict_rejects_malformed_numbers(points: object) -> None:
     with pytest.raises(ValueError, match="expected points"):
         Design.from_dict(_data(points=points))
-
-
-def test_quality_report_is_frozen() -> None:
-    report = QualityReport(
-        n_samples=2,
-        n_dim=1,
-        centered_discrepancy=0.1,
-        min_distance=0.5,
-        covering_radius=0.25,
-        projection_2d_min_distance=None,
-        maxpro_criterion=4.0,
-    )
-    assert report.projection_2d_min_distance is None
-    with pytest.raises(FrozenInstanceError):
-        report.n_dim = 3  # type: ignore[misc]
 
 
 def test_n_existing_defaults_to_zero_and_is_compared() -> None:

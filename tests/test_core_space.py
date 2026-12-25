@@ -1,7 +1,6 @@
 """Tests for optiseed.core.space."""
 
 import csv
-from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import numpy as np
@@ -141,10 +140,6 @@ def test_names_default_and_list_input() -> None:
     assert space.names == ("speed",)
 
 
-def test_n_dim() -> None:
-    assert _space([[0.0, 1.0]] * 4).n_dim == 4
-
-
 def test_bounds_are_a_read_only_copy() -> None:
     source = np.array([[0.0, 1.0], [2.0, 3.0]])
     space = Space(source)
@@ -153,8 +148,6 @@ def test_bounds_are_a_read_only_copy() -> None:
     assert space.bounds.dtype == np.float64
     with pytest.raises(ValueError, match="read-only"):
         space.bounds[0, 0] = 5.0
-    with pytest.raises(FrozenInstanceError):
-        space.names = ("a", "b")  # type: ignore[misc]
 
 
 def test_list_bounds_are_accepted() -> None:

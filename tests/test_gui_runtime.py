@@ -188,7 +188,7 @@ def test_slow_estimate() -> None:
     assert estimate.seconds == runtime.estimate_maxpro_seconds(
         1500, 6, api.MaxProConfig()
     )
-    slow = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False}, repeats=2)
+    slow = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False})
     assert slow is not None and not slow.continuous
 
 

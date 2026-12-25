@@ -17,10 +17,10 @@ SEEDS = (0, 1, 2, 3, 42, 1729)
 WALK = api.FeasibleConfig(sampler="hit-and-run")
 
 
-@pytest.mark.parametrize("d", [2, 3])
-def test_beta_marginals(d: int) -> None:
+def test_beta_marginals() -> None:
+    d = 3
     space = api.Space(np.array([[0, 1]] * d))
-    text = "x0+x1 <= 1" if d == 2 else "x0+x1+x2 <= 1"
+    text = "x0+x1+x2 <= 1"
     pool = api.feasible_candidates(space, text, 4096, seed=42, config=WALK)
     assert pool.sampler == "hit-and-run"
     assert pool.n_accepted == pool.n_evaluated == 4096

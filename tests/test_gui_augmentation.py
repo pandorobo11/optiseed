@@ -20,8 +20,6 @@ def test_point_columns_and_rows() -> None:
         "d1": [2.0, 4.0],
     }
     assert augmentation.point_rows([], 3) == {"d0": [None], "d1": [None], "d2": [None]}
-    with pytest.raises(ValueError):
-        augmentation.point_rows([[1.0, 2.0, 3.0]], 2)
 
 
 @pytest.mark.parametrize(

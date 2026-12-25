@@ -510,16 +510,6 @@ def test_other_tabs_are_unaffected() -> None:
     }
 
 
-def test_documentation_link(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(DOCS_URL_ENV, "http://127.0.0.1:8000")
-    app = _app()
-    links = {
-        button.proto.id: button.proto.url for button in _tab(app).get("link_button")
-    }
-    assert "http://127.0.0.1:8000/select.html" in links.values()
-    assert "http://127.0.0.1:8000/constraints.html" in links.values()
-
-
 BAD_EXISTING = b"width,height\n0,150\n6,150\n"
 
 

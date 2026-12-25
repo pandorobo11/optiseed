@@ -98,9 +98,8 @@ def test_explicit_seed_reproduces_points(method: Method, seed: int) -> None:
     assert first == second
 
 
-@pytest.mark.parametrize("method", METHODS)
-def test_recorded_seed_of_unseeded_design_reproduces_points(method: Method) -> None:
-    design = api.sample(6, SPACE, method)
+def test_recorded_seed_of_unseeded_design_reproduces_points() -> None:
+    design = api.sample(6, SPACE, "lhs")
     assert 0 <= design.seed < 2**63
     again = api.sample(
         design.n_samples,

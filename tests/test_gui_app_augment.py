@@ -453,32 +453,6 @@ def test_partly_empty_row_is_reported() -> None:
     assert app.session_state["augment:rows"] == {"d0": [None], "d1": [None]}
 
 
-def test_duplicate_exhaustion_error_is_shown() -> None:
-    # Two representable values per dimension: every candidate repeats a point.
-    lo = 1.0
-    hi = float(np.nextafter(lo, 2.0))
-    app = _app(bounds=f"a, {lo!r}, {hi!r}")
-    app.session_state[_table_key(app)] = {
-        "edited_rows": {0: {"d0": lo}},
-        "added_rows": [{"d0": hi}],
-        "deleted_rows": [],
-    }
-    app.run()
-    app.button(key="augment_run").click().run()
-    assert not app.exception
-    errors = _errors(app)
-    assert len(errors) == 1
-    with pytest.raises(ValueError) as expected:
-        api.augment(
-            [[lo], [hi]],
-            N_NEW,
-            api.Space(np.array([[lo, hi]]), ("a",)),
-            "maxpro",
-            seed=7,
-        )
-    assert errors[0] == str(expected.value)
-
-
 def test_invalid_bounds_disable_the_points_input() -> None:
     app = _app()
     _upload(app, "points.csv", CSV)

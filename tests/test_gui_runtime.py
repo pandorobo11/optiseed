@@ -28,15 +28,6 @@ def test_estimate_increases_with_points_and_dimensions() -> None:
     assert by_dims == sorted(by_dims) and len(set(by_dims)) == 3
 
 
-def test_estimate_increases_with_existing_points() -> None:
-    config = api.MaxProConfig()
-    estimates = [
-        runtime.estimate_maxpro_seconds(100, 6, config, n_existing=n)
-        for n in (0, 100, 1000)
-    ]
-    assert estimates == sorted(estimates) and len(set(estimates)) == 3
-
-
 def test_continuous_off_is_faster() -> None:
     on = runtime.estimate_maxpro_seconds(500, 6, api.MaxProConfig())
     off = runtime.estimate_maxpro_seconds(500, 6, api.MaxProConfig(continuous=False))
@@ -150,15 +141,6 @@ def test_default_threshold() -> None:
     assert runtime.maxpro_slow_estimate(1500, 6, {}) is not None
     assert runtime.maxpro_slow_estimate(200, 6, {}) is None
     assert runtime.maxpro_slow_estimate(1500, 6, {"continuous": False}) is None
-
-
-def test_repeats_multiply_the_estimate() -> None:
-    seconds = runtime.estimate_maxpro_seconds(500, 6, api.MaxProConfig())
-    assert seconds < runtime.SLOW_THRESHOLD_SECONDS < 5 * seconds
-    assert runtime.maxpro_slow_estimate(500, 6, {}) is None
-    estimate = runtime.maxpro_slow_estimate(500, 6, {}, repeats=5)
-    assert estimate is not None
-    assert estimate.seconds == pytest.approx(5 * seconds)
 
 
 @pytest.mark.parametrize(

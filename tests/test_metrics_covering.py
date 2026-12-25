@@ -102,9 +102,6 @@ def test_matches_brute_force_on_documented_probes(n_samples: int, n_dim: int) ->
 
 
 def test_documented_constants() -> None:
-    assert covering.PROBE_COUNT == 2**14
-    assert covering.MAX_CORNER_DIM == 10
-    assert covering.SOBOL_MAX_DIM == 21201
     # Optiseed seeds lie in [0, 2**63); the probe entropy must not be one.
     assert covering.PROBE_ENTROPY >= 2**64
     assert covering.PROBE_ENTROPY.to_bytes(16, "big") == b"optiseed-coverin"

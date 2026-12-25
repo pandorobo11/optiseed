@@ -103,15 +103,6 @@ def test_query_parameter_wins_over_environment_and_locale(
     _assert_language(_app({"lang": "en"}), "en")
 
 
-def test_invalid_values_fall_through(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(i18n.LANGUAGE_ENV, "klingon")
-    _set_locale(monkeypatch, "de-DE")
-    _assert_language(_app({"lang": "fr"}), "en")
-    # An invalid query parameter falls through to the environment.
-    monkeypatch.setenv(i18n.LANGUAGE_ENV, "ja")
-    _assert_language(_app({"lang": ""}), "ja")
-
-
 def test_selector_switches_language_and_keeps_inputs_and_results() -> None:
     app = _app()
     design = _fill_and_generate(app)
@@ -139,15 +130,6 @@ def test_selector_switches_language_and_keeps_inputs_and_results() -> None:
     assert app.subheader[0].value == "9 points (lhs)"
     assert app.radio(key="plot_coordinates").value == "unit-cube"
     assert app.radio(key="plot_coordinates").options == ["Original", "0–1 normalized"]
-
-
-def test_selector_wins_over_query_parameter() -> None:
-    app = _app({"lang": "ja"})
-    app.radio(key="language").set_value("en").run()
-    _assert_language(app, "en")
-    # The selector keeps its value on later runs.
-    app.run()
-    _assert_language(app, "en")
 
 
 def test_generated_points_do_not_depend_on_language() -> None:

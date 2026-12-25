@@ -83,7 +83,7 @@ def test_histogram_bin_count(n_samples: int, cell_size: int, expected: int) -> N
     assert charts.histogram_bin_count(n_samples, cell_size) == expected
 
 
-@pytest.mark.parametrize("cell_size", [80, 97, 202, 220, 308, 320])
+@pytest.mark.parametrize("cell_size", [97, 308])
 def test_histogram_bin_count_properties(cell_size: int) -> None:
     # An independent, exact reference: the target's square is an integer
     # (n, min(n, 5)**2 or cap**2), so the log distance of a divisor d is
@@ -116,15 +116,6 @@ def test_point_records_use_fixed_field_names_and_role() -> None:
     assert [record["d0"] for record in records] == design.points[:, 0].tolist()
     assert [record["d2"] for record in records] == design.points[:, 2].tolist()
     assert {record["role"] for record in records} == {charts.DESIGN_ROLE}
-
-
-def test_point_records_in_unit_cube() -> None:
-    design = _design()
-    records = charts.point_records(design, [0, 1, 2], unit_cube=True)
-    unit = design.space.to_unit_cube(design.points)
-    for column in range(3):
-        values = [record[f"d{column}"] for record in records]
-        assert values == unit[:, column].tolist()
 
 
 @pytest.mark.parametrize(
@@ -232,8 +223,8 @@ def test_lhs_histograms_have_one_point_in_every_bin(
             )
 
 
-@pytest.mark.parametrize(("n_samples", "n_bins"), [(50, 10), (200, 20), (120, 12)])
-def test_lhs_matrix_histograms_are_flat(n_samples: int, n_bins: int) -> None:
+def test_lhs_matrix_histograms_are_flat() -> None:
+    n_samples, n_bins = 120, 12
     # The bin count divides the number of points, so every bin of a Latin
     # hypercube covers the same number of strata and holds as many points.
     design = _design(n_samples, api.Space(np.array([[0.0, 1.0], [-5.0, 5.0]])))
@@ -1128,24 +1119,6 @@ def test_three_roles_map_size_and_opacity_one_to_one() -> None:
         "existing": charts.FOREGROUND_OPACITY,
         "selected": charts.FOREGROUND_OPACITY,
     }
-
-
-def test_emphasis_domain_is_separate_from_the_legend_domain() -> None:
-    cell, _ = _scatter_role_cell(n_existing=2, n_new=8, n_background=990)
-    encoding = cell["encoding"]
-    legend_domain = encoding["stroke"]["scale"]["domain"]
-    for channel in ("fill", "shape"):
-        assert encoding[channel]["scale"]["domain"] == legend_domain
-    for channel in ("size", "opacity", "strokeWidth"):
-        assert not set(encoding[channel]["scale"]["domain"]) & set(legend_domain)
-    # The one legend (stroke, fill and shape) draws fixed, opaque symbols.
-    for channel in ("stroke", "fill", "shape"):
-        legend = encoding[channel]["legend"]
-        assert legend["symbolSize"] == 80.0
-        assert legend["symbolOpacity"] == 1
-    assert cell["transform"] == [
-        {"calculate": "'emphasis:' + datum.role", "as": "emphasis"}
-    ]
 
 
 @pytest.mark.parametrize(

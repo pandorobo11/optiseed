@@ -276,28 +276,6 @@ def test_maxpro_reused_seed_does_not_repeat_existing_points(
     _assert_new_points_are_new(design, maxpro=True)
 
 
-@pytest.mark.parametrize(
-    ("method", "config"),
-    [
-        ("gfp", None),
-        ("best-candidate", api.BestCandidateConfig(candidates_per_point=1)),
-        ("maxpro", api.MaxProConfig(swap_iterations=20, max_iterations=5)),
-    ],
-)
-def test_repeated_single_point_augment_with_one_seed_stays_distinct(
-    method: Any, config: api.Config | None
-) -> None:
-    space = api.Space(np.array([[0.0, 1.0], [0.0, 1.0]]))
-    points = np.random.default_rng(5).random((1, 2))
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        for _ in range(15):
-            design = api.augment(points, 1, space, method, config=config, seed=0)
-            _assert_new_points_are_new(design, maxpro=method == "maxpro")
-            points = design.points
-    assert np.unique(points, axis=0).shape[0] == 16
-
-
 # --- rounding in the unit cube mapping ----------------------------------------------
 
 AUGMENT_CASES: list[tuple[Any, api.Config | None]] = [

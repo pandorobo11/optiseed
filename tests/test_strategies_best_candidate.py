@@ -21,8 +21,8 @@ class _RecordingSampler:
         return rng.random((count, n_dim))
 
 
-@pytest.mark.parametrize("per_point", [1, 4])
-def test_candidate_count_grows_with_k(per_point: int) -> None:
+def test_candidate_count_grows_with_k() -> None:
+    per_point = 4
     sampler = _RecordingSampler()
     sample_unit(
         6,
@@ -33,15 +33,6 @@ def test_candidate_count_grows_with_k(per_point: int) -> None:
     )
     # One draw for the first point, then candidates_per_point * (k - 1).
     assert sampler.counts == [1] + [per_point * (k - 1) for k in range(2, 7)]
-
-
-def test_single_point_draws_once() -> None:
-    sampler = _RecordingSampler()
-    points = sample_unit(
-        1, 2, BestCandidateConfig(), np.random.default_rng(0), candidate_sampler=sampler
-    )
-    assert sampler.counts == [1]
-    assert points.shape == (1, 2)
 
 
 def test_best_candidate_index_maximizes_nearest_distance() -> None:

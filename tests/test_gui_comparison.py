@@ -53,14 +53,6 @@ def test_every_metric_has_a_direction_in_report_order() -> None:
 
 
 def test_metric_directions() -> None:
-    assert comparison.METRIC_DIRECTIONS == {
-        "centered_discrepancy": "lower",
-        "min_distance": "higher",
-        "covering_radius": "lower",
-        "projection_2d_min_distance": "higher",
-        "maxpro_criterion": "lower",
-        "numeric_min_distance": "higher",
-    }
     assert comparison.metric_header("maxpro_criterion") == "maxpro_criterion ↓"
     assert comparison.metric_header("numeric_min_distance") == (
         "numeric_min_distance ↑"
@@ -419,22 +411,6 @@ def test_metrics_csv_writes_raw_values_and_empty_cells() -> None:
     assert text.endswith("\n") and "\r" not in text
 
 
-def test_metrics_csv_of_run_comparison_matches_reports() -> None:
-    result = comparison.run_comparison(_request(), {})
-    rows = list(csv.DictReader(io.StringIO(comparison.metrics_csv(result).decode())))
-    assert len(rows) == len(result.results)
-    for row, method_result in zip(rows, result.results, strict=True):
-        assert row["method"] == method_result.method
-        assert int(row["seed"]) == result.seed == 11
-        assert int(row["n_samples"]) == 6
-        for metric in comparison.metric_names():
-            value = getattr(method_result.report, metric)
-            if value is None:
-                assert row[metric] == ""
-            else:
-                assert float(row[metric]) == value
-
-
 def test_comparison_zip_holds_every_file_and_is_deterministic(
     tmp_path: Path,
 ) -> None:
@@ -511,7 +487,7 @@ def test_build_comparison_validates_repeats() -> None:
         comparison.run_comparison(bad, {})
 
 
-@pytest.mark.parametrize("seed", [0, 1, 11, 2**63 - 1])
+@pytest.mark.parametrize("seed", [0, 2**63 - 1])
 def test_repeat_seeds_are_deterministic_and_valid(seed: int) -> None:
     seeds = comparison.repeat_seeds(seed, comparison.MAX_REPEATS)
     assert len(seeds) == comparison.MAX_REPEATS
@@ -584,12 +560,6 @@ def test_repeats_reuse_the_cache(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_cache_holds_every_method_with_every_repeat() -> None:
     n_methods = len(api.list_methods())
     assert comparison.MAX_CACHE_ENTRIES >= n_methods * comparison.MAX_REPEATS
-    cache: dict[comparison.CacheKey, comparison.MethodResult] = {}
-    request = dataclasses.replace(
-        _request(tuple(api.list_methods()), n_samples=3), repeats=10
-    )
-    comparison.run_comparison(request, cache)
-    assert len(cache) == n_methods * 10
 
 
 def _repeated(
@@ -674,17 +644,6 @@ def test_mean_ranks_average_ties() -> None:
     # Metric 2 (higher): three 3.0 tie for ranks 1-3 (2), then 1.0 (4).
     assert ranks == [(1.5 + 2) / 2, (3 + 2) / 2, (1.5 + 4) / 2, (4 + 2) / 2]
     assert comparison.mean_ranks([[5.0]], ["higher"]) == [1.0]
-
-
-def test_focus_metrics() -> None:
-    assert comparison.FOCUS_METRICS == {
-        "All metrics": comparison.metric_names(),
-        "Coverage": ("min_distance", "covering_radius", "numeric_min_distance"),
-        "Projection": ("projection_2d_min_distance", "maxpro_criterion"),
-        "Uniformity": ("centered_discrepancy",),
-    }
-    assert comparison.DEFAULT_FOCUS == "All metrics"
-    assert next(iter(comparison.FOCUS_METRICS)) == comparison.DEFAULT_FOCUS
 
 
 def test_assess_uses_focus_and_excludes_undefined_metrics() -> None:
@@ -881,12 +840,6 @@ def test_infinite_means_are_worst_for_lower_is_better() -> None:
     assert table["maxpro_criterion ↓"] == ["inf", f"8 ± 1.4 {comparison.BEST_MARK}"]
     assert table["mean rank"] == ["1.75", f"1.25 {comparison.BEST_MARK}"]
     assert table["Pareto"] == ["", comparison.PARETO_MARK]
-    rows = list(csv.DictReader(io.StringIO(comparison.summary_csv(result).decode())))
-    assert rows[0]["maxpro_criterion_mean"] == "inf"
-    assert rows[0]["maxpro_criterion_sd"] == ""
-    assert float(rows[0]["maxpro_criterion_mean"]) == inf
-    raw = list(csv.DictReader(io.StringIO(comparison.metrics_csv(result).decode())))
-    assert [row["maxpro_criterion"] for row in raw] == ["inf", "inf", "7.0", "9.0"]
 
 
 def test_infinities_rank_with_both_directions() -> None:

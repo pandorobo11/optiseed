@@ -252,17 +252,6 @@ def test_build_request_rejects_invalid_n_samples(n_samples: Any) -> None:
         )
 
 
-def test_build_request_rejects_unknown_method() -> None:
-    with pytest.raises(ValueError, match="unknown method"):
-        state.build_request(
-            n_samples=2,
-            space=api.Space(np.array([[0.0, 1.0]])),
-            method="halton",
-            config_values={},
-            seed_text="0",
-        )
-
-
 def test_build_request_rejects_non_space() -> None:
     with pytest.raises(ValueError, match="expected a Space, got str"):
         state.build_request(

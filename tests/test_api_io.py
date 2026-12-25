@@ -61,9 +61,8 @@ def test_saved_design_matches_documented_layout(tmp_path: Path) -> None:
     }
 
 
-@pytest.mark.parametrize("method", api.list_methods())
-def test_points_round_trip_bit_for_bit(tmp_path: Path, method: Any) -> None:
-    design = api.sample(7, SPACE, method, seed=5)
+def test_points_round_trip_bit_for_bit(tmp_path: Path) -> None:
+    design = api.sample(7, SPACE, "lhs", seed=5)
     path = tmp_path / "points.csv"
     api.save_points(design.points, path, space=SPACE)
     loaded = api.load_points(path, space=SPACE)

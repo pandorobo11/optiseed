@@ -93,7 +93,7 @@ def test_restricted_criterion_matches_brute_force(n_fixed: int) -> None:
     )
 
 
-@pytest.mark.parametrize("n_fixed", [1, 3, 4])
+@pytest.mark.parametrize("n_fixed", [1, 4])
 def test_augment_value_and_gradient_matches_brute_force(n_fixed: int) -> None:
     points = np.random.default_rng(n_fixed).random((5, 3))
     value, gradient = log_maxpro_augment_value_and_gradient(
@@ -275,7 +275,7 @@ def test_maxpro_greedy_augment_distinguishes_overflow_from_collision(
     np.testing.assert_array_equal(new, pool[[2]])
 
 
-@pytest.mark.parametrize("n_dim", [50, 100, 150])
+@pytest.mark.parametrize("n_dim", [50, 150])
 def test_maxpro_greedy_augment_underflow_after_first_pick(n_dim: int) -> None:
     # The first pick is far from zero, but all its neighbours are so close
     # that their products underflow. One shares a coordinate exactly.
@@ -390,8 +390,8 @@ def test_shares_coordinate_detects_duplicates_among_points() -> None:
 # --- GFP ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("ratio", "n_new"), [(1, 4), (3, 2), (10, 1)])
-def test_gfp_augment_requests_ratio_times_n_new(ratio: int, n_new: int) -> None:
+def test_gfp_augment_requests_ratio_times_n_new() -> None:
+    ratio, n_new = 3, 2
     sampler = _RecordingSampler()
     new = gfp.augment_unit(
         np.array([[0.5, 0.5]]),

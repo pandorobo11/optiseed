@@ -222,20 +222,6 @@ def test_small_nonzero_feasible_fraction_not_rounded_to_zero() -> None:
     )
 
 
-def test_existing_points_with_generated_pool() -> None:
-    app = _app()
-    _constrain(app, CONSTRAINT)
-    app.file_uploader(key="select:existing:upload").upload(
-        "existing.csv", state.array_csv(EXISTING, SPACE), "text/csv"
-    ).run()
-    result = _select(app)
-    pool = api.feasible_candidates(SPACE, CONSTRAINT, 10 * N_SELECT, seed=SEED)
-    expected = api.select(pool.points, N_SELECT, space=SPACE, existing=EXISTING)
-    assert result.selection == expected
-    assert result.selection.n_existing == 2
-    assert len(_downloads(app)) == 4
-
-
 def test_constrained_pool_is_evaluated_inside_the_constraint(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

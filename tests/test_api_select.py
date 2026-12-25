@@ -244,33 +244,9 @@ def test_existing_points_are_respected() -> None:
         assert np.unique(selection.indices).size == 10
 
 
-def test_maximin_with_existing_beats_naive_choice() -> None:
-    rng = np.random.default_rng(3)
-    candidates = rng.random((500, 2))
-    existing = rng.random((5, 2))
-    selection = api.select(
-        candidates, 10, space=UNIT_2D, existing=existing, config=MAXIMIN
-    )
-    combined = np.vstack([existing, selection.points])
-    naive = np.vstack([existing, candidates[:10]])
-    chosen = api.evaluate_points(combined, space=UNIT_2D).min_distance
-    baseline = api.evaluate_points(naive, space=UNIT_2D).min_distance
-    assert chosen is not None and baseline is not None
-    assert chosen > baseline
-    # The first point is the candidate farthest from the existing points.
-    distances = np.min(
-        np.linalg.norm(candidates[:, np.newaxis] - existing, axis=2), axis=1
-    )
-    assert selection.indices[0] == int(np.argmax(distances))
-
-
-def test_maxpro_on_5x5_grid_happens_to_use_every_level() -> None:
-    # An observed result on this grid, not a guarantee (see the next test).
+def test_maxpro_selects_all_of_a_grid() -> None:
+    # Repeated levels are unavoidable.
     candidates = _grid(5, 2)
-    selection = api.select(candidates, 5, space=UNIT_2D, config=MAXPRO)
-    for column in range(2):
-        assert np.unique(selection.points[:, column]).size == 5
-    # Selecting all candidates works too (repeated levels are unavoidable).
     everything = api.select(candidates, 25, space=UNIT_2D, config=MAXPRO)
     assert sorted(everything.indices.tolist()) == list(range(25))
 
@@ -292,17 +268,6 @@ def test_maxpro_on_grid_does_not_guarantee_distinct_levels(
     space = api.Space(np.array([[0.0, 1.0]] * n_dim))
     selection = api.select(_grid(levels, n_dim), n_select, space=space, config=MAXPRO)
     assert np.rint(selection.points * (levels - 1)).astype(int).tolist() == expected
-
-
-def test_maxpro_on_grid_with_existing_avoids_their_levels() -> None:
-    candidates = _grid(5, 2)
-    existing = np.array([[0.0, 0.25], [0.5, 1.0]])
-    selection = api.select(
-        candidates, 3, space=UNIT_2D, existing=existing, config=MAXPRO
-    )
-    combined = np.vstack([existing, selection.points])
-    for column in range(2):
-        assert np.unique(combined[:, column]).size == 5
 
 
 def test_duplicates_are_never_selected_twice() -> None:

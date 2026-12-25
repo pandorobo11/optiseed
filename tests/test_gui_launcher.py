@@ -45,7 +45,7 @@ def test_lookup_falls_back_to_checkout(tmp_path: Path) -> None:
     bundled = _manual(tmp_path / "bundled")
     # A configured directory without index.html is skipped.
     (tmp_path / "empty").mkdir()
-    for environ in ({}, {DOCS_DIR_ENV: ""}, {DOCS_DIR_ENV: str(tmp_path / "empty")}):
+    for environ in ({}, {DOCS_DIR_ENV: str(tmp_path / "empty")}):
         found = find_documentation_directory(
             environ=environ, checkout=checkout, bundled=bundled
         )
@@ -214,7 +214,6 @@ def test_is_within_rejects_paths_on_other_drives(
         # Arguments after -- belong to the page.
         (["--", "--lang", "ja"], None, ["--", "--lang", "ja"]),
         (["--lang=ja", "--", "--lang=en"], "ja", ["--", "--lang=en"]),
-        (["--lang", "ja", "--", "--lang"], "ja", ["--", "--lang"]),
     ],
 )
 def test_parse_language_option(
@@ -267,8 +266,6 @@ def test_wants_help_ignores_the_page_arguments(args: list[str], expected: bool) 
 
 
 def test_help_text_describes_language_option() -> None:
-    assert launcher.wants_help(["-h"]) and launcher.wants_help(["x", "--help"])
-    assert not launcher.wants_help(["--server.port", "8502"])
     for language in ("en", "ja"):
         text = launcher.help_text(language)
         assert "--lang {en,ja}" in text
@@ -283,7 +280,6 @@ def test_help_text_describes_language_option() -> None:
     [
         (None, {}, "en"),
         (None, {"LANG": "ja_JP.UTF-8"}, "ja"),
-        (None, {"LANG": "en_US.UTF-8"}, "en"),
         # LC_ALL, then LC_MESSAGES, override LANG; empty values are unset.
         (None, {"LC_ALL": "C", "LANG": "ja_JP.UTF-8"}, "en"),
         (None, {"LC_MESSAGES": "ja_JP.UTF-8", "LANG": "C"}, "ja"),

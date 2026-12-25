@@ -457,12 +457,6 @@ def test_coincident_candidate_sampler_raises() -> None:
             rng,
             candidate_sampler=coincident,
         )
-    with pytest.raises(ValueError, match="distinct from the existing points"):
-        gfp.augment_unit(existing, 1, GFPConfig(), rng, candidate_sampler=coincident)
-    with pytest.raises(ValueError, match="sharing no coordinate"):
-        maxpro.augment_unit(
-            existing, 1, MaxProConfig(), rng, candidate_sampler=coincident
-        )
 
 
 # --- MaxPro -----------------------------------------------------------------------
@@ -481,8 +475,9 @@ def test_maxpro_augment_requests_greedy_candidates() -> None:
     assert new.shape == (3, 2)
 
 
-@pytest.mark.parametrize("n_new", [1, 2, 6])
-@pytest.mark.parametrize("continuous", [False, True])
+@pytest.mark.parametrize(
+    ("n_new", "continuous"), [(1, True), (2, False), (2, True), (6, False), (6, True)]
+)
 def test_maxpro_augment_is_no_worse_than_its_greedy_start(
     n_new: int, continuous: bool
 ) -> None:

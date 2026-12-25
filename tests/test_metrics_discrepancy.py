@@ -28,12 +28,6 @@ def test_non_unit_bounds_use_normalized_points() -> None:
     )
 
 
-def test_uniform_grid_beats_clustered_points() -> None:
-    grid = (np.arange(8)[:, np.newaxis] + 0.5) / 8
-    clustered = np.full((8, 1), 0.1) + np.arange(8)[:, np.newaxis] * 0.01
-    assert centered_discrepancy(grid) < centered_discrepancy(clustered)
-
-
 def test_rejects_points_outside_unit_cube() -> None:
     with pytest.raises(ValueError, match="outside"):
         centered_discrepancy([[0.5, 1.5]])

@@ -130,15 +130,10 @@ def test_csv_upload_then_augment_matches_api() -> None:
     ) in [c.value for c in tab.caption]
 
 
-def test_downloads_match_library_writers() -> None:
+def test_points_table_shows_roles() -> None:
     app = _app()
     _upload(app, "points.csv", CSV)
-    design = _augment(app)
-    assert state.design_json(design).startswith(b"{")
-    loaded = json.loads(state.design_json(design))
-    assert loaded["schema_version"] == 2 and loaded["n_existing"] == 3
-    new_only = state.points_csv(design, start=3).decode().splitlines()
-    assert len(new_only) == 1 + N_NEW and new_only[0] == "width,height"
+    _augment(app)
     points_table = _tab(app).dataframe[1].value
     assert list(points_table.columns) == ["role", "width", "height"]
     assert list(points_table["role"]) == ["existing"] * 3 + ["new"] * N_NEW

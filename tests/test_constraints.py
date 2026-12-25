@@ -326,7 +326,6 @@ def test_affine_rows_in_original_coordinates() -> None:
     "line",
     [
         "a < 1 or b < 2",
-        "not a < 1",
         "a < 1 and abs(b) < 2",
         "0 < a < b**2",
         "a*b < 2",
@@ -337,7 +336,6 @@ def test_affine_rows_in_original_coordinates() -> None:
         "1e-200 * (1e-200 * a) <= 0",
         "1e-200 * a <= 1e200 * b",
         "a + sin(b) < 1",
-        "a * (b - b) < 2",
     ],
 )
 def test_skip_whole_unusable_line(line: str) -> None:

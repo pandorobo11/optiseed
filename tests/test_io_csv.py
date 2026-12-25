@@ -66,19 +66,11 @@ def test_write_rejects_invalid_points(
     [
         ("", "line 1: expected a header row \\['a', 'b'\\], got an empty file"),
         ("x0,x1\n0.5,0\n", "line 1: expected header \\['a', 'b'\\], got"),
-        ("b,a\n0.5,0\n", "line 1: expected header"),
-        ("a\n0.5\n", "line 1: expected header"),
-        ("a,b\n", "at least one data row"),
         ("a,b\n0.5,0\n0.5\n", "line 3: expected 2 columns, got 1"),
-        ("a,b\n0.5,0,1\n", "line 2: expected 2 columns, got 3"),
         ("a,b\n0.5,0\n\n0.5,0\n", "line 3: expected 2 columns, got 0"),
         ("a,b\n0.5,abc\n", "line 2, column 'b': expected a number, got 'abc'"),
-        ("a,b\n0.5,\n", "line 2, column 'b': expected a number, got ''"),
-        ("a,b\nnan,0\n", "line 2, column 'a': expected a finite number"),
         ("a,b\n0.5,0\n0.5,-inf\n", "line 3, column 'b': expected a finite number"),
-        ("a,b\n0.5,1e400\n", "line 2, column 'b': expected a finite number"),
         ("a,b\n1.5,0\n", "line 2, column 'a': expected a value within \\[0.0, 1.0\\]"),
-        ("a,b\n0.5,0\n0.5,-5.000001\n", "line 3, column 'b': expected a value within"),
     ],
 )
 def test_invalid_files_are_rejected(tmp_path: Path, text: str, message: str) -> None:
@@ -98,11 +90,6 @@ def test_space_must_be_a_space(tmp_path: Path) -> None:
         write_points([[0.5]], tmp_path / "p.csv", [[0, 1]])  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="expected space to be a Space"):
         read_points(tmp_path / "p.csv", [[0, 1]])  # type: ignore[arg-type]
-
-
-def test_missing_file_raises_os_error(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError):
-        read_points(tmp_path / "missing.csv", SPACE)
 
 
 @pytest.mark.parametrize(

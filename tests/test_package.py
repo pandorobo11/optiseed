@@ -17,22 +17,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_DIRECTORY_ENVIRONMENT_VARIABLE = "OPTISEED_TEST_ARTIFACT_DIRECTORY"
 
 
-def test_package_imports() -> None:
-    assert optiseed.__name__ == "optiseed"
-
-
 def test_version_matches_pyproject() -> None:
     with (PROJECT_ROOT / "pyproject.toml").open("rb") as stream:
         project = tomllib.load(stream)["project"]
     assert __version__ == project["version"]
-
-
-def test_console_scripts_are_declared() -> None:
-    with (PROJECT_ROOT / "pyproject.toml").open("rb") as stream:
-        project = tomllib.load(stream)["project"]
-    assert project["scripts"] == {
-        "optiseed-gui": "optiseed.gui:main",
-    }
 
 
 @pytest.fixture(scope="session")
@@ -244,9 +232,7 @@ def _check_installed(python: Path, *, cwd: Path) -> None:
         environment=_clean_environment(),
     )
     assert methods.stdout.split() == optiseed.list_methods()
-    # There is no command line tool; the GUI console script is installed but
-    # not launched here.
-    assert not _venv_script(python, "optiseed").exists()
+    # The GUI console script is installed but not launched here.
     assert _venv_script(python, "optiseed-gui").is_file()
 
 

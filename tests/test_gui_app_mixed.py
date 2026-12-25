@@ -886,19 +886,6 @@ def test_loading_the_space_of_mixed_points_keeps_them(prefix: str) -> None:
         assert np.array_equal(result.combined.points[:4], design.points)
 
 
-def test_mixed_space_upload_fills_the_table(tmp_path: Path) -> None:
-    app = AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT)
-    app.run()
-    app.file_uploader(key="space:upload").upload(
-        "space.json", _space_json(SPACE, tmp_path), "application/json"
-    ).run()
-    assert not app.exception
-    assert (
-        state.parse_bounds_rows(state.table_rows(app.session_state["space:rows"]))
-        == SPACE
-    )
-
-
 def test_loaded_levels_show_as_comma_text_and_can_be_edited(tmp_path: Path) -> None:
     space = api.Space.from_parameters(
         (

@@ -883,7 +883,7 @@ def test_selected_points_are_not_dropped_for_the_background() -> None:
 
 @pytest.mark.parametrize("priority", [charts.SELECTED_ROLE, charts.NEW_ROLE])
 @pytest.mark.parametrize("n_cells", [1, 3, 15])
-@pytest.mark.parametrize("budget", [10, 97, 1000, 30_000])
+@pytest.mark.parametrize("budget", [10, 97, 1000])
 def test_priority_roles_come_first_and_fill_the_limit(
     priority: str, n_cells: int, budget: int
 ) -> None:

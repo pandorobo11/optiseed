@@ -921,27 +921,27 @@ def test_close_values_tie_transitively_without_cyclic_dominance() -> None:
     assert comparison.mean_ranks([[1.0], [1 + e], [1.1]], ["lower"]) == [1.5, 1.5, 3.0]
 
 
-@pytest.mark.parametrize("seed", range(200))
-def test_pareto_front_is_never_empty_and_dominates_the_rest(seed: int) -> None:
-    rng = np.random.default_rng(seed)
-    n_methods = int(rng.integers(1, 7))
-    n_metrics = int(rng.integers(1, 5))
-    # Few distinct levels with tiny perturbations, so near-ties are common.
-    levels = rng.integers(0, 3, size=(n_methods, n_metrics)).astype(float)
-    noise = rng.integers(-2, 3, size=(n_methods, n_metrics)) * 0.6e-12
-    values = (1.0 + levels) * (1.0 + noise)
-    if seed % 10 == 0:
-        values[0, 0] = math.inf
-    directions: list[Any] = list(rng.choice(["lower", "higher"], size=n_metrics))
-    rows = values.tolist()
-    front = comparison.pareto_front(rows, directions)
-    ranks = comparison.mean_ranks(rows, directions)
-    assert front
-    # A dominating method has a lower mean rank, so the best mean ranks are
-    # on the front.
-    assert {i for i, rank in enumerate(ranks) if rank == min(ranks)} <= front
-    for index in set(range(n_methods)) - front:
-        assert any(ranks[other] < ranks[index] for other in front)
+def test_pareto_front_is_never_empty_and_dominates_the_rest() -> None:
+    for seed in range(200):
+        rng = np.random.default_rng(seed)
+        n_methods = int(rng.integers(1, 7))
+        n_metrics = int(rng.integers(1, 5))
+        # Few distinct levels with tiny perturbations, so near-ties are common.
+        levels = rng.integers(0, 3, size=(n_methods, n_metrics)).astype(float)
+        noise = rng.integers(-2, 3, size=(n_methods, n_metrics)) * 0.6e-12
+        values = (1.0 + levels) * (1.0 + noise)
+        if seed % 10 == 0:
+            values[0, 0] = math.inf
+        directions: list[Any] = list(rng.choice(["lower", "higher"], size=n_metrics))
+        rows = values.tolist()
+        front = comparison.pareto_front(rows, directions)
+        ranks = comparison.mean_ranks(rows, directions)
+        assert front
+        # A dominating method has a lower mean rank, so the best mean ranks are
+        # on the front.
+        assert {i for i, rank in enumerate(ranks) if rank == min(ranks)} <= front
+        for index in set(range(n_methods)) - front:
+            assert any(ranks[other] < ranks[index] for other in front)
 
 
 def test_comparison_files_reuse_fixed_files(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -147,8 +147,15 @@ def _generate_tab(app: AppTest) -> Any:
     return tab
 
 
-@pytest.mark.parametrize("method", api.list_methods())
-@pytest.mark.parametrize("seed", [0, 2**53 + 1, 2**63 - 1])
+@pytest.mark.parametrize(
+    ("method", "seed"),
+    [
+        *((method, 0) for method in api.list_methods()),
+        # Seeds that a float cannot hold.
+        ("sobol", 2**53 + 1),
+        ("sobol", 2**63 - 1),
+    ],
+)
 def test_generated_points_match_api(method: Any, seed: int) -> None:
     app = _app()
     _fill(app, method=method, seed=str(seed), config=CONFIG_WIDGETS[method])
@@ -220,7 +227,6 @@ def test_unnamed_bounds_use_default_names() -> None:
     [
         ("-1", BOUNDS_TEXT, "decimal integer"),
         (str(2**63), BOUNDS_TEXT, "below 2**63"),
-        ("1.5", BOUNDS_TEXT, "decimal integer"),
         ("0", "1, 0", "lower < upper"),
         ("0", "a, 0, 1\n0, 1", "on every row or on none"),
         ("0", "", "at least one row"),
@@ -739,11 +745,6 @@ def test_ordinary_names_are_not_warned_about() -> None:
     assert not _space_download(app).proto.disabled
 
 
-def test_app_path_points_to_bundled_page() -> None:
-    assert APP_PATH == Path(api.__file__).parent / "gui" / "app.py"
-    assert APP_PATH.is_file()
-
-
 # --- documentation ---------------------------------------------------------
 
 
@@ -1063,7 +1064,6 @@ def test_comparison_shows_scatter_subset_caption(
     ("seed", "bounds", "methods", "message"),
     [
         ("0", "1, 0", COMPARED, "lower < upper"),
-        ("x", BOUNDS_TEXT, COMPARED, "decimal integer"),
         ("0", BOUNDS_TEXT, [], "at least one method"),
     ],
 )

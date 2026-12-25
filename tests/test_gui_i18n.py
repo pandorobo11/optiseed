@@ -69,9 +69,9 @@ def test_catalogs_have_the_same_keys() -> None:
     assert set(i18n.CATALOGS) == set(i18n.LANGUAGES)
 
 
-@pytest.mark.parametrize("key", sorted(en.MESSAGES))
-def test_catalogs_have_the_same_placeholders(key: str) -> None:
-    assert _placeholders(ja.MESSAGES[key]) == _placeholders(en.MESSAGES[key])
+def test_catalogs_have_the_same_placeholders() -> None:
+    japanese = {key: _placeholders(text) for key, text in ja.MESSAGES.items()}
+    assert japanese == {key: _placeholders(text) for key, text in en.MESSAGES.items()}
 
 
 @pytest.mark.parametrize("language", i18n.LANGUAGES)
@@ -158,11 +158,6 @@ def test_parse_language(value: object, expected: str | None) -> None:
 )
 def test_resolve_language_priority(sources: dict[str, object], expected: str) -> None:
     assert i18n.resolve_language(**sources) == expected
-
-
-def test_language_names() -> None:
-    assert i18n.LANGUAGE_NAMES == {"en": "English", "ja": "日本語"}
-    assert i18n.LANGUAGES[0] == i18n.DEFAULT_LANGUAGE == "en"
 
 
 # The option ids of each widget with translated option labels, written out

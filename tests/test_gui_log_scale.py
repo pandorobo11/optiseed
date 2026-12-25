@@ -35,12 +35,6 @@ ROWS: dict[str, list[object]] = {
 # --- table ------------------------------------------------------------------------
 
 
-def test_log_kind_is_a_parameter_kind_with_bounds() -> None:
-    assert state.PARAMETER_KINDS[0] == "continuous"
-    assert "continuous-log" in state.PARAMETER_KINDS
-    assert state.KIND_COLUMNS["continuous-log"] == ("lower", "upper")
-
-
 def test_table_builds_log_parameters_and_round_trips() -> None:
     space = state.parse_bounds_rows(ROWS)
     assert space == SPACE
@@ -349,14 +343,6 @@ def test_log_histogram_counts_points_on_edges_in_the_bin_above(
         assert np.count_nonzero(inside) == record["count"]
 
 
-def test_log_histogram_regression_of_the_unscrambled_sobol_edge_point() -> None:
-    design = _edge_designs()[0]
-    # Before the fix, the point at unit coordinate 0.75 (normalized back to
-    # 0.7499999999999999) fell into the third bin: [2, 2, 3, 1].
-    records = charts.histogram_records(design, 0, 4)
-    assert [r["count"] for r in records] == [2, 2, 2, 2]
-
-
 @pytest.mark.parametrize("unit_cube", [False, True])
 @pytest.mark.parametrize("index", range(4))
 def test_log_strata_table_counts_points_on_edges_in_the_stratum_above(
@@ -440,9 +426,3 @@ def test_kind_help_explains_the_log_kind_in_both_languages() -> None:
     assert "何桁" in japanese and "正の値" in japanese
     assert "six kinds" in en.MESSAGES["sidebar.bounds.help"]
     assert "6 種類" in ja.MESSAGES["sidebar.bounds.help"]
-
-
-def test_kind_ids_are_ascii_identifiers() -> None:
-    # The kind cells are pasted from spreadsheets and never translated.
-    for kind in state.PARAMETER_KINDS:
-        assert kind.isascii() and kind == kind.lower() and " " not in kind

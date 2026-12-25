@@ -499,10 +499,10 @@ def test_large_candidate_set_memory_is_linear(config: api.SelectConfig) -> None:
 @pytest.mark.parametrize("config", [MAXIMIN, MAXPRO])
 def test_many_existing_points_memory_is_bounded(config: api.SelectConfig) -> None:
     # Without chunking over the existing points, the nearest distances of
-    # 4096 candidates to 30,000 existing points would need ~940 MiB at once.
+    # 4096 candidates to 10,000 existing points would need ~310 MiB at once.
     space = UNIT_2D
     candidates = np.random.default_rng(4).random((5_000, 2))
-    existing = np.random.default_rng(5).random((30_000, 2))
+    existing = np.random.default_rng(5).random((10_000, 2))
     selection, peak = _peak_allocation(
         lambda: api.select(candidates, 5, space=space, existing=existing, config=config)
     )

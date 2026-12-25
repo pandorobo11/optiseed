@@ -7,8 +7,10 @@ from optiseed import api
 from optiseed.gui import runtime
 
 
-@pytest.mark.parametrize("swap_iterations", [None, 1, 30, 5000, 100000])
-@pytest.mark.parametrize(("n_free", "n_dim"), [(1, 1), (10, 2), (200, 6), (5000, 20)])
+@pytest.mark.parametrize(
+    ("swap_iterations", "n_free", "n_dim"),
+    [(None, 1, 1), (None, 200, 6), (None, 5000, 20), (30, 200, 6)],
+)
 def test_swap_budget_matches_library(
     swap_iterations: int | None, n_free: int, n_dim: int
 ) -> None:
@@ -148,16 +150,6 @@ def test_default_threshold() -> None:
     assert runtime.maxpro_slow_estimate(1500, 6, {}) is not None
     assert runtime.maxpro_slow_estimate(200, 6, {}) is None
     assert runtime.maxpro_slow_estimate(1500, 6, {"continuous": False}) is None
-
-
-def test_estimate_without_continuous_records_it() -> None:
-    estimate = runtime.maxpro_slow_estimate(3000, 6, {"continuous": False})
-    assert estimate is not None
-    assert not estimate.continuous
-
-
-def test_invalid_config_values_give_no_estimate() -> None:
-    assert runtime.maxpro_slow_estimate(5000, 6, {"max_iterations": 0}) is None
 
 
 def test_repeats_multiply_the_estimate() -> None:

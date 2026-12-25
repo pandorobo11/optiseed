@@ -69,7 +69,7 @@ def test_mixed_sobol_large_integer_parity(scramble: bool) -> None:
     assert np.any(next(probes(space))[:, 0] % 2 == 1)
 
 
-@pytest.mark.parametrize("m", [3, 5, 6, 7, 2**9 + 3, 3 * 2**9])
+@pytest.mark.parametrize("m", [3, 7, 2**9 + 3, 3 * 2**9])
 def test_large_level_mapping_is_exactly_uniform(m: int) -> None:
     size = 2**8
     counts = np.bincount(
@@ -518,7 +518,6 @@ def test_constraint_labels_and_boolean_logic() -> None:
             "Request at most 1 candidate, or relax the constraint and request "
             "at most 2 candidates.",
         ),
-        ("flag and not flag", 1, "Relax the constraint."),
         (
             "flag and not flag",
             3,

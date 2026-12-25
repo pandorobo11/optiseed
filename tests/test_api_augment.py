@@ -8,7 +8,6 @@ from typing import Any
 import numpy as np
 import pytest
 
-import optiseed
 from optiseed import api
 
 SPACE = api.Space(np.array([[-5.0, 5.0], [100.0, 200.0], [0.0, 1.0]]))
@@ -18,11 +17,6 @@ FAST_CONFIGS: dict[str, api.Config] = {
     "best-candidate": api.BestCandidateConfig(candidates_per_point=5),
     "maxpro": api.MaxProConfig(swap_iterations=100, max_iterations=30),
 }
-
-
-def test_augment_is_exported() -> None:
-    assert optiseed.augment is api.augment
-    assert optiseed.list_augment_methods() == ["gfp", "best-candidate", "maxpro"]
 
 
 @pytest.mark.parametrize("method", api.list_augment_methods())

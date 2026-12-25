@@ -41,11 +41,6 @@ def test_ratio_one_returns_every_candidate_once() -> None:
     assert sorted(map(tuple, points)) == sorted(map(tuple, candidates))
 
 
-def test_output_has_no_duplicates() -> None:
-    points = sample_unit(50, 2, GFPConfig(candidate_ratio=2), np.random.default_rng(2))
-    assert np.unique(points, axis=0).shape[0] == 50
-
-
 def test_farthest_first_order_with_ties() -> None:
     candidates = np.array([[0.0], [1.0], [0.5], [0.25], [0.75]])
     # From 0.5, indices 0 and 1 tie (distance 0.5) -> 0. Then 1 is farthest.

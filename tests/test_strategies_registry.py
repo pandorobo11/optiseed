@@ -71,6 +71,10 @@ def test_generate_points_rejects_invalid_n_samples() -> None:
 
 def test_generate_points_rejects_invalid_arguments() -> None:
     rng = np.random.default_rng(0)
+    with pytest.raises(ValueError, match="unknown method"):
+        generate_points("random", 4, SPACE, None, rng)
+    with pytest.raises(ValueError, match="expected config of type LHSConfig"):
+        generate_points("lhs", 4, SPACE, GFPConfig(), rng)
     with pytest.raises(ValueError, match="Space"):
         generate_points("lhs", 4, [[0.0, 1.0]], None, rng)  # type: ignore[arg-type]
 

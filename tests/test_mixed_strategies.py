@@ -518,6 +518,7 @@ def test_constraint_labels_and_boolean_logic() -> None:
             "Request at most 1 candidate, or relax the constraint and request "
             "at most 2 candidates.",
         ),
+        ("flag and not flag", 1, "Relax the constraint."),
         (
             "flag and not flag",
             3,

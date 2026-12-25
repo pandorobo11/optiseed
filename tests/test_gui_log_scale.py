@@ -312,15 +312,13 @@ def _edge_designs() -> list[api.Design]:
     sobol = api.SobolConfig(scramble=False)
     return [
         api.sample(8, LOG_ONLY, "sobol", config=sobol, seed=0),
-        api.sample(8, SPACE, "sobol", config=sobol, seed=0),
         api.sample(8, LOG_ONLY, "lhs", seed=0),
-        api.sample(8, SPACE, "lhs", seed=0),
     ]
 
 
 @pytest.mark.parametrize("unit_cube", [False, True])
 @pytest.mark.parametrize("n_bins", [4, 8])
-@pytest.mark.parametrize("index", (0, 2))
+@pytest.mark.parametrize("index", (0, 1))
 def test_log_histogram_counts_points_on_edges_in_the_bin_above(
     index: int, n_bins: int, unit_cube: bool
 ) -> None:
@@ -337,7 +335,7 @@ def test_log_histogram_counts_points_on_edges_in_the_bin_above(
 
 
 @pytest.mark.parametrize("unit_cube", [False, True])
-@pytest.mark.parametrize("index", (0, 2))
+@pytest.mark.parametrize("index", (0, 1))
 def test_log_strata_table_counts_points_on_edges_in_the_stratum_above(
     index: int, unit_cube: bool
 ) -> None:

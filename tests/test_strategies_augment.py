@@ -457,6 +457,12 @@ def test_coincident_candidate_sampler_raises() -> None:
             rng,
             candidate_sampler=coincident,
         )
+    with pytest.raises(ValueError, match="distinct from the existing points"):
+        gfp.augment_unit(existing, 1, GFPConfig(), rng, candidate_sampler=coincident)
+    with pytest.raises(ValueError, match="sharing no coordinate"):
+        maxpro.augment_unit(
+            existing, 1, MaxProConfig(), rng, candidate_sampler=coincident
+        )
 
 
 # --- MaxPro -----------------------------------------------------------------------

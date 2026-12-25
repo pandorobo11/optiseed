@@ -1,6 +1,7 @@
 """Shared pytest configuration."""
 
 import functools
+import importlib.util
 from collections.abc import Iterator
 
 import pytest
@@ -23,12 +24,14 @@ def _reuse_streamlit_startup_work() -> Iterator[None]:
     installed package for components in every new app, which used to take most
     of the GUI tests' time. A Streamlit server does each of them once.
     """
-    try:
-        from streamlit.components.v2 import manifest_scanner
-        from streamlit.runtime.scriptrunner.script_cache import ScriptCache
-    except ImportError:
+    if importlib.util.find_spec("streamlit") is None:
         yield
         return
+    # Not guarded: if a Streamlit upgrade moves these, the tests must say so
+    # rather than become slow again.
+    from streamlit.components.v2 import manifest_scanner
+    from streamlit.runtime.scriptrunner.script_cache import ScriptCache
+
     page = str(APP_PATH)
     compile_script = ScriptCache.get_bytecode
     compile_page = functools.cache(lambda: compile_script(ScriptCache(), page))

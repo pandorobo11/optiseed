@@ -646,6 +646,17 @@ def test_mean_ranks_average_ties() -> None:
     assert comparison.mean_ranks([[5.0]], ["higher"]) == [1.0]
 
 
+def test_focus_metrics() -> None:
+    assert comparison.FOCUS_METRICS == {
+        "All metrics": comparison.metric_names(),
+        "Coverage": ("min_distance", "covering_radius", "numeric_min_distance"),
+        "Projection": ("projection_2d_min_distance", "maxpro_criterion"),
+        "Uniformity": ("centered_discrepancy",),
+    }
+    assert comparison.DEFAULT_FOCUS == "All metrics"
+    assert next(iter(comparison.FOCUS_METRICS)) == comparison.DEFAULT_FOCUS
+
+
 def test_assess_uses_focus_and_excludes_undefined_metrics() -> None:
     better = _report(centered_discrepancy=0.05, min_distance=0.3)
     result = _repeated(

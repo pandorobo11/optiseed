@@ -177,12 +177,13 @@ def test_main_rejects_invalid_language(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen == []
 
 
+@pytest.mark.parametrize("option", ["--help", "-h"])
 def test_main_help_describes_language_option(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], option: str
 ) -> None:
     for name in ("LC_ALL", "LC_MESSAGES", "LANG", i18n.LANGUAGE_ENV):
         monkeypatch.delenv(name, raising=False)
-    seen = _fake_streamlit(monkeypatch, ["--help"])
+    seen = _fake_streamlit(monkeypatch, [option])
     with pytest.raises(SystemExit):
         main()
     out = capsys.readouterr().out

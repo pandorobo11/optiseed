@@ -139,7 +139,7 @@ def test_missing_package_metadata_is_a_runtime_error(
         api.sample(2, SPACE, "sobol", seed=0)
 
 
-@pytest.mark.parametrize("method", ["unknown", None])
+@pytest.mark.parametrize("method", ["unknown", "LHS", "", None, 1])
 def test_unknown_method_is_rejected(method: Any) -> None:
     with pytest.raises(ValueError, match="unknown method"):
         api.sample(4, SPACE, method, seed=0)
@@ -149,6 +149,8 @@ def test_unknown_method_is_rejected(method: Any) -> None:
     ("method", "config"),
     [
         ("sobol", api.LHSConfig()),
+        ("lhs", api.SobolConfig()),
+        ("maxpro", api.GFPConfig()),
         ("gfp", {"candidate_ratio": 3}),
     ],
 )
@@ -157,13 +159,13 @@ def test_mismatched_config_is_rejected(method: Method, config: Any) -> None:
         api.sample(4, SPACE, method, config=config, seed=0)
 
 
-@pytest.mark.parametrize("n_samples", [0, True, 2.0])
+@pytest.mark.parametrize("n_samples", [0, -1, True, False, 2.0, "3", None])
 def test_invalid_n_samples_is_rejected(n_samples: Any) -> None:
     with pytest.raises(ValueError, match="n_samples"):
         api.sample(n_samples, SPACE, "lhs", seed=0)
 
 
-@pytest.mark.parametrize("seed", [-1, 2**63, True, 1.0])
+@pytest.mark.parametrize("seed", [-1, 2**63, True, 1.0, "1"])
 def test_invalid_seed_is_rejected(seed: Any) -> None:
     with pytest.raises(ValueError, match="seed"):
         api.sample(4, SPACE, "lhs", seed=seed)
@@ -172,6 +174,11 @@ def test_invalid_seed_is_rejected(seed: Any) -> None:
 def test_space_must_be_a_space() -> None:
     with pytest.raises(ValueError, match="expected space to be a Space"):
         api.sample(4, [[0.0, 1.0]], "lhs", seed=0)  # type: ignore[arg-type]
+
+
+def test_sample_arguments_after_method_are_keyword_only() -> None:
+    with pytest.raises(TypeError):
+        api.sample(4, SPACE, "lhs", None, 0)  # type: ignore[call-arg]
 
 
 def test_make_config_overrides_defaults() -> None:
@@ -183,6 +190,12 @@ def test_make_config_overrides_defaults() -> None:
     assert api.make_config("maxpro", swap_iterations=None) == api.MaxProConfig()
 
 
-def test_make_config_rejects_unknown_fields() -> None:
+def test_make_config_rejects_unknown_fields_and_values() -> None:
     with pytest.raises(ValueError, match="unknown \\['ratio'\\]"):
         api.make_config("gfp", ratio=2)
+    with pytest.raises(ValueError, match="candidate_ratio"):
+        api.make_config("gfp", candidate_ratio=0)
+    with pytest.raises(ValueError, match="scramble"):
+        api.make_config("sobol", scramble="yes")
+    with pytest.raises(ValueError, match="unknown method"):
+        api.make_config("nope")  # type: ignore[arg-type]

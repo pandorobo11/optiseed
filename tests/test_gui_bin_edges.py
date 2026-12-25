@@ -97,9 +97,9 @@ def test_linear_histograms_count_points_on_edges_in_the_bin_above(
         assert [r["start"] for r in records] == [b / n_bins for b in range(n_bins)]
 
 
-def test_linear_histogram_regression_of_the_unscrambled_sobol_edge_point() -> None:
+def test_linear_histogram_shows_the_shortest_edges() -> None:
     design = _design((-3.3, 7.9), "sobol")
-    # The point at unit coordinate 0.75 lies exactly on the threshold of the fourth bar.
+    # The point at unit coordinate 0.75 lies exactly on the fourth bar's edge.
     bars = charts.histogram_records(design, 0, 4)
     thresholds = charts._real_thresholds(design.space.parameters[0], -3.3, 7.9, 4)
     assert float(thresholds[3]) in design.points[:, 0].tolist()

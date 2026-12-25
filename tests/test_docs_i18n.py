@@ -195,7 +195,7 @@ def test_diagram_extension_fallback_override_and_dependency(tmp_path: Path) -> N
     assert chosen_ja == ja_svg
     assert fallback_ja == en_svg
 
-    # End-to-end Sphinx build using the directive (override).
+    # End-to-end Sphinx build using the directive (both fallback and override).
     (src / "conf.py").write_text(
         f"import sys\nsys.path.insert(0, {str(ext_dir)!r})\nextensions = ['diagram']\n",
         encoding="utf-8",
@@ -203,6 +203,26 @@ def test_diagram_extension_fallback_override_and_dependency(tmp_path: Path) -> N
     (src / "index.rst").write_text(
         "Title\n=====\n\n.. diagram:: sample\n",
         encoding="utf-8",
+    )
+
+    out_en = tmp_path / "out_en"
+    doctrees_en = tmp_path / "doctrees_en"
+    app_en = Sphinx(
+        srcdir=str(src),
+        confdir=str(src),
+        outdir=str(out_en),
+        doctreedir=str(doctrees_en),
+        buildername="html",
+        confoverrides={"language": "en"},
+        warningiserror=True,
+    )
+    app_en.build()
+    assert "<div>EN_DIAGRAM_V1</div>" in (out_en / "index.html").read_text(
+        encoding="utf-8"
+    )
+    assert any(
+        Path(dep).resolve() == en_svg.resolve()
+        for dep in app_en.env.dependencies["index"]
     )
 
     out_ja = tmp_path / "out_ja"

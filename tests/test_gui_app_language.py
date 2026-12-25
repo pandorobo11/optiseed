@@ -103,6 +103,15 @@ def test_query_parameter_wins_over_environment_and_locale(
     _assert_language(_app({"lang": "en"}), "en")
 
 
+def test_invalid_values_fall_through(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(i18n.LANGUAGE_ENV, "klingon")
+    _set_locale(monkeypatch, "de-DE")
+    _assert_language(_app({"lang": "fr"}), "en")
+    # An invalid query parameter falls through to the environment.
+    monkeypatch.setenv(i18n.LANGUAGE_ENV, "ja")
+    _assert_language(_app({"lang": ""}), "ja")
+
+
 def test_selector_switches_language_and_keeps_inputs_and_results() -> None:
     app = _app()
     design = _fill_and_generate(app)

@@ -23,6 +23,9 @@ def _reuse_streamlit_startup_work() -> Iterator[None]:
     ``AppTest`` compiles the whole page again on every run and scans every
     installed package for components in every new app, which used to take most
     of the GUI tests' time. A Streamlit server does each of them once.
+
+    A test that edits the page or changes how Streamlit compiles it would not
+    see its change here; it must run in its own process.
     """
     if importlib.util.find_spec("streamlit") is None:
         yield
